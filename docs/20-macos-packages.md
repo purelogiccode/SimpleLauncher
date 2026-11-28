@@ -141,5 +141,7 @@ the Cloudflare R2 fallback next to the Windows and Linux assets.
 * **Bundle gate 2026-11-21 (commit `95a5882c`):** the CI-built DMG mounted cleanly, `hdiutil
   verify` passed, the executable was Mach-O arm64, the ad-hoc signature verified, the bundle
   version was 5.8.4, and the payload contained no `tools/` or `Updater`.
-* Still to exercise on a future run: Xemu/Vita3K installs end-to-end, gamepad navigation
-  and RetroAchievements hashing (the tool has no macOS payload).
+* Still to exercise on a future run: Xemu/Vita3K installs end-to-end, end-to-end gamepad
+  navigation with a physical controller (the SDL2 backend itself, the in-process virtual
+  controller path and the app's `SimpleLauncher.SdlGamepad` thread were verified on
+  2026-11-28) and RetroAchievements hashing (the tool has no macOS payload).

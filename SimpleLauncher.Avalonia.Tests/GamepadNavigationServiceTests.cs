@@ -176,6 +176,91 @@ public class GamepadNavigationServiceTests
         HeadlessAvalonia.RunOnUiThread(window.Close);
     }
 
+    [Fact]
+    public void ProcessInput_WhenADialogIsActive_NavigatesTheDialogAndSkipsTheMainContextMenu()
+    {
+        HeadlessAvalonia.EnsureInitialized();
+        using var controller = CreateController();
+        using var service = new GamepadNavigationService(controller, Log.Logger);
+        var menuRequests = 0;
+        var mainClicks = 0;
+        var dialogClicks = 0;
+        Key? capturedKey = null;
+
+        var mainWindow = HeadlessAvalonia.RunOnUiThread(() =>
+        {
+            var mainButton = new Button { Content = "Main" };
+            mainButton.Click += (_, _) => mainClicks++;
+            var window = new Window { Width = 400, Height = 300, Content = mainButton };
+            window.Show();
+            service.Attach(window, () =>
+            {
+                menuRequests++;
+                return true;
+            });
+            mainButton.Focus();
+            return window;
+        });
+
+        Window? dialog = null;
+        Button? dialogFirst = null;
+        Button? dialogSecond = null;
+        HeadlessAvalonia.RunOnUiThread(() =>
+        {
+            var first = new Button { Content = "First" };
+            var second = new Button { Content = "Second" };
+            first.Click += (_, _) => dialogClicks++;
+            var window = new Window
+            {
+                Width = 300,
+                Height = 200,
+                Content = new StackPanel { Children = { first, second } },
+            };
+            window.KeyDown += (_, e) => capturedKey = e.Key;
+            window.Show();
+            dialog = window;
+            dialogFirst = first;
+            dialogSecond = second;
+            service.ActiveTargetProvider = () => window;
+        });
+
+        // Keep focus, input and the observable result in one UI-thread dispatch so a parallel
+        // test window cannot steal the focus between the arrange and assertion steps.
+        var clicks = HeadlessAvalonia.RunOnUiThread(() =>
+        {
+            dialog!.Activate();
+            dialogFirst!.Focus();
+            service.ProcessInput(State(primary: true));
+            return dialogClicks;
+        });
+        Assert.Equal(1, clicks);
+        Assert.Equal(0, mainClicks);
+
+        var focusedAfterMove = HeadlessAvalonia.RunOnUiThread(() =>
+        {
+            dialogFirst!.Focus();
+            service.ProcessInput(State(leftY: -1f));
+            return dialog!.FocusManager?.GetFocusedElement();
+        });
+        Assert.Same(dialogSecond, focusedAfterMove);
+
+        var (requests, escapeKey) = HeadlessAvalonia.RunOnUiThread(() =>
+        {
+            dialogFirst!.Focus();
+            capturedKey = null;
+            service.ProcessInput(State(secondary: true));
+            return (menuRequests, capturedKey);
+        });
+        Assert.Equal(0, requests);
+        Assert.Equal(Key.Escape, escapeKey);
+
+        HeadlessAvalonia.RunOnUiThread(() =>
+        {
+            dialog?.Close();
+            mainWindow.Close();
+        });
+    }
+
     private static GamePadController CreateController()
     {
         return new GamePadController(

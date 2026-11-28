@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 // ReSharper disable once RedundantUsingDirective
 using Avalonia.Threading;
@@ -13,8 +14,10 @@ namespace SimpleLauncher.Avalonia.Services.GamePad;
 ///     navigation on non-Windows platforms: the left stick / D-pad move keyboard focus, the
 ///     A button activates the focused control, B opens the selected game's context menu (or
 ///     falls back to Escape, which closes dialogs) and the right stick scrolls the focused
-///     scroll viewer. The Windows apps keep the WPF-compatible OS-level mouse simulation and
-///     never raise the controller's input event, so this service stays inert there.
+///     scroll viewer. Input follows the active top-level window, so modal dialogs opened over
+///     the main window are navigable too. The Windows apps keep the WPF-compatible OS-level
+///     mouse simulation and never raise the controller's input event, so this service stays
+///     inert there.
 /// </summary>
 internal sealed class GamepadNavigationService : IDisposable
 {
@@ -103,18 +106,46 @@ internal sealed class GamepadNavigationService : IDisposable
 #endif
 
     /// <summary>
-    ///     Applies one controller snapshot to the attached window. Internal so tests can drive
+    ///     Gets or sets an optional override for the active top-level window. Tests use it to
+    ///     exercise dialog routing without relying on the platform window manager.
+    /// </summary>
+    internal Func<TopLevel?>? ActiveTargetProvider { get; set; }
+
+    /// <summary>
+    ///     Applies one controller snapshot to the active window. Internal so tests can drive
     ///     the dispatch logic without SDL; must be called on the UI thread.
     /// </summary>
     internal void ProcessInput(GamepadInputState state)
     {
-        var target = _target;
+        var target = ResolveActiveTarget();
         if (target is null) return;
 
         var now = Environment.TickCount64;
+        var isAttachedWindow = ReferenceEquals(target, _target);
         ProcessMovement(target, state, now);
-        ProcessButtons(target, state);
+        ProcessButtons(target, state, isAttachedWindow);
         ProcessScroll(target, state, now);
+    }
+
+    /// <summary>
+    ///     Returns the window that currently owns the user's attention. Modal dialogs keep the
+    ///     main window alive but disabled, so the controller must navigate the dialog instead of
+    ///     moving focus in the disabled window behind it.
+    /// </summary>
+    private TopLevel? ResolveActiveTarget()
+    {
+        var providedTarget = ActiveTargetProvider?.Invoke();
+        if (providedTarget is not null) return providedTarget;
+
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            foreach (var window in desktop.Windows)
+            {
+                if (window.IsActive) return window;
+            }
+        }
+
+        return _target;
     }
 
     private void ProcessMovement(TopLevel target, GamepadInputState state, long now)
@@ -188,7 +219,7 @@ internal sealed class GamepadNavigationService : IDisposable
         RaiseKey(focused, Key.Tab, backwards ? KeyModifiers.Shift : KeyModifiers.None);
     }
 
-    private void ProcessButtons(TopLevel target, GamepadInputState state)
+    private void ProcessButtons(TopLevel target, GamepadInputState state, bool isAttachedWindow)
     {
         if (state.PrimaryPressed && !_wasPrimaryPressed)
         {
@@ -200,7 +231,7 @@ internal sealed class GamepadNavigationService : IDisposable
 
         if (state.SecondaryPressed && !_wasSecondaryPressed)
         {
-            GoBack(target);
+            GoBack(target, isAttachedWindow);
             _logger.Debug("[Gamepad] Secondary action (context menu or back)");
         }
 
@@ -213,11 +244,12 @@ internal sealed class GamepadNavigationService : IDisposable
         RaiseKey(focused, Key.Enter);
     }
 
-    private void GoBack(TopLevel target)
+    private void GoBack(TopLevel target, bool isAttachedWindow)
     {
         // B mirrors the Windows right-click: open the context menu of the selected game.
-        // When nothing opens (for example a dialog owns the focus), fall back to Escape.
-        if (_openContextMenu?.Invoke() == true) return;
+        // A dialog owns the attention instead, so only send Escape to it; opening the main
+        // window's game context menu behind the dialog would target the wrong window.
+        if (isAttachedWindow && _openContextMenu?.Invoke() == true) return;
 
         var focused = target.FocusManager?.GetFocusedElement() as InputElement ?? target;
         RaiseKey(focused, Key.Escape);
