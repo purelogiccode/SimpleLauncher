@@ -21,7 +21,11 @@ public static class CreateDefaultSystemFoldersService
     public static async Task CreateFoldersAsync(string systemName, string systemFolder, string systemImageFolder,
         IConfiguration configuration, ILogger logErrors, IMessageBoxLibraryService messageBox)
     {
-        var baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
+        // AppImage, Flatpak and macOS .app installs run from a read-only mount, so the
+        // additional folders must live in the per-user content folder there. Using
+        // AppDomain.CurrentDomain.BaseDirectory directly made every default folder
+        // creation fail with "Read-only file system" on those packages.
+        var baseDirectory = PathHelper.BaseFolder;
         var additionalFolders = configuration.GetValue<string[]>("AdditionalFolders") ??
         [
             "roms", "images", "title_snapshots", "gameplay_snapshots", "videos", "manuals", "walkthrough", "cabinets",

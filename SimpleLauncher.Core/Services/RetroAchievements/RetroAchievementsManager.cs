@@ -20,7 +20,30 @@ public class RetroAchievementsManager
     [Key(0)]
     public IList<RaGameInfo> AllGames { get; set; } = [];
 
-    private static string DatFilePath => FileLocation.FilePath;
+    private static string DatFilePath => ResolveDatFilePath(
+        AppContext.BaseDirectory,
+        FileLocation.FilePath,
+        PackagingEnvironment.HasReadOnlyInstall);
+
+    /// <summary>
+    ///     Resolves the database path. The database is a read-only resource that ships inside
+    ///     the application bundle, but <see cref="DataFileLocation" /> redirects every packaged
+    ///     install (AppImage, Flatpak, macOS <c>.app</c>) to the per-user data folder, where
+    ///     this file is never copied. Prefer the bundled copy on those installs and keep the
+    ///     per-user path as the fallback (bugs #70628, #70638, #70674, #70677, #70702, #70707).
+    /// </summary>
+    /// <param name="applicationDirectory">The directory that contains the application binaries.</param>
+    /// <param name="userDataFilePath">The per-user data file path resolved by <see cref="DataFileLocation" />.</param>
+    /// <param name="preferBundledResource">Whether the install runs from a read-only package.</param>
+    /// <returns>The full path of the database to load.</returns>
+    internal static string ResolveDatFilePath(string applicationDirectory, string userDataFilePath,
+        bool preferBundledResource)
+    {
+        if (!preferBundledResource) return userDataFilePath;
+
+        var bundledPath = Path.Combine(applicationDirectory, "RetroAchievements.dat");
+        return File.Exists(bundledPath) ? bundledPath : userDataFilePath;
+    }
 
     /// <summary>
     ///     Loads the RetroAchievements game database from the MessagePack .dat file.
@@ -64,9 +87,10 @@ public class RetroAchievementsManager
         // If the file doesn't exist, is empty, or fails to load, log it for debugging
         if (manager.AllGames.Count == 0)
         {
-            // Notify developer
+            // Expected first-run/environment condition (the data file has not been
+            // downloaded yet): Information keeps it out of the bug-report sink.
             const string contextMessage = "RetroAchievements.dat is missing or empty. Starting with an empty database.";
-            logErrors.Warning(contextMessage);
+            logErrors.Information(contextMessage);
 
             logger.Debug("[RA Manager] Starting with empty RetroAchievements database");
         }
