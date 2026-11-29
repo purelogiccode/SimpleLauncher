@@ -21,7 +21,7 @@ All Core services follow the same conventions: Serilog `ILogger` injected (globa
 
 | Class | Purpose |
 |---|---|
-| `CheckPaths\PathHelper` | `ResolveRelativeToAppDirectory`, `TryGetExistingDirectory`, path normalization (used everywhere); `GetLongPath` applies the Windows `\\?\` prefix only on Windows (POSIX paths are returned untouched); on Unix both `%BASEFOLDER%\...` configs and bare relative values like `tools\retroarch\retroarch` resolve with normalized separators (LB-13) |
+| `CheckPaths\PathHelper` | `ResolveRelativeToAppDirectory`, `TryGetExistingDirectory`, path normalization (used everywhere); `GetLongPath` applies the Windows `\\?\` prefix only on Windows (POSIX paths are returned untouched); on Unix both `%BASEFOLDER%\...` configs and bare relative values like `tools\retroarch\retroarch` resolve with normalized separators (LB-13). `BaseFolder` is the executable folder for portable builds and the per-user data folder for AppImage/Flatpak/macOS `.app` installs |
 | `CheckPaths\CheckPath` | Path existence/validity checks incl. extended-length paths (Windows-only prefix); `IsValidEmulatorExecutablePath` accepts only `.exe`/`.bat`/`.lnk` on Windows and any existing file on Unix (extensionless binaries, AppImages, `.sh`/`.run` wrappers) |
 | `CheckPaths\ExecutableFileFilter` | Platform-aware file-dialog filters for emulator pickers: `*.exe;*.bat` on Windows, "All Files" on Linux/macOS where binaries are extensionless or `.AppImage`/`.sh` |
 | `CheckIfDirectoryIsWritable\DirectoryValidationService` / `CheckIfDirectoryIsWritableService` | Writability probe (temp write+delete) |
@@ -30,7 +30,7 @@ All Core services follow the same conventions: Serilog `ILogger` injected (globa
 | `CleanAndDeleteFiles\CleanTempFolderService` (+ legacy `CleanTempFolder`) | Delete temp extraction dirs; `.extraction_in_progress` partial cleanup |
 | `CleanAndDeleteFiles\CleanSimpleLauncherFolderService` | Cleanup of the app folder (trash/temp) at startup |
 | `CheckForRequiredFilesService` | Startup check that shipped files exist → missing-file dialog |
-| `CreateDefaultSystemFoldersService` | Creates system/image/additional folders (`AdditionalFolders`) for a new system |
+| `CreateDefaultSystemFoldersService` | Creates system/image/additional folders (`AdditionalFolders`) for a new system under `PathHelper.BaseFolder`, so read-only AppImage/Flatpak/macOS `.app` installs write to the per-user data folder |
 
 ## Launch, mount & convert
 
@@ -81,12 +81,12 @@ All Core services follow the same conventions: Serilog `ILogger` injected (globa
 
 | Class | Purpose |
 |---|---|
-| `RetroAchievements\RetroAchievementsManager` | RA data store (`RetroAchievements.dat`, MessagePack): game info, achievements, recently played, completion progress |
+| `RetroAchievements\RetroAchievementsManager` | RA data store (`RetroAchievements.dat`, MessagePack): game info, achievements, recently played, completion progress. Read-only installs load the bundled database; a missing/empty file is logged at Information |
 | `RetroAchievements\RetroAchievementsSystemMatcher` | `SystemMappings` (official name → console ID + aliases), best-match/alias lookups |
 | `RetroAchievements\RetroAchievementsFileHasher` | Hash logic: standard MD5, header-based (NES/SNES/Atari…), N64 byte-swap, arcade filename, Arduboy line-endings |
 | `RetroAchievements\RetroAchievementsEmulatorConfiguratorService` | Inject RA credentials into RetroArch, PCSX2, DuckStation (encrypted token), PPSSPP (+ `.dat`), Dolphin, Flycast, BizHawk (JSON); restore from samples |
 | `RetroAchievements\EncryptDuckStationToken` | DuckStation token encryption |
-| `WpfServices\WindowsCredentialProtector` | DPAPI protect/unprotect on Windows; Base64 obfuscation fallback on Linux/macOS (`ICredentialProtector`) |
+| `PlatformServices\WindowsCredentialProtector` | DPAPI protect/unprotect on Windows; Base64 obfuscation fallback on Linux/macOS (`ICredentialProtector`) |
 
 ## Input, audio & UI helpers
 
@@ -95,15 +95,15 @@ All Core services follow the same conventions: Serilog `ILogger` injected (globa
 | `GamePad\GamePadController` | Windows: XInput + DirectInput (SharpDX) mouse/keyboard simulation, dead zones, reconnect. Linux/macOS: `SdlGamepadBackend` (Hexa.NET.SDL2, bundled native `libSDL2`) raises `InputChanged` snapshots that the Avalonia app's `GamepadNavigationService` turns into focus/activation/context-menu/scroll actions |
 | `PlaySound\PlaySoundEffects` | NAudio 3 sound effects - Media Foundation + WaveOut (Windows) / managed MP3 (NLayer) + WAV decoders, libsndfile for other formats, ALSA output (Linux) / system `afplay` CoreAudio backend (macOS); missing dependency/device or corrupt file logs Information (never bug-reported); respects settings |
 | `AudioInputService` | Audio input abstraction |
-| `WpfServices\WpfImageLoader` | Image loading with `default.png` fallback |
+| `SimpleLauncher\Services\WpfServices\WpfImageLoader` (frozen WPF reference) | Image loading with `default.png` fallback |
 | `TakeScreenshot\WindowManager` | Enumerate top-level windows for screenshots |
-| `DebugAndBugReport\OperatingSystemDetails` | Cross-platform OS version detection for bug reports |
+| `SimpleLauncher.Diagnostics\OperatingSystemDetails` | Cross-platform OS version detection for bug reports (Windows, Linux, macOS) |
 
 ## Debug & bug reports
 
 | Class | Purpose |
 |---|---|
-| `DebugAndBugReport\BugReportApiSink` | Serilog sink: queues Warning+ events, POSTs to the bug-report API with the complete environment/error/exception block, writes `error.log`/`error_user.log`/`critical_error.log` on failure |
+| `DebugAndBugReport\BugReportApiSink` (Core adapter) | Keeps the DI initialization contract; the shared sink in `SimpleLauncher.Diagnostics\BugReportApiSink` queues Warning+ events, POSTs to the bug-report API with the complete environment/error/exception block, and writes `error.log`/`error_user.log`/`critical_error.log` on failure |
 
 ## Interfaces (`SimpleLauncher.Core\Interfaces\`)
 

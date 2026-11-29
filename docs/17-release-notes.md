@@ -2,6 +2,18 @@
 
 > Condensed changelog. The canonical, fully detailed file is `SimpleLauncher\WhatsNew.md` (shown in-app via **Help → Update History**).
 
+## 5.9.2 - 2026-11-29
+
+- **Linux and macOS store scanning**: Steam (native/Flatpak, non-Steam shortcuts included), Heroic (Epic/GOG/Amazon), Lutris, itch.io and `.desktop` games on Linux; Steam, Epic, GOG, itch.io, native `.app` bundles and CrossOver bottles on macOS. Shortcuts are `.url` (store protocols) or `.sh` (direct commands) and launch through `flatpak-spawn` when the app is sandboxed.
+- **Windows scanning aligned with Playnite 10.65**: HKCU/HKLM and both registry views, Steam `FullyInstalled`/soundtrack filtering, Epic manifests with catalog URLs and DLC filters, GOG primary play tasks with arguments/working directory, Battle.net product IDs plus `product.db`, and store-specific fixes for Amazon, EA, Rockstar, Ubisoft, Humble and itch.io.
+- **itch.io and Steam extras**: installed caves are read directly from `butler.db` (custom install folders and game/tool classification), `shortcuts.vdf` non-Steam shortcuts use the 64-bit `rungameid` composition, and CrossOver scans Start Menu `.lnk` shortcuts (real `LinkInfo`/relative-path parsing) with their icons.
+- **Scan robustness**: each scanner runs isolated on the thread pool (one corrupt store database no longer discards the others' games or blocks the window), Steam Linux Runtime/Proton/redistributable packages and the anonymous `userdata/0` are skipped, and Battle.net picks the longest internal id so `w1r`/`w2r` remasters no longer resolve to the classic product ids.
+- **Faster startup**: all-system ROM counts and 80+ filesystem watchers wait for the first system; the system grid uses flat cards without shadows/fade, and icons decode after the first frame (about 2.2 s → 1.5 s warm on an 85-system library).
+- **Read-only installs**: default system folders move to the per-user data folder on AppImage/Flatpak/macOS `.app`, the bundled `RetroAchievements.dat` is loaded (a newer per-user copy still wins), a missing/empty database stays at Information, and the context-menu image/video/manual/walkthrough lookups use the same per-user content folder.
+- **Launch and dialog fixes**: DuckStation permission failures keep launching with default settings, emulator output is bounded to 64 KB per stream (Xenia OOM), message boxes open without a hidden owner, gamepad navigation reaches the active dialog on Linux/macOS, and `.sh` shortcut paths with quotes launch correctly.
+- **Diagnostics**: shared `SimpleLauncher.Diagnostics` project for the bug-report sink, log paths and OS details; Avalonia is the canonical version source (5.9.2).
+- **Packaging**: Windows ZIP + setup (x64/ARM64), Linux ZIP/tar.gz/AppImage/Flatpak (x64/ARM64), macOS arm64 DMG; Serilog 4.4.1, SharpCompress 0.50.12, SkiaSharp 4.158.0, winget schema 1.28.0.
+
 ## 5.9.1 - 2026-11-23
 
 - **Cover catalog transparency**: derivatives are now PNG with alpha preserved instead of JPEG flattened onto white. The client saves the catalog extension (`.png`) and repairs a legacy white `.jpg` by adding the transparent PNG beside it.

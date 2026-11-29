@@ -8,7 +8,7 @@ Short answers to the questions that come up most often. For step-by-step setup, 
 
 An open-source emulator frontend for Windows, Linux and macOS. It organizes ROMs, downloads and
 configures emulators through Easy Mode, launches games with gamepad or mouse/keyboard, and adds
-RetroAchievements, play history, favorites, store-game scanning on Windows, and a set of bundled
+RetroAchievements, play history, favorites, store-game scanning on Windows, Linux and macOS, and a set of bundled
 conversion/mounting tools.
 
 It is free software under the GPLv3. There are no ads and no account.

@@ -61,6 +61,21 @@ flatpak run com.purelogiccode.SimpleLauncher
   `~/.local/share/SimpleLauncher`). Copy `settings.dat` there if you want to migrate an
   existing portable library into the Flatpak.
 
+## Store game scanning
+
+**Edit System → Scan for games** (also run automatically on first launch) imports installed
+games into a **Linux** system:
+
+- **Steam** (native and Flatpak builds), including non-Steam shortcuts from `shortcuts.vdf`;
+- **Heroic** Epic/GOG/Amazon manifests (native and Flatpak);
+- **Lutris** (`pga.db`, native and Flatpak), **itch.io** caves from `butler.db` and `.desktop`
+  entries whose categories mark them as games.
+
+Store protocols become `.url` shortcuts and native/CrossOver commands become `.sh` scripts in
+the per-user data folder. Inside a Flatpak both are launched on the host through
+`flatpak-spawn --host`, so Steam/Heroic/Lutris protocol handlers and host applications work
+from the sandbox.
+
 ## Portable tarball / ZIP
 
 ```bash

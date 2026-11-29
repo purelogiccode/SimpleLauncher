@@ -227,7 +227,8 @@ is served from the Cloudflare R2 bucket `simplelauncher-thumbnails` under the pr
 The Avalonia/Linux manual checklist (`docs/manual-tests.md`) is exercised automatically on a
 Hyper-V Linux VM by the harness tracked in `scripts\gui-test-harness\`. The portable manual
 (prerequisites, configuration, fixture contract, scenario authoring, troubleshooting) is
-`docs/gui-test-harness.md`; the live scenario inventory and session state are in `ManualTests.md`.
+`docs/gui-test-harness.md`; the live scenario inventory and session state are in
+`docs/manual-tests.md`.
 
 Machine-specific details (VM IP/credentials, host share paths) and the current resume checklist
 are kept **local only** in `AGENTS.local.md`, which is gitignored — when present, read it before

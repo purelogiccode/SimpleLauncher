@@ -52,7 +52,9 @@ whether you want a cross-platform desktop launcher, a TV/arcade interface, or a 
   and Playnite have large community ecosystems.
 - **No video/manual scraper.** Cover art and RetroAchievements data are supported, but LaunchBox
   and ES-DE download videos, manuals and richer metadata.
-- **Windows store scanning only.** On Linux and macOS the store scanner returns no results.
+- **Installed games only.** Store scanning covers locally installed games. It cannot browse
+  account libraries, install, update or uninstall titles the way Playnite's storefront plugins
+  can, and it does not import playtime or metadata from the stores.
 - **Smaller project and community.** LaunchBox, ES-DE, RetroBat and Playnite have years of
   community content, tutorials and testing.
 - **macOS build is unsigned and not notarized.** Gatekeeper requires a right-click -> Open on

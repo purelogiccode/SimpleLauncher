@@ -112,11 +112,12 @@ downloaded from the project's asset server (Cloudflare R2). No library contents 
 
 ### Store scans and cover art
 
-Store scanning reads local manifests and registry entries on Windows. To tell games apart from
-other installed apps, the names of Microsoft Store and EA app entries are sent to the
-classification API. To fetch cover art for a store game, the game's name is sent to the cover
-API; the returned image is downloaded from its URL. On Linux and macOS store scanning returns
-no results, so nothing is sent.
+Store scanning reads local manifests, databases and registry entries on the machine (the Windows
+registry and store databases, Steam/Heroic/Lutris/itch databases, native `.desktop` entries,
+macOS `.app` bundles and CrossOver bottles). To tell games apart from other installed apps, the
+names of Microsoft Store and EA app entries are sent to the classification API. To fetch cover
+art for a store game, the game's name is sent to the cover API; the returned image is downloaded
+from its URL. The Linux and macOS scans otherwise stay local and send no library contents.
 
 ### Cover catalog
 

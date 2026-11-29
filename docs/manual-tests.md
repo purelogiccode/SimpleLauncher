@@ -18,10 +18,10 @@ and dispatcher-dependent WPF services are inherently untested and are the bulk o
 **Suggested workflow:** one full pass through Easy Mode → Edit System → Emulator Settings → launch a game per emulator →
 RetroAchievements → a download → a store-game scan covers most of this checklist.
 
-**5.9.1 release gate (2026-11-23):** Debug/Release builds 0 warnings; fast suites **2279 + 825**;
-slow suites **84 + 11**; `jb inspectcode -e=WARNING` 0 issues; Windows x64 bundle verified with
-RetroAchievementsSharp 1.1.1 and no stale tool payloads. The CI release workflow builds the
-Windows x64/ARM64, Linux x64/ARM64 and macOS arm64 bundles.
+**5.9.2 release gate (2026-11-29):** Debug/Release builds 0 warnings; fast suite **876/876**;
+slow suites **11/11 + 84/84**; `jb inspectcode -e=WARNING` 0 issues; Windows x64/ARM64, Linux
+x64/ARM64 and macOS arm64 bundles built and verified by the release workflow. The WPF reference
+fast suite remains **2275/2275** (frozen reference).
 
 **Recorded platform verification:** SimpleLauncher.Avalonia 5.8.0 (`linux-x64`, current HEAD `1142d050`, packaged with
 `scripts/package-release-linux.ps1`) was smoke-tested on **Debian 13 (trixie) x64** in a VMware Workstation VM — GNOME
@@ -33,7 +33,7 @@ On **Linux Mint 22.3 (X11)** in the Hyper-V `LinuxMint` VM the Easy Mode downloa
 Mode, real PSP/Dreamcast ROMs launched with the downloaded emulators and play history was recorded; the PSP image
 pack (601 covers) rendered in the grid. A follow-up sweep exercised **every distinct emulator download and the
 shared RetroArch core** in the Linux manifest (15/15 emulators + 1/1 core install correctly, after fixing BUG-04
-zip execute bits, BUG-05 `.tar.xz` support and BUG-06 solid-7z extraction performance). Details in `ManualTests.md`
+zip execute bits, BUG-05 `.tar.xz` support and BUG-06 solid-7z extraction performance). Details in `manual-tests.md`
 → "Easy Mode real-install session" and "Easy Mode emulator/core install sweep".
 
 **ARM64 bundles (2026-11-19):** `release_5.8.4_win-arm64.zip` — both `SimpleLauncher.exe` (WPF) and
@@ -60,7 +60,7 @@ and RVZStudio). Earlier runs: 33/33 on 2026-09-27 (`reports\run-20260927-232933.
 the BUG-07..BUG-15 fixes; that session live-verified BUG-14 — a failing `.bat` exits at `Information`, no
 `error_user*.log` entry — and BUG-15 — DOSBox picker items expose real file names) and 31/31 on 2026-09-26
 (`reports\run-20260926-143336.md`); the Easy Mode edge-case session that surfaced BUG-07/BUG-08 is documented in
-`ManualTests.md` §6 and §8. On the same 2026-10-13 tree the WPF suite passed 2182/2182, the Avalonia suite
+`manual-tests.md` §6 and §8. On the same 2026-10-13 tree the WPF suite passed 2182/2182, the Avalonia suite
 701/701, and the slow suites 83/83 (WPF) and 11/11 (Avalonia); BUG-16 (message dialogs owned by the active
 window), BUG-17 (card overlay buttons follow the Options menu settings), BUG-18 (card-size slider/menu/zoom sync
 on the 50-px options) and BUG-19 (sound playback moved off the UI thread after a rapid-click freeze) are all
@@ -119,10 +119,10 @@ covered by this pass.
 ### Easy Mode dialog (`EasyModeWindow`)
 - [X] The standalone Easy Mode menu entry opens the same `EasyModeView`; system dropdown sorted, only systems with download links listed.
 - [X] Selecting a system enables emulator/core/image-pack buttons only when a download link exists; "Add System" stays disabled until the required emulator/core is downloaded or already on disk.
-- [X] Start each download → progress bar + status text; **Stop** mid-download → "Download canceled", button re-enables; closing the window during a download cancels cleanly (no crash, temp cleanup). (Verified 2026-09-26 on Linux Mint 22.3: Stop mid-download showed `Download of Image Pack 1 was canceled.`, the Stop button disabled and the pack button re-enabled; **the cancel left the partial archive in `/tmp/SimpleLauncher` - BUG-07 in `ManualTests.md` §8**. Closing the window during a download was not exercised.)
+- [X] Start each download → progress bar + status text; **Stop** mid-download → "Download canceled", button re-enables; closing the window during a download cancels cleanly (no crash, temp cleanup). (Verified 2026-09-26 on Linux Mint 22.3: Stop mid-download showed `Download of Image Pack 1 was canceled.`, the Stop button disabled and the pack button re-enabled; **the cancel left the partial archive in `/tmp/SimpleLauncher` - BUG-07 in `manual-tests.md` §8**. Closing the window during a download was not exercised.)
 - [X] Custom ROM folder picker works; blank → defaults to `%BASEFOLDER%\roms\<System>`; **Add System** → loading overlay, success message, system appears after reload, folders created on disk. (Verified 2026-09-26 with the default folder: Easy Mode installed PPSSPP and Redream, created `roms/<System>` and `images/<System>` and the DB rows. The custom picker was verified end-to-end the same day: choosing `/home/vm/custom-roms` in the GTK folder dialog for Sony PSP produced `SystemFolders: ["/home/vm/custom-roms"]` in the DB and created `images/Sony PSP`. 2026-09-28: a user-reported "Add System stuck on the loading overlay" was **BUG-16** - the success dialog was owned by MainWindow while Easy Mode is a modal child of it, so X11 could stack the dialog behind Easy Mode; dialogs now use the active window as owner. Verified with `WM_TRANSIENT_FOR` and a full 6->7 system add.)
 - [ ] Kill the network mid-download → per-component error dialog, button resets to Failed; emergency return button releases a stuck overlay.
-- [ ] **[Integration] Download manager** (`DownloadManager`) — progress %/size updates; start a download with <5 GB free → "Insufficient disk space" error; drop the network mid-download → "Download error. Retrying (1/3)…" then success or failure; cancel → partial file removed, clean state. (Partially verified 2026-09-26: progress %/size updates work and a connection failure at download start showed `Download error. Retrying (1/3)...` followed by success after connectivity returned. **Cancel left the partial file in the temp folder (BUG-07)** and a **mid-body network drop stalled with no retry or timeout (BUG-08)** - both in `ManualTests.md` §8. The <5 GB disk-space error and the final failure after all retries were not exercised.)
+- [ ] **[Integration] Download manager** (`DownloadManager`) — progress %/size updates; start a download with <5 GB free → "Insufficient disk space" error; drop the network mid-download → "Download error. Retrying (1/3)…" then success or failure; cancel → partial file removed, clean state. (Partially verified 2026-09-26: progress %/size updates work and a connection failure at download start showed `Download error. Retrying (1/3)...` followed by success after connectivity returned. **Cancel left the partial file in the temp folder (BUG-07)** and a **mid-body network drop stalled with no retry or timeout (BUG-08)** - both in `manual-tests.md` §8. The <5 GB disk-space error and the final failure after all retries were not exercised.)
 
 ### Edit System save/validation (`EditSystemWindow.SaveSystem`)
 - [ ] Invalid characters in system name → rejected with message + red highlight.
@@ -270,7 +270,7 @@ Run "Scan for store games" after installing 1–2 real games per store. Verify p
 
 - [X] **Help text** (`HelpUserService`, `HelpUserManager`) — Edit System help pane for e.g. "SNES", "Mame", "PSX1": text, bold/headings, clickable links; unknown system → "No details available"; delete `parameters.md` → "file is missing" dialog; empty → "empty" dialog; no `##` headers → "no valid systems" dialog.
 - [ ] **Config persistence (failure paths)** — read-only `system.xml` → 3 retries then "failed to save" logged; no `.tmp` file left behind; concurrent saves from two windows don't corrupt the file.
-- [X] **MAME data** (`MameDataService`) — with a valid `mame.dat`, MAME games show descriptions; deleted `mame.dat` → startup dialog, app still runs; corrupt/0-byte file → graceful failure. (Verified 2026-09-27 on Linux Mint 22.3: valid -> descriptions in list view, Game Details, Global Search "MAME Description", Favorites and Play History columns; deleted -> "Missing Required Files" startup dialog + Warning in `error_user*.log`, app ran with all 7 games and empty descriptions; 4 KB of random bytes -> Error + MessagePack exception in the log, then the "'Simple Launcher' could not load the file 'mame.dat' or it is corrupted. Do you want to automatically reinstall 'Simple Launcher' to fix it?" Yes/No dialog once the window is shown (No quits the app); the missing case shows the WPF-parity "The following required file(s) are missing: ... Do you want to reinstall...?" Yes/No, and No -> "Please reinstall manually... will shutdown." -> OK quits. Both fixed as BUG-12 on 2026-09-27; see `ManualTests.md` §8.)
+- [X] **MAME data** (`MameDataService`) — with a valid `mame.dat`, MAME games show descriptions; deleted `mame.dat` → startup dialog, app still runs; corrupt/0-byte file → graceful failure. (Verified 2026-09-27 on Linux Mint 22.3: valid -> descriptions in list view, Game Details, Global Search "MAME Description", Favorites and Play History columns; deleted -> "Missing Required Files" startup dialog + Warning in `error_user*.log`, app ran with all 7 games and empty descriptions; 4 KB of random bytes -> Error + MessagePack exception in the log, then the "'Simple Launcher' could not load the file 'mame.dat' or it is corrupted. Do you want to automatically reinstall 'Simple Launcher' to fix it?" Yes/No dialog once the window is shown (No quits the app); the missing case shows the WPF-parity "The following required file(s) are missing: ... Do you want to reinstall...?" Yes/No, and No -> "Please reinstall manually... will shutdown." -> OK quits. Both fixed as BUG-12 on 2026-09-27; see `manual-tests.md` §8.)
 - [ ] **Dialog services / file pickers / dispatcher** (`WpfMessageDialogService`, `WpfFilePickerService`, `WpfDispatcherService`, `WpfResourceProvider`, `WpfWindowContext`) — browse-for-folder/exe dialogs populate fields; cancel returns null cleanly; dialogs show correct icon/buttons and Yes/No/OK return values; language switch resolves all strings (missing key → key text, no deadlock); no cross-thread exceptions during downloads.
 - [ ] **Image loading fallback** (`WpfImageLoader`) — missing/corrupt cover → `images\default.png` shown; delete the default → "default image not found" dialog; long paths (>260 chars) load.
 

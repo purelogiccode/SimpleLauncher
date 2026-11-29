@@ -267,7 +267,7 @@ script renames it to `SimpleLauncher.exe`.
 - Windows-only features (F8 global hotkey, active-window screenshot) are compiled with
   `#if WINDOWS` (defined only on the `net11.0-windows` TFM) and pull `System.Drawing.Common`
   as a package reference conditional on that TFM; the tray icon is cross-platform.
-- **WSL2 smoke test (Linux):** after `publish -f net11.0 -r linux-x64`, run the binary under WSLg: `wsl ./SimpleLauncher.Avalonia/bin/Release/net11.0/linux-x64/publish/SimpleLauncher.Avalonia` —   window 1280×800 should map, single-instance mutex enforces one instance, tray icon is NoOp on WSL2. The full headless fast suite also runs on WSL2 without a display: `wsl dotnet test SimpleLauncher.Avalonia.Tests/... -c Debug` (870 tests via `Avalonia.Headless`; the same suite also runs natively on macOS).
+- **WSL2 smoke test (Linux):** after `publish -f net11.0 -r linux-x64`, run the binary under WSLg: `wsl ./SimpleLauncher.Avalonia/bin/Release/net11.0/linux-x64/publish/SimpleLauncher.Avalonia` —   window 1280×800 should map, single-instance mutex enforces one instance, tray icon is NoOp on WSL2. The full headless fast suite also runs on WSL2 without a display: `wsl dotnet test SimpleLauncher.Avalonia.Tests/... -c Debug` (876 tests via `Avalonia.Headless`; the same suite also runs natively on macOS).
 
 ## Versioning
 
@@ -340,10 +340,10 @@ The site is served from `docs/` as a **static landing page** plus the **docsify*
 2. The `docs.yml` workflow deploys `docs/` on every push to `master` that touches docs (or manually).
 3. URLs: landing page `https://purelogiccode.github.io/SimpleLauncher/`, docs `https://purelogiccode.github.io/SimpleLauncher/docs.html`.
 
-`docs/index.html` (landing page), `docs/landing.css` / `docs/landing.js` (landing assets), `docs/analytics.js` + `docs/analytics-config.js` (opt-in cookie-free analytics), `docs/media/` (screenshots, 20-second tour, OG image), `docs/docs.html` (docsify loader), `docs/site.css` (the docs dark/light theme), `docs/_sidebar.md` (TOC) and `docs/.nojekyll` are the site assets. The landing page redirects old `#/...` documentation links to `docs.html#/...`. To enable analytics, set the GoatCounter code or Plausible domain in `docs/analytics-config.js` and redeploy; while `provider` is `none`, no analytics requests are made. `docs/_sidebar.md` is the **single source for both side menus**: docsify reads it directly, and the wiki sync preserves its headings, group labels and order when it writes `_Sidebar.md`. `docs/parameters.md` and `docs/manual-tests.md` are **copies** kept for the site and wiki:
+`docs/index.html` (landing page), `docs/landing.css` / `docs/landing.js` (landing assets), `docs/analytics.js` + `docs/analytics-config.js` (opt-in cookie-free analytics), `docs/media/` (screenshots, 20-second tour, OG image), `docs/docs.html` (docsify loader), `docs/site.css` (the docs dark/light theme), `docs/_sidebar.md` (TOC) and `docs/.nojekyll` are the site assets. The landing page redirects old `#/...` documentation links to `docs.html#/...`. To enable analytics, set the GoatCounter code or Plausible domain in `docs/analytics-config.js` and redeploy; while `provider` is `none`, no analytics requests are made. `docs/_sidebar.md` is the **single source for both side menus**: docsify reads it directly, and the wiki sync preserves its headings, group labels and order when it writes `_Sidebar.md`. `docs/parameters.md` is a **copy** kept for the site and wiki, and `docs/manual-tests.md` is the canonical manual checklist (the old repo-root `ManualTests.md` was removed):
 
 - `docs/parameters.md` ← `SimpleLauncher/parameters.md` — refresh it whenever the canonical file changes.
-- `docs/manual-tests.md` ← `ManualTests.md` (repo root) — refresh likewise.
+- `docs/manual-tests.md` — edit it directly; it is the only manual checklist.
 
 ### GitHub Wiki (CI + local script)
 

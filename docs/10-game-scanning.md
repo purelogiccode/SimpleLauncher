@@ -14,7 +14,8 @@ manifests, native `.app` bundles and CrossOver bottles. The resulting system is 
 
 - `ScanForStoreGamesAsync`: resolves the platform system name and file formats (`GetPlatformSystemName`,
   `GetPlatformFileFormats`), computes `roms\<platform>` + images, reuses an existing system's paths, then runs
-  **all scanners in parallel** (`Task.WhenAll`). The system entry is saved **only when at least one game
+  **all scanners in parallel** (`Task.WhenAll`, each on the thread pool and isolated so one bad store database
+  cannot discard the others' results). The system entry is saved **only when at least one game
   shortcut was created**: an empty scan leaves the configuration empty so the first-run wizard can start.
 - `IgnoredGameNames`: Steamworks Common Redistributables, Unreal Engine, Fab UE Plugin, Quixel Bridge, DirectX, Google Earth VR, Spacewar, PC Health Check, Rockstar Games Launcher, Battle.net, Ubisoft Connect.
 - **Image handling:** `TryDownloadImageFromApiAsync` (`GameImageClient`, 2 attempts with 5 s retry), `FindAndSaveGameImageAsync`, `ExtractIconFromGameFolderAsync`, `FindMainExecutable` heuristics (name match → contains → largest non-setup/launcher/unins exe), `TryGetExeFiles` (returns null instead of throwing when the folder vanished between the `Directory.Exists` check and enumeration — Microsoft Store `WindowsApps` race).
@@ -27,7 +28,7 @@ manifests, native `.app` bundles and CrossOver bottles. The resulting system is 
 | Scanner | Data source | Output |
 |---|---|---|
 | `ScanAmazonGames` | SQLite `%LOCALAPPDATA%\Amazon Games\Data\Games\Sql\GameInstallInfo.sqlite` (read-only) | `.url` → `amazon-games://play/{id}` |
-| `ScanBattleNetGames` | registry uninstall keys (HKLM/HKCU, both views) + `%PROGRAMDATA%\Battle.net\Agent\product.db` fallback; `BNetAppDef` InternalId→ProductId map | `.url` → `battlenet://{ProductId}`; classics get `.bat` launching the exe |
+| `ScanBattleNetGames` | registry uninstall keys (HKLM/HKCU, both views) + `%PROGRAMDATA%\Battle.net\Agent\product.db` fallback; `BNetAppDef` internal-id→ProductId map (longest id first, so `w1r`/`w2r` remasters beat `w1`/`w2`) | `.url` → `battlenet://{ProductId}`; classics get `.bat` launching the exe |
 | `ScanEaGames` | registry `Electronic Arts\EA Core\Installed Games` (HKLM/HKCU, both views) + game-classification API (`GameClassificationClient` → `api/GameIdentification/IsAGame`, same as Microsoft Store) | `.url` → `origin2://game/launch?offerIds={contentId}` (only confirmed games) |
 | `ScanEpicGames` | `Manifests\*.item` (source of truth; display name, categories, catalog IDs, launch exe) with `LauncherInstalled.dat` used only to repair stale install locations; filters DLC/plugins/engines | `.url` → `com.epicgames.launcher://apps/{namespace}%3A{catalogItemId}%3A{app}?action=launch&silent=true` (app-only fallback) |
 | `ScanGogGames` | registry uninstall keys (Publisher `GOG.com`, HKLM/HKCU); DLC via `goggame-{id}.info` `RootGameId`; requires a primary play task | `.bat` for a primary `FileTask` (arguments + working directory) or `.url` for a primary `URLTask` |
@@ -35,7 +36,7 @@ manifests, native `.app` bundles and CrossOver bottles. The resulting system is 
 | `ScanItchioGames` | `%APPDATA%\itch\db\butler.db` `caves`/`games` (custom install folders + classification) with the legacy `%APPDATA%\itch\apps` + `.itch.toml` fallback; prefers the action named `play`, preserves `args`, supports URL actions | `.bat` or `.url` for the play action |
 | `ScanMicrosoftStoreGames` | PowerShell `Get-StartApps`/`Get-AppxPackage` (30 s timeout) + game-classification API; logo extraction | `.bat` → `start "" "shell:AppsFolder\{AppId}"` |
 | `ScanRockstarGames` | registry uninstall regex (HKLM/HKCU, both views) + `RockstarGameDef` TitleId map | `.url` → `rockstargames://launch/{titleId}` |
-| `ScanSteamGames` | registry SteamPath + `libraryfolders.vdf` (numeric library keys) + `appmanifest_*.acf`; requires `StateFlags` `FullyInstalled`, skips soundtracks/stale installs; GoldSrc `liblist.gam` and Source `gameinfo.txt` mods from the Steam registry paths | `.url` → `steam://rungameid/{appId}`; mods `steam://run/{baseAppId}//-game "{mod}"`; copies Steam artwork |
+| `ScanSteamGames` | registry SteamPath + `libraryfolders.vdf` (numeric library keys) + `appmanifest_*.acf`; requires `StateFlags` `FullyInstalled`, skips soundtracks, runtimes, Proton builds and stale installs; GoldSrc `liblist.gam` and Source `gameinfo.txt` mods from the Steam registry paths | `.url` → `steam://rungameid/{appId}`; mods `steam://run/{baseAppId}//-game "{mod}"`; copies Steam artwork |
 | `ScanUplayGames` | registry `HKLM\SOFTWARE\Ubisoft\Launcher\Installs` (32 & 64-bit views) | `.url` → `uplay://launch/{gameId}` |
 
 ## Cross-platform scanner
@@ -48,7 +49,7 @@ manifests, native `.app` bundles and CrossOver bottles. The resulting system is 
 
 | Scanner | Data source | Output |
 |---|---|---|
-| `ScanSteamUnixGames` | native `~/.local/share/Steam` / `~/.steam/steam`, Flatpak `~/.var/app/com.valvesoftware.Steam/...`; `libraryfolders.vdf` + `appmanifest_*.acf` | `.url` → `steam://rungameid/{appId}` |
+| `ScanSteamUnixGames` | native `~/.local/share/Steam` / `~/.steam/steam`, Flatpak `~/.var/app/com.valvesoftware.Steam/...`; `libraryfolders.vdf` + `appmanifest_*.acf` (same `FullyInstalled`, soundtrack, runtime/Proton and stale-install filters as Windows) | `.url` → `steam://rungameid/{appId}` |
 | `ScanHeroicGames` | `~/.config/heroic` / `~/.var/app/com.heroicgameslauncher.hgl/config/heroic`: legendary, GOG and Nile `installed.json` (plus standalone legendary) | `.url` → `heroic://launch/{runner}/{appId}` |
 | `ScanLutrisGames` | `pga.db` (native and Flatpak); installed, non-`.hidden` rows | `.url` → `lutris:rungameid/{id}`; Flatpak builds use a `flatpak run net.lutris.Lutris` `.sh` |
 | `ScanItchioGames` | `~/.config/itch/db/butler.db` (same cave/classification rules as Windows) with `~/.config/itch/apps` fallback | `.sh` or `.url` for the `play` action |
@@ -63,7 +64,7 @@ manifests, native `.app` bundles and CrossOver bottles. The resulting system is 
 | `ScanMacGogGames` | `/Applications` and `~/Applications` bundles with `Contents/Resources/goggame-*.info` | `.url` → `file://...app` |
 | `ScanMacApplications` | `/Applications`, `~/Applications`, external volumes; `Info.plist` `LSApplicationCategoryType` ends with `games` | `.url` → `file://...app` |
 | `ScanItchioGames` | `~/Library/Application Support/itch/db/butler.db` with `apps` fallback | `.sh` or `.url` for the `play` action |
-| `ScanCrossOverGames` | `~/Library/Application Support/CrossOver/Bottles`: bottled Steam manifests, Start Menu `.lnk` shortcuts (with `windata/cxmenu` icons), `cxmenu.conf`, `drive_c/GAMES` fallback | `.sh` → CrossOver `wine --bottle <bottle> <exe>` (bottled Steam uses `steam.exe -applaunch`) |
+| `ScanCrossOverGames` | `~/Library/Application Support/CrossOver/Bottles`: bottled Steam manifests, Start Menu `.lnk` shortcuts parsed as MS-SHLLINK (`LinkInfo` ANSI/Unicode + `StringData` relative path; directory-only links resolve the best exe inside) with `windata/cxmenu` icons, `cxmenu.conf`, `drive_c/GAMES` fallback | `.sh` → CrossOver `wine --bottle <bottle> <exe>` (bottled Steam uses `steam.exe -applaunch`) |
 
 ## Launching Unix shortcuts
 
@@ -98,8 +99,11 @@ extensions cover:
 | itch.io | butler `caves` + `games` classification (`game`/`tool`), custom install folders | same, read directly from `butler.db` |
 | Steam non-Steam | separate `SteamNonSteamImporter` add-on, `shortcuts.vdf` | built in (`ScanSteamShortcuts`) |
 
-Deliberate differences:
+Reference snapshots used for the comparison are kept under `References/`: `Playnite-10.65`,
+`PlayniteExtensions-2.2`, `PlayniteAddonDatabase-master`, `Marquee-0.37.0`,
+`polaris-1.5.0` and `OpenBoxGL-3.0.0`.
 
+Deliberate differences:
 - **Account libraries / uninstalled games:** Playnite can connect Steam, Epic, GOG, itch.io,
   Amazon, Battle.net and Xbox accounts and import uninstalled games, playtime and metadata.
   SimpleLauncher only imports locally installed games (a shortcut that cannot launch is not
@@ -124,4 +128,4 @@ Deliberate differences:
 
 - [01 — Overview](01-overview.md) (feature list)
 - [07 — Core Services](07-core-services.md)
-- [ManualTests.md](manual-tests.md) §9 — manual verification checklist for the scanners
+- [manual-tests.md](manual-tests.md) §9 - manual verification checklist for the scanners

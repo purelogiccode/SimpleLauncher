@@ -1,3 +1,77 @@
+# Release 5.9.2
+*2026-11-29*
+---
+
+## Store Scanning
+- **Linux and macOS libraries** - installed PC games are now discovered natively on Linux and
+  macOS. Linux reads Steam (native and Flatpak, including non-Steam shortcuts), Heroic
+  (Epic/GOG/Amazon), Lutris, itch.io and `.desktop` entries; macOS reads Steam, Epic, GOG,
+  itch.io, native `.app` bundles and CrossOver bottles. The games join the library as a
+  **Linux** or **macOS** system and launch through the store protocol or a generated script.
+- **Windows scanning aligned with Playnite 10.65** - uninstall entries are read from HKCU and
+  HKLM in both registry views. Steam now requires a fully installed game and skips soundtracks
+  and stale installs; Epic reads its manifests as the source of truth, filters DLC/plug-ins and
+  builds catalog launch URLs; GOG requires a primary play task and keeps its arguments and
+  working directory; Battle.net uses product IDs and falls back to `product.db`. Amazon, EA,
+  Rockstar, Ubisoft, Humble and itch.io received matching registry, action and name fixes.
+- **itch.io without the butler daemon** - the app reads `butler.db` directly for installed
+  caves, including custom install folders and the `game`/`tool` classification, and keeps the
+  legacy apps-folder fallback.
+- **Steam non-Steam shortcuts** - `shortcuts.vdf` is imported with the same 64-bit
+  `rungameid` composition as the Steam Non-Steam Importer add-on.
+- **Cleaner Steam library** - Steam Linux Runtime, Proton and redistributable packages are no
+  longer imported as games on Linux, and the anonymous `userdata/0` shortcuts are skipped.
+- **CrossOver on macOS** - bottled Steam games, Start Menu `.lnk` shortcuts parsed from their
+  real `LinkInfo`/relative paths with their bundled `windata/cxmenu` icons, `cxmenu.conf`
+  entries and the `drive_c/GAMES` fallback.
+- **Battle.net remasters** - the longest internal id wins, so `w1r`/`w2r` (Warcraft
+  Remastered) no longer resolve to the classic `w1`/`w2` product ids.
+- **Resilient scans** - each storefront scanner runs on the thread pool and in isolation, so a
+  corrupt local database or manifest is logged and skipped without discarding the games found
+  by the other stores (or freezing the window).
+- **Flatpak-aware launching** - `.url` openers and `.sh` shortcuts run on the host through
+  `flatpak-spawn`, so store protocols and host applications work inside the sandbox.
+
+## Startup & UI
+- **Faster system selection** - opening the app no longer starts a full ROM count scan and
+  80+ filesystem watchers before a system is picked; that work now begins with the first
+  selection. The system cards use a lighter style without the per-card shadow and fade
+  animation, and system icons decode just after the first frame. On an 85-system library a
+  warm Release start improved from about 2.2 s to 1.5 s.
+- **Selection stays consistent** - watchers still retarget after Add/Edit/Delete System, and
+  system counts refresh once in the background after the first system opens.
+
+## Fixes
+- **Read-only installs (AppImage, Flatpak and macOS `.app`)** - default system folders are
+  created in the per-user data folder instead of the read-only bundle, and the bundled
+  `RetroAchievements.dat` is loaded instead of a never-seeded per-user copy (a newer per-user
+  copy still wins). A genuinely missing or empty database is logged at Information so it is
+  not filed as a bug, and the image/video/manual shortcuts resolve from the same per-user
+  content folder.
+- **DuckStation config injection** - when the configuration file cannot be written because of
+  permissions, the game still launches with the emulator's default settings instead of
+  stopping and reporting a bug.
+- **Large emulator output** - stdout/stderr capture keeps only the last 64 KB per stream,
+  fixing the Xenia `OutOfMemoryException`.
+- **Dialogs** - message boxes open as independent windows when their owner is hidden, and
+  gamepad navigation reaches the active dialog on Linux/macOS, including the Welcome wizard.
+- **Shell shortcuts** - `.sh` shortcuts whose path contains quotes (valid on Linux/macOS) now
+  launch through an argv entry instead of a broken quoted argument.
+- **Stats and log noise** - HTTP 429 responses from the statistics API stay at Information and
+  never reach the bug-report sink.
+- **Diagnostics** - the Serilog bug-report sink, log paths and OS details now live in the
+  shared `SimpleLauncher.Diagnostics` project used by the app, updater and bundled tools;
+  Avalonia is the canonical version source.
+
+## Packaging
+- **Windows** - portable ZIP and per-user installer for x64 and ARM64.
+- **Linux** - portable ZIP/tar.gz, self-contained AppImage and Flatpak for x64 and ARM64.
+- **macOS** - unsigned Apple Silicon (arm64) DMG.
+- **Dependencies** - Serilog 4.4.1, SharpCompress 0.50.12, SkiaSharp 4.158.0 (cover catalog
+  builder) and winget manifest schema 1.28.0.
+
+---
+
 # Release 5.9.1
 *2026-11-23*
 ---

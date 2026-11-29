@@ -5,7 +5,7 @@
 
 ## Serilog bootstrap
 
-Serilog 4.4.0 (+ `Serilog.Sinks.Async` 2.1.0, `Serilog.Sinks.Debug` 3.0.0, `Serilog.Sinks.File` 7.0.0) is configured in `App.OnStartup` (`App.xaml.cs:117-137`):
+Serilog 4.4.1 (+ `Serilog.Sinks.Async` 2.1.0, `Serilog.Sinks.Debug` 3.0.0, `Serilog.Sinks.File` 7.0.0) is configured in `App.OnStartup` (`App.xaml.cs:117-137`):
 
 - **File sink:** rolling daily file in the local app-data folder (`%LocalAppData%\SimpleLauncher\error_user.log` by default, or `LogPath` override), 7 days retained.
 - **`DebugWindowSink`:** pushes log events to the live Debug Window (buffered; flushed when the window connects).
@@ -22,7 +22,7 @@ Serilog 4.4.0 (+ `Serilog.Sinks.Async` 2.1.0, `Serilog.Sinks.Debug` 3.0.0, `Seri
 
 ## Bug report pipeline
 
-`BugReportApiSink` (`SimpleLauncher.Core\Services\DebugAndBugReport\BugReportApiSink.cs`):
+`BugReportApiSink` (Core adapter `SimpleLauncher.Core\Services\DebugAndBugReport\BugReportApiSink.cs`, shared implementation `SimpleLauncher.Diagnostics\BugReportApiSink.cs`):
 
 1. **Every Warning-or-higher Serilog event** is queued (bounded, ~100-cap) and submitted to the bug-report API.
 2. On **success**: queued logs are deleted.
@@ -39,6 +39,9 @@ Project policy: expected environment/user conditions are logged at **Information
 - **Audio** — missing `libsndfile`/`libasound`, no usable audio device, a missing/empty configured sound file, or a corrupt/unsupported sound file (`PlaySoundEffects.IsExpectedPlaybackFailure`; MP3/WAV use managed decoders, so the built-in sounds work without native packages).
 - **Mounting** — mounting Windows-only disc/archive images ("not supported on this platform") on Linux/macOS; SimpleXisoDrive exiting before the virtual drive appears or timing out (its captured stderr/stdout and exit code are included in the Information log so unsupported images and missing drivers stay diagnosable); SimpleZipDrive/CHDMounter FUSE conditions with automatic extraction/conversion fallbacks.
 - **Launching** — invalid/unlaunchable executables (Windows codes 193/216, Unix errno 8/13) and user-canceled elevation prompts.
+- **Emulator configuration** — a DuckStation config file that cannot be written (permissions/read-only media): the game launches with the emulator's default settings and the condition is logged at Information instead of being reported as a bug.
+- **RetroAchievements data** — a missing or empty `RetroAchievements.dat` (expected on an install without the data pack) is logged at Information; packaged read-only installs prefer the database shipped in the bundle.
+- **Statistics API** — HTTP 429 rate-limit responses stay at Information and never reach the bug-report sink.
 - **Updates** — GitHub 403/429, download timeouts after retry, updater "process not found", a GitHub release without assets for the current platform (LB-23).
 - **Settings database** — a `settings.dat` written by a newer app build (downgrade): migration and saves fail safe at Information, leaving the database and the legacy files untouched (`NewerSchemaVersionException`).
 - **Files** — missing files on launch/delete, a non-writable install/extraction folder (the app shows the move-to-writable-folder guidance; see `ExtractionService`).

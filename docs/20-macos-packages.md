@@ -63,8 +63,11 @@ Not available on macOS (hidden or automatic fallback):
 * **RetroAchievements hash calculation is unavailable.** The bundled
   `RetroAchievementsSharp` CLI has no macOS payload; RA browsing and API features still work,
   but hashing a new ROM cannot run until a macOS build of that tool is shipped.
-* Storefront scanning is available on macOS (Steam, Epic, GOG, native `.app` bundles and
-  CrossOver bottles); Windows-only emulator-config injection stays hidden, exactly as on Linux.
+* Storefront scanning is available on macOS: Steam and its non-Steam shortcuts, Epic, GOG,
+  itch.io, native `.app` bundles with a games category, and CrossOver bottles (bottled Steam,
+  Start Menu shortcuts with icons, `cxmenu.conf` and `drive_c/GAMES`). Store protocols become
+  `.url` shortcuts and CrossOver commands become `.sh` scripts; Windows-only emulator-config
+  injection stays hidden, exactly as on Linux.
 
 ## Easy Mode catalog
 

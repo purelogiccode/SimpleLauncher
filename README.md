@@ -12,7 +12,7 @@
 **A free, open-source emulator frontend for Windows, Linux and macOS.** Organize your ROM
 collection, let Easy Mode download and configure the emulators, and launch games with
 RetroAchievements, gamepad navigation, favorites and play history - plus your PC store games on
-Windows.
+Windows, Linux and macOS.
 
 [**⬇ Download the latest release**](https://github.com/purelogiccode/SimpleLauncher/releases/latest) ·
 [Quickstart](docs/03-quickstart.md) ·
@@ -92,7 +92,9 @@ System selection, grid and list libraries, PC store games and RetroAchievements 
 - **RetroAchievements built in.** Browse profiles, filter games by hash, and (on Windows) inject
   credentials into supported emulators automatically.
 - **Retro and PC libraries together.** Scan 11 storefronts on Windows (Steam, Epic, GOG, Amazon
-  and more) alongside your emulated systems, with one search and one play history.
+  and more), Steam/Heroic/Lutris/itch.io/`.desktop` games on Linux, and Steam/Epic/GOG/itch.io,
+  native `.app` bundles and CrossOver bottles on macOS - alongside your emulated systems, with
+  one search and one play history.
 - **Only the helpers you need.** CHD/Xbox/archive mounting, 7-Zip extraction and
   RetroAchievements hashing ship with the app; the optional GUI tools are separate downloads.
 - **Free and open.** GPLv3, no ads, no account, and no third-party analytics. See the
@@ -126,7 +128,7 @@ Want the longer story, including where the other frontends are stronger? Read th
 * **MessagePack Engine:** High-speed MessagePack serialization for near-instant settings loading
 * **Native ARM64 Support:** ARM64 builds of the app and its runtime helpers for Windows on ARM (Surface Pro, Snapdragon X Elite) and Linux ARM64, alongside x64. The Windows ARM64 (Avalonia) and Linux ARM64 (portable tarball + AppImage) bundles are validated on real ARM64 hosts.
 * **Asynchronous Architecture:** Multi-threaded game scanning and validation with a fluid UI - the Avalonia app shows the system-selection grid immediately and refreshes library counts in the background
-* **Fast Startup:** System icons resolve through a short directory cache, and sidebar counts no longer block the first frame
+* **Fast Startup:** the system grid renders without waiting for a full ROM count scan or per-system file watchers; that work starts when you open a system, and system icons decode just after the first frame
 * **Single Instance Enforcement:** Only one Simple Launcher instance runs at a time; launching another brings the running window to the foreground (legacy WPF installs share the same guard during migration)
 * **Elevation Detection:** Automatically detects games requiring Administrator privileges
 * **Startup Validation:** Detects if running from temporary folders and prompts for proper extraction
@@ -154,7 +156,7 @@ Want the longer story, including where the other frontends are stronger? Read th
 
 ### 📂 Library Management & Game Scanning
 * **Dual View Modes:** Toggle between visual **Grid View** with customizable aspect ratios and detailed **List View** with sortable metadata
-* **Modern Game Store Integration:** Automatic scanning for games from Microsoft Store (Windows Apps), Steam, Epic Games Store, GOG, Amazon Games, Battle.net, EA App, Humble Bundle, itch.io, Rockstar Games, and Uplay
+* **Modern Game Store Integration:** Automatic scanning for games from Microsoft Store (Windows Apps), Steam (including non-Steam shortcuts), Epic Games Store, GOG, Amazon Games, Battle.net, EA App, Humble Bundle, itch.io (read directly from `butler.db`), Rockstar Games, and Uplay on Windows; Steam (native and Flatpak, including non-Steam shortcuts), Heroic (Epic/GOG/Amazon), Lutris, itch.io and `.desktop` games on Linux; Steam, Epic, GOG, itch.io, native `.app` bundles and CrossOver bottles on macOS. A Windows scan follows Playnite 10.65's install rules (fully installed only, primary play tasks, manifest launch URLs).
 * **Fuzzy Image Matching:** Intelligent algorithm to find cover art even with imperfect filename matches
 * **Missing-Cover Download:** **Edit System → Download Missing Covers** checks the selected system locally and fetches only the missing art from the project's own R2 catalog (80 systems / 121,812 covers, PNG with transparency preserved); existing covers are never overwritten, and a legacy white JPEG is repaired by adding the transparent PNG beside it
 * **Play History Tracking:** Detailed logs of play count, total playtime, and last played timestamps

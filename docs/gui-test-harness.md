@@ -58,7 +58,7 @@ Verdict per scenario = **deterministic AND vision** (vision only when the scenar
    app) unless the failure is a real product bug — in that case document it as a finding.
 5. **Author new scenarios** from `docs/manual-tests.md` using §7-§9. Keep one concern per
    scenario, deterministic assertions first, vision only for visual claims.
-6. **When green**: update `ManualTests.md` §6 (statuses, findings, open items) and tick the
+6. **When green**: update `docs/manual-tests.md` §6 (statuses, findings, open items) and tick the
    `docs/manual-tests.md` checkboxes only for items the suite actually verified. Never weaken,
    filter or skip a scenario to make it pass.
 
@@ -423,7 +423,7 @@ A 30-scenario pass is a few cents. If `content` comes back empty, raise `--max-t
 | AT-SPI tree empty for new app starts | Known registration flake; `Start-VmApp` waits up to 60 s and retries (3 starts). After a restart `run-suite.ps1` also checks `Test-VmNavHealth`, retries once and aborts with `AT-SPI tree not ready before <Id>` rather than recording false failures - rerun, and reboot the VM if it keeps failing. Never kill `at-spi-bus-launcher`/`at-spi2-registryd` (leaves a stale `AT_SPI_BUS` guid) |
 | AT-SPI tree still empty on every restart (Hyper-V VM, 2026-11-19) | Seen with the .NET 11/Avalonia 12.1.6 self-contained payload: the app renders and even calls `org.a11y.Bus.GetAddress`, but `pyatspi` sees 0 nodes. `org.a11y.Status` `IsEnabled`/`ScreenReaderEnabled` were false; setting both true via `gdbus` and restarting did not restore it. Verify the wizard with xdotool + `gnome-screenshot`; the same payload registers normally on the real `linuxgpu` host, so treat this as a VM/harness issue first |
 | `Nav.snapshot()` hangs on the real `linuxgpu` host | The full desktop has ~27 AT-SPI applications (Mint Update, portals, Cinnamon helpers) and one traversal can block. Traverse only the `Simple Launcher` application root with targeted pyatspi (find the app by name, then descend its windows) and invoke buttons via their AT-SPI `click` action; use xdotool for ComboBox item clicks |
-| App window frozen / UI unresponsive | Triage: `ps -o stat,pcpu,wchan -p <pid>` (a blocked main thread sits in `futex_do_wait` at 0% CPU) and `sudo gdb -p <pid> -batch -ex "thread apply all bt 10"`; a `Nav().snapshot()` subprocess probe (25 s timeout) tells "slow" from "dead" (a dead UI returns a tiny/empty tree). Reusable repro: 300 `xdotool` clicks @15 ms on the nav aspect-ratio button. BUG-19 (2026-09-28) was exactly this - sound Stop/Dispose joined the playback thread on the UI thread; see `ManualTests.md` §8 |
+| App window frozen / UI unresponsive | Triage: `ps -o stat,pcpu,wchan -p <pid>` (a blocked main thread sits in `futex_do_wait` at 0% CPU) and `sudo gdb -p <pid> -batch -ex "thread apply all bt 10"`; a `Nav().snapshot()` subprocess probe (25 s timeout) tells "slow" from "dead" (a dead UI returns a tiny/empty tree). Reusable repro: 300 `xdotool` clicks @15 ms on the nav aspect-ratio button. BUG-19 (2026-09-28) was exactly this - sound Stop/Dispose joined the playback thread on the UI thread; see `docs/manual-tests.md` §8 |
 | Fixture changes not visible | The app must be **stopped** while `fixture.py` writes the DB; use `Restart-VmApp -Fixture` |
 | `fixture.py` warning about the DB | Brand-new VM: run the app once so it creates `settings.dat` |
 | Report says `exception` | Read `extra.exception` in the report; usually a stale selector or a modal |
@@ -458,10 +458,10 @@ standalone emulators: PS1/DuckStation, PS2/PCSX2, Dreamcast/Redream, Saturn/Ymir
 3DS/Azahar, PSP/PPSSPP, Xbox/xemu, DOS/DOSBox Staging and Atari ST/Hatari booted real games, the
 DOSBox file picker was exercised, and the app's CHD→ISO conversion proved byte-identical to
 `chdman extractdvd`; PS3/RPCS3, FDS/mesen, N64DD/mupen64plus-next and X68000/px68k are blocked by
-image/format/data issues (see section 15 and the session notes in `ManualTests.md`). Easy Mode downloads were swept manually on 2026-09-26:
+image/format/data issues (see section 15 and the session notes in `docs/manual-tests.md`). Easy Mode downloads were swept manually on 2026-09-26:
 **15/15 distinct emulator downloads and the shared RetroArch core install correctly** (after fixing
 BUG-03 `.tar.gz`, BUG-04 zip execute bits, BUG-05 `.tar.xz` and BUG-06 solid-7z extraction
-performance) — see `ManualTests.md` §6 "Easy Mode emulator/core install sweep" and §8. The Easy Mode
+performance) — see `docs/manual-tests.md` §6 "Easy Mode emulator/core install sweep" and §8. The Easy Mode
 edge cases were exercised ad-hoc on 2026-09-26 (same §6): `Stop` mid-download, network loss at
 download start and mid-body, the custom ROM folder picker and the separate Download Image Pack
 window - the session surfaced BUG-07 (cancel leaves the partial file) and BUG-08 (mid-body network
@@ -475,26 +475,26 @@ A MAME session on 2026-09-27 (real ROMs copied from the host, `arcade` fixture) 
 machine-description surfaces (list view, Game Details, Global Search "MAME Description",
 Favorites/Play History columns), the MAME sort toggle, a real `history.dat` entry, the `mame.dat`
 missing/corrupt paths and the GroupByFolder warning; MAME-01/MAME-02 automate the descriptions/sort
-and the real history entry, the rest stays ad-hoc (findings in `ManualTests.md` §6 open items).
+and the real history entry, the rest stays ad-hoc (findings in `docs/manual-tests.md` §6 open items).
 Two further sessions on 2026-09-27 used the user's ROM collections: an emulator sweep (`G:\`, 36
 systems, 29 RetroArch cores/emulators with real ROMs) and a standalone/BIOS session (`E:/F:/G:/I:/J:`,
 25 systems seeded; PS1/PS2/Dreamcast/Saturn/WiiU/3DS/PSP/Xbox/DOS/Atari ST launched with real games,
 Cemu/xemu/PCSX2 requiring their own data-dir fixes, RPCS3 rejecting the collection's ISO9660 images,
-and the DOSBox file picker exercised — see `ManualTests.md` and §15). BUG-13..15 were found and
+and the DOSBox file picker exercised — see `docs/manual-tests.md` and §15). BUG-13..15 were found and
 fixed. Update `docs/manual-tests.md` checkboxes only for items the suite actually verified.
 
-**To resume this work later, follow `ManualTests.md` → "Resume checklist (next session)"**: it lists
+**To resume this work later, follow `docs/manual-tests.md` → "Resume checklist (next session)"**: it lists
 the VM/app state left behind (the 2026-10-13 tool-refresh suite ran last, leaving the app on the
 arcade fixture; all standalone emulators + BIOS/keys installed), the console/screensaver recovery
 steps, how to rebuild+deploy the Avalonia payload, the remaining work (the still-unexercised manual
-items in `ManualTests.md` §6) and the working-tree state. The 2026-10-13 tool-refresh full pass was
+items in `docs/manual-tests.md` §6) and the working-tree state. The 2026-10-13 tool-refresh full pass was
 **33/33** on the payload built from `db8f47ae` (`reports\run-20261013-171217.md`):
 `SimpleLauncher.Core.dll` md5 `6e994b5aaec82cb5b1aef32b317b00b0` + `SimpleLauncher.Avalonia.dll` md5
 `c8959c0c7c6b390f98e2ff21a629af28`; the same day's earlier release-gate pass was 33/33 on
 `5e4f4230` (`reports\run-20261013-143750.md`). MENU-00 now asserts the top-level menu and
 verifies that the removed Tools menu is absent.
 The targeted Linux FUSE mount checks (SimpleZipDrive/SimpleXisoDrive direct + app-driven) are
-recorded in `ManualTests.md` §6.
+recorded in `docs/manual-tests.md` §6.
 
 ---
 
@@ -517,7 +517,7 @@ manifest (`https://assets.purelogiccode.com/.../easymode_linux_x64.xml`, `%BASEF
 base systems plus only the requested batch, so the system-selection screen shows every card (its
 AT-SPI card labels go missing when many systems are loaded - keep batches under ~19 systems).
 
-Guest prerequisites (see the 2026-09-27 sweep in `ManualTests.md` for the full recipe):
+Guest prerequisites (see the 2026-09-27 sweep in `docs/manual-tests.md` for the full recipe):
 
 - RetroArch 1.22.2 + all cores extracted to
   `~/SimpleLauncher/emulators/RetroArch/RetroArch-Linux-x86_64/` (AppImage + `.home` layout).
@@ -798,5 +798,5 @@ if __name__ == "__main__":
 ## Appendix C — scenario inventory
 
 The live inventory (ids, coverage, fixture, pass/fail status, open items) is maintained in
-`ManualTests.md` → "GUI testing runbook (Avalonia / Linux VM)" §6. Add new scenarios there when
+`docs/manual-tests.md` → "GUI testing runbook (Avalonia / Linux VM)" §6. Add new scenarios there when
 extending coverage.
