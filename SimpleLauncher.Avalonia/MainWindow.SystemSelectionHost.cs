@@ -53,7 +53,17 @@ internal partial class MainWindow : ISystemSelectionHost
 
     void ISystemSelectionHost.RestartFileWatcher()
     {
+        // Watchers always follow the current configuration (an Edit System/Add System
+        // reload must retarget them), but at startup the first system selection is the
+        // point where they are needed at all. Before that the system-selection grid is
+        // visible, so creating 80+ handles there only delays the first frame.
         _fileWatcher.StartWatchingForSystems(_systemManagerService.LoadSystems());
+
+        // The all-system count scan is purely cosmetic; run it once, after the first
+        // system (and its game list) is open, not while the grid is rendering.
+        if (_systemCountsStarted) return;
+        _systemCountsStarted = true;
+        _ = RefreshSystemCountsInBackgroundAsync();
     }
 
     string ISystemSelectionHost.PlayTime

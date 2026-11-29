@@ -432,6 +432,50 @@
         <Setter Property="BoxShadow" Value="0 0 0 2 #66D12733, 0 2 6 0 #4D000000" />
     </Style>
 
+    <!-- ── SYSTEM SELECTION CARDS ──
+         The system grid builds every configured system at once (85 cards on a large
+         library). It deliberately avoids the game card's drop shadow and 0.5 s
+         fade-in: those effects are per-card render work and made the first frame
+         take noticeably longer. Hover/focus still use the accent border. -->
+    <Style Selector="Button.system-card">
+        <Setter Property="Background" Value="{DynamicResource BgTertiaryBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="Margin" Value="5" />
+        <Setter Property="Padding" Value="0,5,0,0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="RootBorder"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      Margin="{TemplateBinding Padding}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.system-card:pointerover">
+        <Setter Property="Background" Value="{DynamicResource BgQuaternaryBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}" />
+    </Style>
+    <Style Selector="Button.system-card:pressed">
+        <Setter Property="Background" Value="{DynamicResource AccentPressedBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}" />
+    </Style>
+    <Style Selector="Button.system-card:focus /template/ Border#RootBorder">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
+    </Style>
+
     <!-- ── CARD OVERLAY BUTTONS (WPF GameButtonFactory overlay icons parity) ──
          Small icon buttons on the card art: dark translucent chip, lightening on hover. -->
     <Style Selector="Button.overlay-button">

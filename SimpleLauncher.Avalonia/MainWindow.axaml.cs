@@ -86,6 +86,7 @@ internal partial class MainWindow : Window, IPaginationHost
     private readonly System.ComponentModel.PropertyChangedEventHandler _viewModelPropertyChangedHandler;
     private readonly UiResetService _uiResetService;
     private readonly MainViewModel _viewModel;
+    private bool _systemCountsStarted;
     private bool _wasControllerRunningBeforeDeactivation;
 
     public MainWindow(
@@ -467,11 +468,11 @@ internal partial class MainWindow : Window, IPaginationHost
                 startupStopwatch.ElapsedMilliseconds);
             Log.Debug("DisplaySystemSelectionScreenAsync called");
 
-            // Neither of these is needed to draw the system list: scan the ROM folders
-            // for the sidebar count badges in the background and start the live-refresh
-            // watchers after the grid is on screen.
-            _ = RefreshSystemCountsInBackgroundAsync();
-            _fileWatcher.StartWatchingForSystems(systems);
+            // Neither count badges nor live-refresh watchers are needed to draw the
+            // system-selection grid. They are started only after the first system (or
+            // All Games) is opened: scanning every ROM folder and creating 80+ file
+            // watchers while the 85-card grid is rendering was the main startup jank
+            // source on large libraries.
         }
         catch (Exception ex)
         {
@@ -621,9 +622,9 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            // Let the first frame and the system-icon decode finish before starting the
-            // full disk scan (84 systems on a large library). The badges are cosmetic;
-            // competing with startup decoding and layout only made the window feel slow.
+            // Let the selected system's game list and the system-icon decode finish
+            // before starting the full disk scan (84 systems on a large library). The
+            // badges are cosmetic; competing with the first frame only made startup slow.
             await Task.Delay(TimeSpan.FromMilliseconds(750));
 
             await _viewModel.RefreshSystemCountsAsync();
@@ -3201,7 +3202,9 @@ internal partial class MainWindow : Window, IPaginationHost
                 Margin = new Thickness(5),
                 Padding = new Thickness(5)
             };
-            systemButton.Classes.Add("game-button-3d"); // WPF SystemButton3DTemplate parity
+            // Flat card: the grid creates every system at once, so the game card's
+            // shadow/fade animation is skipped here to keep the first frame fast.
+            systemButton.Classes.Add("system-card");
             systemButton.Click += SystemCard_Click;
 
             // Accessibility parity with the WPF system grid: dynamic cards need an
@@ -3328,6 +3331,11 @@ internal partial class MainWindow : Window, IPaginationHost
     private static async Task LoadSystemIconsAsync(List<SystemIconRequest> requests)
     {
         const int batchSize = 8;
+
+        // Give the first frame (and its layout of the 85 cards) a head start before
+        // decoding the icon PNGs on the thread pool. The fallback glyphs are already
+        // visible; decoding immediately only competed with the first paint.
+        await Task.Delay(TimeSpan.FromMilliseconds(150));
 
         for (var offset = 0; offset < requests.Count; offset += batchSize)
         {
