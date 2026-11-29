@@ -162,6 +162,9 @@ internal class LauncherService : ILauncherService
                 case ".EXE":
                     await LaunchExecutableAsync(resolvedFilePath, selectedEmulatorManager, windowContext);
                     return;
+                case ".SH" when !OperatingSystem.IsWindows():
+                    await RunShellScriptAsync(resolvedFilePath);
+                    return;
             }
 
             // ── File-type dispatch ──
@@ -1013,6 +1016,33 @@ internal class LauncherService : ILauncherService
 
     #region Standard launches
 
+    /// <summary>
+    ///     Runs a generated Linux/macOS shell shortcut through <c>/bin/sh</c>. Store scanners use
+    ///     these for native desktop entries and CrossOver bottles; inside a Flatpak the launch
+    ///     goes through <c>flatpak-spawn --host</c> via <see cref="HostProcess" />.
+    /// </summary>
+    private async Task RunShellScriptAsync(string scriptPath)
+    {
+        Log.Debug("RunShellScriptAsync: {ScriptPath}", scriptPath);
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var process = new Process();
+                process.StartInfo = HostProcess.Create("/bin/sh", $"\"{scriptPath}\"",
+                    Path.GetDirectoryName(scriptPath) ?? AppDomain.CurrentDomain.BaseDirectory,
+                    useShellExecute: false);
+                process.Start();
+                _gameLaunchStarted = true;
+            });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Log.Information(ex, "Unable to launch shell shortcut: {ScriptPath}", scriptPath);
+            await _messageBox.CouldNotLaunchGameMessageBoxAsync(LogFilePath());
+        }
+    }
+
     /// <inheritdoc />
     public Task RunBatchFileAsync(
         string resolvedFilePath,
@@ -1297,16 +1327,32 @@ internal class LauncherService : ILauncherService
             try
             {
                 using var process = new Process();
-                process.StartInfo = new ProcessStartInfo
+                if (!OperatingSystem.IsWindows())
                 {
-                    // Launch the extracted URL directly for .url files, not the shortcut itself
-                    FileName = targetUrl ?? resolvedFilePath,
-                    UseShellExecute = true,
-                    // WPF parity: shortcuts may resolve relative targets from their own folder.
-                    WorkingDirectory = targetUrl is null
-                        ? Path.GetDirectoryName(resolvedFilePath) ?? AppDomain.CurrentDomain.BaseDirectory
-                        : ""
-                };
+                    // Unix has no shell-execute equivalent for a URI. The platform opener
+                    // handles steam://, heroic://, lutris:, file:// and .app bundles.
+                    process.StartInfo = new ProcessStartInfo
+                    {
+                        FileName = OperatingSystem.IsMacOS() ? "/usr/bin/open" : "xdg-open",
+                        UseShellExecute = false,
+                        WorkingDirectory = ""
+                    };
+                    process.StartInfo.ArgumentList.Add(targetUrl ?? resolvedFilePath);
+                }
+                else
+                {
+                    process.StartInfo = new ProcessStartInfo
+                    {
+                        // Launch the extracted URL directly for .url files, not the shortcut itself
+                        FileName = targetUrl ?? resolvedFilePath,
+                        UseShellExecute = true,
+                        // WPF parity: shortcuts may resolve relative targets from their own folder.
+                        WorkingDirectory = targetUrl is null
+                            ? Path.GetDirectoryName(resolvedFilePath) ?? AppDomain.CurrentDomain.BaseDirectory
+                            : ""
+                    };
+                }
+
                 process.Start();
                 _gameLaunchStarted = true;
             }

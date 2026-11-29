@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using SimpleLauncher.Avalonia.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.SanitizeInputString;
@@ -243,6 +244,9 @@ internal class ScanEpicGames : IGamePlatformScanner
         public string? CatalogItemId { get; set; }
         public string? TechnicalType { get; set; }
         public string? MainGameAppName { get; set; }
+
+        [JsonPropertyName("bIsIncompleteInstall")]
+        public bool IsIncompleteInstall { get; set; }
         public List<string>? AppCategories { get; set; }
         public List<string>? CompatibleApps { get; set; }
     }

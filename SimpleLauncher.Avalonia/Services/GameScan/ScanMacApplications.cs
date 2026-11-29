@@ -1,0 +1,141 @@
+using System.Diagnostics;
+using System.Text.Json;
+using SimpleLauncher.Avalonia.Interfaces;
+using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Services.SanitizeInputString;
+
+namespace SimpleLauncher.Avalonia.Services.GameScan;
+
+/// <summary>
+///     Scans native macOS <c>.app</c> bundles in /Applications, ~/Applications and external
+///     volumes. Only applications whose Info.plist declares a <c>*-games</c> category are
+///     imported, matching Marquee's opt-in rule.
+/// </summary>
+internal sealed class ScanMacApplications : IGamePlatformScanner
+{
+    private static readonly HashSet<string> ExcludedBundleIds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "com.epicgames.EpicGamesLauncher",
+        "com.valvesoftware.steam"
+    };
+
+    /// <inheritdoc />
+    public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
+        string windowsImagesPath, ISet<string> ignoredGameNames)
+    {
+        if (!OperatingSystem.IsMacOS()) return;
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var root in UnixGamePaths.MacApplicationRoots())
+        {
+            string[] apps;
+            try
+            {
+                apps = Directory.GetDirectories(root, "*.app", SearchOption.TopDirectoryOnly);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+
+            foreach (var app in apps)
+            {
+                // GOG bundles are claimed by ScanMacGogGames and get the GOG launch path.
+                if (ScanMacGogGames.HasGogMarker(app)) continue;
+
+                var info = ReadInfoPlist(app, logErrors);
+                if (info is null) continue;
+                var appInfo = info.Value;
+                if (!appInfo.IsGame) continue;
+                if (appInfo.BundleId is not null && ExcludedBundleIds.Contains(appInfo.BundleId)) continue;
+                if (ignoredGameNames.Contains(appInfo.Name)) continue;
+                if (!seen.Add(appInfo.Name)) continue;
+
+                var title = StoreGameName.RemoveTrademarks(appInfo.Name);
+                if (string.IsNullOrWhiteSpace(title)) continue;
+
+                await StoreShortcutWriter.WriteUrlAsync(windowsRomsPath, title,
+                    StoreShortcutWriter.FileUrl(app));
+
+                var sanitized = SanitizeInputSystemName.SanitizeFolderName(title);
+                await gameScannerService.FindAndSaveGameImageAsync(logErrors, title, app, sanitized,
+                    windowsImagesPath);
+            }
+        }
+    }
+
+    private static MacAppInfo? ReadInfoPlist(string appPath, ILogger logErrors)
+    {
+        var plistPath = Path.Combine(appPath, "Contents", "Info.plist");
+        if (!File.Exists(plistPath)) return null;
+
+        try
+        {
+            using var process = new Process
+            {
+                StartInfo = new ProcessStartInfo
+                {
+                    FileName = "/usr/bin/plutil",
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    CreateNoWindow = true
+                }
+            };
+
+            process.StartInfo.ArgumentList.Add("-convert");
+            process.StartInfo.ArgumentList.Add("json");
+            process.StartInfo.ArgumentList.Add("-o");
+            process.StartInfo.ArgumentList.Add("-");
+            process.StartInfo.ArgumentList.Add(plistPath);
+
+            process.Start();
+            var json = process.StandardOutput.ReadToEnd();
+            if (!process.WaitForExit(5000))
+            {
+                process.Kill(true);
+                return null;
+            }
+
+            if (process.ExitCode != 0 || string.IsNullOrWhiteSpace(json)) return null;
+            return ParseInfoPlistJson(json, appPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            logErrors.Information(ex, $"Cannot read macOS Info.plist: {plistPath}");
+            return null;
+        }
+    }
+
+    /// <summary>Parses the JSON produced by <c>plutil -convert json</c>; exposed for tests.</summary>
+    internal static MacAppInfo? ParseInfoPlistJson(string json, string appPath)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            var bundleId = GetString(root, "CFBundleIdentifier");
+            var category = GetString(root, "LSApplicationCategoryType");
+            var name = GetString(root, "CFBundleDisplayName") ?? GetString(root, "CFBundleName");
+            if (string.IsNullOrWhiteSpace(name))
+                name = Path.GetFileNameWithoutExtension(appPath);
+
+            return new MacAppInfo(name, bundleId,
+                category?.EndsWith("games", StringComparison.OrdinalIgnoreCase) == true);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string? GetString(JsonElement element, string name)
+    {
+        return element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+    }
+}
+
+/// <summary>The Info.plist fields used to classify a macOS application bundle.</summary>
+internal readonly record struct MacAppInfo(string Name, string? BundleId, bool IsGame);

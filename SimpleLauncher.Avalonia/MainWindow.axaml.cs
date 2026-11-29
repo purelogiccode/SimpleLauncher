@@ -164,8 +164,8 @@ internal partial class MainWindow : Window, IPaginationHost
         Log.Debug("Ctor phase: InitializeComponent done at {ElapsedMs} ms", ctorSw.ElapsedMilliseconds);
 
         // Storefront scanning reads the Windows registry and store databases; it is a
-        // no-op on other platforms, so hide the "Scan for Microsoft Windows games" action.
-        ScanForMicrosoftWindowsGamesMenuItem.IsVisible = OperatingSystem.IsWindows();
+        // The scan now has Linux/macOS implementations as well.
+        ScanForMicrosoftWindowsGamesMenuItem.IsVisible = true;
 
         // Emulator config injection targets the Windows config locations of each emulator;
         // a Linux-native implementation is a future feature.
@@ -480,42 +480,38 @@ internal partial class MainWindow : Window, IPaginationHost
     }
 
     /// <summary>
-    ///     Mirrors WPF MainWindow.HandleLoadedAsync first-run flow: scans for Windows
-    ///     Store games when no systems exist, then opens the first-run wizard if still empty.
-    ///     Storefront scanning reads the Windows registry and store databases, so other
-    ///     platforms skip it entirely and go straight to the wizard.
+    ///     First-run flow: scans for installed storefront games when no systems exist, then
+    ///     opens the first-run wizard if the scan still found nothing. The scanner itself is
+    ///     platform-specific (registry on Windows, Steam/Heroic/Lutris/desktop entries on
+    ///     Linux, bundles/manifests on macOS).
     /// </summary>
     private async Task RunFirstRunExperienceAsync()
     {
         Log.Debug("Running first-run experience: no systems configured");
 
-        if (OperatingSystem.IsWindows())
+        try
         {
-            try
+            var scanningText = _localization.GetString("ScanningForGames", "Scanning for games...");
+            _loadingOverlay.SetLoadingState(true, scanningText);
+            _viewModel.StatusText = scanningText;
+            var result = await _gameScannerService.ScanForStoreGamesAsync();
+            if (result.SystemWasCreated)
             {
-                var scanningText = _localization.GetString("ScanningForWindowsGames", "Scanning for Windows games...");
-                _loadingOverlay.SetLoadingState(true, scanningText);
-                _viewModel.StatusText = scanningText;
-                var result = await _gameScannerService.ScanForStoreGamesAsync();
-                if (result.SystemWasCreated)
-                {
-                    var foundText = _localization.GetString("FoundNewMicrosoftWindowsGames",
-                        "Found new Microsoft Windows games. Refreshing system list.");
-                    _viewModel.StatusText = foundText;
-                    ShowToast(_localization.GetString("MicrosoftWindows", "Microsoft Windows"), foundText,
-                        ToastType.Success);
-                    _systemSelectionOrchestrator.LoadOrReloadSystemManager();
-                    RefreshSidebarCounts();
-                }
+                var foundText = _localization.GetString("FoundNewGames",
+                    "Found new games. Refreshing system list.");
+                _viewModel.StatusText = foundText;
+                ShowToast(GameScannerService.GetPlatformSystemName(), foundText, ToastType.Success);
+                _systemSelectionOrchestrator.LoadOrReloadSystemManager();
+                RefreshSidebarCounts();
             }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Error during initial Windows games scan");
-            }
-            finally
-            {
-                _loadingOverlay.SetLoadingState(false);
-            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Error during initial store games scan");
+        }
+        finally
+        {
+            _loadingOverlay.SetLoadingState(false);
         }
 
         var systems = _systemManagerService.LoadSystems();
@@ -2990,15 +2986,11 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            // Storefront scanners read the Windows registry/store databases and the command is
-            // hidden elsewhere; stay safe if it is invoked programmatically on Linux/macOS (LB-22).
-            if (!OperatingSystem.IsWindows()) return;
-
             try
             {
-                Log.Information("Scanning for Windows Store games");
+                Log.Information("Scanning for store games");
                 _playSound.PlayNotificationSound();
-                var scanningText = _localization.GetString("ScanningForWindowsGames", "Scanning for Windows games...");
+                var scanningText = _localization.GetString("ScanningForGames", "Scanning for games...");
                 _loadingOverlay.SetLoadingState(true, scanningText);
                 _viewModel.StatusText = scanningText;
                 await Task.Yield();
@@ -3016,10 +3008,8 @@ internal partial class MainWindow : Window, IPaginationHost
                     throw;
                 }
 
-                // WPF parity: always reload the system manager so a newly created
-                // "Microsoft Windows" system appears even when 0 games were found.
-                // Avalonia previously only reloaded when GamesFound>0, leaving an
-                // empty newly-created system invisible until restart.
+                // Always reload the system manager so a newly created store-game system
+                // (Windows, Linux or macOS) appears even when 0 games were found.
                 if (result.SystemWasCreated || result.ShortcutsCreated > 0 || result.GamesFound > 0)
                 {
                     await _viewModel.InitializeAsync();
@@ -3037,14 +3027,13 @@ internal partial class MainWindow : Window, IPaginationHost
                 if (result.SystemWasCreated || result.GamesFound > 0)
                 {
                     Log.Information(
-                        "Windows games scan complete: {GamesFound} game(s), {ShortcutsCreated} shortcut(s), system created: {SystemWasCreated}",
+                        "Store games scan complete: {GamesFound} game(s), {ShortcutsCreated} shortcut(s), system created: {SystemWasCreated}",
                         result.GamesFound, result.ShortcutsCreated, result.SystemWasCreated);
 
-                    var foundText = _localization.GetString("FoundNewMicrosoftWindowsGames",
-                        "Found new Microsoft Windows games. Refreshing system list.");
+                    var foundText = _localization.GetString("FoundNewGames",
+                        "Found new games. Refreshing system list.");
                     _viewModel.StatusText = foundText;
-                    ShowToast(_localization.GetString("MicrosoftWindows", "Microsoft Windows"), foundText,
-                        ToastType.Success);
+                    ShowToast(GameScannerService.GetPlatformSystemName(), foundText, ToastType.Success);
                 }
 
                 var action = result.SystemWasCreated
@@ -3059,10 +3048,10 @@ internal partial class MainWindow : Window, IPaginationHost
                 }
                 else
                 {
-                    var template = _localization.GetString("FoundPcGamesDetail",
-                        "Found {0} PC games. {1} the Microsoft Windows system with {2} new game shortcut(s).");
+                    var template = _localization.GetString("FoundPcGamesDetailPlatform",
+                        "Found {0} PC games. {1} the {2} system with {3} new game shortcut(s).");
                     var detail = string.Format(CultureInfo.InvariantCulture, template, result.GamesFound, action,
-                        result.ShortcutsCreated);
+                        GameScannerService.GetPlatformSystemName(), result.ShortcutsCreated);
                     _viewModel.StatusText = detail;
                     ShowToast(scanCompleteTitle, detail);
                 }
@@ -3071,7 +3060,7 @@ internal partial class MainWindow : Window, IPaginationHost
             {
                 Log.Error(ex, "Error in the method ScanForMicrosoftWindowsGames_ClickAsync");
                 _viewModel.StatusText =
-                    _localization.GetString("ErrorScanningForWindowsGames", "Error scanning for Windows games");
+                    _localization.GetString("ErrorScanningForGames", "Error scanning for games");
             }
             finally
             {

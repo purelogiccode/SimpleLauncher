@@ -932,6 +932,15 @@ public class App : Application, IDisposable
         services.AddSingleton<IGamePlatformScanner, ScanUplayGames>();
         services.AddSingleton<IGamePlatformScanner, ScanEaGames>();
         services.AddSingleton<IGamePlatformScanner, ScanMicrosoftStoreGames>();
+        // ── Linux / macOS scanners (each guards its own platform) ──
+        services.AddSingleton<IGamePlatformScanner, ScanSteamUnixGames>();
+        services.AddSingleton<IGamePlatformScanner, ScanHeroicGames>();
+        services.AddSingleton<IGamePlatformScanner, ScanLutrisGames>();
+        services.AddSingleton<IGamePlatformScanner, ScanLinuxDesktopGames>();
+        services.AddSingleton<IGamePlatformScanner, ScanMacApplications>();
+        services.AddSingleton<IGamePlatformScanner, ScanMacEpicGames>();
+        services.AddSingleton<IGamePlatformScanner, ScanMacGogGames>();
+        services.AddSingleton<IGamePlatformScanner, ScanCrossOverGames>();
         services.AddSingleton<GameScannerService>();
         services.AddSingleton<RetroAchievementsService>();
         services.AddSingleton<AvaloniaCheckForUpdatesService>();

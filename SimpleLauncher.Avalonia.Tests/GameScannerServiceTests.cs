@@ -29,11 +29,11 @@ public class GameScannerServiceTests : IDisposable
         UnifiedTestDatabase.RedirectToTempDb(_tempRoot);
     }
 
-    private static string DefaultRomsPath =>
-        PathHelper.ResolveRelativeToAppDirectory($@"%BASEFOLDER%\roms\{GameScannerService.WindowsSystemName}")!;
+    private string DefaultRomsPath =>
+        Path.Combine(_tempRoot, "roms", GameScannerService.GetPlatformSystemName());
 
-    private static string DefaultImagesPath =>
-        PathHelper.ResolveRelativeToAppDirectory($@"%BASEFOLDER%\images\{GameScannerService.WindowsSystemName}")!;
+    private string DefaultImagesPath =>
+        Path.Combine(_tempRoot, "images", GameScannerService.GetPlatformSystemName());
 
     public void Dispose()
     {
@@ -50,7 +50,8 @@ public class GameScannerServiceTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private static GameScannerService CreateScanner(string systemXmlPath, params IGamePlatformScanner[] scanners)
+    private static GameScannerService CreateScanner(string systemXmlPath, string baseFolder,
+        params IGamePlatformScanner[] scanners)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(systemXmlPath)!);
         File.WriteAllText(systemXmlPath, "<SystemConfigs />");
@@ -64,14 +65,15 @@ public class GameScannerServiceTests : IDisposable
             new LoggerConfiguration().CreateLogger(),
             scanners,
             new Mock<IIconExtractor>().Object,
-            new SystemManagerService(config));
+            new SystemManagerService(config),
+            baseFolder);
     }
 
     /// <summary>
     ///     Removes the default %BASEFOLDER% roms/images folders left by previous test runs
     ///     (same test-bin location every run, so shortcuts would otherwise be skipped).
     /// </summary>
-    private static void CleanDefaultFolders()
+    private void CleanDefaultFolders()
     {
         try
         {
@@ -90,7 +92,7 @@ public class GameScannerServiceTests : IDisposable
     public async Task Scan_CreatesSystemEntryAndShortcuts_OnFirstRun()
     {
         var systemXml = Path.Combine(_tempRoot, "system.xml");
-        var scanner = CreateScanner(systemXml, new FakeScanner(
+        var scanner = CreateScanner(systemXml, _tempRoot, new FakeScanner(
         [
             ("Hollow Knight", @"C:\Games\HollowKnight\hollow.exe"),
             ("Doom", @"C:\Games\Doom\doom.exe")
@@ -114,10 +116,10 @@ public class GameScannerServiceTests : IDisposable
         var entry = Assert.Single(stored);
         var parsed = SystemConfigStore.Deserialize(entry.Key, entry.Value);
         Assert.NotNull(parsed);
-        Assert.Equal(GameScannerService.WindowsSystemName, parsed.SystemName);
-        Assert.Equal(["url", "lnk", "bat"], parsed.FileFormatsToSearch, StringComparer.Ordinal);
+        Assert.Equal(GameScannerService.GetPlatformSystemName(), parsed.SystemName);
+        Assert.Equal(GameScannerService.GetPlatformFileFormats(), parsed.FileFormatsToSearch, StringComparer.Ordinal);
         Assert.Equal("Direct Launch", Assert.Single(parsed.Emulators).EmulatorName);
-        Assert.Equal($@"%BASEFOLDER%\roms\{GameScannerService.WindowsSystemName}",
+        Assert.Equal($@"%BASEFOLDER%\roms\{GameScannerService.GetPlatformSystemName()}",
             Assert.Single(parsed.SystemFolders));
     }
 
@@ -125,7 +127,7 @@ public class GameScannerServiceTests : IDisposable
     public async Task Scan_NoGames_DoesNotCreateSystemEntry()
     {
         var systemXml = Path.Combine(_tempRoot, "system.xml");
-        var scanner = CreateScanner(systemXml, new FakeScanner([]));
+        var scanner = CreateScanner(systemXml, _tempRoot, new FakeScanner([]));
 
         var result = await scanner.ScanForStoreGamesCoreAsync();
 
@@ -143,7 +145,7 @@ public class GameScannerServiceTests : IDisposable
     public async Task Scan_SecondRun_AddsOnlyNewGames()
     {
         var systemXml = Path.Combine(_tempRoot, "system.xml");
-        var scanner = CreateScanner(systemXml, new FakeScanner(
+        var scanner = CreateScanner(systemXml, _tempRoot, new FakeScanner(
         [
             ("Hollow Knight", @"C:\Games\HollowKnight\hollow.exe"),
             ("Doom", @"C:\Games\Doom\doom.exe")
@@ -165,7 +167,7 @@ public class GameScannerServiceTests : IDisposable
 
         var stored = UnifiedSettingsDatabase.LoadSystems();
         var entry = Assert.Single(stored);
-        Assert.Equal(GameScannerService.WindowsSystemName, entry.Key, StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(GameScannerService.GetPlatformSystemName(), entry.Key, StringComparer.OrdinalIgnoreCase);
 
         // Existing shortcut content is never overwritten
         var doomShortcut = Path.Combine(DefaultRomsPath, "Doom.url");
@@ -178,7 +180,7 @@ public class GameScannerServiceTests : IDisposable
     public async Task Scan_SkipsIgnoredNamesAndEmptyExePaths()
     {
         var systemXml = Path.Combine(_tempRoot, "system.xml");
-        var scanner = CreateScanner(systemXml, new FakeScanner(
+        var scanner = CreateScanner(systemXml, _tempRoot, new FakeScanner(
         [
             ("Spacewar", @"C:\Games\steam\spacewar.exe"), // launcher meta title
             ("Battle.net", @"C:\BattleNet\battle.net.exe"),
@@ -198,7 +200,7 @@ public class GameScannerServiceTests : IDisposable
     public async Task Scan_SanitizesGameNamesForFileNames()
     {
         var systemXml = Path.Combine(_tempRoot, "system.xml");
-        var scanner = CreateScanner(systemXml, new FakeScanner(
+        var scanner = CreateScanner(systemXml, _tempRoot, new FakeScanner(
         [
             ("Halo: Combat Evolved (Anniversary)", @"C:\Games\Halo\halo.exe"),
             ("Game..with..dots", @"C:\Games\Dots\game.exe")
@@ -222,7 +224,7 @@ public class GameScannerServiceTests : IDisposable
         File.WriteAllText(systemXml, $"""
                                       <SystemConfigs>
                                         <SystemConfig>
-                                          <SystemName>Microsoft Windows</SystemName>
+                                          <SystemName>{GameScannerService.GetPlatformSystemName()}</SystemName>
                                           <SystemFolders>
                                             <SystemFolder>{customRoms}</SystemFolder>
                                           </SystemFolders>
@@ -245,7 +247,7 @@ public class GameScannerServiceTests : IDisposable
             new LoggerConfiguration().CreateLogger(),
             [new FakeScanner([("Skyrim", @"C:\Games\Skyrim\skyrim.exe")])],
             new Mock<IIconExtractor>().Object,
-            new SystemManagerService(config));
+            new SystemManagerService(config), _tempRoot);
 
         var result = await scanner.ScanForStoreGamesCoreAsync();
 
@@ -267,7 +269,7 @@ public class GameScannerServiceTests : IDisposable
         File.WriteAllText(systemXml, $"""
                                       <SystemConfigs>
                                         <SystemConfig>
-                                          <SystemName>Microsoft Windows</SystemName>
+                                          <SystemName>{GameScannerService.GetPlatformSystemName()}</SystemName>
                                           <SystemFolders>
                                             <SystemFolder>{blockedRoms}</SystemFolder>
                                           </SystemFolders>
@@ -291,7 +293,7 @@ public class GameScannerServiceTests : IDisposable
             new LoggerConfiguration().CreateLogger(),
             [new FakeScanner([("Skyrim", @"C:\Games\Skyrim\skyrim.exe")])],
             new Mock<IIconExtractor>().Object,
-            new SystemManagerService(config));
+            new SystemManagerService(config), _tempRoot);
 
         var result = await scanner.ScanForStoreGamesCoreAsync();
 

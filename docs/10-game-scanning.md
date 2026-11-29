@@ -3,24 +3,26 @@
 > Automatic detection of games from modern PC storefronts.
 > Related: [07 — Core Services](07-core-services.md) · [11 — Bundled Tools](11-bundled-tools.md)
 
-**Platform note:** storefront scanning reads the Windows registry and storefront install databases, so it only
-works on Windows. On Linux/macOS the Avalonia app returns an empty result, hides the **Scan for Microsoft Windows
-games** menu item, and skips the first-run scan (it goes straight to the first-run wizard's Add System step); the click handler and
-the scanners are guarded too, so even a programmatic invocation is a no-op (LB-22). A Linux-native game
-scanner would be a separate engine.
+**Platform note:** storefront scanning runs on Windows, Linux and macOS. Windows uses the registry and
+store databases; Linux uses Steam/Heroic/Lutris databases and `.desktop` entries; macOS uses Steam/Epic/GOG
+manifests, native `.app` bundles and CrossOver bottles. The resulting system is named **Microsoft Windows**,
+**Linux** or **macOS** and uses `.url`/`.lnk`/`.bat` on Windows and `.url`/`.sh` on the Unix platforms.
 
 ## Orchestration (`GameScannerService`)
 
 `SimpleLauncher.Avalonia\Services\GameScan\GameScannerService.cs`
 
-- `ScanForStoreGamesAsync` (`:77-97`): computes the **"Microsoft Windows"** paths (`roms\Microsoft Windows` + images; `FileFormatsToSearch = url, lnk, bat`; existing system paths reused - `:99-170`), then runs **all scanners in parallel** (`Task.WhenAll`, `:87-89`). The system entry is saved **only when at least one game shortcut was created** (2026-11-19 fix): an empty scan leaves the configuration empty so the first-run wizard can start; previously the empty system was saved before scanning, which made the first-run prompt unreachable on Windows.
+- `ScanForStoreGamesAsync`: resolves the platform system name and file formats (`GetPlatformSystemName`,
+  `GetPlatformFileFormats`), computes `roms\<platform>` + images, reuses an existing system's paths, then runs
+  **all scanners in parallel** (`Task.WhenAll`). The system entry is saved **only when at least one game
+  shortcut was created**: an empty scan leaves the configuration empty so the first-run wizard can start.
 - `IgnoredGameNames` (`:28-41`): Steamworks Common Redistributables, Unreal Engine, Fab UE Plugin, Quixel Bridge, DirectX, Google Earth VR, Spacewar, PC Health Check, Rockstar Games Launcher, Battle.net, Ubisoft Connect.
 - **Image handling:** `TryDownloadImageFromApiAsync` (`:180-258`, `GameImageClient`, 2 attempts with 5 s retry), `FindAndSaveGameImageAsync` (`:269-293`), `ExtractIconFromGameFolderAsync` (`:303-332`), `FindMainExecutable` heuristics (`:334-379`: name match → contains → largest non-setup/launcher/unins exe), `TryGetExeFiles` (`:381-399`, returns null instead of throwing when the folder vanished between the `Directory.Exists` check and enumeration — Microsoft Store `WindowsApps` race).
 - **Interface:** `IGamePlatformScanner.ScanAsync(GameScannerService, ILogger, windowsRomsPath, windowsImagesPath, ignoredGameNames)` — single method, one class per storefront.
 - **Shared registry reader:** `UninstallRegistryReader` mirrors Playnite's `Programs.GetUnistallProgramsList`: HKLM and HKCU, 64-bit and 32-bit views. GOG, Battle.net, Rockstar and EA use it so per-user and 64-bit-only installs are not missed.
 - **Shared name normalization:** `StoreGameName.RemoveTrademarks` strips `™`/`®`/`©` before a store name becomes a shortcut file name.
 
-## The 11 scanners (`Services\GameScan\`)
+## Windows scanners (`Services\GameScan\`)
 
 | Scanner | Data source | Output |
 |---|---|---|
@@ -35,6 +37,31 @@ scanner would be a separate engine.
 | `ScanRockstarGames` | registry uninstall regex (HKLM/HKCU, both views) + `RockstarGameDef` TitleId map | `.url` → `rockstargames://launch/{titleId}` |
 | `ScanSteamGames` | registry SteamPath + `libraryfolders.vdf` (numeric library keys) + `appmanifest_*.acf`; requires `StateFlags` `FullyInstalled`, skips soundtracks/stale installs; GoldSrc `liblist.gam` and Source `gameinfo.txt` mods from the Steam registry paths | `.url` → `steam://run/{appId}`; mods `steam://run/{baseAppId}//-game "{mod}"`; copies Steam artwork |
 | `ScanUplayGames` | registry `HKLM\SOFTWARE\Ubisoft\Launcher\Installs` (32 & 64-bit views) | `.url` → `uplay://launch/{gameId}` |
+
+## Linux scanners
+
+| Scanner | Data source | Output |
+|---|---|---|
+| `ScanSteamUnixGames` | native `~/.local/share/Steam` / `~/.steam/steam`, Flatpak `~/.var/app/com.valvesoftware.Steam/...`; `libraryfolders.vdf` + `appmanifest_*.acf` | `.url` → `steam://rungameid/{appId}` |
+| `ScanHeroicGames` | `~/.config/heroic` / `~/.var/app/com.heroicgameslauncher.hgl/config/heroic`: legendary, GOG and Nile `installed.json` (plus standalone legendary) | `.url` → `heroic://launch/{runner}/{appId}` |
+| `ScanLutrisGames` | `pga.db` (native and Flatpak); installed, non-`.hidden` rows | `.url` → `lutris:rungameid/{id}`; Flatpak builds use a `flatpak run net.lutris.Lutris` `.sh` |
+| `ScanLinuxDesktopGames` | `~/.local/share/applications`, `/usr/share/applications`, Flatpak/Snap exports; `Categories` contains `Game`, visible apps only | `.sh` from the entry's `Exec` (field codes removed, `Path` preserved) |
+
+## macOS scanners
+
+| Scanner | Data source | Output |
+|---|---|---|
+| `ScanSteamUnixGames` | `~/Library/Application Support/Steam` + `libraryfolders.vdf` + `appmanifest_*.acf` | `.url` → `steam://rungameid/{appId}` |
+| `ScanMacEpicGames` | `~/Library/Application Support/Epic/EpicGamesLauncher/Data/Manifests/*.item` | `.url` to the game's `.app` when present, otherwise the Epic catalog URL |
+| `ScanMacGogGames` | `/Applications` and `~/Applications` bundles with `Contents/Resources/goggame-*.info` | `.url` → `file://...app` |
+| `ScanMacApplications` | `/Applications`, `~/Applications`, external volumes; `Info.plist` `LSApplicationCategoryType` ends with `games` | `.url` → `file://...app` |
+| `ScanCrossOverGames` | `~/Library/Application Support/CrossOver/Bottles`: bottled Steam manifests, `cxmenu.conf`, `drive_c/GAMES` fallback | `.sh` → CrossOver `wine --bottle <bottle> <exe>` (bottled Steam uses `steam.exe -applaunch`) |
+
+## Launching Unix shortcuts
+
+`LauncherService` treats `.SH` as a direct launch on Linux/macOS and runs it through `/bin/sh` (inside a
+Flatpak it uses `flatpak-spawn --host`). `.url` files are opened with `/usr/bin/open` on macOS and `xdg-open`
+on Linux, so `steam://`, `heroic://`, `lutris:`, `file://` and `.app` targets all work.
 
 ## Parity notes vs Playnite 10.65
 

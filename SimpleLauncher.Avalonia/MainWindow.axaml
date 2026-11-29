@@ -539,7 +539,7 @@
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem x:Name="ScanForMicrosoftWindowsGamesMenuItem"
-                          Header="{ext:Translate ScanForMicrosoftWindowsGames}"
+                          Header="{ext:Translate ScanForGames}"
                           Click="ScanForMicrosoftWindowsGames_ClickAsync"
                           ToolTip.Tip="{ext:Translate TooltipEditSystem}">
                     <MenuItem.Icon>

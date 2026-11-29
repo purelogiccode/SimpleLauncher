@@ -12,13 +12,34 @@ using CheckDirWritable = SimpleLauncher.Core.Services.CheckIfDirectoryIsWritable
 namespace SimpleLauncher.Avalonia.Services.GameScan;
 
 /// <summary>
-///     Scans for installed games from various digital storefronts (Steam, Epic, GOG, etc.)
-///     and creates shortcuts in the Microsoft Windows system folder.
+///     Scans for installed games from the platform's digital storefronts (Steam, Epic, GOG,
+///     Heroic, Lutris, native applications, etc.) and creates shortcuts in the platform's
+///     store-game system folder.
 /// </summary>
 internal class GameScannerService
 {
-    /// <summary>Name of the system entry created for storefront-discovered PC games.</summary>
+    /// <summary>Name of the system entry created for storefront-discovered PC games on Windows.</summary>
     public const string WindowsSystemName = "Microsoft Windows";
+
+    /// <summary>Name of the system entry created for storefront-discovered PC games on Linux.</summary>
+    public const string LinuxSystemName = "Linux";
+
+    /// <summary>Name of the system entry created for storefront-discovered PC games on macOS.</summary>
+    public const string MacOsSystemName = "macOS";
+
+    /// <summary>Returns the store-game system name for the current platform.</summary>
+    public static string GetPlatformSystemName()
+    {
+        if (OperatingSystem.IsWindows()) return WindowsSystemName;
+        if (OperatingSystem.IsMacOS()) return MacOsSystemName;
+        return LinuxSystemName;
+    }
+
+    /// <summary>Returns the file extensions used by the current platform's store shortcuts.</summary>
+    public static string[] GetPlatformFileFormats()
+    {
+        return OperatingSystem.IsWindows() ? ["url", "lnk", "bat"] : ["url", "sh"];
+    }
 
     /// <summary>
     ///     Names of storefront titles that should not be scanned as games.
@@ -38,6 +59,7 @@ internal class GameScannerService
         "Ubisoft Connect"
     };
 
+    private readonly string? _baseFolderOverride;
     private readonly IConfiguration _configuration;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IIconExtractor _iconExtractor;
@@ -61,10 +83,12 @@ internal class GameScannerService
     /// <param name="scanners">The collection of platform-specific game scanners.</param>
     /// <param name="iconExtractor">The icon extractor for extracting icons from executables.</param>
     /// <param name="systemManager">The system manager used to read/write system.xml.</param>
+    /// <param name="baseFolderOverride">Optional test seam; null uses the platform content folder.</param>
     public GameScannerService(IMessageBoxLibraryService messageBoxLibrary, IConfiguration configuration,
         IHttpClientFactory httpClientFactory, ILogger logger, IEnumerable<IGamePlatformScanner> scanners,
-        IIconExtractor iconExtractor, SystemManagerService systemManager)
+        IIconExtractor iconExtractor, SystemManagerService systemManager, string? baseFolderOverride = null)
     {
+        _baseFolderOverride = baseFolderOverride;
         _logger = logger;
         _messageBoxLibrary = messageBoxLibrary;
         _configuration = configuration;
@@ -75,23 +99,19 @@ internal class GameScannerService
     }
 
     /// <summary>
-    ///     Gets a value indicating whether a new 'Microsoft Windows' system was created during the scan.
+    ///     Gets a value indicating whether a new store-game system was created during the scan.
     /// </summary>
     internal bool WasNewSystemCreated { get; private set; }
 
+    private string BaseFolder => _baseFolderOverride ?? PathHelper.BaseFolder;
+
     /// <summary>
     ///     Scans all registered storefront scanners and creates shortcuts for the games they find.
-    ///     Storefront scanning reads the Windows registry and storefront install databases; it is a
-    ///     no-op on non-Windows platforms.
+    ///     Windows scanners read the registry and store databases; the Linux/macOS scanners read
+    ///     Steam/Heroic/Lutris/desktop-entry/macOS bundle locations instead.
     /// </summary>
     public async Task<StorefrontScanResult> ScanForStoreGamesAsync()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            _logger.Debug("[GameScannerService] Storefront scanning is Windows-only. Skipping");
-            return new StorefrontScanResult(0, 0, false);
-        }
-
         return await ScanForStoreGamesCoreAsync();
     }
 
@@ -104,7 +124,7 @@ internal class GameScannerService
         try
         {
             // Initialize paths based on existing system configuration or create default
-            var pathResult = await InitializeWindowsPathsAsync();
+            var pathResult = await InitializePlatformPathsAsync();
             _windowsRomsPath = pathResult.RomsPath ?? "";
             _windowsImagesPath = pathResult.ImagesPath ?? "";
             WasNewSystemCreated = pathResult.WasNewSystemCreated;
@@ -151,7 +171,7 @@ internal class GameScannerService
             {
                 if (shortcutsAfter.Count > 0)
                 {
-                    await SaveWindowsSystemAsync();
+                    await SavePlatformSystemAsync();
                 }
                 else
                 {
@@ -197,8 +217,8 @@ internal class GameScannerService
             // path points to an unavailable drive. Log at Information level so the bug report
             // API does not pick it up (see bugs 66182-66188).
             logger.Information(ex,
-                "Cannot create the '{Kind}' directory '{Path}' for the 'Microsoft Windows' system. Store-game shortcuts will not be created",
-                kind, path);
+                "Cannot create the '{Kind}' directory '{Path}' for the '{SystemName}' system. Store-game shortcuts will not be created",
+                kind, path, GetPlatformSystemName());
             return false;
         }
     }
@@ -208,12 +228,14 @@ internal class GameScannerService
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (string.IsNullOrEmpty(romsPath) || !Directory.Exists(romsPath)) return files;
 
+        var formats = GetPlatformFileFormats();
         try
         {
-            foreach (var file in Directory.GetFiles(romsPath, "*.url"))
-                files.Add(Path.GetFileName(file));
-            foreach (var file in Directory.GetFiles(romsPath, "*.bat"))
-                files.Add(Path.GetFileName(file));
+            foreach (var file in Directory.GetFiles(romsPath))
+            {
+                if (formats.Contains(Path.GetExtension(file).TrimStart('.'), StringComparer.OrdinalIgnoreCase))
+                    files.Add(Path.GetFileName(file));
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -223,14 +245,25 @@ internal class GameScannerService
         return files;
     }
 
-    private Task<(string? RomsPath, string? ImagesPath, bool WasNewSystemCreated)> InitializeWindowsPathsAsync()
+    private string? ResolvePlatformPath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return null;
+
+        var expanded = path.Replace("%BASEFOLDER%", BaseFolder, StringComparison.OrdinalIgnoreCase);
+        if (!OperatingSystem.IsWindows())
+            expanded = expanded.Replace('\\', Path.DirectorySeparatorChar);
+
+        return PathHelper.ResolveRelativeToAppDirectory(expanded);
+    }
+
+    private Task<(string? RomsPath, string? ImagesPath, bool WasNewSystemCreated)> InitializePlatformPathsAsync()
     {
         try
         {
             // Check if the system already exists
             var existingSystems = _systemManager.LoadSystems();
             var existingWindowsSystem = existingSystems.FirstOrDefault(static s =>
-                s.SystemName.Equals(WindowsSystemName, StringComparison.OrdinalIgnoreCase));
+                s.SystemName.Equals(GetPlatformSystemName(), StringComparison.OrdinalIgnoreCase));
 
             if (existingWindowsSystem != null)
             {
@@ -238,22 +271,23 @@ internal class GameScannerService
                 var existingRomsPath = existingWindowsSystem.PrimarySystemFolder;
                 var existingImagesPath = existingWindowsSystem.SystemImageFolder;
 
-                // Resolve the paths (handle %BASEFOLDER% placeholder)
-                var resolvedRomsPath = PathHelper.ResolveRelativeToAppDirectory(existingRomsPath);
-                var resolvedImagesPath = PathHelper.ResolveRelativeToAppDirectory(existingImagesPath);
+                // Resolve the paths (handle %BASEFOLDER% placeholder). The placeholder must
+                // follow the same base folder as the initial scan (including the test seam).
+                var resolvedRomsPath = ResolvePlatformPath(existingRomsPath);
+                var resolvedImagesPath = ResolvePlatformPath(existingImagesPath);
 
                 _logger.Debug(
-                    $"[GameScannerService] Using existing '{WindowsSystemName}' system paths: ROMs='{resolvedRomsPath}', Images='{resolvedImagesPath}'");
+                    $"[GameScannerService] Using existing '{GetPlatformSystemName()}' system paths: ROMs='{resolvedRomsPath}', Images='{resolvedImagesPath}'");
 
                 return Task.FromResult<(string?, string?, bool)>((resolvedRomsPath, resolvedImagesPath, false));
             }
 
             // System doesn't exist yet: compute the default paths and report that the entry
-            // will be created only if the scan finds games (see SaveWindowsSystemAsync).
-            _logger.Debug($"[GameScannerService] '{WindowsSystemName}' system not found; using default paths");
+            // will be created only if the scan finds games (see SavePlatformSystemAsync).
+            _logger.Debug($"[GameScannerService] '{GetPlatformSystemName()}' system not found; using default paths");
 
-            var defaultRomsPath = Path.Combine(PathHelper.BaseFolder, "roms", WindowsSystemName);
-            var defaultImagesPath = Path.Combine(PathHelper.BaseFolder, "images", WindowsSystemName);
+            var defaultRomsPath = Path.Combine(BaseFolder, "roms", GetPlatformSystemName());
+            var defaultImagesPath = Path.Combine(BaseFolder, "images", GetPlatformSystemName());
 
             // Create the directories now so the scanners can write shortcuts.
             Directory.CreateDirectory(defaultRomsPath);
@@ -266,38 +300,39 @@ internal class GameScannerService
             // Expected condition: app is in a protected directory (e.g. Program Files).
             // Log at Information level so the bug report API does not pick it up.
             _logger.Information(ex,
-                "Cannot create 'Microsoft Windows' system directories in protected location. Falling back to default paths");
+                $"Cannot create '{GetPlatformSystemName()}' system directories in protected location. Falling back to default paths");
 
             // Fall back to default paths even on error
-            var fallbackRomsPath = Path.Combine(PathHelper.BaseFolder, "roms", WindowsSystemName);
-            var fallbackImagesPath = Path.Combine(PathHelper.BaseFolder, "images", WindowsSystemName);
+            var fallbackRomsPath = Path.Combine(BaseFolder, "roms", GetPlatformSystemName());
+            var fallbackImagesPath = Path.Combine(BaseFolder, "images", GetPlatformSystemName());
 
             return Task.FromResult<(string?, string?, bool)>((fallbackRomsPath, fallbackImagesPath, false));
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "Failed to initialize 'Microsoft Windows' system paths");
+            _logger.Error(ex, $"Failed to initialize '{GetPlatformSystemName()}' system paths");
 
             // Fall back to default paths even on error
-            var fallbackRomsPath = Path.Combine(PathHelper.BaseFolder, "roms", WindowsSystemName);
-            var fallbackImagesPath = Path.Combine(PathHelper.BaseFolder, "images", WindowsSystemName);
+            var fallbackRomsPath = Path.Combine(BaseFolder, "roms", GetPlatformSystemName());
+            var fallbackImagesPath = Path.Combine(BaseFolder, "images", GetPlatformSystemName());
 
             return Task.FromResult<(string?, string?, bool)>((fallbackRomsPath, fallbackImagesPath, false));
         }
     }
 
     /// <summary>
-    ///     Persists the "Microsoft Windows" system after a successful first scan. Called only
+    ///     Persists the platform's store-game system after a successful first scan. Called only
     ///     when the scan produced at least one shortcut, so an empty first run stays empty and
     ///     can be handled by the first-run wizard.
     /// </summary>
-    private async Task SaveWindowsSystemAsync()
+    private async Task SavePlatformSystemAsync()
     {
+        var systemName = GetPlatformSystemName();
         await SystemManagerService.SaveSystemConfigurationAsync(
-            WindowsSystemName,
-            [$@"%BASEFOLDER%\roms\{WindowsSystemName}"],
-            $@"%BASEFOLDER%\images\{WindowsSystemName}",
-            ["url", "lnk", "bat"],
+            systemName,
+            [$@"%BASEFOLDER%\roms\{systemName}"],
+            $@"%BASEFOLDER%\images\{systemName}",
+            GetPlatformFileFormats(),
             [],
             false,
             new Emulator
@@ -307,7 +342,7 @@ internal class GameScannerService
                 EmulatorParameters = "",
                 ReceiveANotificationOnEmulatorError = true
             },
-            WindowsSystemName,
+            systemName,
             _configuration,
             _logger,
             _systemManager);

@@ -255,6 +255,105 @@ public class GameStoreScannerTests : IDisposable
     }
 
     [Fact]
+    public void Linux_DesktopEntry_IsGameAndFieldCodesAreRemoved()
+    {
+        var entry = ScanLinuxDesktopGames.Parse("""
+                                                [Desktop Entry]
+                                                Type=Application
+                                                Name=Example Game
+                                                Exec=/opt/example/game --fullscreen %U
+                                                Path=/opt/example
+                                                Categories=Game;ActionGame;
+                                                Terminal=false
+                                                """);
+
+        Assert.True(entry.HasValue);
+        Assert.Equal("Example Game", entry.Value.Name);
+        Assert.Equal("/opt/example/game --fullscreen", entry.Value.Exec);
+        Assert.Equal("/opt/example", entry.Value.WorkingDirectory);
+
+        Assert.False(ScanLinuxDesktopGames.Parse("""
+                                                 [Desktop Entry]
+                                                 Type=Application
+                                                 Name=Text Editor
+                                                 Exec=editor %F
+                                                 Categories=Utility;
+                                                 """).HasValue);
+    }
+
+    [Fact]
+    public void Heroic_InstalledJson_SkipsDlcAndReadsArrayOrObject()
+    {
+        const string arrayJson = """
+                                 [
+                                   {"app_name":"EpicGame","title":"Epic Game","install_path":"/games/epic"},
+                                   {"app_name":"Dlc","title":"DLC","is_dlc":true,"install_path":"/games/dlc"}
+                                 ]
+                                 """;
+        var arrayGames = ScanHeroicGames.ParseInstalledGames(arrayJson, "legendary");
+        var arrayGame = Assert.Single(arrayGames);
+        Assert.Equal("EpicGame", arrayGame.AppId);
+        Assert.Equal("Epic Game", arrayGame.Title);
+        Assert.Equal("legendary", arrayGame.Runner);
+
+        const string objectJson = """
+                                  {
+                                    "gog-game": {"id":"gog-game","name":"GOG Game","path":"/games/gog"}
+                                  }
+                                  """;
+        var objectGames = ScanHeroicGames.ParseInstalledGames(objectJson, "gog");
+        var objectGame = Assert.Single(objectGames);
+        Assert.Equal("gog-game", objectGame.AppId);
+        Assert.Equal("GOG Game", objectGame.Title);
+    }
+
+    [Fact]
+    public void Mac_InfoPlist_CategoryAndGogMarkerAreRecognized()
+    {
+        var info = ScanMacApplications.ParseInfoPlistJson("""
+                                                          {"CFBundleIdentifier":"com.example.game","CFBundleName":"Example Game","LSApplicationCategoryType":"public.app-category.games"}
+                                                          """, "/Applications/Example Game.app");
+        Assert.True(info.HasValue);
+        Assert.True(info.Value.IsGame);
+        Assert.Equal("Example Game", info.Value.Name);
+
+        var utility = ScanMacApplications.ParseInfoPlistJson("""
+                                                             {"CFBundleName":"Utility","LSApplicationCategoryType":"public.app-category.utilities"}
+                                                             """, "/Applications/Utility.app");
+        Assert.True(utility.HasValue);
+        Assert.False(utility.Value.IsGame);
+
+        var app = Path.Combine(_testRoot, "Gog Game.app");
+        Directory.CreateDirectory(Path.Combine(app, "Contents", "Resources"));
+        File.WriteAllText(Path.Combine(app, "Contents", "Resources", "goggame-1.info"), "{}");
+        Assert.True(ScanMacGogGames.HasGogMarker(app));
+    }
+
+    [Fact]
+    public void Mac_EpicManifest_PrefersAppBundleThenCatalogUrl()
+    {
+        var appDir = Path.Combine(_testRoot, "Epic Game", "Epic Game.app");
+        Directory.CreateDirectory(appDir);
+
+        var manifest = new ScanEpicGames.EpicManifest
+        {
+            AppName = "EpicGame",
+            DisplayName = "Epic Game",
+            InstallLocation = Path.Combine(_testRoot, "Epic Game"),
+            LaunchExecutable = "Epic Game.app/Contents/MacOS/Epic Game",
+            CatalogItemId = "catalog"
+        };
+
+        var url = ScanMacEpicGames.BuildLaunchUrl(manifest, manifest.InstallLocation);
+        Assert.Equal(StoreShortcutWriter.FileUrl(appDir), url);
+
+        manifest.LaunchExecutable = "EpicGame.exe";
+        url = ScanMacEpicGames.BuildLaunchUrl(manifest, manifest.InstallLocation);
+        Assert.Equal(
+            "com.epicgames.launcher://apps/catalog%3AEpicGame?action=launch&silent=true", url);
+    }
+
+    [Fact]
     public void Steam_GoldSrcLibList_ReadsQuotedValues()
     {
         var libListPath = Path.Combine(_testRoot, "liblist.gam");
