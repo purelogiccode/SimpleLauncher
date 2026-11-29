@@ -1171,7 +1171,9 @@ public class App : Application, IDisposable
         try
         {
             var updateHistoryWindow = ServiceProvider.GetRequiredService<UpdateHistoryWindow>();
-            await updateHistoryWindow.ShowDialog(owner);
+            // Same startup race as the first-run wizard: the main window may already be
+            // minimized to the tray (hidden), where ShowDialog would throw (bug 70742).
+            await DialogWindowHelper.ShowDialogAsync(owner, updateHistoryWindow);
         }
         catch (Exception ex)
         {

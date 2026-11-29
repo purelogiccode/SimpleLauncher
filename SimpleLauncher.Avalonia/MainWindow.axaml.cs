@@ -518,12 +518,14 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             Log.Information("No systems configured; opening the first-run wizard");
 
+            // The main window may have been minimized to the tray while the store scan was
+            // running, which hides it; ShowDialog would then throw "Cannot show window with
+            // non-visible owner" (bug 70742), so the helper falls back to a standalone window.
             var wizard = App.ServiceProvider.GetRequiredService<FirstRunWizardWindow>();
-            await wizard.ShowDialog(this);
-
-            // The wizard embeds Easy Mode for the Add System step; refresh the grid/sidebar
-            // when a system was actually saved (Skip/Finish without adding leaves it untouched).
-            if (wizard.SystemAdded) await RefreshAfterSystemConfigurationChangeAsync();
+            if (await DialogWindowHelper.ShowDialogAsync(this, wizard) && wizard.SystemAdded)
+                // The wizard embeds Easy Mode for the Add System step; refresh the grid/sidebar
+                // when a system was actually saved (Skip/Finish without adding leaves it untouched).
+                await RefreshAfterSystemConfigurationChangeAsync();
         }
     }
 
