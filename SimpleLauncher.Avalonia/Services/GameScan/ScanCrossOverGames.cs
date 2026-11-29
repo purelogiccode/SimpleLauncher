@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 using SimpleLauncher.Avalonia.Interfaces;
 using SimpleLauncher.Core.Interfaces;
@@ -36,9 +37,6 @@ internal sealed class ScanCrossOverGames : IGamePlatformScanner
         "ubisoftconnect.exe", "rockstargameslauncher.exe", "launcherpatcher.exe"
     };
 
-    private static readonly string[] NonGameSteamFragments =
-        ["steamworks common redistributables", "steam linux runtime", "proton "];
-
     private readonly ISteamVdfParser _vdfParser;
     private readonly ILogger _logger;
 
@@ -68,28 +66,28 @@ internal sealed class ScanCrossOverGames : IGamePlatformScanner
 
             foreach (var entry in ScanBottledSteam(bottle, bottleName))
             {
-                if (!seen.Add(Normalize(entry.Title))) continue;
+                if (!seen.Add(NormalizeTitle(entry.Title))) continue;
                 await AddGameAsync(gameScannerService, logErrors, entry, windowsRomsPath, windowsImagesPath,
                     ignoredGameNames);
             }
 
             foreach (var entry in ScanStartMenuShortcuts(bottle, bottleName))
             {
-                if (!seen.Add(Normalize(entry.Title))) continue;
+                if (!seen.Add(NormalizeTitle(entry.Title))) continue;
                 await AddGameAsync(gameScannerService, logErrors, entry, windowsRomsPath, windowsImagesPath,
                     ignoredGameNames);
             }
 
             foreach (var entry in ParseCxMenu(bottle, bottleName))
             {
-                if (!seen.Add(Normalize(entry.Title))) continue;
+                if (!seen.Add(NormalizeTitle(entry.Title))) continue;
                 await AddGameAsync(gameScannerService, logErrors, entry, windowsRomsPath, windowsImagesPath,
                     ignoredGameNames);
             }
 
             foreach (var entry in ScanGamesFolder(bottle, bottleName))
             {
-                if (!seen.Add(Normalize(entry.Title))) continue;
+                if (!seen.Add(NormalizeTitle(entry.Title))) continue;
                 await AddGameAsync(gameScannerService, logErrors, entry, windowsRomsPath, windowsImagesPath,
                     ignoredGameNames);
             }
@@ -172,11 +170,21 @@ internal sealed class ScanCrossOverGames : IGamePlatformScanner
             string? executable;
             try
             {
-                executable = TryReadShortcutTarget(File.ReadAllBytes(shortcut), bottle);
+                executable = TryReadShortcutTarget(File.ReadAllBytes(shortcut), bottle, shortcut);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(executable) || !File.Exists(executable))
+            {
+                // Some shortcuts (and IDList-only shell links) expose only the target
+                // directory. Resolve the most game-like executable inside it, the same
+                // heuristic the drive_c/GAMES fallback uses. A stale file path is not
+                // retargeted to a different executable.
+                if (!string.IsNullOrWhiteSpace(executable) && Directory.Exists(executable))
+                    executable = FindBestExecutable(executable, title);
             }
 
             if (string.IsNullOrWhiteSpace(executable) || !File.Exists(executable)) continue;
@@ -203,45 +211,225 @@ internal sealed class ScanCrossOverGames : IGamePlatformScanner
     }
 
     /// <summary>
-    ///     Extracts the target path from a Windows <c>.lnk</c> file. Shortcuts store the path
-    ///     as UTF-16LE text; only <c>C:</c> targets are mapped into the bottle (the same
-    ///     limitation Marquee accepts, since CrossOver games live on the virtual C: drive).
+    ///     Extracts the target path from a Windows <c>.lnk</c> file. Shell links store the
+    ///     target in the <c>LinkInfo</c> structure (ANSI or UTF-16, with a separate common
+    ///     suffix) and, when the shell omitted <c>LinkInfo</c>, in the length-prefixed
+    ///     <c>RelativePath</c> string data. Only <c>C:</c> targets are mapped into the bottle
+    ///     (the same limitation Marquee accepts, since CrossOver games live on the virtual C:
+    ///     drive).
     /// </summary>
     internal static string? TryReadShortcutTarget(byte[] shortcutBytes, string bottle)
     {
-        if (shortcutBytes.Length < 8) return null;
+        return TryReadShortcutTarget(shortcutBytes, bottle, null);
+    }
 
-        for (var index = 0; index <= shortcutBytes.Length - 8; index++)
+    /// <summary>
+    ///     Extracts the target path from a Windows <c>.lnk</c> file, optionally resolving a
+    ///     relative target against the shortcut's own folder.
+    /// </summary>
+    internal static string? TryReadShortcutTarget(byte[] shortcutBytes, string bottle, string? shortcutPath)
+    {
+        var linkInfoTarget = ReadLinkInfoTarget(shortcutBytes);
+        if (linkInfoTarget is not null) return MapWindowsPathToBottle(linkInfoTarget, bottle);
+
+        var stringDataTarget = ReadStringDataTarget(shortcutBytes, shortcutPath, bottle);
+        if (stringDataTarget is not null) return stringDataTarget;
+
+        return MapWindowsPathToBottle(FindNullTerminatedUnicodeDrivePath(shortcutBytes), bottle);
+    }
+
+    private static string? ReadLinkInfoTarget(byte[] data)
+    {
+        if (data.Length < 0x4C || BinaryPrimitives.ReadUInt32LittleEndian(data) != 0x4C) return null;
+
+        var flags = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(20));
+        var offset = 0x4C;
+
+        // Skip the optional shell item ID list.
+        if ((flags & 0x01) != 0)
         {
-            var drive = (char)shortcutBytes[index];
-            if (!char.IsAsciiLetter(drive) || shortcutBytes[index + 1] != 0) continue;
-            if (shortcutBytes[index + 2] != ':' || shortcutBytes[index + 3] != 0 ||
-                shortcutBytes[index + 4] != '\\' || shortcutBytes[index + 5] != 0)
+            if (offset + 2 > data.Length) return null;
+            var idListSize = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset));
+            offset += 2 + idListSize;
+            if (offset > data.Length) return null;
+        }
+
+        // No LinkInfo (0x02): the StringData fallback handles shortcuts created without it.
+        if ((flags & 0x02) == 0 || offset + 0x1C > data.Length) return null;
+
+        var linkInfoSize = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset));
+        if (linkInfoSize < 0x1C || linkInfoSize > data.Length - offset) return null;
+
+        var headerSize = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset + 4));
+        var linkInfoFlags = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset + 8));
+        if ((linkInfoFlags & 0x01) == 0) return null; // no local base path
+
+        var localBaseOffset = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset + 16));
+        var commonSuffixOffset = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset + 24));
+        var linkInfoEnd = offset + linkInfoSize;
+
+        string? unicodeBase = null;
+        string? unicodeSuffix = null;
+        if (headerSize >= 0x24 && offset + 0x24 <= data.Length)
+        {
+            var unicodeBaseOffset = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset + 28));
+            var unicodeSuffixOffset = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset + 32));
+            if (unicodeBaseOffset > 0 && unicodeBaseOffset < linkInfoSize)
+                unicodeBase = ReadNullTerminatedUtf16(data, offset + unicodeBaseOffset, linkInfoEnd);
+            if (unicodeSuffixOffset > 0 && unicodeSuffixOffset < linkInfoSize)
+                unicodeSuffix = ReadNullTerminatedUtf16(data, offset + unicodeSuffixOffset, linkInfoEnd);
+        }
+
+        var basePath = unicodeBase ?? (localBaseOffset > 0 && localBaseOffset < linkInfoSize
+            ? ReadNullTerminatedAnsi(data, offset + localBaseOffset, linkInfoEnd)
+            : null);
+        var suffix = unicodeSuffix ?? (commonSuffixOffset > 0 && commonSuffixOffset < linkInfoSize
+            ? ReadNullTerminatedAnsi(data, offset + commonSuffixOffset, linkInfoEnd)
+            : null);
+
+        return CombineWindowsPath(basePath, suffix);
+    }
+
+    private static string? ReadStringDataTarget(byte[] data, string? shortcutPath, string bottle)
+    {
+        if (data.Length < 0x4C || BinaryPrimitives.ReadUInt32LittleEndian(data) != 0x4C) return null;
+
+        var flags = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(20));
+        var offset = 0x4C;
+
+        if ((flags & 0x01) != 0)
+        {
+            if (offset + 2 > data.Length) return null;
+            var idListSize = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset));
+            offset += 2 + idListSize;
+            if (offset > data.Length) return null;
+        }
+
+        if ((flags & 0x02) != 0)
+        {
+            if (offset + 4 > data.Length) return null;
+            var linkInfoSize = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset));
+            if (linkInfoSize < 0 || linkInfoSize > data.Length - offset) return null;
+            offset += linkInfoSize;
+        }
+
+        // StringData order: Name, RelativePath, WorkingDir, Arguments, IconLocation.
+        var unicode = (flags & 0x80) != 0;
+        string? relativePath = null;
+        foreach (var flag in new[] { 0x04, 0x08, 0x10, 0x20, 0x40 })
+        {
+            if ((flags & flag) == 0) continue;
+            if (offset + 2 > data.Length) return null;
+
+            var characterCount = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset));
+            var byteCount = unicode ? characterCount * 2 : characterCount;
+            offset += 2;
+            if (offset + byteCount > data.Length) return null;
+
+            var value = unicode
+                ? Encoding.Unicode.GetString(data, offset, byteCount)
+                : Encoding.Latin1.GetString(data, offset, byteCount);
+            offset += byteCount;
+
+            if (flag == 0x08) relativePath = value;
+        }
+
+        if (string.IsNullOrWhiteSpace(relativePath)) return null;
+        if (IsWindowsDrivePath(relativePath)) return MapWindowsPathToBottle(relativePath, bottle);
+
+        // RelativePath is relative to the .lnk location; only resolve it when it stays inside
+        // the bottle's virtual C: drive.
+        if (string.IsNullOrWhiteSpace(shortcutPath)) return null;
+        try
+        {
+            var relative = relativePath.Replace('\\', Path.DirectorySeparatorChar);
+            var baseDirectory = Path.GetDirectoryName(shortcutPath);
+            if (string.IsNullOrWhiteSpace(baseDirectory)) return null;
+
+            var resolved = Path.GetFullPath(Path.Combine(baseDirectory, relative));
+            var driveRoot = Path.GetFullPath(Path.Combine(bottle, "drive_c"))
+                .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            return resolved.StartsWith(driveRoot, StringComparison.OrdinalIgnoreCase) ? resolved : null;
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    private static string? CombineWindowsPath(string? basePath, string? suffix)
+    {
+        basePath = basePath?.Trim().Trim('"');
+        suffix = suffix?.Trim().Trim('"');
+        if (string.IsNullOrWhiteSpace(basePath)) return string.IsNullOrWhiteSpace(suffix) ? null : suffix;
+        if (string.IsNullOrWhiteSpace(suffix)) return basePath;
+        return basePath.TrimEnd('\\', '/') + "\\" + suffix.TrimStart('\\', '/');
+    }
+
+    private static bool IsWindowsDrivePath(string path)
+    {
+        return path.Length >= 3 && char.IsAsciiLetter(path[0]) && path[1] == ':' &&
+               (path[2] == '\\' || path[2] == '/');
+    }
+
+    private static string? ReadNullTerminatedAnsi(byte[] data, int offset, int limit)
+    {
+        if (offset <= 0 || offset >= limit) return null;
+        var end = Array.IndexOf(data, (byte)0, offset, limit - offset);
+        if (end < 0) end = limit;
+        return Encoding.Latin1.GetString(data, offset, end - offset);
+    }
+
+    private static string? ReadNullTerminatedUtf16(byte[] data, int offset, int limit)
+    {
+        if (offset <= 0 || offset + 1 >= limit) return null;
+        var end = offset;
+        while (end + 1 < limit && (data[end] != 0 || data[end + 1] != 0)) end += 2;
+        if (end + 1 >= limit) return null;
+        return Encoding.Unicode.GetString(data, offset, end - offset);
+    }
+
+    private static string? FindNullTerminatedUnicodeDrivePath(byte[] data)
+    {
+        for (var index = 0; index <= data.Length - 8; index++)
+        {
+            var drive = (char)data[index];
+            if (!char.IsAsciiLetter(drive) || data[index + 1] != 0) continue;
+            if (data[index + 2] != ':' || data[index + 3] != 0 ||
+                data[index + 4] != '\\' || data[index + 5] != 0)
             {
                 continue;
             }
 
             var path = new StringBuilder();
-            for (var offset = index; offset + 1 < shortcutBytes.Length; offset += 2)
+            for (var offset = index; offset + 1 < data.Length; offset += 2)
             {
-                var character = (char)(shortcutBytes[offset] | (shortcutBytes[offset + 1] << 8));
+                var character = (char)(data[offset] | (data[offset + 1] << 8));
                 if (character == '\0') break;
                 path.Append(character);
             }
 
-            if (!char.ToUpperInvariant(drive).Equals('C') || path.Length <= 3) return null;
-
-            var segments = path.ToString()[3..].Replace('\\', '/')
-                .Split('/', StringSplitOptions.RemoveEmptyEntries);
-            if (segments.Length == 0 || segments.Any(static segment => segment is "." or ".."))
-                return null;
-
-            var resolved = Path.Combine(bottle, "drive_c");
-            foreach (var segment in segments) resolved = Path.Combine(resolved, segment);
-            return resolved;
+            if (path.Length > 3) return path.ToString();
         }
 
         return null;
+    }
+
+    private static string? MapWindowsPathToBottle(string? windowsPath, string bottle)
+    {
+        if (string.IsNullOrWhiteSpace(windowsPath)) return null;
+
+        var normalized = windowsPath.Trim().Trim('"');
+        if (normalized.StartsWith('\\')) normalized = "C:" + normalized;
+        if (!IsWindowsDrivePath(normalized) || char.ToUpperInvariant(normalized[0]) != 'C') return null;
+
+        var segments = normalized[3..].Replace('\\', '/')
+            .Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length == 0 || segments.Any(static segment => segment is "." or "..")) return null;
+
+        var resolved = Path.Combine(bottle, "drive_c");
+        foreach (var segment in segments) resolved = Path.Combine(resolved, segment);
+        return resolved;
     }
 
     private static string? FindBundledIcon(string iconsDirectory, string title)
@@ -300,7 +488,19 @@ internal sealed class ScanCrossOverGames : IGamePlatformScanner
 
             foreach (var manifest in manifests)
             {
-                var data = _vdfParser.Parse(manifest, null);
+                IDictionary<string, object> data;
+                try
+                {
+                    data = _vdfParser.Parse(manifest);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException)
+                {
+                    // Steam rewrites manifests while an update is applied; skip a partially
+                    // written file instead of aborting the whole CrossOver scan.
+                    _logger.Information(ex, $"Cannot parse bottled Steam manifest: {manifest}");
+                    continue;
+                }
+
                 if (!data.TryGetValue("AppState", out var appState) ||
                     appState is not Dictionary<string, object> state)
                 {
@@ -314,8 +514,7 @@ internal sealed class ScanCrossOverGames : IGamePlatformScanner
                     string.IsNullOrWhiteSpace(name)) continue;
                 if (string.Equals(appId, "228980", StringComparison.Ordinal)) continue;
                 if (!ScanSteamGames.IsFullyInstalled(GetString(state, "StateFlags"))) continue;
-                if (NonGameSteamFragments.Any(fragment =>
-                        name.Contains(fragment, StringComparison.OrdinalIgnoreCase))) continue;
+                if (ScanSteamGames.IsNonGameSteamApp(name)) continue;
                 if (IsKnownLauncher(name, string.Empty)) continue;
                 if (!ScanSteamGames.TryGetSteamInstallDirectory(steamApps, installDir, out var installPath))
                     continue;
@@ -368,8 +567,9 @@ internal sealed class ScanCrossOverGames : IGamePlatformScanner
                 var name = section[(slash + 1)..^4]
                     .Replace("^3A", ":", StringComparison.Ordinal)
                     .Replace("^5E", "^", StringComparison.Ordinal)
-                    .Replace("^2B", "+", StringComparison.Ordinal)
-                    .Replace('+', ' ');
+                    .Replace("^2B", "\u0001", StringComparison.Ordinal)
+                    .Replace('+', ' ')
+                    .Replace('\u0001', '+');
                 var lower = name.ToLowerInvariant();
                 if (lower.Contains("uninstall", StringComparison.Ordinal) ||
                     lower.EndsWith("-win64-shipping", StringComparison.Ordinal) ||
@@ -487,7 +687,7 @@ internal sealed class ScanCrossOverGames : IGamePlatformScanner
 
     private static string TitleFromFolder(string name)
     {
-        var result = new System.Text.StringBuilder();
+        var result = new StringBuilder();
         for (var i = 0; i < name.Length; i++)
         {
             if (i > 0 && char.IsUpper(name[i]) && char.IsLower(name[i - 1])) result.Append(' ');
@@ -512,6 +712,17 @@ internal sealed class ScanCrossOverGames : IGamePlatformScanner
     internal static string Normalize(string value)
     {
         return new string(value.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+    }
+
+    /// <summary>
+    ///     Builds the de-duplication key for a CrossOver title. Unlike <see cref="Normalize" />,
+    ///     which ignores punctuation for executable matching, this keeps punctuation and only
+    ///     removes whitespace, matching Marquee's shortcut dedupe ("Subnautica 2" and
+    ///     "Subnautica2" are the same game; "A-B" and "AB" are not).
+    /// </summary>
+    private static string NormalizeTitle(string value)
+    {
+        return new string(value.ToLowerInvariant().Where(static character => !char.IsWhiteSpace(character)).ToArray());
     }
 
     /// <summary>A Windows game discovered inside a CrossOver bottle.</summary>

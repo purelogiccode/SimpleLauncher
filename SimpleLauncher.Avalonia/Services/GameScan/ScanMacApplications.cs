@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
 using SimpleLauncher.Avalonia.Interfaces;
-using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SanitizeInputString;
 
 namespace SimpleLauncher.Avalonia.Services.GameScan;
@@ -71,16 +70,14 @@ internal sealed class ScanMacApplications : IGamePlatformScanner
 
         try
         {
-            using var process = new Process
+            using var process = new Process();
+            process.StartInfo = new ProcessStartInfo
             {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = "/usr/bin/plutil",
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true
-                }
+                FileName = "/usr/bin/plutil",
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
             };
 
             process.StartInfo.ArgumentList.Add("-convert");
@@ -90,12 +87,16 @@ internal sealed class ScanMacApplications : IGamePlatformScanner
             process.StartInfo.ArgumentList.Add(plistPath);
 
             process.Start();
-            var json = process.StandardOutput.ReadToEnd();
+            var stdoutTask = process.StandardOutput.ReadToEndAsync();
+            var stderrTask = process.StandardError.ReadToEndAsync();
             if (!process.WaitForExit(5000))
             {
                 process.Kill(true);
                 return null;
             }
+
+            var json = stdoutTask.GetAwaiter().GetResult();
+            _ = stderrTask.GetAwaiter().GetResult();
 
             if (process.ExitCode != 0 || string.IsNullOrWhiteSpace(json)) return null;
             return ParseInfoPlistJson(json, appPath);

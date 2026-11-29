@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
 using Microsoft.Data.Sqlite;
-using Serilog;
 using SimpleLauncher.Avalonia.Services.GameScan;
 using SimpleLauncher.Core.Models;
 
@@ -394,7 +393,7 @@ public class GameStoreScannerTests : IDisposable
 
     private static byte[] EncodeString(int field, string value)
     {
-        return EncodeMessage(field, System.Text.Encoding.UTF8.GetBytes(value));
+        return EncodeMessage(field, Encoding.UTF8.GetBytes(value));
     }
 
     private static byte[] EncodeMessage(int field, byte[] payload)
@@ -564,7 +563,7 @@ public class GameStoreScannerTests : IDisposable
         data.Add(0x00);
         data.AddRange(Encoding.UTF8.GetBytes("0"));
         data.Add(0x00);
-        data.AddRange(BinaryInt32(unchecked((int)-123456), "appid"));
+        data.AddRange(BinaryInt32(unchecked(-123456), "appid"));
         data.AddRange(BinaryString("AppName", "Non-Steam Game"));
         data.AddRange(BinaryString("Exe", @"""C:\Games\NonSteam\Game.exe"""));
         data.AddRange(BinaryString("StartDir", @"C:\Games\NonSteam"));
@@ -592,6 +591,115 @@ public class GameStoreScannerTests : IDisposable
 
         // A shortcut is a 64-bit Steam game id: 32-bit app id + GameTypeShortcut.
         Assert.Equal("18446213834260611072", ScanSteamShortcuts.BuildRunGameId(shortcut.AppId));
+    }
+
+    [Fact]
+    public void CrossOver_RealShellLink_IsParsed()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var shellType = Type.GetTypeFromProgID("WScript.Shell");
+        if (shellType is null) return;
+
+        var bottle = Path.Combine(_testRoot, "Bottle");
+        var target = Path.Combine(bottle, "drive_c", "Games", "Example", "Example.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        var shortcutPath = Path.Combine(_testRoot, "Example.lnk");
+
+        var shell = Activator.CreateInstance(shellType)!;
+        try
+        {
+            dynamic shellObject = shell;
+            dynamic link = shellObject.CreateShortcut(shortcutPath);
+            link.TargetPath = @"C:\Games\Example\Example.exe";
+            link.WorkingDirectory = @"C:\Games\Example";
+            link.Save();
+        }
+        finally
+        {
+            System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell);
+        }
+
+        Assert.True(File.Exists(shortcutPath));
+        // WScript.Shell stores the target in an IDList-only shortcut; the parser returns the
+        // target directory, and ScanStartMenuShortcuts resolves the executable inside it.
+        Assert.Equal(Path.Combine(bottle, "drive_c", "Games", "Example"),
+            ScanCrossOverGames.TryReadShortcutTarget(File.ReadAllBytes(shortcutPath), bottle, shortcutPath));
+    }
+
+    [Fact]
+    public void CrossOver_ShellLink_ReadsAnsiLinkInfo()
+    {
+        var bottle = Path.Combine(_testRoot, "Bottle");
+        var target = Path.Combine(bottle, "drive_c", "Games", "Example", "Example.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+
+        var shortcut = BuildShellLinkWithLinkInfo(@"C:\Games\Example\", "Example.exe");
+
+        Assert.Equal(target, ScanCrossOverGames.TryReadShortcutTarget(shortcut, bottle));
+    }
+
+    [Fact]
+    public void CrossOver_ShellLink_ReadsRelativePathStringData()
+    {
+        var bottle = Path.Combine(_testRoot, "Bottle");
+        var target = Path.Combine(bottle, "drive_c", "Games", "Example", "Example.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        var shortcutPath = Path.Combine(bottle, "drive_c", "Start Menu", "Example.lnk");
+
+        var shortcut = BuildShellLinkWithRelativePath(@"..\Games\Example\Example.exe");
+
+        Assert.Equal(target, ScanCrossOverGames.TryReadShortcutTarget(shortcut, bottle, shortcutPath));
+    }
+
+    private static byte[] BuildShellLinkWithLinkInfo(string basePath, string suffix)
+    {
+        const int linkInfoHeaderSize = 0x1C;
+        var baseBytes = Encoding.Latin1.GetBytes(basePath);
+        var suffixBytes = Encoding.Latin1.GetBytes(suffix);
+        var localBaseOffset = linkInfoHeaderSize;
+        var commonSuffixOffset = localBaseOffset + baseBytes.Length + 1;
+        var linkInfoSize = commonSuffixOffset + suffixBytes.Length + 1;
+
+        var linkInfo = new List<byte>();
+        var intBuffer = new byte[4];
+        BinaryPrimitives.WriteInt32LittleEndian(intBuffer, linkInfoSize);
+        linkInfo.AddRange(intBuffer);
+        BinaryPrimitives.WriteInt32LittleEndian(intBuffer, linkInfoHeaderSize);
+        linkInfo.AddRange(intBuffer);
+        BinaryPrimitives.WriteInt32LittleEndian(intBuffer, 1); // VolumeIDAndLocalBasePath
+        linkInfo.AddRange(intBuffer);
+        BinaryPrimitives.WriteInt32LittleEndian(intBuffer, 0); // VolumeIDOffset
+        linkInfo.AddRange(intBuffer);
+        BinaryPrimitives.WriteInt32LittleEndian(intBuffer, localBaseOffset);
+        linkInfo.AddRange(intBuffer);
+        BinaryPrimitives.WriteInt32LittleEndian(intBuffer, 0); // CommonNetworkRelativeLinkOffset
+        linkInfo.AddRange(intBuffer);
+        BinaryPrimitives.WriteInt32LittleEndian(intBuffer, commonSuffixOffset);
+        linkInfo.AddRange(intBuffer);
+        linkInfo.AddRange(baseBytes);
+        linkInfo.Add(0);
+        linkInfo.AddRange(suffixBytes);
+        linkInfo.Add(0);
+
+        var header = new byte[0x4C];
+        BinaryPrimitives.WriteInt32LittleEndian(header, 0x4C);
+        BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(20), 0x02); // HasLinkInfo
+        return [..header, ..linkInfo];
+    }
+
+    private static byte[] BuildShellLinkWithRelativePath(string relativePath)
+    {
+        var header = new byte[0x4C];
+        BinaryPrimitives.WriteInt32LittleEndian(header, 0x4C);
+        BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(20), 0x08 | 0x80); // RelativePath + Unicode
+
+        var stringData = new List<byte>();
+        var stringBytes = Encoding.Unicode.GetBytes(relativePath);
+        var countBuffer = new byte[2];
+        BinaryPrimitives.WriteUInt16LittleEndian(countBuffer, (ushort)relativePath.Length);
+        stringData.AddRange(countBuffer);
+        stringData.AddRange(stringBytes);
+        return [..header, ..stringData];
     }
 
     private static byte[] BinaryString(string key, string value)

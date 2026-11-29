@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 using SimpleLauncher.Avalonia.Interfaces;
-using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SanitizeInputString;
 
 namespace SimpleLauncher.Avalonia.Services.GameScan;
@@ -52,7 +51,7 @@ internal sealed class ScanSteamShortcuts : IGamePlatformScanner
                 // "0" is the anonymous account; only numeric account directories carry a
                 // real user's shortcuts.
                 if (!ulong.TryParse(Path.GetFileName(userDirectory), NumberStyles.None,
-                        CultureInfo.InvariantCulture, out _))
+                        CultureInfo.InvariantCulture, out var accountId) || accountId == 0)
                 {
                     continue;
                 }

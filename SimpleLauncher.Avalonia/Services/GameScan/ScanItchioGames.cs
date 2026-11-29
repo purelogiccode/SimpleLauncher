@@ -200,7 +200,12 @@ internal partial class ScanItchioGames : IGamePlatformScanner
 
         try
         {
-            using var connection = new SqliteConnection($"Data Source={databasePath};Mode=ReadOnly");
+            var connectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = databasePath,
+                Mode = SqliteOpenMode.ReadOnly
+            }.ToString();
+            using var connection = new SqliteConnection(connectionString);
             connection.Open();
 
             var caveColumns = GetColumns(connection, "caves");
@@ -227,23 +232,23 @@ internal partial class ScanItchioGames : IGamePlatformScanner
 
             using var command = connection.CreateCommand();
             command.CommandText =
-                $"SELECT c.id, g.id, g.title, {classification}, {customFolder}, {folderName}, {locationPath} " +
+                $"SELECT g.id, g.title, {classification}, {customFolder}, {folderName}, {locationPath} " +
                 "FROM caves c JOIN games g ON g.id = c.game_id " +
                 locationJoin + " WHERE 1 = 1" + morphingFilter;
 
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                if (reader.IsDBNull(0) || reader.IsDBNull(1) || reader.IsDBNull(2)) continue;
+                if (reader.IsDBNull(0) || reader.IsDBNull(1)) continue;
 
-                var gameId = Convert.ToString(reader.GetValue(1), CultureInfo.InvariantCulture) ?? "";
+                var gameId = Convert.ToString(reader.GetValue(0), CultureInfo.InvariantCulture) ?? "";
                 if (string.IsNullOrEmpty(gameId)) continue;
 
                 // Playnite's defaults import "game" and "tool"; assets, soundtracks and
                 // other classifications are not launchable games.
-                var gameClassification = reader.IsDBNull(3)
+                var gameClassification = reader.IsDBNull(2)
                     ? null
-                    : Convert.ToString(reader.GetValue(3), CultureInfo.InvariantCulture);
+                    : Convert.ToString(reader.GetValue(2), CultureInfo.InvariantCulture);
                 if (gameClassification is not null &&
                     !gameClassification.Equals("game", StringComparison.OrdinalIgnoreCase) &&
                     !gameClassification.Equals("tool", StringComparison.OrdinalIgnoreCase))
@@ -251,11 +256,11 @@ internal partial class ScanItchioGames : IGamePlatformScanner
                     continue;
                 }
 
-                var installFolder = ResolveInstallFolder(reader, 4, 5, 6);
+                var installFolder = ResolveInstallFolder(reader, 3, 4, 5);
                 if (string.IsNullOrWhiteSpace(installFolder) || !Directory.Exists(installFolder)) continue;
 
-                caves.Add(new ItchCave(Convert.ToString(reader.GetValue(0), CultureInfo.InvariantCulture) ?? "",
-                    gameId, Convert.ToString(reader.GetValue(2), CultureInfo.InvariantCulture) ?? "",
+                caves.Add(new ItchCave(gameId,
+                    Convert.ToString(reader.GetValue(1), CultureInfo.InvariantCulture) ?? "",
                     installFolder));
             }
         }
@@ -430,5 +435,5 @@ internal partial class ScanItchioGames : IGamePlatformScanner
     internal readonly record struct ItchAction(string? Name, string Path, string? Arguments);
 
     /// <summary>An installed cave discovered in itch's butler database.</summary>
-    internal readonly record struct ItchCave(string CaveId, string GameId, string Title, string InstallFolder);
+    internal readonly record struct ItchCave(string GameId, string Title, string InstallFolder);
 }

@@ -311,7 +311,7 @@ internal class GlobalStatsViewModel : ObservableObject, IDisposable
                         StringComparer.OrdinalIgnoreCase);
                 var systemImageFolder = systemManager.SystemImageFolder;
                 var resolvedImagePath = string.IsNullOrEmpty(systemImageFolder)
-                    ? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "images", systemManager.SystemName)
+                    ? Path.Combine(PathHelper.BaseFolder, "images", systemManager.SystemName)
                     : PathHelper.ResolveRelativeToAppDirectory(systemImageFolder);
 
                 var numberOfImages = 0;

@@ -455,6 +455,8 @@ public class MainViewModelQuickActionsTests : IDisposable
             // A newer view load must release the old scan's overlay reference even though
             // the uncancellable filesystem scan is still blocked in the background.
             await _viewModel.NavigateToAllGamesCommand.ExecuteAsync(null);
+            await HeadlessAvalonia.WaitUntilAsync(() => !_loadingHost.IsLoading && !_viewModel.IsLoading,
+                timeoutMs: 5000);
 
             Assert.False(_loadingHost.IsLoading);
             Assert.False(_viewModel.IsLoading);

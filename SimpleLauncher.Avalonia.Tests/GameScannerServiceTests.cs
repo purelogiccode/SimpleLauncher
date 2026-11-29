@@ -6,7 +6,6 @@ using SimpleLauncher.Avalonia.Services.SystemManager;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SanitizeInputString;
 using SimpleLauncher.Core.Services.UnifiedSettings;
-using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -169,11 +168,12 @@ public class GameScannerServiceTests : IDisposable
         var entry = Assert.Single(stored);
         Assert.Equal(GameScannerService.GetPlatformSystemName(), entry.Key, StringComparer.OrdinalIgnoreCase);
 
-        // Existing shortcut content is never overwritten
+        // A rescan refreshes the same shortcut instead of creating a duplicate.
         var doomShortcut = Path.Combine(DefaultRomsPath, "Doom.url");
         var before = File.ReadAllText(doomShortcut);
         await scanner.ScanForStoreGamesCoreAsync();
         Assert.Equal(before, File.ReadAllText(doomShortcut));
+        Assert.Single(Directory.GetFiles(DefaultRomsPath, "Doom.url"));
     }
 
     [Fact]

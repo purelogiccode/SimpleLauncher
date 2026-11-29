@@ -177,6 +177,7 @@ public class GamepadNavigationServiceTests
     }
 
     [Fact]
+    [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
     public void ProcessInput_WhenADialogIsActive_NavigatesTheDialogAndSkipsTheMainContextMenu()
     {
         HeadlessAvalonia.EnsureInitialized();

@@ -55,17 +55,25 @@ internal static class UnixGamePaths
         return candidates.Where(Directory.Exists).Distinct(StringComparer.Ordinal).ToList();
     }
 
-    /// <summary>Returns Lutris <c>pga.db</c> paths (native and Flatpak).</summary>
-    public static IReadOnlyList<string> LutrisDatabasePaths()
+    /// <summary>Returns Lutris <c>pga.db</c> paths together with their install flavor.</summary>
+    public static IReadOnlyList<LutrisDatabase> LutrisDatabasePaths()
     {
-        var candidates = new List<string>();
+        var candidates = new List<LutrisDatabase>();
         var xdgDataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
         if (!string.IsNullOrWhiteSpace(xdgDataHome))
-            candidates.Add(Path.Combine(xdgDataHome, "lutris", "pga.db"));
+        {
+            var xdgPath = Path.Combine(xdgDataHome, "lutris", "pga.db");
+            candidates.Add(new LutrisDatabase(xdgPath,
+                xdgPath.StartsWith(Path.Combine(Home, ".var", "app", "net.lutris.Lutris"), StringComparison.Ordinal)));
+        }
 
-        candidates.Add(Path.Combine(Home, ".local", "share", "lutris", "pga.db"));
-        candidates.Add(Path.Combine(Home, ".var", "app", "net.lutris.Lutris", "data", "lutris", "pga.db"));
-        return candidates.Where(File.Exists).Distinct(StringComparer.Ordinal).ToList();
+        candidates.Add(new LutrisDatabase(Path.Combine(Home, ".local", "share", "lutris", "pga.db"), false));
+        candidates.Add(new LutrisDatabase(
+            Path.Combine(Home, ".var", "app", "net.lutris.Lutris", "data", "lutris", "pga.db"), true));
+        return candidates
+            .Where(static candidate => File.Exists(candidate.Path))
+            .DistinctBy(static candidate => candidate.Path, StringComparer.Ordinal)
+            .ToList();
     }
 
     /// <summary>Returns the directories that contain Linux <c>.desktop</c> entries.</summary>
@@ -127,4 +135,7 @@ internal static class UnixGamePaths
         return Directory.Exists(Path.Combine(Home, ".var", "app", appId)) ||
                Directory.Exists(Path.Combine("/var/lib/flatpak/app", appId));
     }
+
+    /// <summary>A Lutris library database and whether Lutris runs as a Flatpak.</summary>
+    internal readonly record struct LutrisDatabase(string Path, bool IsFlatpak);
 }

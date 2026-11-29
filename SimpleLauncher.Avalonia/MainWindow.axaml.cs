@@ -35,7 +35,6 @@ using SimpleLauncher.Avalonia.Services.UIReset;
 using SimpleLauncher.Avalonia.ViewModels;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
-using SimpleLauncher.Core.Services;
 using SimpleLauncher.Core.Services.CoverCatalog;
 using SimpleLauncher.Core.Services.GamePad;
 using SimpleLauncher.Core.Services.Localization;
@@ -457,7 +456,6 @@ internal partial class MainWindow : Window, IPaginationHost
             if (systems.Count == 0)
             {
                 await RunFirstRunExperienceAsync();
-                systems = _systemManagerService.LoadSystems(); // first-run may have added one
             }
 
             // WPF parity: show system selection screen at startup instead of

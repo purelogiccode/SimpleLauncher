@@ -42,7 +42,7 @@ internal sealed class ScanSteamUnixGames : IGamePlatformScanner
                     var vdf = _vdfParser.Parse(libraryFolders, logErrors);
                     libraries.AddRange(ScanSteamGames.GetSteamLibraryFolders(vdf, root));
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException)
                 {
                     logErrors.Information(ex, $"Cannot read Steam library folders: {libraryFolders}");
                 }
@@ -64,7 +64,19 @@ internal sealed class ScanSteamUnixGames : IGamePlatformScanner
 
                 foreach (var manifest in manifests)
                 {
-                    var appData = _vdfParser.Parse(manifest, logErrors);
+                    IDictionary<string, object> appData;
+                    try
+                    {
+                        appData = _vdfParser.Parse(manifest, logErrors);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException)
+                    {
+                        // Steam rewrites manifests while an update is applied; a partially
+                        // written file must not abort the whole store scan.
+                        logErrors.Information(ex, $"Cannot parse Steam manifest: {manifest}");
+                        continue;
+                    }
+
                     if (!appData.TryGetValue("AppState", out var appState) ||
                         appState is not Dictionary<string, object> state)
                     {
@@ -80,6 +92,7 @@ internal sealed class ScanSteamUnixGames : IGamePlatformScanner
                     var gameName = ScanSteamGames.GetManifestName(state);
                     if (string.IsNullOrWhiteSpace(gameName)) continue;
                     if (ignoredGameNames.Contains(gameName)) continue;
+                    if (ScanSteamGames.IsNonGameSteamApp(gameName)) continue;
                     if (!ScanSteamGames.TryGetSteamInstallDirectory(library, installDir, out var installPath)) continue;
                     if (!seenAppIds.Add(appId)) continue;
 

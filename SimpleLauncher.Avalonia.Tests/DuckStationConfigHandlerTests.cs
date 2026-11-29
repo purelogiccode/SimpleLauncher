@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using SimpleLauncher.Avalonia.Services.GameLauncher.Handlers;
-using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Tests;

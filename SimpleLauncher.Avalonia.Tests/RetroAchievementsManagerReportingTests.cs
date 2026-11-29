@@ -73,6 +73,60 @@ public class RetroAchievementsManagerReportingTests
     }
 
     /// <summary>
+    ///     A newer per-user database (manually updated) must win over an older bundled copy.
+    /// </summary>
+    [Fact]
+    public void ReadOnlyInstall_NewerUserDatabase_Wins()
+    {
+        var workRoot = Path.Combine(Path.GetTempPath(), $"RA_paths_{Guid.NewGuid():N}");
+        var applicationDirectory = Path.Combine(workRoot, "app");
+        var userDataPath = Path.Combine(workRoot, "user-data", "RetroAchievements.dat");
+        var bundledPath = Path.Combine(applicationDirectory, "RetroAchievements.dat");
+        Directory.CreateDirectory(applicationDirectory);
+        Directory.CreateDirectory(Path.GetDirectoryName(userDataPath)!);
+        File.WriteAllBytes(bundledPath, [0x01]);
+        File.WriteAllBytes(userDataPath, [0x01, 0x02]);
+        File.SetLastWriteTimeUtc(bundledPath, DateTime.UtcNow.AddDays(-1));
+        File.SetLastWriteTimeUtc(userDataPath, DateTime.UtcNow);
+        try
+        {
+            Assert.Equal(userDataPath,
+                RetroAchievementsManager.ResolveDatFilePath(applicationDirectory, userDataPath, true));
+        }
+        finally
+        {
+            if (Directory.Exists(workRoot)) Directory.Delete(workRoot, true);
+        }
+    }
+
+    /// <summary>
+    ///     An empty bundled database must not hide a valid per-user copy.
+    /// </summary>
+    [Fact]
+    public void ReadOnlyInstall_EmptyBundledDatabase_FallsBackToUserData()
+    {
+        var workRoot = Path.Combine(Path.GetTempPath(), $"RA_paths_{Guid.NewGuid():N}");
+        var applicationDirectory = Path.Combine(workRoot, "app");
+        var userDataPath = Path.Combine(workRoot, "user-data", "RetroAchievements.dat");
+        var bundledPath = Path.Combine(applicationDirectory, "RetroAchievements.dat");
+        Directory.CreateDirectory(applicationDirectory);
+        Directory.CreateDirectory(Path.GetDirectoryName(userDataPath)!);
+        File.WriteAllBytes(bundledPath, []);
+        File.WriteAllBytes(userDataPath, [0x01]);
+        File.SetLastWriteTimeUtc(bundledPath, DateTime.UtcNow);
+        File.SetLastWriteTimeUtc(userDataPath, DateTime.UtcNow.AddDays(-1));
+        try
+        {
+            Assert.Equal(userDataPath,
+                RetroAchievementsManager.ResolveDatFilePath(applicationDirectory, userDataPath, true));
+        }
+        finally
+        {
+            if (Directory.Exists(workRoot)) Directory.Delete(workRoot, true);
+        }
+    }
+
+    /// <summary>
     ///     A missing data file must be reported at Information only, never Warning/Error.
     /// </summary>
     [Fact]

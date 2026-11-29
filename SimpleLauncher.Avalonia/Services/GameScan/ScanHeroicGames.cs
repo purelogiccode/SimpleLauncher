@@ -1,6 +1,5 @@
 using System.Text.Json;
 using SimpleLauncher.Avalonia.Interfaces;
-using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SanitizeInputString;
 
 namespace SimpleLauncher.Avalonia.Services.GameScan;
@@ -103,8 +102,8 @@ internal sealed class ScanHeroicGames : IGamePlatformScanner
 
                 games.Add(new HeroicGame(
                     runner,
-                    appId!,
-                    title!,
+                    appId,
+                    title,
                     GetString(entry, "install_path", "installPath", "path") ?? string.Empty));
             }
         }

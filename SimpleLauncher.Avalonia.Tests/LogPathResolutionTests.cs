@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Configuration;
-using SimpleLauncher.Core.Services;
 using SimpleLauncher.Core.Services.CheckPaths;
 using SimpleLauncher.Diagnostics;
 

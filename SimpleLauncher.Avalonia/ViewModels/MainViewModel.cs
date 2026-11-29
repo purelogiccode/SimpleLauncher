@@ -545,9 +545,8 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
             // A superseded scan cannot be cancelled (Task.Run is already enumerating the
             // filesystem), so release its overlay reference now. The newer load then owns
             // the single current reference.
-            var superseded = _viewLoadOverlayCount;
+            ReleaseSupersededViewLoadOverlayLocked();
             _viewLoadOverlayCount = 1;
-            for (var index = 0; index < superseded; index++) SetLoadingState(false);
             SetLoadingState(true, loadingMessage);
         }
 
@@ -569,6 +568,26 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
                 }
             }
         }
+    }
+
+    /// <summary>
+    ///     Releases the overlay reference owned by a superseded view load. Random selection and
+    ///     the RetroAchievements filter also advance the view generation; without this they
+    ///     could strand the previous scan's reference and leave the overlay visible.
+    /// </summary>
+    private void ReleaseSupersededViewLoadOverlay()
+    {
+        lock (_viewLoadOverlayLock)
+        {
+            ReleaseSupersededViewLoadOverlayLocked();
+        }
+    }
+
+    private void ReleaseSupersededViewLoadOverlayLocked()
+    {
+        var superseded = _viewLoadOverlayCount;
+        _viewLoadOverlayCount = 0;
+        for (var index = 0; index < superseded; index++) SetLoadingState(false);
     }
 
     /// <summary>
@@ -769,7 +788,12 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
         var generation = ++_viewGeneration;
         ClearGameViewBeforeLoad();
-        SetLoadingState(true, _localization.GetString("LoadingGames", "Loading Games..."));
+        lock (_viewLoadOverlayLock)
+        {
+            ReleaseSupersededViewLoadOverlayLocked();
+            _viewLoadOverlayCount = 1;
+            SetLoadingState(true, _localization.GetString("LoadingGames", "Loading Games..."));
+        }
         try
         {
             // Full library scan for the selected system - ignores letter/search/
@@ -814,7 +838,16 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         }
         finally
         {
-            SetLoadingState(false);
+            lock (_viewLoadOverlayLock)
+            {
+                // Only the current random pick owns the overlay reference; a newer view load
+                // already released a superseded pick when it started.
+                if (generation == _viewGeneration)
+                {
+                    _viewLoadOverlayCount = 0;
+                    SetLoadingState(false);
+                }
+            }
         }
     }
 
@@ -1087,6 +1120,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         bool preservePagination = false)
     {
         var generation = ++_viewGeneration;
+        ReleaseSupersededViewLoadOverlay();
         if (!preservePagination) ClearGameViewBeforeLoad();
         var (matched, total) = await Task.Run(() =>
         {

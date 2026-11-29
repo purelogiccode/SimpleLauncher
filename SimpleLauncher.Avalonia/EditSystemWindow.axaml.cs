@@ -346,14 +346,13 @@ internal partial class EditSystemWindow : Window
             return;
         }
 
-        // Defense in depth (AV-13): only ever auto-create folders inside the app
-        // directory, even if a crafted system name slipped into the default pattern.
-        // PathHelper normalizes the trailing separator that BaseDirectory carries on
-        // Windows (the previous inline check rejected even in-app paths because of it).
-        if (!PathHelper.IsPathContainedInBaseFolder(resolvedCurrentPath, AppDomain.CurrentDomain.BaseDirectory))
+        // Defense in depth (AV-13): only ever auto-create folders inside the content base
+        // directory (the app folder for portable builds, the per-user folder for read-only
+        // packages), even if a crafted system name slipped into the default pattern.
+        if (!PathHelper.IsPathContainedInBaseFolder(resolvedCurrentPath, PathHelper.BaseFolder))
         {
             _logger.Information(
-                "Not auto-creating a folder outside the app directory: {Path}", resolvedCurrentPath);
+                "Not auto-creating a folder outside the content base directory: {Path}", resolvedCurrentPath);
             return;
         }
 

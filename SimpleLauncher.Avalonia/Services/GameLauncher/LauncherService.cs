@@ -1029,9 +1029,10 @@ internal class LauncherService : ILauncherService
             await Task.Run(() =>
             {
                 using var process = new Process();
-                process.StartInfo = HostProcess.Create("/bin/sh", $"\"{scriptPath}\"",
+                process.StartInfo = HostProcess.Create("/bin/sh", "",
                     Path.GetDirectoryName(scriptPath) ?? AppDomain.CurrentDomain.BaseDirectory,
                     useShellExecute: false);
+                process.StartInfo.ArgumentList.Add(scriptPath);
                 process.Start();
                 _gameLaunchStarted = true;
             });
@@ -2172,7 +2173,7 @@ internal class LauncherService : ILauncherService
     internal sealed class BoundedOutputBuffer
     {
         private const int MaxCharacters = 64 * 1024;
-        private readonly Queue<string> _lines = new();
+        private readonly LinkedList<string> _lines = new();
         private readonly Lock _gate = new();
         private int _characters;
 
@@ -2182,14 +2183,33 @@ internal class LauncherService : ILauncherService
 
             lock (_gate)
             {
-                _lines.Enqueue(line);
-                _characters += line.Length + Environment.NewLine.Length;
+                if (_lines.Count > 0) _characters += Environment.NewLine.Length;
+                _lines.AddLast(line);
+                _characters += line.Length;
 
-                while (_characters > MaxCharacters && _lines.Count > 1)
+                while (_characters > MaxCharacters && _lines.First is { } first)
                 {
-                    var removed = _lines.Dequeue();
-                    _characters -= removed.Length + Environment.NewLine.Length;
+                    var excess = _characters - MaxCharacters;
+                    var firstCost = first.Value.Length + (_lines.Count > 1 ? Environment.NewLine.Length : 0);
+                    if (excess >= first.Value.Length)
+                    {
+                        // Drop the oldest line whole; this also removes the separator before
+                        // the next line (if any).
+                        _lines.RemoveFirst();
+                        _characters -= firstCost;
+                        continue;
+                    }
+
+                    // Trim only the front of the oldest line. Dropping the whole line would
+                    // discard a single long emulator line as soon as one short line follows.
+                    var keep = first.Value.Length - excess;
+                    var trimmed = first.Value[^keep..];
+                    _lines.RemoveFirst();
+                    _lines.AddFirst(trimmed);
+                    _characters -= excess;
                 }
+
+                if (_lines.Count == 0) _characters = 0;
             }
         }
 

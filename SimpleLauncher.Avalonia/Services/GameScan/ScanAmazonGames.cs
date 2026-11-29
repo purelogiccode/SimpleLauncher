@@ -34,8 +34,11 @@ internal class ScanAmazonGames : IGamePlatformScanner
 
             if (!File.Exists(dbPath)) return;
 
-            // Use a connection string that opens in ReadOnly mode to avoid locking issues
-            var connectionString = $"Data Source={dbPath};Mode=ReadOnly";
+            var connectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = dbPath,
+                Mode = SqliteOpenMode.ReadOnly
+            }.ToString();
 
             await using var connection = new SqliteConnection(connectionString);
             await connection.OpenAsync();

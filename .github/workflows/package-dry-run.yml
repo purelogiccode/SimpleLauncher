@@ -23,6 +23,7 @@ on:
       - 'SimpleLauncher.sln'
       - 'SimpleLauncher/**'
       - 'SimpleLauncher.Core/**'
+      - 'SimpleLauncher.Diagnostics/**'
       - 'SimpleLauncher.Avalonia/**'
       - 'SimpleLauncher.Avalonia.Updater/**'
   pull_request:
@@ -37,6 +38,7 @@ on:
       - 'SimpleLauncher.sln'
       - 'SimpleLauncher/**'
       - 'SimpleLauncher.Core/**'
+      - 'SimpleLauncher.Diagnostics/**'
       - 'SimpleLauncher.Avalonia/**'
       - 'SimpleLauncher.Avalonia.Updater/**'
   workflow_dispatch:

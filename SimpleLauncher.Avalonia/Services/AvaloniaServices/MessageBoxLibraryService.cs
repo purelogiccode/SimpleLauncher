@@ -4381,6 +4381,10 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
             .Windows;
         if (windows is null) return owner;
 
+        // Keep a visible caller as the owner: a dialog raised from a modal child must not
+        // be reparented to the main window (which may be disabled behind that child).
+        if (owner.IsVisible) return owner;
+
         var active = windows.FirstOrDefault(window => window.IsActive && window.IsVisible);
         if (active is not null) return active;
 

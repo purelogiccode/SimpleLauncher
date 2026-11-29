@@ -60,6 +60,13 @@ internal partial class ScanBattleNetGames : IGamePlatformScanner
         }
     ];
 
+    /// <summary>
+    ///     Definitions ordered by the longest internal id first, so a remaster such as
+    ///     <c>w1r</c> is not shadowed by its base game <c>w1</c>.
+    /// </summary>
+    private static readonly List<BNetAppDef> AppDefinitionsByLength =
+        AppDefinitions.OrderByDescending(static definition => definition.InternalId.Length).ToList();
+
     /// <inheritdoc />
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
         string windowsImagesPath, ISet<string> ignoredGameNames)
@@ -93,7 +100,7 @@ internal partial class ScanBattleNetGames : IGamePlatformScanner
                     if (match.Success)
                     {
                         var uid = match.Groups[1].Value;
-                        var def = AppDefinitions.FirstOrDefault(a =>
+                        var def = AppDefinitionsByLength.FirstOrDefault(a =>
                             !a.IsClassic && uid.StartsWith(a.InternalId, StringComparison.OrdinalIgnoreCase));
                         if (def == null) continue;
 

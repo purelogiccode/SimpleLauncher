@@ -53,7 +53,6 @@ using SimpleLauncher.Core.Services.CheckForFileLock;
 using SimpleLauncher.Core.Services.CleanAndDeleteFiles;
 using SimpleLauncher.Core.Services.CheckPaths;
 using SimpleLauncher.Core.Services.Converters;
-using SimpleLauncher.Core.Services.DebugAndBugReport;
 using SimpleLauncher.Core.Services.DownloadService;
 using SimpleLauncher.Core.Services.EasyMode;
 using SimpleLauncher.Core.Services.ExtractFiles;

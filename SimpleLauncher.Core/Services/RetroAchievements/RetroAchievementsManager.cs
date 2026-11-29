@@ -42,7 +42,16 @@ public class RetroAchievementsManager
         if (!preferBundledResource) return userDataFilePath;
 
         var bundledPath = Path.Combine(applicationDirectory, "RetroAchievements.dat");
-        return File.Exists(bundledPath) ? bundledPath : userDataFilePath;
+        if (!File.Exists(bundledPath)) return userDataFilePath;
+        if (!File.Exists(userDataFilePath)) return bundledPath;
+
+        // A manually updated per-user database is newer than the read-only bundle resource;
+        // keep it usable instead of silently falling back to an older shipped copy. An empty
+        // bundled file (truncated package) never wins over a populated user file.
+        var bundled = new FileInfo(bundledPath);
+        var userData = new FileInfo(userDataFilePath);
+        if (bundled.Length == 0 && userData.Length > 0) return userDataFilePath;
+        return userData.LastWriteTimeUtc > bundled.LastWriteTimeUtc ? userDataFilePath : bundledPath;
     }
 
     /// <summary>

@@ -34,7 +34,7 @@ internal static class BattleNetProductDbReader
     {
         var products = new List<BattleNetInstalledProduct>();
         var offset = 0;
-        while (TryReadTag(data, ref offset, out var field, out var wireType))
+        while (TryReadTag(data, ref offset, out _, out var wireType))
         {
             if (wireType == 2 && TryReadLengthDelimited(data, ref offset, out var payload))
             {

@@ -152,8 +152,12 @@ internal class GameScannerService
 
             var shortcutsBefore = EnumerateShortcutFiles(_windowsRomsPath);
 
+            // Run every scanner on the thread pool and isolate each one: a single store's
+            // malformed database, missing permission or partially written manifest must not
+            // discard the games the other scanners found. Running off the UI thread also keeps
+            // the window responsive while Copy/shortcut/image work is in progress.
             var tasks = _scanners
-                .Select(s => s.ScanAsync(this, _logger, _windowsRomsPath, _windowsImagesPath, IgnoredGameNames))
+                .Select(scanner => RunScannerIsolatedAsync(scanner, _windowsRomsPath, _windowsImagesPath))
                 .ToList();
 
             await Task.WhenAll(tasks);
@@ -192,6 +196,24 @@ internal class GameScannerService
             // A failed scan never saved the system entry, so report that no system exists.
             WasNewSystemCreated = false;
             return new StorefrontScanResult(0, 0, false);
+        }
+    }
+
+    /// <summary>
+    ///     Runs one scanner on the thread pool and logs its failure without aborting the other
+    ///     scanners. Scanners read local store databases and may throw for an expected
+    ///     environment condition (permissions, a partially written manifest, a vanished folder).
+    /// </summary>
+    private async Task RunScannerIsolatedAsync(IGamePlatformScanner scanner, string romsPath, string imagesPath)
+    {
+        try
+        {
+            await Task.Run(() => scanner.ScanAsync(this, _logger, romsPath, imagesPath, IgnoredGameNames))
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.Error(ex, "[GameScannerService] Store scanner {Scanner} failed", scanner.GetType().Name);
         }
     }
 

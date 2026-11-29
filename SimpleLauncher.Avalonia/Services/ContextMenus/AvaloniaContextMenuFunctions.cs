@@ -486,7 +486,7 @@ internal class AvaloniaContextMenuFunctions(
     {
         context.MainViewModel.StatusText = GetStatus("OpeningCoverImage", "Opening cover image...");
 
-        var baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
+        var baseDirectory = PathHelper.BaseFolder;
         var resolvedSystemImageFolder = PathHelper.ResolveRelativeToAppDirectory(
             context.SelectedSystemManager.GetSystem(context.SelectedSystemName)?.SystemImageFolder);
         var globalImageDirectory = Path.Combine(baseDirectory, "images", context.SelectedSystemName);
@@ -541,7 +541,7 @@ internal class AvaloniaContextMenuFunctions(
     public async Task PlayVideoAsync(AvaloniaRightClickContext context)
     {
         context.MainViewModel.StatusText = GetStatus("PlayingVideo", "Playing video...");
-        var videoDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "videos", context.SelectedSystemName);
+        var videoDirectory = Path.Combine(PathHelper.BaseFolder, "videos", context.SelectedSystemName);
         string[] videoExtensions = [".mp4", ".avi", ".mkv"];
 
         foreach (var extension in videoExtensions)
@@ -628,7 +628,7 @@ internal class AvaloniaContextMenuFunctions(
             if (string.IsNullOrEmpty(systemImageFolder))
             {
                 // Fallback to default if resolution fails or path is empty
-                systemImageFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "images",
+                systemImageFolder = Path.Combine(PathHelper.BaseFolder, "images",
                     context.SelectedSystemName);
             }
 
@@ -904,7 +904,7 @@ internal class AvaloniaContextMenuFunctions(
     private async Task OpenImageInSubfolderAsync(AvaloniaRightClickContext context, string directoryRelative,
         Func<Task> notFoundMessage)
     {
-        var directory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, directoryRelative);
+        var directory = Path.Combine(PathHelper.BaseFolder, directoryRelative);
         var extensions = _configuration.GetValue<string[]>("ImageExtensions") ?? [".png", ".jpg", ".jpeg"];
 
         foreach (var extension in extensions)
@@ -930,7 +930,7 @@ internal class AvaloniaContextMenuFunctions(
     private async Task OpenPdfInSubfolderAsync(AvaloniaRightClickContext context, string directoryRelative,
         Func<Task> notFoundMessage, Func<Task> couldNotOpenMessage)
     {
-        var directory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, directoryRelative);
+        var directory = Path.Combine(PathHelper.BaseFolder, directoryRelative);
         var pdfPath = Path.Combine(directory, context.FileNameWithoutExtension + ".pdf");
 
         if (!File.Exists(pdfPath))

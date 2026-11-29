@@ -40,6 +40,22 @@ public class BoundedOutputBufferTests
     }
 
     /// <summary>
+    ///     Verifies that a long line is not discarded when a short line follows it.
+    /// </summary>
+    [Fact]
+    public void LongLineFollowedByShortLineKeepsTheLongTail()
+    {
+        var buffer = new LauncherService.BoundedOutputBuffer();
+
+        buffer.AppendLine(new string('z', 64 * 1024));
+        buffer.AppendLine("");
+
+        var output = buffer.ToString();
+        Assert.Contains(new string('z', 1_000), output);
+        Assert.InRange(output.Length, 1, 70_000);
+    }
+
+    /// <summary>
     ///     Verifies that a single line larger than the budget is truncated instead of retained whole.
     /// </summary>
     [Fact]

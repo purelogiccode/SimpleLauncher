@@ -1,6 +1,5 @@
 using Microsoft.Data.Sqlite;
 using SimpleLauncher.Avalonia.Interfaces;
-using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SanitizeInputString;
 
 namespace SimpleLauncher.Avalonia.Services.GameScan;
@@ -18,11 +17,10 @@ internal sealed class ScanLutrisGames : IGamePlatformScanner
         if (!OperatingSystem.IsLinux()) return;
 
         var seen = new HashSet<long>();
-        var flatpak = UnixGamePaths.IsFlatpakAppInstalled("net.lutris.Lutris");
 
         foreach (var database in UnixGamePaths.LutrisDatabasePaths())
         {
-            foreach (var game in ReadGames(database, logErrors))
+            foreach (var game in ReadGames(database.Path, logErrors))
             {
                 if (!seen.Add(game.Id)) continue;
                 if (string.IsNullOrWhiteSpace(game.Name) || ignoredGameNames.Contains(game.Name)) continue;
@@ -30,7 +28,7 @@ internal sealed class ScanLutrisGames : IGamePlatformScanner
                 var title = StoreGameName.RemoveTrademarks(game.Name);
                 var sanitized = SanitizeInputSystemName.SanitizeFolderName(title);
 
-                if (flatpak)
+                if (database.IsFlatpak)
                 {
                     await StoreShortcutWriter.WriteShellAsync(windowsRomsPath, title, null,
                     [
@@ -63,7 +61,12 @@ internal sealed class ScanLutrisGames : IGamePlatformScanner
 
         try
         {
-            using var connection = new SqliteConnection($"Data Source={databasePath};Mode=ReadOnly");
+            var connectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = databasePath,
+                Mode = SqliteOpenMode.ReadOnly
+            }.ToString();
+            using var connection = new SqliteConnection(connectionString);
             connection.Open();
 
             var columns = GetColumns(connection);

@@ -18,6 +18,21 @@ namespace SimpleLauncher.Avalonia.Services.GameScan;
 /// </summary>
 internal class ScanSteamGames : IGamePlatformScanner
 {
+    /// <summary>
+    ///     Name fragments that identify Steam runtimes, Proton builds and redistributables
+    ///     instead of games. They are installed as regular Steam apps on Linux, so both the
+    ///     native and the bottled Steam scanners filter them.
+    /// </summary>
+    internal static readonly string[] NonGameSteamNameFragments =
+        ["steamworks common redistributables", "steam linux runtime", "proton "];
+
+    /// <summary>Returns true for a Steam runtime, Proton build or redistributable.</summary>
+    internal static bool IsNonGameSteamApp(string name)
+    {
+        return NonGameSteamNameFragments.Any(fragment =>
+            name.Contains(fragment, StringComparison.OrdinalIgnoreCase));
+    }
+
     private readonly ILogger _logger;
     private readonly ISteamVdfParser _vdfParser;
 
@@ -180,6 +195,7 @@ internal class ScanSteamGames : IGamePlatformScanner
                     var gameName = GetManifestName(appStateDict);
                     if (string.IsNullOrEmpty(gameName)) return;
                     if (ignoredGameNames.Contains(gameName)) return;
+                    if (IsNonGameSteamApp(gameName)) return;
 
                     // Playnite skips soundtracks and apps whose install folder is gone.
                     if (!TryGetSteamInstallDirectory(libraryPath, installDir, out var gameInstallPath)) return;
