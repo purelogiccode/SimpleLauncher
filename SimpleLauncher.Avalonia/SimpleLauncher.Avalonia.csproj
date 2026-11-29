@@ -440,6 +440,9 @@
         <None Update="images\systems\Zeebo.png">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
+        <None Update="images\systems\Sega Chiriro.png">
+          <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+        </None>
     </ItemGroup>
 
     <!-- Files sourced from the original SimpleLauncher project (outside this project dir)
