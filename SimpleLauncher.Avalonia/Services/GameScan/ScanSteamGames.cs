@@ -50,31 +50,12 @@ internal class ScanSteamGames : IGamePlatformScanner
 
         try
         {
-            // Prioritize HKCU as it reflects the current user's installation
-            var steamPath = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
-
-            if (string.IsNullOrEmpty(steamPath))
-            {
-                steamPath = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Valve\Steam", "InstallPath",
-                    null) as string;
-            }
-
-            if (string.IsNullOrEmpty(steamPath))
-            {
-                steamPath = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath",
-                    null) as string;
-            }
-
-            if (string.IsNullOrEmpty(steamPath)) steamPath = GetSteamPathFromProcess();
-
+            var steamPath = GetSteamInstallationPath();
             if (string.IsNullOrEmpty(steamPath))
             {
                 _logger.Debug("[GameScannerService] Steam installation not found");
                 return;
             }
-
-            // Fix separators
-            steamPath = steamPath.Replace('/', Path.DirectorySeparatorChar);
 
             // 1. Add Default Library
             libraryPaths.Add(Path.Combine(steamPath, "steamapps"));
@@ -207,7 +188,10 @@ internal class ScanSteamGames : IGamePlatformScanner
                     var sanitizedGameName = SanitizeInputSystemName.SanitizeFolderName(gameName);
                     var shortcutPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}.url");
 
-                    var shortcutContent = $"[InternetShortcut]\nURL=steam://run/{appId}";
+                    // Playnite launches installed Steam games through the canonical
+                    // rungameid URI; "steam://run" is only kept for mods below because
+                    // the mod form needs the extra "-game <folder>" argument.
+                    var shortcutContent = $"[InternetShortcut]\nURL=steam://rungameid/{appId}";
                     await File.WriteAllTextAsync(shortcutPath, shortcutContent);
 
                     await TryCopySteamArtworkAsync(gameScannerService, logErrors, steamPath, appId, gameName,
@@ -509,6 +493,58 @@ internal class ScanSteamGames : IGamePlatformScanner
         }
 
         return null;
+    }
+
+    /// <summary>
+    ///     Resolves the Steam installation from the registry (HKCU first, then both HKLM
+    ///     views), falling back to a running <c>steam.exe</c>. Shared with the non-Steam
+    ///     shortcut scanner, which reads <c>userdata</c> beside the installation.
+    /// </summary>
+    internal static string? GetSteamInstallationPath()
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+
+        try
+        {
+            // Prioritize HKCU as it reflects the current user's installation
+            var steamPath = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
+
+            if (string.IsNullOrEmpty(steamPath))
+            {
+                steamPath = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Valve\Steam", "InstallPath",
+                    null) as string;
+            }
+
+            if (string.IsNullOrEmpty(steamPath))
+            {
+                steamPath = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath",
+                    null) as string;
+            }
+
+            if (string.IsNullOrEmpty(steamPath)) steamPath = GetSteamPathFromProcess();
+
+            // Portable / pre-registry installs still live in the default Program Files
+            // location, which is also where the Playnite add-on looks as a last resort.
+            if (string.IsNullOrEmpty(steamPath))
+            {
+                var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+                if (!string.IsNullOrWhiteSpace(programFilesX86))
+                {
+                    var candidate = Path.Combine(programFilesX86, "Steam");
+                    if (Directory.Exists(candidate)) steamPath = candidate;
+                }
+            }
+
+            return string.IsNullOrEmpty(steamPath)
+                ? null
+                : steamPath.Replace('/', Path.DirectorySeparatorChar);
+        }
+        catch (Exception ex) when (ex is SecurityException or UnauthorizedAccessException or IOException)
+        {
+            // Registry access can be restricted by policy; the caller falls back to the
+            // process probe / Unix roots.
+            return null;
+        }
     }
 
     private static string? GetSteamPathFromProcess()

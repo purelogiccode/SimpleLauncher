@@ -1331,12 +1331,11 @@ internal class LauncherService : ILauncherService
                 {
                     // Unix has no shell-execute equivalent for a URI. The platform opener
                     // handles steam://, heroic://, lutris:, file:// and .app bundles.
-                    process.StartInfo = new ProcessStartInfo
-                    {
-                        FileName = OperatingSystem.IsMacOS() ? "/usr/bin/open" : "xdg-open",
-                        UseShellExecute = false,
-                        WorkingDirectory = ""
-                    };
+                    // Inside a Flatpak the opener must run on the host, otherwise the
+                    // sandbox's xdg-open cannot see the host's protocol handlers (Steam,
+                    // Heroic, Lutris) and store shortcuts silently do nothing.
+                    process.StartInfo = HostProcess.Create(
+                        OperatingSystem.IsMacOS() ? "/usr/bin/open" : "xdg-open", "", "");
                     process.StartInfo.ArgumentList.Add(targetUrl ?? resolvedFilePath);
                 }
                 else

@@ -105,6 +105,10 @@ internal class ScanEpicGames : IGamePlatformScanner
     /// </summary>
     internal static bool IsGameManifest(EpicManifest manifest)
     {
+        // A paused/queued download leaves a manifest behind, but the game is not
+        // installed yet. Playnite only imports complete installs.
+        if (manifest.IsIncompleteInstall) return false;
+
         if (manifest.AppCategories is { Count: > 0 })
         {
             if (manifest.AppCategories.Contains("addons", StringComparer.OrdinalIgnoreCase) &&

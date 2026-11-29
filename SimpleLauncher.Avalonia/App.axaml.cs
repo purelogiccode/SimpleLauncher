@@ -922,6 +922,7 @@ public class App : Application, IDisposable
         services.AddSingleton<ISteamVdfParser, SteamVdfParser>();
         services.AddSingleton<IIconExtractor, IconExtractor>();
         services.AddSingleton<IGamePlatformScanner, ScanSteamGames>();
+        services.AddSingleton<IGamePlatformScanner, ScanSteamShortcuts>();
         services.AddSingleton<IGamePlatformScanner, ScanEpicGames>();
         services.AddSingleton<IGamePlatformScanner, ScanAmazonGames>();
         services.AddSingleton<IGamePlatformScanner, ScanBattleNetGames>();

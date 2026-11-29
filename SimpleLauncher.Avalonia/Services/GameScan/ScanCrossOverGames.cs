@@ -1,3 +1,4 @@
+using System.Text;
 using SimpleLauncher.Avalonia.Interfaces;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SanitizeInputString;
@@ -6,8 +7,10 @@ namespace SimpleLauncher.Avalonia.Services.GameScan;
 
 /// <summary>
 ///     Scans CrossOver bottles on macOS for Windows games. Sources, in order: Steam installed
-///     inside a bottle (its own <c>.acf</c> manifests), CrossOver's <c>cxmenu.conf</c> entries
-///     and a conservative <c>drive_c/GAMES</c> folder fallback.
+///     inside a bottle (its own <c>.acf</c> manifests), Start Menu <c>.lnk</c> shortcuts,
+///     CrossOver's <c>cxmenu.conf</c> entries and a conservative <c>drive_c/GAMES</c> folder
+///     fallback. The shortcut scanners mirror Marquee's primary strategies; the folder scan is
+///     only a last resort for games that never registered a shortcut.
 /// </summary>
 internal sealed class ScanCrossOverGames : IGamePlatformScanner
 {
@@ -70,6 +73,13 @@ internal sealed class ScanCrossOverGames : IGamePlatformScanner
                     ignoredGameNames);
             }
 
+            foreach (var entry in ScanStartMenuShortcuts(bottle, bottleName))
+            {
+                if (!seen.Add(Normalize(entry.Title))) continue;
+                await AddGameAsync(gameScannerService, logErrors, entry, windowsRomsPath, windowsImagesPath,
+                    ignoredGameNames);
+            }
+
             foreach (var entry in ParseCxMenu(bottle, bottleName))
             {
                 if (!seen.Add(Normalize(entry.Title))) continue;
@@ -108,8 +118,163 @@ internal sealed class ScanCrossOverGames : IGamePlatformScanner
                                Directory.Exists(game.InstallDirectory)
             ? game.InstallDirectory
             : Path.GetDirectoryName(game.Executable) ?? UnixGamePaths.Home;
-        await gameScannerService.FindAndSaveGameImageAsync(logErrors, title, installDirectory, sanitized,
-            windowsImagesPath);
+
+        // CrossOver ships a 256×256 PNG per Start Menu shortcut; prefer it over a generic
+        // API search or an icon extracted from the Windows executable.
+        var destinationImage = Path.Combine(windowsImagesPath, $"{sanitized}.png");
+        if (!File.Exists(destinationImage) && game.IconPath is { } iconPath && File.Exists(iconPath))
+        {
+            try
+            {
+                File.Copy(iconPath, destinationImage);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                logErrors.Information(ex, $"Cannot copy CrossOver icon: {iconPath}");
+            }
+        }
+
+        if (!File.Exists(destinationImage))
+        {
+            await gameScannerService.FindAndSaveGameImageAsync(logErrors, title, installDirectory, sanitized,
+                windowsImagesPath);
+        }
+    }
+
+    /// <summary>
+    ///     Scans the bottle's Start Menu <c>.lnk</c> files. CrossOver creates these for every
+    ///     installed game, and they are the most reliable source of a real launch target;
+    ///     <c>cxmenu.conf</c> only covers entries CrossOver exported to macOS.
+    /// </summary>
+    private static List<CrossOverGame> ScanStartMenuShortcuts(string bottle, string bottleName)
+    {
+        var games = new List<CrossOverGame>();
+        var programsDirectory = Path.Combine(bottle, "drive_c", "ProgramData", "Microsoft", "Windows",
+            "Start Menu", "Programs");
+        if (!Directory.Exists(programsDirectory)) return games;
+
+        string[] shortcuts;
+        try
+        {
+            shortcuts = Directory.GetFiles(programsDirectory, "*.lnk", SearchOption.AllDirectories);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return games;
+        }
+
+        var iconsDirectory = Path.Combine(bottle, "windata", "cxmenu", "icons", "hicolor", "256x256", "apps");
+        foreach (var shortcut in shortcuts)
+        {
+            var title = Path.GetFileNameWithoutExtension(shortcut);
+            if (IsJunkShortcutName(title)) continue;
+
+            string? executable;
+            try
+            {
+                executable = TryReadShortcutTarget(File.ReadAllBytes(shortcut), bottle);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(executable) || !File.Exists(executable)) continue;
+            if (IsKnownLauncher(title, executable)) continue;
+
+            games.Add(new CrossOverGame(title, bottleName,
+                Path.GetDirectoryName(executable) ?? bottle, executable, null,
+                FindBundledIcon(iconsDirectory, title)));
+        }
+
+        return games;
+    }
+
+    private static bool IsJunkShortcutName(string title)
+    {
+        var lower = title.ToLowerInvariant();
+        return lower is "crossover" or "accessibility" or "startup" or "administrative tools"
+               || lower.Contains("uninstall", StringComparison.Ordinal)
+               || lower.StartsWith("readme", StringComparison.Ordinal)
+               || lower.StartsWith("website", StringComparison.Ordinal)
+               || lower.EndsWith("-win64-shipping", StringComparison.Ordinal)
+               || lower.EndsWith("-win64", StringComparison.Ordinal)
+               || lower.EndsWith("-shipping", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Extracts the target path from a Windows <c>.lnk</c> file. Shortcuts store the path
+    ///     as UTF-16LE text; only <c>C:</c> targets are mapped into the bottle (the same
+    ///     limitation Marquee accepts, since CrossOver games live on the virtual C: drive).
+    /// </summary>
+    internal static string? TryReadShortcutTarget(byte[] shortcutBytes, string bottle)
+    {
+        if (shortcutBytes.Length < 8) return null;
+
+        for (var index = 0; index <= shortcutBytes.Length - 8; index++)
+        {
+            var drive = (char)shortcutBytes[index];
+            if (!char.IsAsciiLetter(drive) || shortcutBytes[index + 1] != 0) continue;
+            if (shortcutBytes[index + 2] != ':' || shortcutBytes[index + 3] != 0 ||
+                shortcutBytes[index + 4] != '\\' || shortcutBytes[index + 5] != 0)
+            {
+                continue;
+            }
+
+            var path = new StringBuilder();
+            for (var offset = index; offset + 1 < shortcutBytes.Length; offset += 2)
+            {
+                var character = (char)(shortcutBytes[offset] | (shortcutBytes[offset + 1] << 8));
+                if (character == '\0') break;
+                path.Append(character);
+            }
+
+            if (!char.ToUpperInvariant(drive).Equals('C') || path.Length <= 3) return null;
+
+            var segments = path.ToString()[3..].Replace('\\', '/')
+                .Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (segments.Length == 0 || segments.Any(static segment => segment is "." or ".."))
+                return null;
+
+            var resolved = Path.Combine(bottle, "drive_c");
+            foreach (var segment in segments) resolved = Path.Combine(resolved, segment);
+            return resolved;
+        }
+
+        return null;
+    }
+
+    private static string? FindBundledIcon(string iconsDirectory, string title)
+    {
+        if (!Directory.Exists(iconsDirectory)) return null;
+
+        var normalized = title.ToLowerInvariant().Replace("'", "", StringComparison.Ordinal)
+            .Replace(".", "", StringComparison.Ordinal);
+        if (normalized.Length < 4) return null;
+
+        var dashSlug = normalized.Replace(' ', '-');
+        var bareSlug = normalized.Replace(" ", "", StringComparison.Ordinal);
+
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(iconsDirectory, "*.png"))
+            {
+                var stem = Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
+                var underscore = stem.IndexOf('_');
+                var tail = underscore >= 0 ? stem[(underscore + 1)..] : stem;
+                if (tail.StartsWith(dashSlug, StringComparison.Ordinal) ||
+                    tail.StartsWith(bareSlug, StringComparison.Ordinal))
+                {
+                    return file;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+
+        return null;
     }
 
     private List<CrossOverGame> ScanBottledSteam(string bottle, string bottleName)
@@ -351,5 +516,5 @@ internal sealed class ScanCrossOverGames : IGamePlatformScanner
 
     /// <summary>A Windows game discovered inside a CrossOver bottle.</summary>
     internal readonly record struct CrossOverGame(string Title, string BottleName, string InstallDirectory,
-        string Executable, string? SteamAppId);
+        string Executable, string? SteamAppId, string? IconPath = null);
 }

@@ -27,6 +27,7 @@ internal class ScanUplayGames : IGamePlatformScanner
             // Most apps checks both registry views
             var registryViews = new[] { RegistryView.Registry32, RegistryView.Registry64 };
             const string ubiRegKey = @"SOFTWARE\Ubisoft\Launcher\Installs";
+            var seenGameIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var view in registryViews)
             {
@@ -42,6 +43,12 @@ internal class ScanUplayGames : IGamePlatformScanner
 
                         var installDir = (gameKey.GetValue("InstallDir") as string)?.Trim('"');
                         if (string.IsNullOrEmpty(installDir) || !Directory.Exists(installDir)) continue;
+
+                        // A 32-bit install is visible from both registry views; without
+                        // this guard the same game is processed (and the image API hit)
+                        // twice on 64-bit Windows. Checked after the install directory so
+                        // an incomplete 32-bit entry cannot hide a valid 64-bit one.
+                        if (!seenGameIds.Add(gameId)) continue;
 
                         var gameExe = gameKey.GetValue("ExecPath") as string;
                         // Clean up path separators

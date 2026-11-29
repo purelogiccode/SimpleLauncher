@@ -1,3 +1,7 @@
+using System.Buffers.Binary;
+using System.Text;
+using Microsoft.Data.Sqlite;
+using Serilog;
 using SimpleLauncher.Avalonia.Services.GameScan;
 using SimpleLauncher.Core.Models;
 
@@ -438,5 +442,167 @@ public class GameStoreScannerTests : IDisposable
 
         var play = Assert.Single(actions);
         Assert.Equal("https://example.test/game", play.Path);
+    }
+
+    [Fact]
+    public void Itch_PlayActionFallsBackToFirstUsableAction()
+    {
+        var actions = ScanItchioGames.ParseActions(
+        [
+            "[[actions]]",
+            "name = \"editor\"",
+            "path = \"editor.exe\"",
+            "[[actions]]",
+            "name = \"play\"",
+            "path = \"\""
+        ]);
+
+        var selected = ScanItchioGames.SelectPlayAction(actions);
+        Assert.True(selected.HasValue);
+        Assert.Equal("editor.exe", selected.Value.Path);
+    }
+
+    [Fact]
+    public void Itch_ButlerDatabase_ReadsGamesToolsAndCustomLocations()
+    {
+        var databasePath = Path.Combine(_testRoot, "butler.db");
+        var libraryRoot = Path.Combine(_testRoot, "itch-library");
+        var standardGame = Path.Combine(libraryRoot, "GameOne");
+        var customGame = Path.Combine(libraryRoot, "CustomTool");
+        var soundtrack = Path.Combine(libraryRoot, "Soundtrack");
+        Directory.CreateDirectory(standardGame);
+        Directory.CreateDirectory(customGame);
+        Directory.CreateDirectory(soundtrack);
+
+        using (var connection = new SqliteConnection($"Data Source={databasePath}"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                                  CREATE TABLE games (id INTEGER PRIMARY KEY, title TEXT, classification TEXT);
+                                  CREATE TABLE install_locations (id TEXT PRIMARY KEY, path TEXT);
+                                  CREATE TABLE caves (
+                                      id TEXT PRIMARY KEY,
+                                      game_id INTEGER,
+                                      install_location_id TEXT,
+                                      install_folder_name TEXT,
+                                      custom_install_folder TEXT,
+                                      morphing INTEGER DEFAULT 0
+                                  );
+                                  INSERT INTO games VALUES
+                                      (1, 'Game One', 'game'),
+                                      (2, 'Custom Tool', 'tool'),
+                                      (3, 'Soundtrack', 'soundtrack'),
+                                      (4, 'Missing Game', 'game');
+                                  INSERT INTO install_locations VALUES ('default', 'REPLACE_ROOT');
+                                  INSERT INTO caves VALUES
+                                      ('cave-1', 1, 'default', 'GameOne', NULL, 0),
+                                      ('cave-2', 2, NULL, NULL, 'REPLACE_CUSTOM', 0),
+                                      ('cave-3', 3, 'default', 'Soundtrack', NULL, 0),
+                                      ('cave-4', 4, NULL, NULL, 'REPLACE_MISSING', 0);
+                                  """;
+            command.CommandText = command.CommandText
+                .Replace("REPLACE_ROOT", libraryRoot.Replace("'", "''"), StringComparison.Ordinal)
+                .Replace("REPLACE_CUSTOM", customGame.Replace("'", "''"), StringComparison.Ordinal)
+                .Replace("REPLACE_MISSING", Path.Combine(libraryRoot, "Missing").Replace("'", "''"),
+                    StringComparison.Ordinal);
+            command.ExecuteNonQuery();
+        }
+
+        var caves = ScanItchioGames.ReadCaves(databasePath, new LoggerConfiguration().CreateLogger());
+
+        Assert.Equal(2, caves.Count);
+        Assert.Contains(caves, cave =>
+            string.Equals(cave.GameId, "1", StringComparison.Ordinal) &&
+            string.Equals(cave.InstallFolder, standardGame, StringComparison.Ordinal));
+        Assert.Contains(caves, cave =>
+            string.Equals(cave.GameId, "2", StringComparison.Ordinal) &&
+            string.Equals(cave.InstallFolder, customGame, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void CrossOver_ShortcutTarget_IsMappedIntoBottle()
+    {
+        var bottle = Path.Combine(_testRoot, "Bottle");
+        var target = Path.Combine(bottle, "drive_c", "Games", "Example", "Example.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+
+        var windowsPath = Encoding.Unicode.GetBytes(@"C:\Games\Example\Example.exe");
+        var shortcut = new byte[32].Concat(windowsPath).Concat(new byte[] { 0, 0 }).ToArray();
+
+        Assert.Equal(target, ScanCrossOverGames.TryReadShortcutTarget(shortcut, bottle));
+
+        var outsideBottle = Encoding.Unicode.GetBytes(@"C:\..\Outside.exe");
+        Assert.Null(ScanCrossOverGames.TryReadShortcutTarget(
+            new byte[32].Concat(outsideBottle).Concat(new byte[] { 0, 0 }).ToArray(), bottle));
+    }
+
+    [Fact]
+    public void Epic_IncompleteInstall_IsNotImported()
+    {
+        var manifest = new ScanEpicGames.EpicManifest
+        {
+            AppName = "PausedGame",
+            DisplayName = "Paused Game",
+            IsIncompleteInstall = true
+        };
+
+        Assert.False(ScanEpicGames.IsGameManifest(manifest));
+    }
+
+    [Fact]
+    public void Steam_NonSteamShortcuts_ParseBinaryVdfAndSkipHiddenEntries()
+    {
+        var data = new List<byte>();
+
+        // Root "shortcuts" object.
+        data.Add(0x00);
+        data.AddRange(Encoding.UTF8.GetBytes("shortcuts"));
+        data.Add(0x00);
+
+        // Entry "0": visible non-Steam game.
+        data.Add(0x00);
+        data.AddRange(Encoding.UTF8.GetBytes("0"));
+        data.Add(0x00);
+        data.AddRange(BinaryInt32(unchecked((int)-123456), "appid"));
+        data.AddRange(BinaryString("AppName", "Non-Steam Game"));
+        data.AddRange(BinaryString("Exe", @"""C:\Games\NonSteam\Game.exe"""));
+        data.AddRange(BinaryString("StartDir", @"C:\Games\NonSteam"));
+        data.Add(0x08);
+
+        // Entry "1": hidden entries are not launchable games.
+        data.Add(0x00);
+        data.AddRange(Encoding.UTF8.GetBytes("1"));
+        data.Add(0x00);
+        data.AddRange(BinaryInt32(42, "appid"));
+        data.AddRange(BinaryInt32(1, "IsHidden"));
+        data.AddRange(BinaryString("AppName", "Hidden Game"));
+        data.Add(0x08);
+
+        data.Add(0x08); // End "shortcuts"
+        data.Add(0x08); // End root
+
+        var shortcuts = ScanSteamShortcuts.ParseShortcuts(data.ToArray());
+
+        var shortcut = Assert.Single(shortcuts);
+        Assert.Equal(unchecked((uint)-123456).ToString(), shortcut.AppId);
+        Assert.Equal("Non-Steam Game", shortcut.Name);
+        Assert.Equal(@"C:\Games\NonSteam\Game.exe", shortcut.Executable);
+        Assert.Equal(@"C:\Games\NonSteam", shortcut.StartDirectory);
+
+        // A shortcut is a 64-bit Steam game id: 32-bit app id + GameTypeShortcut.
+        Assert.Equal("18446213834260611072", ScanSteamShortcuts.BuildRunGameId(shortcut.AppId));
+    }
+
+    private static byte[] BinaryString(string key, string value)
+    {
+        return [0x01, ..Encoding.UTF8.GetBytes(key), 0, ..Encoding.UTF8.GetBytes(value), 0];
+    }
+
+    private static byte[] BinaryInt32(int value, string key)
+    {
+        var bytes = new byte[4];
+        BinaryPrimitives.WriteInt32LittleEndian(bytes, value);
+        return [0x02, ..Encoding.UTF8.GetBytes(key), 0, ..bytes];
     }
 }
