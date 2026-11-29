@@ -2,6 +2,10 @@
 
 > Condensed changelog. The canonical, fully detailed file is `SimpleLauncher\WhatsNew.md` (shown in-app via **Help → Update History**).
 
+## 5.9.3 - 2026-11-29
+
+- **First-run dialog crash**: the first-run wizard no longer fails with "Cannot show window with non-visible owner" when the main window was minimized to the tray (or closed) while the store scan was running. The wizard opens as an independent window and the onboarding flow completes; the post-update update-history window uses the same handling (bug #70742).
+
 ## 5.9.2 - 2026-11-29
 
 - **Linux and macOS store scanning**: Steam (native/Flatpak, non-Steam shortcuts included), Heroic (Epic/GOG/Amazon), Lutris, itch.io and `.desktop` games on Linux; Steam, Epic, GOG, itch.io, native `.app` bundles and CrossOver bottles on macOS. Shortcuts are `.url` (store protocols) or `.sh` (direct commands) and launch through `flatpak-spawn` when the app is sandboxed.

@@ -9,9 +9,9 @@
         <Nullable>enable</Nullable>
         <LangVersion>15</LangVersion>
         <NoWarn>NU1903;xUnit1026</NoWarn>
-        <AssemblyVersion>5.9.2</AssemblyVersion>
-        <FileVersion>5.9.2</FileVersion>
-        <Version>5.9.2</Version>
+        <AssemblyVersion>5.9.3</AssemblyVersion>
+        <FileVersion>5.9.3</FileVersion>
+        <Version>5.9.3</Version>
     </PropertyGroup>
 
     <ItemGroup>

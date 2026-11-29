@@ -1,3 +1,17 @@
+# Release 5.9.3
+*2026-11-29*
+---
+
+## First-Run and Dialog Fixes
+- **First-run wizard no longer crashes** - when the app is minimized to the tray while the
+  first-run store scan is still running, the wizard now opens as an independent window instead
+  of failing with "Cannot show window with non-visible owner". The scan and onboarding finish
+  normally, and the main window can be restored whenever you are ready.
+- **Update history hardened** - the update-history window shown after an update uses the same
+  safe owner handling, so minimizing the app during startup cannot break it either.
+
+---
+
 # Release 5.9.2
 *2026-11-29*
 ---

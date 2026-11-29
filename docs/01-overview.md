@@ -51,8 +51,8 @@ Windows-only features (Dokan mounting, emulator config injection, F8 hotkey) are
 
 ## Version & license
 
-- Current version: **5.9.2** (`SimpleLauncher.Avalonia.csproj` is canonical; `SimpleLauncher.Core.csproj`, the Avalonia `app.manifest` and `SimpleLauncher.Avalonia.Updater.csproj` are kept in sync and covered by `VersionConsistencyTests`). The WPF reference is frozen and excluded from version validation.
-- The secondary server publishes a `version.txt` (e.g. `release5.9.2`) used by the update-check fallback.
+- Current version: **5.9.3** (`SimpleLauncher.Avalonia.csproj` is canonical; `SimpleLauncher.Core.csproj`, the Avalonia `app.manifest` and `SimpleLauncher.Avalonia.Updater.csproj` are kept in sync and covered by `VersionConsistencyTests`). The WPF reference is frozen and excluded from version validation.
+- The secondary server publishes a `version.txt` (e.g. `release5.9.3`) used by the update-check fallback.
 - Framework: **.NET 11** (`net11.0-windows`), **C# 15**, nullable reference types enabled.
 - License: **GPLv3** (`LICENSE.txt`).
 - Repository: https://github.com/purelogiccode/SimpleLauncher

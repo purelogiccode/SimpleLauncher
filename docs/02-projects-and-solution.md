@@ -15,7 +15,7 @@ reference/parity work. The WPF solution is **not** built by CI, published or bun
 |---|---|---|
 | `SimpleLauncher.Core` | Class library | **Shared logic** - services, models, interfaces, persistence, emulator config injection |
 | `SimpleLauncher.Diagnostics` | Class library | Shared Serilog bug-report sink, app-data/log-path resolution and OS details (app, updater, tools) |
-| `SimpleLauncher.Avalonia.Tests` | xUnit test project | 876 tests (`net11.0`, runs on Windows + Linux/WSL2 + macOS via `Avalonia.Headless`); **main fast suite**, including the shared version/localization guards |
+| `SimpleLauncher.Avalonia.Tests` | xUnit test project | 879 tests (`net11.0`, runs on Windows + Linux/WSL2 + macOS via `Avalonia.Headless`); **main fast suite**, including the shared version/localization guards |
 | `SimpleLauncher.Avalonia.SlowTests` | xUnit test project | Main slow suite: cross-platform mount extraction fallback and platform guards |
 | `SimpleLauncher.Avalonia.Updater` | Avalonia app (WinExe) | The single updater (`Updater.exe`) - downloads the release zip, extracts over the app folder, relaunches the app that launched it and migrates legacy WPF installs to the Avalonia `SimpleLauncher.exe` |
 | `SimpleLauncher.Avalonia` | Avalonia UI app | **The shipped launcher** (Windows + Linux + macOS, x64/ARM64), published on Windows as `SimpleLauncher.exe`. Windows-only features (Dokan mounting, emulator config injection, F8 hotkey) are hidden/no-ops elsewhere; storefront scanning is available on Windows, Linux and macOS; Linux gets FUSE 3 mounting plus native launch paths (temp extraction, CHDSharp conversion, DOSBox `imgmount`); macOS ships an unsigned Apple Silicon DMG with extraction/conversion fallbacks (no FUSE, no bundled helpers, no in-app updater) |
@@ -59,7 +59,7 @@ Key properties:
 <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
 ```
 
-- **Versioning:** `5.9.2`; the WPF reference is frozen and no longer the version source. `SimpleLauncher.Avalonia/SimpleLauncher.Avalonia.csproj` is canonical; Core, the Avalonia manifest and the updater are synchronized by `VersionConsistencyTests` (Avalonia fast suite); packaging scripts read the Avalonia csproj too.
+- **Versioning:** `5.9.3`; the WPF reference is frozen and no longer the version source. `SimpleLauncher.Avalonia/SimpleLauncher.Avalonia.csproj` is canonical; Core, the Avalonia manifest and the updater are synchronized by `VersionConsistencyTests` (Avalonia fast suite); packaging scripts read the Avalonia csproj too.
 - **`InternalsVisibleTo("SimpleLauncher.Tests")`** — tests reach internal members.
 - **Copy-to-output payloads** (`<None Update=... CopyToOutputDirectory>`):
   - `appsettings.json` (Always), `WhatsNew.md` (PreserveNewest), `mame.dat` (Always), system images `images\systems\*.png` (Always), `audio\*.mp3`.
@@ -88,12 +88,12 @@ Key properties:
 | Tomlyn | 2.11.1 | TOML parsing (Xenia, Yumir configs) |
 | YamlDotNet | 18.1.0 | YAML parsing (RPCS3 config) |
 | PBPSharp | 1.1.8 | PBP disc extraction (NuGet package replacing the old vendored copy) |
-| Meziantou.Analyzer | 3.0.342 | Static analysis (PrivateAssets) |
+| Meziantou.Analyzer | 3.0.343 | Static analysis (PrivateAssets) |
 | Microsoft.CodeAnalysis.NetAnalyzers | 11.0.100 | Static analysis |
 
 ## `SimpleLauncher.Core\SimpleLauncher.Core.csproj` (the library)
 
-Key properties: `net11.0-windows`, `IsPackable=true`, `Nullable` enabled, `LangVersion 15`, `DebugType=embedded`, version `5.9.2`.
+Key properties: `net11.0-windows`, `IsPackable=true`, `Nullable` enabled, `LangVersion 15`, `DebugType=embedded`, version `5.9.3`.
 
 - **`InternalsVisibleTo`:** `SimpleLauncher.Tests`, `SimpleLauncher`, `SimpleLauncher.New`, `SimpleLauncher.Avalonia`, `SimpleLauncher.Avalonia.Tests`, `SimpleLauncher.New.Tests`.
 - **Global usings:** `System.IO`, `System.Net.Http`, `Serilog` — so every Core service takes a Serilog `ILogger` by convention.
@@ -102,7 +102,7 @@ Key properties: `net11.0-windows`, `IsPackable=true`, `Nullable` enabled, `LangV
 
 ## `SimpleLauncher.Avalonia\SimpleLauncher.Avalonia.csproj` (the shipped app)
 
-Key properties: `net11.0` + `net11.0-windows` (dual target - the `net11.0` TFM is Linux/macOS-only and rejects Windows RIDs via a build guard), `Avalonia 12.2.0`, `UseWindowsForms=False`, canonical version source (5.9.2, synced to Core/the updater), `StartupObject = SimpleLauncher.Avalonia.Program`. The Windows release publishes this project as `SimpleLauncher.exe`.
+Key properties: `net11.0` + `net11.0-windows` (dual target - the `net11.0` TFM is Linux/macOS-only and rejects Windows RIDs via a build guard), `Avalonia 12.2.0`, `UseWindowsForms=False`, canonical version source (5.9.3, synced to Core/the updater), `StartupObject = SimpleLauncher.Avalonia.Program`. The Windows release publishes this project as `SimpleLauncher.exe`.
 
 - **Reuses `SimpleLauncher.Core`** for all business logic (launch, scanning, persistence, emulator config injection, RA).
 - **Windows-only services** (`#if WINDOWS`, `net11.0-windows`): F8 global hotkey (`AvaloniaGlobalHotkeyService`), active-window screenshot (`AvaloniaActiveWindowScreenshotService` + `WindowScreenshot` Win32 helpers, `System.Drawing.Common` package conditional on the windows TFM).

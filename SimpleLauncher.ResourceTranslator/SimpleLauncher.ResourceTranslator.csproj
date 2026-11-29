@@ -11,8 +11,8 @@
         <CopyDocumentationFileToOutputDirectory>false</CopyDocumentationFileToOutputDirectory>
         <LangVersion>15</LangVersion>
         <Company>PureLogicCode.com</Company>
-        <AssemblyVersion>5.9.2</AssemblyVersion>
-        <FileVersion>5.9.2</FileVersion>
+        <AssemblyVersion>5.9.3</AssemblyVersion>
+        <FileVersion>5.9.3</FileVersion>
         <NeutralLanguage>en</NeutralLanguage>
         <IsPackable>false</IsPackable>
     </PropertyGroup>
