@@ -30,4 +30,22 @@ public class GogPlayTask
     /// </summary>
     [JsonPropertyName("workingDir")]
     public string WorkingDir { get; set; } = null!;
+
+    /// <summary>
+    ///     Gets or sets the command-line arguments for a file task.
+    /// </summary>
+    [JsonPropertyName("arguments")]
+    public string? Arguments { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the URL for a <c>URLTask</c>.
+    /// </summary>
+    [JsonPropertyName("link")]
+    public string? Link { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the display name of the task.
+    /// </summary>
+    [JsonPropertyName("name")]
+    public string? Name { get; set; }
 }

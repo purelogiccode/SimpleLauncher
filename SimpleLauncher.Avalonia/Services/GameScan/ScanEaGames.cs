@@ -37,35 +37,62 @@ internal class ScanEaGames : IGamePlatformScanner
 
         try
         {
-            const string eaRegKey = @"SOFTWARE\WOW6432Node\Electronic Arts\EA Core\Installed Games";
-            using var baseKey = Registry.LocalMachine.OpenSubKey(eaRegKey);
-            if (baseKey == null) return;
-
+            const string eaRegKey = @"SOFTWARE\Electronic Arts\EA Core\Installed Games";
             var candidates = new List<EaGameCandidate>();
+            var seenContentIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            foreach (var contentId in baseKey.GetSubKeyNames())
+            // EA App installs can live in either registry view and, for per-user installs,
+            // under HKCU. The old scanner only read HKLM\WOW6432Node.
+            var views = Environment.Is64BitOperatingSystem
+                ? new[] { RegistryView.Registry64, RegistryView.Registry32 }
+                : [RegistryView.Registry32];
+
+            foreach (var view in views)
             {
-                try
+                foreach (var hive in new[] { RegistryHive.LocalMachine, RegistryHive.CurrentUser })
                 {
-                    using var gameKey = baseKey.OpenSubKey(contentId);
-                    if (gameKey == null) continue;
-
-                    var installDir = gameKey.GetValue("Install Dir") as string;
-                    if (string.IsNullOrEmpty(installDir) || !Directory.Exists(installDir)) continue;
-
-                    var gameName = new DirectoryInfo(installDir).Name;
-                    if (ignoredGameNames.Contains(gameName)) continue;
-
-                    candidates.Add(new EaGameCandidate
+                    try
                     {
-                        Name = gameName,
-                        AppId = contentId,
-                        InstallLocation = installDir
-                    });
-                }
-                catch (Exception ex)
-                {
-                    logErrors.Error(ex, $"Error processing EA game: {contentId}");
+                        using var baseKey = RegistryKey.OpenBaseKey(hive, view);
+                        using var eaKey = baseKey.OpenSubKey(eaRegKey);
+                        if (eaKey == null) continue;
+
+                        foreach (var contentId in eaKey.GetSubKeyNames())
+                        {
+                            try
+                            {
+                                using var gameKey = eaKey.OpenSubKey(contentId);
+                                if (gameKey == null) continue;
+
+                                var installDir = (gameKey.GetValue("Install Dir") as string)?.Trim('"');
+                                if (string.IsNullOrEmpty(installDir) || !Directory.Exists(installDir)) continue;
+                                if (!seenContentIds.Add(contentId)) continue;
+
+                                var gameName = StoreGameName.RemoveTrademarks(new DirectoryInfo(installDir).Name);
+                                if (string.IsNullOrEmpty(gameName) || ignoredGameNames.Contains(gameName)) continue;
+
+                                candidates.Add(new EaGameCandidate
+                                {
+                                    Name = gameName,
+                                    AppId = contentId,
+                                    InstallLocation = installDir
+                                });
+                            }
+                            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                            {
+                                logErrors.Information(ex, $"Error processing EA game: {contentId}");
+                            }
+                            catch (Exception ex)
+                            {
+                                logErrors.Error(ex, $"Error processing EA game: {contentId}");
+                            }
+                        }
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        _logger.Debug(
+                            $"Cannot enumerate EA registry key {hive}\\{view}\\{eaRegKey}: {ex.Message}");
+                    }
                 }
             }
 

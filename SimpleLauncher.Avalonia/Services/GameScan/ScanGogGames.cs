@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using Microsoft.Win32;
 using SimpleLauncher.Avalonia.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.SanitizeInputString;
@@ -27,96 +26,58 @@ internal class ScanGogGames : IGamePlatformScanner
 
         try
         {
-            var uninstallKeys = new[]
-            {
-                @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
-                @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
-            };
+            var seenGameIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            foreach (var keyPath in uninstallKeys)
+            // Playnite reads HKLM and HKCU in both registry views. GOG installs can be
+            // per-user, and reading only WOW6432Node misses both cases.
+            foreach (var program in UninstallRegistryReader.GetUninstallPrograms(logErrors))
             {
-                using var baseKey = Registry.LocalMachine.OpenSubKey(keyPath);
-                if (baseKey == null) continue;
-
-                foreach (var subKeyName in baseKey.GetSubKeyNames())
+                try
                 {
-                    try
+                    if (!string.Equals(program.Publisher, "GOG.com", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (program.RegistryKeyName.StartsWith("GOGPACK", StringComparison.OrdinalIgnoreCase)) continue;
+
+                    // GOG uninstall keys are "<gameId>_is1"; Playnite only accepts this shape.
+                    if (!program.RegistryKeyName.EndsWith("_is1", StringComparison.OrdinalIgnoreCase)) continue;
+                    var gameId = program.RegistryKeyName[..^4];
+                    if (!long.TryParse(gameId, NumberStyles.Integer, CultureInfo.InvariantCulture, out _)) continue;
+
+                    var installLocation = program.InstallLocation?.Trim('"');
+                    if (string.IsNullOrWhiteSpace(installLocation) || !Directory.Exists(installLocation)) continue;
+
+                    var displayName = StoreGameName.RemoveTrademarks(program.DisplayName);
+                    if (string.IsNullOrEmpty(displayName) || ignoredGameNames.Contains(displayName)) continue;
+
+                    var gameInfo = await ReadGameInfoAsync(gameId, installLocation);
+                    if (gameInfo == null) continue;
+
+                    // A different rootGameId (or no primary play task) means this entry is a
+                    // DLC/soundtrack, not a launchable game.
+                    if (!string.IsNullOrEmpty(gameInfo.RootGameId) &&
+                        !string.Equals(gameInfo.RootGameId, gameInfo.GameId, StringComparison.Ordinal))
                     {
-                        using var subKey = baseKey.OpenSubKey(subKeyName);
-                        if (subKey == null) continue;
-
-                        var publisher = subKey.GetValue("Publisher") as string;
-                        // GOG entries usually have "GOG.com" as publisher
-                        if (!string.Equals(publisher, "GOG.com", StringComparison.Ordinal)) continue;
-
-                        var gameId = subKeyName.Replace("_is1", "");
-                        if (!long.TryParse(gameId, CultureInfo.InvariantCulture, out _)) continue;
-
-                        var installLocation = subKey.GetValue("InstallLocation") as string;
-                        var displayName = subKey.GetValue("DisplayName") as string;
-
-                        if (string.IsNullOrEmpty(installLocation) || !Directory.Exists(installLocation)) continue;
-                        if (string.IsNullOrEmpty(displayName)) continue;
-
-                        displayName = displayName.Replace("™", "").Replace("®", "").Trim();
-
-                        if (ignoredGameNames.Contains(displayName)) continue;
-
-                        // --- FIX: Check for DLC via goggame-*.info ---
-                        string? mainExePath = null;
-                        var infoFile = Path.Combine(installLocation, $"goggame-{gameId}.info");
-                        var isDlc = false;
-
-                        if (File.Exists(infoFile))
-                        {
-                            try
-                            {
-                                var json = await File.ReadAllTextAsync(infoFile);
-                                var gameInfo = JsonSerializer.Deserialize<GogGameInfo>(json);
-
-                                // If RootGameId exists and is different from GameId, this is a DLC
-                                if (gameInfo != null && !string.IsNullOrEmpty(gameInfo.RootGameId) &&
-                                    !string.Equals(gameInfo.RootGameId, gameInfo.GameId, StringComparison.Ordinal))
-                                {
-                                    isDlc = true;
-                                }
-
-                                if (!isDlc)
-                                {
-                                    var primaryTask = gameInfo?.PlayTasks?.FirstOrDefault(static t =>
-                                        t.IsPrimary && string.Equals(t.Type, "FileTask", StringComparison.Ordinal));
-                                    if (primaryTask != null && !string.IsNullOrEmpty(primaryTask.Path))
-                                        mainExePath = Path.Combine(installLocation, primaryTask.Path);
-                                }
-                            }
-                            catch
-                            {
-                                // Fallback to heuristics if JSON parsing fails
-                            }
-                        }
-
-                        if (isDlc) continue;
-
-                        // ---------------------------------------------
-                        var sanitizedGameName = SanitizeInputSystemName.SanitizeFolderName(displayName);
-
-                        // Option B: Direct Launch (Bypasses Galaxy)
-                        if (!string.IsNullOrEmpty(mainExePath) && File.Exists(mainExePath))
-                        {
-                            Directory.CreateDirectory(windowsRomsPath);
-                            var batPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}.bat");
-                            var batContent =
-                                $"@echo off\r\ncd /d \"{Path.GetDirectoryName(mainExePath)}\"\r\nstart \"\" \"{Path.GetFileName(mainExePath)}\"";
-                            await File.WriteAllTextAsync(batPath, batContent);
-                        }
-
-                        await gameScannerService.FindAndSaveGameImageAsync(logErrors, displayName, installLocation,
-                            sanitizedGameName, windowsImagesPath, mainExePath);
+                        continue;
                     }
-                    catch (Exception ex)
-                    {
-                        logErrors.Error(ex, $"Error processing GOG game registry key: {subKeyName}");
-                    }
+
+                    var launch = BuildLaunchShortcut(gameInfo, installLocation);
+                    if (launch == null || !seenGameIds.Add(gameId)) continue;
+
+                    var sanitizedGameName = SanitizeInputSystemName.SanitizeFolderName(displayName);
+                    var shortcutPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}{launch.Value.Extension}");
+                    await File.WriteAllTextAsync(shortcutPath, launch.Value.Content);
+
+                    var mainExePath = launch.Value.ExecutablePath;
+                    await gameScannerService.FindAndSaveGameImageAsync(logErrors, displayName, installLocation,
+                        sanitizedGameName, windowsImagesPath, mainExePath);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+                {
+                    logErrors.Information(ex,
+                        $"Error processing GOG game registry key: {program.RegistryKeyName}");
+                }
+                catch (Exception ex)
+                {
+                    logErrors.Error(ex, $"Error processing GOG game registry key: {program.RegistryKeyName}");
                 }
             }
         }
@@ -125,4 +86,75 @@ internal class ScanGogGames : IGamePlatformScanner
             logErrors.Error(ex, "An error occurred while scanning for GOG games");
         }
     }
+
+    /// <summary>
+    ///     Reads <c>goggame-{id}.info</c>; returns null when the manifest is missing or
+    ///     malformed (expected for DLC-only or partially removed installs).
+    /// </summary>
+    private static async Task<GogGameInfo?> ReadGameInfoAsync(string gameId, string installLocation)
+    {
+        var infoFile = Path.Combine(installLocation, $"goggame-{gameId}.info");
+        if (!File.Exists(infoFile)) return null;
+
+        var json = await File.ReadAllTextAsync(infoFile);
+        return JsonSerializer.Deserialize<GogGameInfo>(json);
+    }
+
+    /// <summary>
+    ///     Builds the best launch shortcut for a GOG install. Playnite converts every primary
+    ///     play task (file tasks plus URL tasks) and preserves its arguments and working
+    ///     directory; the previous scanner only used the first FileTask and dropped both.
+    /// </summary>
+    internal static GogLaunchShortcut? BuildLaunchShortcut(GogGameInfo gameInfo, string installLocation)
+    {
+        var primaryTasks = gameInfo.PlayTasks?.Where(static task => task.IsPrimary).ToList();
+        if (primaryTasks is not { Count: > 0 }) return null;
+
+        // Prefer a file task; URL tasks are a fallback for games whose launcher is a web UI.
+        foreach (var task in primaryTasks)
+        {
+            if (!string.Equals(task.Type, "FileTask", StringComparison.OrdinalIgnoreCase)) continue;
+
+            var relativePath = task.Path?.Replace('/', Path.DirectorySeparatorChar);
+            if (string.IsNullOrWhiteSpace(relativePath)) continue;
+
+            var executablePath = Path.Combine(installLocation, relativePath);
+            if (!File.Exists(executablePath)) continue;
+
+            var workingDirectory = installLocation;
+            if (!string.IsNullOrWhiteSpace(task.WorkingDir))
+            {
+                workingDirectory = Path.Combine(installLocation,
+                    task.WorkingDir.Replace('/', Path.DirectorySeparatorChar));
+
+                // Some games (for example The Witcher 3) put the executable path inside
+                // workingDir; Playnite strips the prefix so "start" resolves the real file.
+                if (executablePath.StartsWith(workingDirectory + Path.DirectorySeparatorChar,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    executablePath = executablePath[(workingDirectory.Length + 1)..];
+                }
+            }
+
+            var arguments = string.IsNullOrWhiteSpace(task.Arguments) ? "" : $" {task.Arguments.Trim()}";
+            var content = "@echo off\r\n" +
+                          $"cd /d \"{workingDirectory}\"\r\n" +
+                          $"start \"\" \"{executablePath}\"{arguments}";
+
+            return new GogLaunchShortcut(".bat", content, Path.Combine(installLocation, relativePath));
+        }
+
+        var urlTask = primaryTasks.FirstOrDefault(static task =>
+            string.Equals(task.Type, "URLTask", StringComparison.OrdinalIgnoreCase) &&
+            !string.IsNullOrWhiteSpace(task.Link));
+        if (urlTask?.Link is { } link)
+        {
+            return new GogLaunchShortcut(".url", $"[InternetShortcut]\nURL={link}", null);
+        }
+
+        return null;
+    }
+
+    /// <summary>A generated GOG launch shortcut and the executable used for its icon.</summary>
+    internal readonly record struct GogLaunchShortcut(string Extension, string Content, string? ExecutablePath);
 }

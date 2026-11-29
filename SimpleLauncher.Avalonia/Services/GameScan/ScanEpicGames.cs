@@ -10,9 +10,10 @@ namespace SimpleLauncher.Avalonia.Services.GameScan;
 /// </summary>
 internal class ScanEpicGames : IGamePlatformScanner
 {
+    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
+
     /// <summary>
-    ///     Scans the Epic Games launcher installation data (LauncherInstalled.dat or manifests)
-    ///     and creates shortcuts for installed games.
+    ///     Scans the Epic Games launcher manifests and creates shortcuts for installed games.
     /// </summary>
     /// <param name="gameScannerService">The scanner service providing shared helpers.</param>
     /// <param name="logErrors">The error logger.</param>
@@ -26,144 +27,68 @@ internal class ScanEpicGames : IGamePlatformScanner
 
         try
         {
-            // Method 1: LauncherInstalled.dat (Preferred/Faster)
             var allUsersPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
                 "Epic");
-            var installedDatPath = Path.Combine(allUsersPath, "UnrealEngineLauncher", "LauncherInstalled.dat");
+            var manifestsPath = Path.Combine(allUsersPath, "EpicGamesLauncher", "Data", "Manifests");
 
-            if (File.Exists(installedDatPath))
+            // Playnite treats manifests as the source of truth: they carry the display name,
+            // launch executable, catalog namespace/item id and the DLC/plugin categories.
+            // LauncherInstalled.dat is only used to repair a stale manifest location.
+            var installedApps = await ReadLauncherInstalledAsync(allUsersPath, logErrors);
+            var manifests = await ReadManifestsAsync(manifestsPath, logErrors);
+            var processedApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var manifest in manifests)
             {
-                try
+                if (string.IsNullOrEmpty(manifest.AppName) || !IsGameManifest(manifest)) continue;
+
+                var installLocation = manifest.InstallLocation;
+                if (string.IsNullOrWhiteSpace(installLocation) || !Directory.Exists(installLocation))
                 {
-                    var jsonString = await File.ReadAllTextAsync(installedDatPath);
-                    var installedApps = JsonSerializer.Deserialize<EpicInstalledAppList>(jsonString);
-
-                    if (installedApps?.InstallationList != null)
-                    {
-                        foreach (var app in installedApps.InstallationList)
-                        {
-                            // Filter out Unreal Engine tools (UE_...) and other non-games
-                            if (string.IsNullOrEmpty(app.AppName) ||
-                                app.AppName.StartsWith("UE_", StringComparison.Ordinal) ||
-                                app.AppName.StartsWith("Falcon", StringComparison.Ordinal))
-                            {
-                                continue;
-                            }
-
-                            // We need the display name. LauncherInstalled.dat usually has AppName as the ID (e.g., "Codename").
-                            // We might need to cross-reference with Manifests to get the pretty DisplayName.
-                            // So we use the InstallLocation to find the manifest or just use the folder name as fallback.
-                            string? displayName = null;
-                            string? launchExe = null;
-
-                            // Try to find matching manifest to get DisplayName and Executable
-                            var manifestsPath = Path.Combine(allUsersPath, "EpicGamesLauncher", "Data", "Manifests");
-                            if (Directory.Exists(manifestsPath))
-                            {
-                                var manifestFiles = Directory.GetFiles(manifestsPath, "*.item");
-                                foreach (var mFile in manifestFiles)
-                                {
-                                    // Simple check to avoid full parse if possible, or just parse
-                                    var content = await File.ReadAllTextAsync(mFile);
-                                    if (content.Contains($"\"AppName\": \"{app.AppName}\"", StringComparison.Ordinal))
-                                    {
-                                        using var doc = JsonDocument.Parse(content);
-                                        if (doc.RootElement.TryGetProperty("DisplayName", out var dn))
-                                            displayName = dn.GetString();
-
-                                        if (doc.RootElement.TryGetProperty("LaunchExecutable", out var le))
-                                            launchExe = le.GetString();
-
-                                        break;
-                                    }
-                                }
-                            }
-
-                            if (string.IsNullOrEmpty(displayName))
-                                displayName = new DirectoryInfo(app.InstallLocation).Name;
-
-                            if (ignoredGameNames.Contains(displayName)) continue;
-
-                            await CreateEpicShortcutAsync(gameScannerService, logErrors, displayName, app.AppName,
-                                app.InstallLocation, launchExe, windowsRomsPath, windowsImagesPath);
-                        }
-
-                        return; // Successfully processed via DAT file
-                    }
+                    // The manifest location can be stale after a manual move; the launcher
+                    // list usually keeps the correct one.
+                    if (installedApps.TryGetValue(manifest.AppName, out var installedApp))
+                        installLocation = installedApp.InstallLocation;
                 }
-                catch (Exception ex)
-                {
-                    logErrors.Error(ex, "Error reading Epic LauncherInstalled.dat. Falling back to manifests");
-                }
+
+                if (string.IsNullOrWhiteSpace(installLocation) || !Directory.Exists(installLocation)) continue;
+                if (!processedApps.Add(manifest.AppName)) continue;
+
+                var displayName = string.IsNullOrWhiteSpace(manifest.DisplayName)
+                    ? Path.GetFileName(installLocation.TrimEnd(Path.DirectorySeparatorChar))
+                    : manifest.DisplayName;
+                displayName = StoreGameName.RemoveTrademarks(displayName);
+                if (string.IsNullOrEmpty(displayName) || ignoredGameNames.Contains(displayName)) continue;
+
+                await CreateEpicShortcutAsync(gameScannerService, logErrors, displayName, manifest.AppName,
+                    installLocation, manifest.LaunchExecutable, manifest.CatalogNamespace, manifest.CatalogItemId,
+                    windowsRomsPath, windowsImagesPath);
             }
 
-            // Method 2: Fallback to scanning Manifests directly
-            var manifestsDir = Path.Combine(allUsersPath, "EpicGamesLauncher", "Data", "Manifests");
-            if (Directory.Exists(manifestsDir))
+            // Fallback for launchers that have LauncherInstalled.dat but no manifests
+            // (for example after a partial client reinstall). Apply the same name filters
+            // and require the install folder to exist.
+            if (manifests.Count == 0)
             {
-                var manifestFiles = Directory.GetFiles(manifestsDir, "*.item");
-                foreach (var manifestFile in manifestFiles)
+                foreach (var app in installedApps.Values)
                 {
-                    try
+                    if (string.IsNullOrEmpty(app.AppName) ||
+                        app.AppName.StartsWith("UE_", StringComparison.Ordinal) ||
+                        app.AppName.StartsWith("Falcon", StringComparison.Ordinal))
                     {
-                        var jsonContent = await File.ReadAllTextAsync(manifestFile);
-                        using var doc = JsonDocument.Parse(jsonContent);
-                        var root = doc.RootElement;
-
-                        if (!root.TryGetProperty("DisplayName", out var nameProp) ||
-                            !root.TryGetProperty("AppName", out var appNameProp))
-                        {
-                            continue;
-                        }
-
-                        var displayName = nameProp.GetString();
-                        var appName = appNameProp.GetString();
-
-                        // Filter UE stuff and ignored games
-                        if (string.IsNullOrEmpty(appName) || string.IsNullOrEmpty(displayName) ||
-                            appName.StartsWith("UE_", StringComparison.InvariantCulture) ||
-                            ignoredGameNames.Contains(displayName))
-                        {
-                            continue;
-                        }
-
-                        // Filter DLCs: If MainGameAppName exists and is different from AppName, it's likely a DLC
-                        if (root.TryGetProperty("MainGameAppName", out var mainGameAppName) &&
-                            !string.IsNullOrEmpty(mainGameAppName.GetString()))
-                        {
-                            if (!string.Equals(appName, mainGameAppName.GetString(), StringComparison.Ordinal))
-                                continue;
-                        }
-
-                        // Filter by Category (exclude plugins, editors, etc.)
-                        if (root.TryGetProperty("AppCategories", out var cats))
-                        {
-                            var isGame = false;
-                            foreach (var cat in cats.EnumerateArray())
-                            {
-                                var s = cat.GetString();
-                                if (string.Equals(s, "games", StringComparison.Ordinal)) isGame = true;
-
-                                if (s is "plugins" or "editors" or "engines")
-                                {
-                                    isGame = false;
-                                    break;
-                                }
-                            }
-
-                            if (!isGame) continue;
-                        }
-
-                        var installLoc = root.TryGetProperty("InstallLocation", out var il) ? il.GetString() : "";
-                        var launchExe = root.TryGetProperty("LaunchExecutable", out var le) ? le.GetString() : "";
-
-                        await CreateEpicShortcutAsync(gameScannerService, logErrors, displayName, appName, installLoc,
-                            launchExe, windowsRomsPath, windowsImagesPath);
+                        continue;
                     }
-                    catch (Exception ex)
-                    {
-                        logErrors.Error(ex, $"Error processing Epic manifest: {manifestFile}");
-                    }
+
+                    if (string.IsNullOrWhiteSpace(app.InstallLocation) || !Directory.Exists(app.InstallLocation))
+                        continue;
+
+                    var displayName =
+                        StoreGameName.RemoveTrademarks(Path.GetFileName(app.InstallLocation.TrimEnd(
+                            Path.DirectorySeparatorChar)));
+                    if (string.IsNullOrEmpty(displayName) || ignoredGameNames.Contains(displayName)) continue;
+
+                    await CreateEpicShortcutAsync(gameScannerService, logErrors, displayName, app.AppName,
+                        app.InstallLocation, null, null, null, windowsRomsPath, windowsImagesPath);
                 }
             }
         }
@@ -173,31 +98,152 @@ internal class ScanEpicGames : IGamePlatformScanner
         }
     }
 
+    /// <summary>
+    ///     Applies Playnite's installed-manifest filters: DLC, UE plugins/engines and
+    ///     non-application entries are not games.
+    /// </summary>
+    internal static bool IsGameManifest(EpicManifest manifest)
+    {
+        if (manifest.AppCategories is { Count: > 0 })
+        {
+            if (manifest.AppCategories.Contains("addons", StringComparer.OrdinalIgnoreCase) &&
+                !manifest.AppCategories.Contains("addons/launchable", StringComparer.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (manifest.AppCategories.Any(static category =>
+                    category != null &&
+                    (category.Equals("plugins", StringComparison.OrdinalIgnoreCase) ||
+                     category.Equals("plugins/engine", StringComparison.OrdinalIgnoreCase) ||
+                     category.Equals("digitalextras", StringComparison.OrdinalIgnoreCase))))
+            {
+                return false;
+            }
+        }
+
+        if (manifest.CompatibleApps?.Any(static app => app.StartsWith("UE_", StringComparison.Ordinal)) == true)
+            return false;
+
+        if (manifest.TechnicalType?.Contains("plugins/engine", StringComparison.OrdinalIgnoreCase) == true)
+            return false;
+
+        // A separate MainGameAppName marks a DLC/managed add-on.
+        if (!string.IsNullOrEmpty(manifest.MainGameAppName) &&
+            !string.Equals(manifest.AppName, manifest.MainGameAppName, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Builds the Epic launcher URL. The catalog namespace and item id are required by
+    ///     newer Epic titles; the app-name-only URL remains as a fallback for entries that
+    ///     only come from LauncherInstalled.dat.
+    /// </summary>
+    internal static string BuildLaunchUrl(string appName, string? catalogNamespace, string? catalogItemId)
+    {
+        return !string.IsNullOrWhiteSpace(catalogNamespace) && !string.IsNullOrWhiteSpace(catalogItemId)
+            ? $"com.epicgames.launcher://apps/{catalogNamespace}%3A{catalogItemId}%3A{appName}?action=launch&silent=true"
+            : $"com.epicgames.launcher://apps/{appName}?action=launch&silent=true";
+    }
+
+    private static async Task<Dictionary<string, EpicInstalledApp>> ReadLauncherInstalledAsync(string allUsersPath,
+        ILogger logErrors)
+    {
+        var apps = new Dictionary<string, EpicInstalledApp>(StringComparer.OrdinalIgnoreCase);
+        var installedDatPath = Path.Combine(allUsersPath, "UnrealEngineLauncher", "LauncherInstalled.dat");
+        if (!File.Exists(installedDatPath)) return apps;
+
+        try
+        {
+            var jsonString = await File.ReadAllTextAsync(installedDatPath);
+            var installedApps = JsonSerializer.Deserialize<EpicInstalledAppList>(jsonString, JsonOptions);
+            if (installedApps?.InstallationList == null) return apps;
+
+            foreach (var app in installedApps.InstallationList.Where(static app => !string.IsNullOrEmpty(app.AppName)))
+                apps[app.AppName] = app;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            // A malformed or locked launcher list is an expected external condition; the
+            // manifest scan below still works.
+            logErrors.Information(ex, "Error reading Epic LauncherInstalled.dat. Falling back to manifests");
+        }
+
+        return apps;
+    }
+
+    private static async Task<List<EpicManifest>> ReadManifestsAsync(string manifestsPath, ILogger logErrors)
+    {
+        var manifests = new List<EpicManifest>();
+        if (!Directory.Exists(manifestsPath)) return manifests;
+
+        string[] manifestFiles;
+        try
+        {
+            manifestFiles = Directory.GetFiles(manifestsPath, "*.item");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logErrors.Information(ex, $"Cannot enumerate Epic manifests: {manifestsPath}");
+            return manifests;
+        }
+
+        foreach (var manifestFile in manifestFiles)
+        {
+            try
+            {
+                var content = await File.ReadAllTextAsync(manifestFile);
+                var manifest = JsonSerializer.Deserialize<EpicManifest>(content, JsonOptions);
+                if (manifest != null) manifests.Add(manifest);
+            }
+            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+            {
+                // Playnite logs invalid manifests as an error; a hand-edited/incomplete
+                // manifest is an expected user condition and must stay out of bug reports.
+                logErrors.Information(ex, $"Failed to parse Epic manifest: {manifestFile}");
+            }
+        }
+
+        return manifests;
+    }
+
     private static async Task CreateEpicShortcutAsync(GameScannerService gameScannerService, ILogger logErrors,
-        string displayName, string? appName, string? installLocation, string? launchExecutable, string? windowsRomsPath,
-        string? windowsImagesPath)
+        string displayName, string appName, string installLocation, string? launchExecutable,
+        string? catalogNamespace, string? catalogItemId, string windowsRomsPath, string windowsImagesPath)
     {
         var sanitizedGameName = SanitizeInputSystemName.SanitizeFolderName(displayName);
-        var shortcutPath = Path.Combine(windowsRomsPath!, $"{sanitizedGameName}.url");
+        var shortcutPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}.url");
 
         var shortcutContent =
-            $"[InternetShortcut]\nURL=com.epicgames.launcher://apps/{appName}?action=launch&silent=true";
+            $"[InternetShortcut]\nURL={BuildLaunchUrl(appName, catalogNamespace, catalogItemId)}";
         await File.WriteAllTextAsync(shortcutPath, shortcutContent);
 
-        switch (string.IsNullOrEmpty(installLocation))
-        {
-            // Extract icon
-            case false when !string.IsNullOrEmpty(launchExecutable):
-            {
-                var fullExePath = Path.Combine(installLocation!, launchExecutable);
-                await gameScannerService.FindAndSaveGameImageAsync(logErrors, displayName, installLocation!,
-                    sanitizedGameName, windowsImagesPath!, fullExePath);
-                break;
-            }
-            case false:
-                await gameScannerService.FindAndSaveGameImageAsync(logErrors, displayName, installLocation!,
-                    sanitizedGameName, windowsImagesPath!);
-                break;
-        }
+        string? fullExePath = null;
+        if (!string.IsNullOrEmpty(launchExecutable))
+            fullExePath = Path.Combine(installLocation, launchExecutable);
+
+        await gameScannerService.FindAndSaveGameImageAsync(logErrors, displayName, installLocation,
+            sanitizedGameName, windowsImagesPath, fullExePath);
+    }
+
+    /// <summary>
+    ///     The subset of an Epic <c>.item</c> manifest used for installed-game discovery.
+    /// </summary>
+    internal sealed class EpicManifest
+    {
+        public string? AppName { get; set; }
+        public string? DisplayName { get; set; }
+        public string? InstallLocation { get; set; }
+        public string? LaunchExecutable { get; set; }
+        public string? CatalogNamespace { get; set; }
+        public string? CatalogItemId { get; set; }
+        public string? TechnicalType { get; set; }
+        public string? MainGameAppName { get; set; }
+        public List<string>? AppCategories { get; set; }
+        public List<string>? CompatibleApps { get; set; }
     }
 }

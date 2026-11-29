@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using SimpleLauncher.Avalonia.Interfaces;
 using SimpleLauncher.Core.Services.SanitizeInputString;
 
@@ -8,10 +10,8 @@ namespace SimpleLauncher.Avalonia.Services.GameScan;
 /// <summary>
 ///     Scans for installed itch.io games by inspecting the itch app library folder and creates shortcuts for them.
 /// </summary>
-internal class ScanItchioGames : IGamePlatformScanner
+internal partial class ScanItchioGames : IGamePlatformScanner
 {
-    private static readonly char[] Separator = ['='];
-
     /// <summary>
     ///     Scans the itch.io apps directory, parses each game's manifest, and creates launch shortcuts.
     /// </summary>
@@ -33,106 +33,183 @@ internal class ScanItchioGames : IGamePlatformScanner
 
             if (!Directory.Exists(defaultLibraryPath)) return;
 
-            var gameDirs = Directory.GetDirectories(defaultLibraryPath);
-
-            foreach (var gameDir in gameDirs)
+            foreach (var gameDir in Directory.GetDirectories(defaultLibraryPath))
             {
                 try
                 {
                     var dirInfo = new DirectoryInfo(gameDir);
                     var gameName = dirInfo.Name;
-                    var manifestPath = Path.Combine(gameDir, ".itch.toml");
+                    var manifestPath = FindManifest(gameDir);
+                    List<ItchAction> actions = manifestPath == null
+                        ? []
+                        : ParseActions(await File.ReadAllLinesAsync(manifestPath));
+
+                    // Playnite prefers the action literally named "play"; taking the first
+                    // action could launch an editor, manual or uninstaller instead.
+                    var namedPlay = actions.FirstOrDefault(static action =>
+                        string.Equals(action.Name, "play", StringComparison.OrdinalIgnoreCase));
+                    ItchAction? playAction = string.IsNullOrWhiteSpace(namedPlay.Path) ? null : namedPlay;
+
+                    if (playAction is null)
+                    {
+                        var fallback = actions.FirstOrDefault(static action =>
+                            !string.IsNullOrWhiteSpace(action.Path));
+                        playAction = string.IsNullOrWhiteSpace(fallback.Path) ? null : fallback;
+                    }
+
+                    if (playAction is null) continue;
+
                     string? prettyName = null;
-                    string? launchExe = null;
+                    string? launchPath = null;
+                    var isUrl = IsHttpUrl(playAction.Value.Path);
 
-                    if (File.Exists(manifestPath))
+                    if (!isUrl)
                     {
-                        try
-                        {
-                            var lines = await File.ReadAllLinesAsync(manifestPath);
-                            var inActions = false;
+                        launchPath = Path.IsPathRooted(playAction.Value.Path)
+                            ? playAction.Value.Path
+                            : Path.Combine(gameDir, playAction.Value.Path.Replace('/',
+                                Path.DirectorySeparatorChar));
 
-                            // Simple state machine to find the first 'path' inside [[actions]]
-                            foreach (var line in lines)
-                            {
-                                var trimmed = line.Trim();
-                                if (trimmed.StartsWith("[[actions]]", StringComparison.Ordinal))
-                                {
-                                    inActions = true;
-                                    continue;
-                                }
+                        if (!File.Exists(launchPath)) continue;
 
-                                // If we hit another section, stop if we were in actions
-                                if (trimmed.StartsWith('[') && inActions)
-                                {
-                                    // If we found an exe, we are done. If not, maybe next action?
-                                    // For simplicity, we take the first action found.
-                                    if (launchExe != null) break;
-
-                                    inActions = false;
-                                }
-
-                                if (inActions && trimmed.StartsWith("path", StringComparison.Ordinal))
-                                {
-                                    // Handle: path = "bin/game.exe" or path="game.exe"
-                                    var parts = trimmed.Split(Separator, 2);
-                                    if (parts.Length > 1)
-                                    {
-                                        var val = parts[1].Trim().Trim('"', '\'');
-                                        launchExe = Path.Combine(gameDir,
-                                            val.Replace('/', Path.DirectorySeparatorChar));
-                                        // We found the executable for the first action, stop parsing
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            logErrors.Error(ex, "Error parsing itch.io manifest file");
-                        }
+                        var versionInfo = FileVersionInfo.GetVersionInfo(launchPath);
+                        if (!string.IsNullOrWhiteSpace(versionInfo.ProductName)) prettyName = versionInfo.ProductName;
                     }
 
-                    // Attempt to get a prettier name from the executable if we found one, or directory name
-                    if (!string.IsNullOrEmpty(launchExe) && File.Exists(launchExe))
-                    {
-                        var versionInfo = FileVersionInfo.GetVersionInfo(launchExe);
-                        if (!string.IsNullOrEmpty(versionInfo.ProductName)) prettyName = versionInfo.ProductName;
-                    }
+                    prettyName = StoreGameName.RemoveTrademarks(
+                        string.IsNullOrWhiteSpace(prettyName)
+                            ? CultureInfo.CurrentCulture.TextInfo.ToTitleCase(gameName.Replace("-", " "))
+                            : prettyName);
 
-                    if (string.IsNullOrEmpty(prettyName))
-                    {
-                        // Capitalize slug
-                        prettyName =
-                            CultureInfo.CurrentCulture.TextInfo.ToTitleCase(
-                                gameName.Replace("-", " "));
-                    }
-
-                    if (ignoredGameNames.Contains(prettyName)) continue;
+                    if (string.IsNullOrEmpty(prettyName) || ignoredGameNames.Contains(prettyName)) continue;
 
                     var sanitizedGameName = SanitizeInputSystemName.SanitizeFolderName(prettyName);
 
-                    // Create .bat launch file
-                    if (!string.IsNullOrEmpty(launchExe) && File.Exists(launchExe))
+                    if (isUrl)
+                    {
+                        var urlPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}.url");
+                        await File.WriteAllTextAsync(urlPath, $"[InternetShortcut]\nURL={playAction.Value.Path}");
+                    }
+                    else
                     {
                         var batPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}.bat");
-                        var batContent =
-                            $"@echo off\r\ncd /d \"{Path.GetDirectoryName(launchExe)}\"\r\nstart \"\" \"{Path.GetFileName(launchExe)}\"";
+                        var arguments = string.IsNullOrWhiteSpace(playAction.Value.Arguments)
+                            ? ""
+                            : $" {playAction.Value.Arguments}";
+                        var batContent = "@echo off\r\n" +
+                                         $"cd /d \"{Path.GetDirectoryName(launchPath!)}\"\r\n" +
+                                         $"start \"\" \"{Path.GetFileName(launchPath!)}\"{arguments}";
                         await File.WriteAllTextAsync(batPath, batContent);
-
-                        await gameScannerService.FindAndSaveGameImageAsync(logErrors, prettyName, gameDir,
-                            sanitizedGameName, windowsImagesPath, launchExe);
                     }
+
+                    await gameScannerService.FindAndSaveGameImageAsync(logErrors, prettyName, gameDir,
+                        sanitizedGameName, windowsImagesPath, launchPath);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    logErrors.Information(ex, $"Error processing itch.io game directory: {gameDir}");
                 }
                 catch (Exception ex)
                 {
-                    logErrors.Error(ex, $"Error processing Itch.io game directory: {gameDir}");
+                    logErrors.Error(ex, $"Error processing itch.io game directory: {gameDir}");
                 }
             }
         }
         catch (Exception ex)
         {
-            logErrors.Error(ex, "An error occurred while scanning for Itch.io games");
+            logErrors.Error(ex, "An error occurred while scanning for itch.io games");
         }
     }
+
+    private static string? FindManifest(string gameDir)
+    {
+        try
+        {
+            return Directory.GetFiles(gameDir, ".itch.toml", SearchOption.AllDirectories).FirstOrDefault();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///     Parses the <c>[[actions]]</c> blocks of an itch <c>.itch.toml</c> manifest. Internal
+    ///     so the action selection and argument handling can be tested without the file system.
+    /// </summary>
+    internal static List<ItchAction> ParseActions(IEnumerable<string> lines)
+    {
+        var actions = new List<ItchAction>();
+        string? name = null;
+        string? path = null;
+        string? arguments = null;
+        var inAction = false;
+
+        void Commit()
+        {
+            if (inAction && !string.IsNullOrWhiteSpace(path))
+                actions.Add(new ItchAction(name, path, arguments));
+
+            name = null;
+            path = null;
+            arguments = null;
+        }
+
+        foreach (var line in lines)
+        {
+            var trimmed = line.Trim();
+            if (trimmed.StartsWith("[[actions]]", StringComparison.Ordinal))
+            {
+                Commit();
+                inAction = true;
+                continue;
+            }
+
+            if (trimmed.StartsWith('[') && inAction)
+            {
+                Commit();
+                inAction = false;
+                continue;
+            }
+
+            if (!inAction || trimmed.StartsWith('#') || !trimmed.Contains('=')) continue;
+
+            var separator = trimmed.IndexOf('=');
+            var key = trimmed[..separator].Trim();
+            var value = trimmed[(separator + 1)..].Trim();
+
+            switch (key)
+            {
+                case "name":
+                    name = value.Trim('"', '\'');
+                    break;
+                case "path":
+                    path = value.Trim('"', '\'');
+                    break;
+                case "args":
+                    arguments = string.Join(" ", QuotedArgRegex().Matches(value)
+                        .Select(static match => match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value)
+                        .Where(static argument => !string.IsNullOrWhiteSpace(argument))
+                        .Select(static argument => argument.Contains(' ') ? $"\"{argument}\"" : argument));
+                    break;
+            }
+        }
+
+        Commit();
+        return actions;
+    }
+
+    private static bool IsHttpUrl(string path)
+    {
+        return path.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+               path.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+    }
+
+    [SuppressMessage("Meziantou.Analyzer", "MA0023:UseRegexOptionsExplicitCapture",
+        Justification = "Capturing groups are needed to extract quoted manifest arguments")]
+    [GeneratedRegex("\"([^\"]*)\"|'([^']*)'", RegexOptions.None, 1000)]
+    private static partial Regex QuotedArgRegex();
+
+    /// <summary>A launch action declared by an itch.io manifest.</summary>
+    internal readonly record struct ItchAction(string? Name, string Path, string? Arguments);
 }

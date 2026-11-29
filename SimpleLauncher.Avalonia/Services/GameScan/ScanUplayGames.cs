@@ -40,15 +40,16 @@ internal class ScanUplayGames : IGamePlatformScanner
                         using var gameKey = baseKey.OpenSubKey(gameId);
                         if (gameKey == null) continue;
 
-                        var installDir = gameKey.GetValue("InstallDir") as string;
+                        var installDir = (gameKey.GetValue("InstallDir") as string)?.Trim('"');
                         if (string.IsNullOrEmpty(installDir) || !Directory.Exists(installDir)) continue;
 
                         var gameExe = gameKey.GetValue("ExecPath") as string;
                         // Clean up path separators
                         installDir = installDir.Replace('/', Path.DirectorySeparatorChar);
 
-                        var gameName = new DirectoryInfo(installDir).Name.Replace(" Edition", "").Trim();
-                        if (ignoredGameNames.Contains(gameName)) continue;
+                        var gameName = StoreGameName.RemoveTrademarks(
+                            new DirectoryInfo(installDir).Name.Replace(" Edition", "").Trim());
+                        if (string.IsNullOrEmpty(gameName) || ignoredGameNames.Contains(gameName)) continue;
 
                         var sanitizedGameName = SanitizeInputSystemName.SanitizeFolderName(gameName);
                         var shortcutPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}.url");

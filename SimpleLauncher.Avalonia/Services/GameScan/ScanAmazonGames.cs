@@ -48,14 +48,14 @@ internal class ScanAmazonGames : IGamePlatformScanner
             {
                 try
                 {
-                    if (!reader.IsDBNull(0))
+                    if (!reader.IsDBNull(0) && !reader.IsDBNull(1) && !reader.IsDBNull(2))
                     {
                         var gameId = reader.GetString(0);
-                        var title = reader.GetString(1);
+                        var title = StoreGameName.RemoveTrademarks(reader.GetString(1));
                         var installDir = reader.GetString(2);
 
                         if (string.IsNullOrEmpty(title) || ignoredGameNames.Contains(title)) continue;
-                        if (!Directory.Exists(installDir)) continue;
+                        if (string.IsNullOrEmpty(installDir) || !Directory.Exists(installDir)) continue;
 
                         var sanitizedGameName = SanitizeInputSystemName.SanitizeFolderName(title);
                         var shortcutPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}.url");

@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
-using Microsoft.Win32;
 using SimpleLauncher.Avalonia.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.SanitizeInputString;
@@ -23,23 +22,24 @@ internal partial class ScanRockstarGames : IGamePlatformScanner
         new() { TitleId = "lanoire", Name = "L.A. Noire", Exe = "LANoire.exe" },
         new() { TitleId = "lanoirevr", Name = "L.A. Noire: The VR Case Files", Exe = "LANoireVR.exe" },
         new() { TitleId = "mp3", Name = "Max Payne 3", Exe = "MaxPayne3.exe" },
-        new() { TitleId = "gtasa", Name = "Grand Theft Auto San Andreas", Exe = "gta_sa.exe" },
+        new() { TitleId = "gtasa", Name = "Grand Theft Auto: San Andreas", Exe = "gta_sa.exe" },
         new() { TitleId = "gta3", Name = "Grand Theft Auto III", Exe = "gta3.exe" },
-        new() { TitleId = "gtavc", Name = "Grand Theft Auto Vice City", Exe = "gta-vc.exe" },
-        new() { TitleId = "bully", Name = "Bully Scholarship Edition", Exe = "Bully.exe" },
+        new() { TitleId = "gtavc", Name = "Grand Theft Auto: Vice City", Exe = "gta-vc.exe" },
+        new() { TitleId = "bully", Name = "Bully: Scholarship Edition", Exe = "Bully.exe" },
         new() { TitleId = "gta4", Name = "Grand Theft Auto IV", Exe = "GTAIV.exe" },
         new()
         {
-            TitleId = "gta3unreal", Name = "GTA III Definitive Edition", Exe = "Gameface/Binaries/Win64/LibertyCity.exe"
+            TitleId = "gta3unreal", Name = "Grand Theft Auto III: The Definitive Edition",
+            Exe = "Gameface/Binaries/Win64/LibertyCity.exe"
         },
         new()
         {
-            TitleId = "gtavcunreal", Name = "GTA Vice City Definitive Edition",
+            TitleId = "gtavcunreal", Name = "Grand Theft Auto: Vice City – The Definitive Edition",
             Exe = "Gameface/Binaries/Win64/ViceCity.exe"
         },
         new()
         {
-            TitleId = "gtasaunreal", Name = "GTA San Andreas Definitive Edition",
+            TitleId = "gtasaunreal", Name = "Grand Theft Auto: San Andreas – The Definitive Edition",
             Exe = "Gameface/Binaries/Win64/SanAndreas.exe"
         }
     ];
@@ -59,63 +59,48 @@ internal partial class ScanRockstarGames : IGamePlatformScanner
 
         try
         {
-            var uninstallKeys = new[]
-            {
-                @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
-                @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
-            };
+            var seenTitleIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            foreach (var keyPath in uninstallKeys)
+            foreach (var program in UninstallRegistryReader.GetUninstallPrograms(logErrors))
             {
-                using var baseKey = Registry.LocalMachine.OpenSubKey(keyPath);
-                if (baseKey == null) continue;
-
-                foreach (var subKeyName in baseKey.GetSubKeyNames())
+                try
                 {
-                    try
-                    {
-                        using var subKey = baseKey.OpenSubKey(subKeyName);
-                        if (subKey == null) continue;
+                    if (string.IsNullOrWhiteSpace(program.UninstallString)) continue;
 
-                        var uninstallString = subKey.GetValue("UninstallString") as string;
-                        var installLocation = subKey.GetValue("InstallLocation") as string;
+                    var match = MyRegex().Match(program.UninstallString);
+                    if (!match.Success) continue;
 
-                        if (string.IsNullOrEmpty(uninstallString)) continue;
+                    var titleId = match.Groups[1].Value.Trim();
+                    var gameDef = Games.FirstOrDefault(g =>
+                        g.TitleId.Equals(titleId, StringComparison.OrdinalIgnoreCase));
+                    if (gameDef == null) continue;
 
-                        var match = MyRegex().Match(uninstallString);
+                    var installLocation = program.InstallLocation?.Trim('"');
+                    if (string.IsNullOrWhiteSpace(installLocation) || !Directory.Exists(installLocation)) continue;
+                    if (!seenTitleIds.Add(titleId)) continue;
 
-                        if (match.Success)
-                        {
-                            var titleId = match.Groups[1].Value.Trim();
-                            var gameDef = Games.FirstOrDefault(g =>
-                                g.TitleId.Equals(titleId, StringComparison.OrdinalIgnoreCase));
+                    var gameName = StoreGameName.RemoveTrademarks(gameDef.Name);
+                    if (ignoredGameNames.Contains(gameName)) continue;
 
-                            if (gameDef != null)
-                            {
-                                if (ignoredGameNames.Contains(gameDef.Name)) continue;
+                    var sanitizedGameName = SanitizeInputSystemName.SanitizeFolderName(gameName);
+                    var shortcutPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}.url");
 
-                                var sanitizedGameName = SanitizeInputSystemName.SanitizeFolderName(gameDef.Name);
-                                var shortcutPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}.url");
+                    var shortcutContent = $"[InternetShortcut]\nURL=rockstargames://launch/{titleId}";
+                    await File.WriteAllTextAsync(shortcutPath, shortcutContent);
 
-                                // Rockstar Launcher Protocol
-                                // rockstargames://launch/{titleId} usually works.
-                                // We'll use the protocol for the .url file.
-                                var shortcutContent = $"[InternetShortcut]\nURL=rockstargames://launch/{titleId}";
-                                await File.WriteAllTextAsync(shortcutPath, shortcutContent);
-
-                                if (!string.IsNullOrEmpty(installLocation) && Directory.Exists(installLocation))
-                                {
-                                    var exePath = Path.Combine(installLocation, gameDef.Exe);
-                                    await gameScannerService.FindAndSaveGameImageAsync(logErrors, gameDef.Name,
-                                        installLocation, sanitizedGameName, windowsImagesPath, exePath);
-                                }
-                            }
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        logErrors.Error(ex, $"Error processing Rockstar game registry key: {subKeyName}");
-                    }
+                    var exePath = Path.Combine(installLocation, gameDef.Exe);
+                    await gameScannerService.FindAndSaveGameImageAsync(logErrors, gameName, installLocation,
+                        sanitizedGameName, windowsImagesPath, exePath);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    logErrors.Information(ex,
+                        $"Error processing Rockstar uninstall entry: {program.RegistryKeyName}");
+                }
+                catch (Exception ex)
+                {
+                    logErrors.Error(ex,
+                        $"Error processing Rockstar uninstall entry: {program.RegistryKeyName}");
                 }
             }
         }
@@ -127,6 +112,6 @@ internal partial class ScanRockstarGames : IGamePlatformScanner
 
     [SuppressMessage("Meziantou.Analyzer", "MA0023:UseRegexOptionsExplicitCapture",
         Justification = "Capturing group is needed to extract the Rockstar title id")]
-    [GeneratedRegex(@"(?:Launcher|uninstall)\.exe.+uninstall=(.+)$", RegexOptions.IgnoreCase, 1000, "pt-BR")]
+    [GeneratedRegex(@"(?:Launcher|uninstall)\.exe.+uninstall=(.+)$", RegexOptions.IgnoreCase, 1000)]
     private static partial Regex MyRegex();
 }

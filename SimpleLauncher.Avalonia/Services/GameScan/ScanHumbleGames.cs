@@ -47,9 +47,11 @@ internal class ScanHumbleGames : IGamePlatformScanner
                         if (!game.TryGetProperty("machineName", out var machineNameProp)) continue;
 
                         var machineName = machineNameProp.GetString();
-                        var gameName = game.GetProperty("gameName").GetString();
+                        var gameName = StoreGameName.RemoveTrademarks(
+                            game.TryGetProperty("gameName", out var gameNameProp) ? gameNameProp.GetString() : null);
 
-                        if (string.IsNullOrEmpty(gameName) || ignoredGameNames.Contains(gameName)) continue;
+                        if (string.IsNullOrEmpty(machineName) || string.IsNullOrEmpty(gameName) ||
+                            ignoredGameNames.Contains(gameName)) continue;
 
                         // Determine install path
                         string? installDir = null;

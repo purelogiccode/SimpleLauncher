@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Globalization;
+using System.Security;
 using Microsoft.Win32;
 using SimpleLauncher.Avalonia.Interfaces;
 using SimpleLauncher.Core.Interfaces;
@@ -84,39 +86,7 @@ internal class ScanSteamGames : IGamePlatformScanner
                 try
                 {
                     var vdfData = _vdfParser.Parse(libraryFoldersVdf, logErrors);
-
-                    // Handle new VDF format (numeric keys at root or inside "libraryfolders")
-                    var rootNode = vdfData.TryGetValue("libraryfolders", out var value)
-                        ? value as Dictionary<string, object>
-                        : vdfData;
-
-                    if (rootNode != null)
-                    {
-                        foreach (var kvp in rootNode)
-                        {
-                            switch (kvp.Value)
-                            {
-                                // Modern format: "0" { "path" "C:\\Games" ... }
-                                case Dictionary<string, object> libData when
-                                    libData.TryGetValue("path", out var pathObj) &&
-                                    pathObj is string pathStr:
-                                {
-                                    if (!string.Equals(pathStr, steamPath, StringComparison.OrdinalIgnoreCase))
-                                        libraryPaths.Add(Path.Combine(pathStr, "steamapps"));
-
-                                    break;
-                                }
-                                // Legacy format: "1" "C:\\Games"
-                                case string legacyPath:
-                                {
-                                    if (!string.Equals(legacyPath, steamPath, StringComparison.OrdinalIgnoreCase))
-                                        libraryPaths.Add(Path.Combine(legacyPath, "steamapps"));
-
-                                    break;
-                                }
-                            }
-                        }
-                    }
+                    libraryPaths.AddRange(GetSteamLibraryFolders(vdfData, steamPath));
                 }
                 catch (Exception ex)
                 {
@@ -125,7 +95,7 @@ internal class ScanSteamGames : IGamePlatformScanner
             }
 
             // 3. Scan for Games in all libraries
-            foreach (var libraryPath in libraryPaths.Distinct(StringComparer.Ordinal))
+            foreach (var libraryPath in libraryPaths.Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 if (!Directory.Exists(libraryPath)) continue;
 
@@ -151,9 +121,29 @@ internal class ScanSteamGames : IGamePlatformScanner
                 }
             }
 
-            // 4. Scan for Source Mods
-            // Mods are usually in Steam\steamapps\sourcemods
-            var sourceModsPath = Path.Combine(steamPath, "steamapps", "sourcemods");
+            // 4. Scan for GoldSrc mods. Playnite reads ModInstallPath from the Steam key
+            // (typically the Half-Life folder) and skips Valve's own first-party mods.
+            var modInstallPath = GetSteamRegistryValue("ModInstallPath");
+            if (!string.IsNullOrEmpty(modInstallPath) && Directory.Exists(modInstallPath))
+            {
+                foreach (var modDir in Directory.GetDirectories(modInstallPath))
+                {
+                    var modFolderName = new DirectoryInfo(modDir).Name;
+                    if (FirstPartyModPrefixes.Any(prefix =>
+                            modFolderName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        continue;
+                    }
+
+                    await ProcessGoldSrcModAsync(gameScannerService, modDir, windowsRomsPath, windowsImagesPath,
+                        logErrors);
+                }
+            }
+
+            // 5. Scan for Source Mods. Playnite uses the SourceModInstallPath registry value
+            // and falls back to <Steam>\steamapps\sourcemods.
+            var sourceModsPath = GetSteamRegistryValue("SourceModInstallPath")
+                                 ?? Path.Combine(steamPath, "steamapps", "sourcemods");
             if (Directory.Exists(sourceModsPath))
             {
                 string[] modDirectories;
@@ -195,15 +185,27 @@ internal class ScanSteamGames : IGamePlatformScanner
             if (appData.TryGetValue("AppState", out var appState) &&
                 appState is Dictionary<string, object> appStateDict)
             {
-                if (appStateDict.TryGetValue("name", out var nameObj) && nameObj is string gameName &&
-                    appStateDict.TryGetValue("appid", out var appIdObj) && appIdObj is string appId &&
+                if (appStateDict.TryGetValue("appid", out var appIdObj) && appIdObj is string appId &&
                     appStateDict.TryGetValue("installdir", out var installDirObj) && installDirObj is string installDir)
                 {
+                    // SteamWorks Common Redistributables (228980) is a redistributable, not a game.
+                    if (string.Equals(appId, "228980", StringComparison.Ordinal)) return;
+
+                    // Playnite only imports apps whose manifest says FullyInstalled. A manifest
+                    // can stay behind while a game is paused, partially downloaded or queued for
+                    // removal; creating a shortcut for those apps produces broken entries.
+                    if (!IsFullyInstalled(GetStringValue(appStateDict, "StateFlags"))) return;
+
+                    var gameName = GetManifestName(appStateDict);
+                    if (string.IsNullOrEmpty(gameName)) return;
                     if (ignoredGameNames.Contains(gameName)) return;
 
+                    // Playnite skips soundtracks and apps whose install folder is gone.
+                    if (!TryGetSteamInstallDirectory(libraryPath, installDir, out var gameInstallPath)) return;
+
+                    gameName = StoreGameName.RemoveTrademarks(gameName);
                     var sanitizedGameName = SanitizeInputSystemName.SanitizeFolderName(gameName);
                     var shortcutPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}.url");
-                    var gameInstallPath = Path.Combine(libraryPath, "common", installDir);
 
                     var shortcutContent = $"[InternetShortcut]\nURL=steam://run/{appId}";
                     await File.WriteAllTextAsync(shortcutPath, shortcutContent);
@@ -225,6 +227,106 @@ internal class ScanSteamGames : IGamePlatformScanner
         {
             logErrors.Error(ex, $"Error processing Steam manifest: {manifestFile}");
         }
+    }
+
+    /// <summary>
+    ///     Extracts external Steam library folders from <c>libraryfolders.vdf</c>. Only numeric
+    ///     keys are library indexes; the legacy format also has <c>TimeNextStatsReport</c> and
+    ///     <c>ContentStatsID</c> string values that must never be mistaken for paths.
+    /// </summary>
+    internal static List<string> GetSteamLibraryFolders(IDictionary<string, object> vdfData, string steamPath)
+    {
+        var libraries = new List<string>();
+        var rootNode = vdfData.TryGetValue("libraryfolders", out var value)
+            ? value as Dictionary<string, object>
+            : vdfData;
+        if (rootNode == null) return libraries;
+
+        foreach (var kvp in rootNode)
+        {
+            if (!int.TryParse(kvp.Key, NumberStyles.Integer, CultureInfo.InvariantCulture, out _)) continue;
+
+            var libraryPath = kvp.Value switch
+            {
+                // Modern format: "0" { "path" "C:\\Games" ... }
+                Dictionary<string, object> libData when
+                    libData.TryGetValue("path", out var pathObj) && pathObj is string pathStr => pathStr,
+                // Legacy format: "1" "C:\\Games"
+                string legacyPath => legacyPath,
+                _ => null
+            };
+
+            if (string.IsNullOrWhiteSpace(libraryPath) ||
+                string.Equals(libraryPath, steamPath, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            libraries.Add(Path.Combine(libraryPath, "steamapps"));
+        }
+
+        return libraries;
+    }
+
+    /// <summary>
+    ///     Returns true when the manifest's <c>StateFlags</c> contains the Steam
+    ///     <c>FullyInstalled</c> bit (4). Playnite requires this before importing an app.
+    /// </summary>
+    internal static bool IsFullyInstalled(string? stateFlags)
+    {
+        return int.TryParse(stateFlags, NumberStyles.Integer, CultureInfo.InvariantCulture, out var flags) &&
+               (flags & (int)SteamAppStateFlags.FullyInstalled) != 0;
+    }
+
+    /// <summary>
+    ///     Reads the manifest name, falling back to the user-configured override that Steam
+    ///     stores under <c>UserConfig.name</c> (Playnite has the same fallback).
+    /// </summary>
+    internal static string? GetManifestName(Dictionary<string, object> appState)
+    {
+        var name = GetStringValue(appState, "name");
+        if (!string.IsNullOrWhiteSpace(name)) return name;
+
+        if (appState.TryGetValue("UserConfig", out var userConfig) &&
+            userConfig is Dictionary<string, object> userConfigDict)
+        {
+            var userName = GetStringValue(userConfigDict, "name");
+            if (!string.IsNullOrWhiteSpace(userName)) return userName;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Resolves the install folder under <c>steamapps\common</c>. A folder under
+    ///     <c>steamapps\music</c> is a soundtrack, not a game, and is rejected. A missing
+    ///     folder means the manifest is stale, so it is rejected too.
+    /// </summary>
+    internal static bool TryGetSteamInstallDirectory(string libraryPath, string installDir, out string gameInstallPath)
+    {
+        gameInstallPath = string.Empty;
+        if (string.IsNullOrWhiteSpace(installDir)) return false;
+
+        var commonPath = Path.Combine(libraryPath, "common", installDir);
+        if (Directory.Exists(commonPath))
+        {
+            gameInstallPath = commonPath;
+            return true;
+        }
+
+        // Soundtracks live in steamapps\music and stale manifests point at removed folders;
+        // Playnite skips both, so a missing steamapps\common folder is not importable.
+        return false;
+    }
+
+    private static string? GetStringValue(Dictionary<string, object> dictionary, string key)
+    {
+        return dictionary.TryGetValue(key, out var value) ? value as string : null;
+    }
+
+    private enum SteamAppStateFlags
+    {
+        FullyInstalled = 4
     }
 
     private async Task ProcessSourceModAsync(GameScannerService gameScannerService, string modDir,
@@ -313,6 +415,100 @@ internal class ScanSteamGames : IGamePlatformScanner
         {
             logErrors.Error(ex, $"Error processing Source Mod in {modDir}");
         }
+    }
+
+    private static readonly string[] FirstPartyModPrefixes =
+        ["bshift", "cstrike", "czero", "dmc", "dod", "gearbox", "ricochet", "tfc", "valve"];
+
+    private static string? GetSteamRegistryValue(string valueName)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+
+        string[] keyPaths =
+        [
+            @"HKEY_CURRENT_USER\Software\Valve\Steam",
+            @"HKEY_LOCAL_MACHINE\SOFTWARE\Valve\Steam",
+            @"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Valve\Steam"
+        ];
+
+        foreach (var keyPath in keyPaths)
+        {
+            try
+            {
+                if (Registry.GetValue(keyPath, valueName, null) is string value &&
+                    !string.IsNullOrWhiteSpace(value))
+                {
+                    return value.Replace('/', Path.DirectorySeparatorChar);
+                }
+            }
+            catch (Exception ex) when (ex is SecurityException or UnauthorizedAccessException or IOException)
+            {
+                // Expected: registry access can be restricted by policy. Try the next hive.
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Processes a GoldSrc mod folder: <c>liblist.gam</c> supplies the display name and the
+    ///     shortcut launches Half-Life (app 70) with <c>-game &lt;folder&gt;</c>.
+    /// </summary>
+    private static async Task ProcessGoldSrcModAsync(GameScannerService gameScannerService, string modDir,
+        string windowsRomsPath, string windowsImagesPath, ILogger logErrors)
+    {
+        try
+        {
+            var libListPath = Path.Combine(modDir, "liblist.gam");
+            if (!File.Exists(libListPath)) return;
+
+            var folderName = new DirectoryInfo(modDir).Name;
+            var gameName = ReadLibListValue(libListPath, "game");
+            if (string.IsNullOrWhiteSpace(gameName)) gameName = folderName;
+            gameName = StoreGameName.RemoveTrademarks(gameName);
+            if (string.IsNullOrEmpty(gameName)) return;
+
+            var sanitizedGameName = SanitizeInputSystemName.SanitizeFolderName(gameName);
+            var shortcutPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}.url");
+            var shortcutContent = $"[InternetShortcut]\nURL=steam://run/70//-game \"{folderName}\"";
+            await File.WriteAllTextAsync(shortcutPath, shortcutContent);
+
+            await gameScannerService.FindAndSaveGameImageAsync(logErrors, gameName, modDir, sanitizedGameName,
+                windowsImagesPath);
+        }
+        catch (DirectoryNotFoundException ex)
+        {
+            logErrors.Information(ex,
+                "Cannot create GoldSrc mod shortcut: ROMs directory does not exist. Mod: {ModDir}", modDir);
+        }
+        catch (Exception ex)
+        {
+            logErrors.Error(ex, $"Error processing GoldSrc mod in {modDir}");
+        }
+    }
+
+    /// <summary>
+    ///     Reads a quoted key from a GoldSrc <c>liblist.gam</c> file. The format is
+    ///     <c>key "value"</c> without VDF braces, so the VDF parser cannot be used.
+    /// </summary>
+    internal static string? ReadLibListValue(string filePath, string key)
+    {
+        foreach (var line in File.ReadLines(filePath))
+        {
+            var trimmed = line.Trim();
+            if (trimmed.Length == 0 || trimmed.StartsWith("//", StringComparison.Ordinal)) continue;
+
+            var firstQuote = trimmed.IndexOf('"');
+            var lastQuote = trimmed.LastIndexOf('"');
+            if (firstQuote <= 0 || lastQuote <= firstQuote) continue;
+
+            var parsedKey = trimmed[..firstQuote].Trim();
+            if (!parsedKey.Equals(key, StringComparison.OrdinalIgnoreCase)) continue;
+
+            return trimmed[(firstQuote + 1)..lastQuote];
+        }
+
+        return null;
     }
 
     private static string? GetSteamPathFromProcess()
