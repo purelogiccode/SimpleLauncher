@@ -172,7 +172,7 @@ def write_emulator():
     )
     with open(EMULATOR, "w") as handle:
         handle.write(script)
-    os.chmod(EMULATOR, 0o755)
+    os.chmod(EMULATOR, 0o700)
 
 
 def connect():
