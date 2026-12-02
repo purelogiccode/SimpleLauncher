@@ -26,6 +26,12 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
     private static readonly List<string> ExtractionFormats = ["conf", "bat", "exe", "com"];
 
     /// <summary>
+    ///     Content archives that DOSBox Pure loads natively. They are passed to the emulator
+    ///     untouched so Pure keeps its per-content saves, save states and auto-start mappings.
+    /// </summary>
+    private static readonly string[] PureContentArchiveFormats = [".ZIP", ".DOSZ"];
+
+    /// <summary>
     ///     Executable formats looked for inside a disc image. '.conf' is excluded because DOSBox
     ///     cannot open an image-internal conf file with '-conf'; only real mounted files can.
     /// </summary>
@@ -80,6 +86,12 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
             return true;
 
         var ext = Path.GetExtension(context.ResolvedFilePath).ToUpperInvariant();
+
+        // .dosz is a DOSBox Pure container (a ZIP with a different extension). Classic
+        // DOSBox cannot read it, so only the Pure pass-through claims it here.
+        if (string.Equals(ext, ".DOSZ", StringComparison.Ordinal))
+            return IsDosBoxPureEmulator(context);
+
         return ext is ".ZIP" or ".7Z" or ".RAR" or ".ISO" or ".CHD";
     }
 
@@ -87,6 +99,25 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
     public async Task ExecuteAsync(LaunchContext context, ILauncherService launcher)
     {
         var ext = Path.GetExtension(context.ResolvedFilePath).ToUpperInvariant();
+
+        // DOSBox Pure loads ZIP/DOSZ content itself. Extracting the archive would replace
+        // the content identity and bypass Pure's per-content saves, save states and
+        // auto-start mappings, so hand these containers to the emulator untouched.
+        if (IsDosBoxPureEmulator(context) && PureContentArchiveFormats.Contains(ext))
+        {
+            _logger.Debug(
+                $"[DosBoxLaunchStrategy] Passing DOSBox Pure content archive through without extraction: {context.ResolvedFilePath}");
+            await launcher.LaunchRegularEmulatorAsync(
+                context.ResolvedFilePath,
+                context.EmulatorName,
+                context.SystemManagerService!,
+                context.EmulatorManager!,
+                context.Parameters,
+                context.WindowContext!,
+                context.LoadingState);
+            return;
+        }
+
         switch (ext)
         {
             case ".ISO":
@@ -205,6 +236,24 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                name.Contains("DOSBox Staging", StringComparison.OrdinalIgnoreCase) ||
                name.Contains("dosbox_pure", StringComparison.OrdinalIgnoreCase) ||
                path.Contains("dosbox", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    ///     Determines whether the launch context targets DOSBox Pure (the standalone
+    ///     Unleashed build or the RetroArch core), which can load ZIP/DOSZ content natively.
+    /// </summary>
+    internal static bool IsDosBoxPureEmulator(LaunchContext context)
+    {
+        return IsDosBoxPureName(context.EmulatorName) ||
+               IsDosBoxPureName(context.EmulatorManager?.EmulatorLocation);
+    }
+
+    private static bool IsDosBoxPureName(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return false;
+
+        var normalized = value.Replace(" ", "").Replace("-", "").Replace("_", "");
+        return normalized.Contains("dosboxpure", StringComparison.OrdinalIgnoreCase);
     }
 
     private static List<string> FindAllGameFiles(string directory)

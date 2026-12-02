@@ -73,13 +73,20 @@ Ordered by `Priority`; first `IsMatch` wins:
 |---|---|---|---|
 | `DefaultLaunchStrategy` | 999 | everything else | `.BAT` → batch, `.LNK/.URL` → shortcut, `.EXE` → executable, else regular emulator launch |
 | `ZipMountStrategy` | 30 | `.zip/.7z/.rar` + RPCS3 / ScummVM / XBLA | Windows: mount archive; load `EBOOT.BIN`, ScummVM auto-detect, or XBLA nested exe. Linux/macOS: extract to a temp directory and launch from there (same search logic) |
-| `DosBoxLaunchStrategy` | 25 | DOSBox-family emulator + directory/archive/ISO/CHD | ISO/CHD mount, archive extract, `.conf/.bat/.exe/.com` detection or `DosBoxFileSelectionWindow`, temp conf, `-conf` append. Windows mounts ISO/CHD as a drive; Linux/macOS `imgmount`s ISO files directly and converts CHD with CHDSharp first |
+| `DosBoxLaunchStrategy` | 25 | DOSBox-family emulator + directory/archive/ISO/CHD | ISO/CHD mount, archive extract, `.conf/.bat/.exe/.com` detection or `DosBoxFileSelectionWindow`, temp conf, `-conf` append. Windows mounts ISO/CHD as a drive; Linux/macOS `imgmount`s ISO files directly and converts CHD with CHDSharp first. **DOSBox Pure** (standalone Unleashed or the RetroArch `dosbox_pure` core) receives `.zip`/`.dosz` content untouched so Pure keeps its per-content saves, save states and auto-start mappings |
 | `ChdToCueStrategy` | 25 | `.chd` + 4DO / Raine | `ConvertChdToCueBinAsync` → launch `.cue` → delete temp |
 | `XisoMountStrategy` | 20 | Cxbx + `.iso` / `.xiso` / `.cso` / `.zar` (display name or executable path) | mount through SimpleXisoDrive → launch the mounted `default.xbe` (Cxbx-Reloaded cannot read a raw XISO/CISO/ZArchive) |
 | `XemuMountStrategy` | 20 | Xemu + `.cso/.zar` | SimpleXisoDrive mounts the image with the virtual `image.iso` option (`MountImageIsoAsync`, `--image-iso`) through Dokan (Windows) / FUSE 3 (Linux), then xemu is launched with `-dvd_path <mount>\image.iso`; unmounted when xemu exits |
 | `CommanderGeniusLaunchStrategy` | 20 | Commander Genius + archive | resolve CG data path (Windows: Documents\Commander Genius; Linux/macOS: `~/.CommanderGenius` - LB-11), extract to `games\<zipname>`, `dir="games/<zipname>"` |
 | `PbpToCueStrategy` | 15 | `.pbp` + Mednafen | `ConvertPbpToCueBinAsync` → launch `.cue` → clean temp |
 | `ChdMountStrategy` | 10 | `.chd` (not RetroArch/DOSBox) + 19-emulator list | Xbox-ISO CHDs (xemu/Cxbx-Reloaded) are mounted through SimpleXisoDrive first on Windows and Linux (virtual `image.iso` / mounted `default.xbe`) and fall back to CHDMounter when the Dokan/FUSE driver is unavailable; other emulators mount via CHDMounter (Windows Dokan/WinFsp, Linux FUSE 3), find the launch file per emulator (EBOOT.BIN/default.xex/image.iso/default.xbe/`.bin`/`.cue`), regular launch; Linux falls back to the managed CHDSharp conversion when the mount is unavailable |
+
+**DOSBox Pure containers:** when the emulator is DOSBox Pure (standalone `DOSBoxPure.exe` /
+Unleashed, or the RetroArch `dosbox_pure` core), `.zip` and `.dosz` games are passed to the
+emulator untouched instead of being extracted. This keeps Pure's per-content save files, save
+states and auto-start mappings. Pure loads `dosbox.conf` from inside the ZIP when
+`Emulation > Loading of dosbox.conf` is set to "Try 'dosbox.conf' in the loaded content". Classic
+DOSBox/DOSBox-X/DOSBox Staging keep the extract-and-generate-conf behavior.
 
 ## Extraction (`ExtractionService`)
 
