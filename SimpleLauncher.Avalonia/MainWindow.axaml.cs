@@ -382,6 +382,11 @@ internal partial class MainWindow : Window, IPaginationHost
                     // The affected system's cached file list is stale — drop it so the
                     // refresh below re-scans that system's folders from disk.
                     _viewModel.InvalidateGameFileCacheForSystem(e.Value);
+
+                    // The watcher also covers image folders: a cover replaced under the
+                    // same file name must not keep rendering the decoded old bitmap.
+                    _viewModel.InvalidateCoverCache();
+
                     _ = RefreshCurrentViewSafelyAsync();
                     RefreshSidebarCounts();
                     ShowToast(_localization.GetString("GameLibrary", "Game Library"),
@@ -1478,6 +1483,8 @@ internal partial class MainWindow : Window, IPaginationHost
 
     private void SearchBox_TextChanged(object? sender, TextChangedEventArgs e)
     {
+        if (_suppressSearchBoxTextChanged) return;
+
         var query = SearchBox.Text;
         _viewModel.SearchText = query ?? "";
         _viewModel.StatusText = string.IsNullOrEmpty(query)
@@ -3431,6 +3438,11 @@ internal partial class MainWindow : Window, IPaginationHost
                     await writer.DeleteSystemAsync(systemName);
 
                     await _systemSelectionOrchestrator.ReloadAfterConfigurationChangeAsync();
+                    // The view model keeps its own system snapshot (_allSystems): without
+                    // refreshing it the deleted system's folders are still scanned by the
+                    // cross-system views and its games remain visible/launchable.
+                    await _viewModel.ReloadSystemsAfterConfigurationChangeAsync();
+                    GlobalSearchSection.RefreshSystemNames();
                     RefreshSidebarCounts();
                     await ShowSystemSelectionScreenAsync();
                 });

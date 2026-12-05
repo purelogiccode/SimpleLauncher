@@ -766,6 +766,19 @@ internal class AvaloniaContextMenuFunctions(
             {
                 await DeleteFiles.TryDeleteFileAsync(context.FilePath);
 
+                // TryDeleteFileAsync intentionally swallows locked/read-only failures.
+                // Reporting success while the file is still on disk removes the user's
+                // favorite and lets the game reappear on the next refresh.
+                if (File.Exists(context.FilePath))
+                {
+                    _logErrors.Information(
+                        "[ContextMenu] Could not delete game file '{FilePath}' (still exists after retries)",
+                        context.FilePath);
+                    await _messageBox.FileCouldNotBeDeletedMessageBoxAsync(context.FileNameWithExtension);
+                    await RefreshCurrentGameListAsync(context);
+                    return;
+                }
+
                 _playSoundEffects.PlayTrashSound();
 
                 await _messageBox.FileSuccessfullyDeletedMessageBoxAsync(context.FileNameWithExtension);
@@ -1011,8 +1024,9 @@ internal class AvaloniaContextMenuFunctions(
                 if (!string.IsNullOrEmpty(mainViewModel.SelectedSystem))
                 {
                     // The context menu can add/replace/delete cover files
-                    // (screenshot, delete cover) — rebuild the folder index on refresh.
-                    _findCoverImage.InvalidateCache();
+                    // (screenshot, delete cover) — drop both the folder index and the
+                    // decoded-bitmap cache so a same-named replacement is re-read.
+                    mainViewModel.InvalidateCoverCache();
                     mainViewModel.NavigateToSystemCommand.Execute(mainViewModel.SelectedSystem);
                     _logErrors.Debug("[ContextMenu] Reloaded the current game list");
                 }

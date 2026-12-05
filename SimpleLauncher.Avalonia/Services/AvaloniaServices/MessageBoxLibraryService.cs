@@ -4312,7 +4312,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
         if (Dispatcher.UIThread.CheckAccess())
             return await MessageDialogWindow.ShowAsync(GetDialogOwner(owner), message, caption, buttons, icon);
 
-        return await Dispatcher.UIThread.InvokeAsync<MessageBoxResult>(() =>
+        return await Dispatcher.UIThread.InvokeAsync(() =>
             MessageDialogWindow.ShowAsync(GetDialogOwner(owner), message, caption, buttons, icon));
     }
 

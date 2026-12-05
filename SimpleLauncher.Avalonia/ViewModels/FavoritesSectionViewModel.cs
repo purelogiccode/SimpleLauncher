@@ -122,6 +122,11 @@ internal partial class FavoritesSectionViewModel : ObservableObject
                 {
                     try
                     {
+                        // An entry with no file name cannot be resolved or launched. It used
+                        // to be removed by reconciliation, but legacy empty-system entries
+                        // are now intentionally kept — skip the unusable row here instead.
+                        if (string.IsNullOrWhiteSpace(favorite.FileName)) continue;
+
                         // WPF parity: FileName is a bare file name resolved against the
                         // system folders (older entries may hold full paths — kept as-is).
                         var storedName = favorite.FileName ?? "";

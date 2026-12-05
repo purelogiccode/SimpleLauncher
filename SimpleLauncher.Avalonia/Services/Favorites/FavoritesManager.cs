@@ -566,6 +566,11 @@ internal partial class FavoritesManager
         {
             foreach (var favorite in FavoriteList)
             {
+                // Legacy entries migrated without a system name match by file name only
+                // (see IsSameFavorite) and cannot be proven to belong to a deleted system.
+                // Removing them here would wipe every pre-system-name favorite on upgrade.
+                if (string.IsNullOrEmpty(favorite.SystemName)) continue;
+
                 if (!validNames.Any(name => name.Equals(favorite.SystemName, StringComparison.OrdinalIgnoreCase)))
                     toRemove.Add(favorite);
             }

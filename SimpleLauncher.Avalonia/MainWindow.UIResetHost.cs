@@ -10,6 +10,11 @@ internal partial class MainWindow : IUiResetHost
 {
     private CancellationTokenSource _uiResetCancellationSource = new();
 
+    // Set while the search box is updated programmatically (UI reset). Without this the
+    // TextChanged handler assigns SearchText, schedules the 180 ms debounce and starts a
+    // full-library scan after the reset has already returned to the system selection.
+    private bool _suppressSearchBoxTextChanged;
+
     bool IUiResetHost.IsUiUpdating { get; set; }
 
     bool IUiResetHost.IsLoadingGames
@@ -77,8 +82,20 @@ internal partial class MainWindow : IUiResetHost
 
     void IUiResetHost.SetSearchTextBoxText(string text)
     {
-        SearchBox.Text = text;
-        _viewModel.SearchText = text;
+        // Suppress the TextChanged handler: assigning the box text must not schedule a
+        // debounced search (which used to run a full all-systems scan after the reset).
+        _suppressSearchBoxTextChanged = true;
+        try
+        {
+            if (!string.Equals(SearchBox.Text, text, StringComparison.Ordinal))
+                SearchBox.Text = text;
+        }
+        finally
+        {
+            _suppressSearchBoxTextChanged = false;
+        }
+
+        _viewModel.ClearSearchTextSilently();
     }
 
     void IUiResetHost.ClearPreviewImage()

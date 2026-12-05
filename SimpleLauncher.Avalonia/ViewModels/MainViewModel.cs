@@ -739,9 +739,12 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     /// </summary>
     public void ClearSearchTextSilently()
     {
+        // Cancel even when the text is already empty: a debounce can still be pending from
+        // an earlier keystroke and would otherwise run the search a few milliseconds later.
+        CancelPendingSearch();
+
         if (string.IsNullOrEmpty(SearchText)) return;
 
-        CancelPendingSearch();
         _suppressSearchReload = true;
         try
         {
@@ -1428,10 +1431,8 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
             Log.Debug("Search validation failed for query '{Query}' (system selected: {HasSystem})", query,
                 !string.IsNullOrEmpty(SelectedSystem));
 
-            _currentBaseGames = [];
-            _currentAllGames = [];
-            Games.Clear();
-            UpdateGameCount();
+            // WPF parity: only show the warning. The current system/view stays on screen;
+            // clearing Games here left the user with an empty grid until a manual reload.
 
             // Show the appropriate warning dialog (WPF parity)
             if (string.IsNullOrEmpty(SelectedSystem))
@@ -1805,12 +1806,10 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
         Log.Debug("Playing game {Game}", game.FilePath);
 
-        var playTime = await LaunchGameAtPathAsync(game.FilePath, game.SystemName);
-        if (playTime.TotalSeconds >= 5)
-        {
-            game.PlayCount++;
-            game.LastPlayed = DateTime.Now.ToString("d", CultureInfo.InvariantCulture);
-        }
+        // Play history is recorded once by LauncherService and pushed into the card by
+        // OnGamePlayed -> RefreshFavoritesAndHistory. Incrementing PlayCount here again
+        // showed one extra play until the next reload.
+        await LaunchGameAtPathAsync(game.FilePath, game.SystemName);
     }
 
     /// <summary>
@@ -2067,6 +2066,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     {
         _loadingOrchestrator.InvalidateAll();
         _findCoverImage.InvalidateCache();
+        CoverImageLoader.ClearCache();
     }
 
     /// <summary>
@@ -2076,6 +2076,11 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     public void InvalidateCoverCache()
     {
         _findCoverImage.InvalidateCache();
+
+        // The folder index alone is not enough: CoverImageLoader caches decoded bitmaps by
+        // path, so a cover replaced under the same file name kept rendering the old image
+        // until restart. Dropping the decoded cache makes the next load read from disk.
+        CoverImageLoader.ClearCache();
     }
 
     private async Task LoadAllGamesAsync(bool preservePagination = false)

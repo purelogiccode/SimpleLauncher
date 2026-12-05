@@ -27,8 +27,10 @@ internal class RemoteImage : Image
 
     public RemoteImage()
     {
-        // Abort wasted downloads for recycled/scrolled-away items (AV-05).
+        // Abort wasted downloads for recycled/scrolled-away items (AV-05), and resume the
+        // download when the container is reattached before the image finished loading.
         DetachedFromVisualTree += (_, _) => CancelPendingLoad();
+        AttachedToVisualTree += (_, _) => StartLoadIfNeeded();
     }
 
     /// <summary>
@@ -50,19 +52,26 @@ internal class RemoteImage : Image
         // the cache and crash those views. Unreferenced bitmaps are reclaimed via the
         // weak cache/finalization (AV-05).
         Source = RemoteImageLoader.GetCached(url);
+        StartLoadIfNeeded();
+    }
 
-        if (Source is not null || string.IsNullOrWhiteSpace(url))
-            return;
+    private void StartLoadIfNeeded()
+    {
+        if (Source is not null || _loadCts is not null) return;
+
+        var url = Url;
+        if (string.IsNullOrWhiteSpace(url)) return;
 
         // Capture the token struct now: the CTS may be disposed by a later URL change
         // while this load is still in flight (AV-05).
         var cts = new CancellationTokenSource();
         _loadCts = cts;
-        _ = LoadAsync(url, cts.Token);
+        _ = LoadAsync(url, cts);
     }
 
-    private async Task LoadAsync(string url, CancellationToken token)
+    private async Task LoadAsync(string url, CancellationTokenSource cts)
     {
+        var token = cts.Token;
         try
         {
             var bitmap = await RemoteImageLoader.LoadAsync(url, token).ConfigureAwait(false);
@@ -88,6 +97,12 @@ internal class RemoteImage : Image
         catch (InvalidOperationException)
         {
             // Dispatcher shut down mid-load; nothing left to update.
+        }
+        finally
+        {
+            // Allow a later reattach to retry after a failed/empty download.
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _loadCts, null, cts), cts))
+                cts.Dispose();
         }
     }
 

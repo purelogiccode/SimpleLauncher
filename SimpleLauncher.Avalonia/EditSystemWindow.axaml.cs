@@ -167,15 +167,30 @@ internal partial class EditSystemWindow : Window
 
     private void PopulateSystemNamesDropdown()
     {
-        if (_systems.Count == 0) return;
-
         var currentSelection = SystemNameDropdown.SelectedItem?.ToString();
-        SystemNameDropdown.ItemsSource = _systems
+        var names = _systems
             .Select(static s => s.SystemName)
             .OrderBy(static name => name, StringComparer.Ordinal)
             .ToList();
 
-        if (currentSelection != null && SystemNameDropdown.Items.Contains(currentSelection))
+        // Always replace the ItemsSource. Returning early when the list is empty kept the
+        // deleted system visible (and selectable) after the last system was removed.
+        SystemNameDropdown.ItemsSource = names;
+
+        if (names.Count == 0)
+        {
+            SystemNameDropdown.SelectedItem = null;
+            ClearFieldsForNoSelection();
+            DisableAllEditableFields();
+            SaveSystemButton.IsEnabled = false;
+            DeleteSystemButton.IsEnabled = false;
+            StatusTextBlock.Text = _localization.GetString(
+                "EditSystemWindow_Select_a_system_to_edit_or_click_Add_New",
+                "Select a system to edit, or click Add New to create one.");
+            return;
+        }
+
+        if (currentSelection != null && names.Contains(currentSelection))
             SystemNameDropdown.SelectedItem = currentSelection;
     }
 

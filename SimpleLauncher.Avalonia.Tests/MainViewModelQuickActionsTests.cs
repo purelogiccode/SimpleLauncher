@@ -564,6 +564,20 @@ public class MainViewModelQuickActionsTests : IDisposable
     }
 
     [Fact]
+    public async Task Search_WithoutQuery_ShowsWarningWithoutClearingCurrentGames()
+    {
+        await _viewModel.NavigateToSystemCommand.ExecuteAsync("Test System");
+        var loadedCount = _viewModel.Games.Count;
+        Assert.True(loadedCount > 0);
+
+        await _viewModel.SearchAsync("");
+
+        // The warning must not replace the currently displayed system with an empty grid.
+        Assert.Equal(loadedCount, _viewModel.Games.Count);
+        _messageBox.Verify(m => m.EnterSearchQueryMessageBoxAsync(), Times.Once);
+    }
+
+    [Fact]
     public async Task SearchAsync_ExecutesEvenWhenQueryIsAlreadyInSearchText()
     {
         await _viewModel.NavigateToSystemCommand.ExecuteAsync("Test System");

@@ -88,13 +88,12 @@ public class DialogWindowHelperTests
     {
         HeadlessAvalonia.EnsureInitialized();
 
-        Window? owner = null;
         Window? dialog = null;
         Task<bool>? showTask = null;
 
         HeadlessAvalonia.RunOnUiThread(() =>
         {
-            owner = new Window();
+            var owner = new Window();
             owner.Show();
             owner.Close();
             dialog = new Window();
