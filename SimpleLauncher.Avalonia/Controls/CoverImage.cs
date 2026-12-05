@@ -73,8 +73,13 @@ internal sealed class CoverImage : Image
         var path = SourcePath;
         if (string.IsNullOrWhiteSpace(path)) return;
 
-        // Re-attaching a recycled card that already has its cover decoded is free.
-        if (Source is not null && string.Equals(_appliedPath, path, StringComparison.Ordinal)) return;
+        if (Source is not null && string.Equals(_appliedPath, path, StringComparison.Ordinal))
+        {
+            // A reload may have invalidated the decoded cache because the cover file was
+            // replaced under the same path (screenshot/manual replacement). Keep the
+            // bitmap only while it is still the cached instance.
+            if (ReferenceEquals(CoverImageLoader.GetCached(path), Source)) return;
+        }
 
         StartLoad(path);
     }
@@ -117,6 +122,11 @@ internal sealed class CoverImage : Image
         catch (InvalidOperationException)
         {
             // Dispatcher shut down mid-load; nothing left to update.
+        }
+        catch (Exception ex)
+        {
+            // Never let a background cover decode escape as an unobserved task exception.
+            Log.Debug(ex, "Cover image load failed for {Path}", path);
         }
     }
 

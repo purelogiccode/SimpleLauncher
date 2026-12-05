@@ -83,6 +83,16 @@ public class FindCoverImageService : IFindCoverImageService
                 _settings.EnableFuzzyMatching, _settings.FuzzyMatchingThreshold);
             if (match is not null) return match;
 
+            // Directory timestamps have coarse/lazy granularity on some filesystems (FAT,
+            // SMB shares), so a cover added within the same tick can be missing from an
+            // otherwise-current index. Probe the requested names directly: a handful of
+            // stats instead of a full re-enumeration.
+            foreach (var extension in _imageExtensions)
+            {
+                var directPath = Path.Combine(resolvedImageFolder, fileNameWithoutExtension + extension);
+                if (File.Exists(directPath)) return directPath;
+            }
+
             // Fall back to default images
             var defaultSystemImagePath = Path.Combine(resolvedImageFolder, "default.png");
             if (File.Exists(defaultSystemImagePath)) return defaultSystemImagePath;
@@ -285,8 +295,13 @@ public class FindCoverImageService : IFindCoverImageService
                 current = _index;
                 if (current is not null && current.LastWriteUtc == lastWriteUtc) return current;
 
-                current = CoverFolderIndex.Build(folder, imageExtensions, lastWriteUtc);
-                Volatile.Write(ref _index, current);
+                current = CoverFolderIndex.Build(folder, imageExtensions, lastWriteUtc, out var complete);
+
+                // Never cache a partial index: a transient IO/permission failure (network
+                // share, antivirus) would otherwise stick until the directory timestamp
+                // changes, keeping every cover "missing". Serve it for this lookup only;
+                // the next call retries.
+                if (complete) Volatile.Write(ref _index, current);
                 return current;
             }
         }
@@ -330,8 +345,10 @@ public class FindCoverImageService : IFindCoverImageService
 
         public DateTime LastWriteUtc { get; }
 
-        public static CoverFolderIndex Build(string folder, string[] imageExtensions, DateTime lastWriteUtc)
+        public static CoverFolderIndex Build(string folder, string[] imageExtensions, DateTime lastWriteUtc,
+            out bool complete)
         {
+            complete = true;
             var extensionPriorities = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             for (var i = 0; i < imageExtensions.Length; i++) extensionPriorities.TryAdd(imageExtensions[i], i);
 
@@ -370,7 +387,9 @@ public class FindCoverImageService : IFindCoverImageService
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // The folder changed/disappeared while being indexed; serve the files read so far.
+                // The folder changed/disappeared while being indexed; serve the files read
+                // so far but do not let the caller cache this partial index.
+                complete = false;
             }
 
             return new CoverFolderIndex(lastWriteUtc, files, exact, stripped, fuzzyByFirstRaw, fuzzyByFirstStripped);
@@ -382,18 +401,16 @@ public class FindCoverImageService : IFindCoverImageService
             // Exact match
             if (_exact.TryGetValue(fileNameWithoutExtension, out var exact)) return exact.Path;
 
-            string? strippedRomName = null;
             if (stripAnnotations)
             {
-                strippedRomName = StripAnnotations(fileNameWithoutExtension);
-                if (!string.Equals(strippedRomName, fileNameWithoutExtension, StringComparison.Ordinal))
-                {
-                    // Exact match with the stripped name
-                    if (_exact.TryGetValue(strippedRomName, out var strippedExact)) return strippedExact.Path;
+                var strippedRomName = StripAnnotations(fileNameWithoutExtension);
 
-                    // Match a cover whose filename also carries annotations
-                    if (_stripped.TryGetValue(strippedRomName, out var strippedMatch)) return strippedMatch.Path;
-                }
+                // Try an exact match with the stripped ROM name, then match a cover whose
+                // filename carries annotations even when the ROM name has none
+                // (e.g. ROM "Game" + cover "Game (USA).png").
+                if (_exact.TryGetValue(strippedRomName, out var strippedExact)) return strippedExact.Path;
+
+                if (_stripped.TryGetValue(strippedRomName, out var strippedMatch)) return strippedMatch.Path;
             }
 
             if (!enableFuzzyMatching) return null;

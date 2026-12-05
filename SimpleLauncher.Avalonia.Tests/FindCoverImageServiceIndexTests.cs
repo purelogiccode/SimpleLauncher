@@ -61,6 +61,16 @@ public sealed class FindCoverImageServiceIndexTests : IDisposable
     }
 
     [Fact]
+    public void AnnotatedCover_MatchesUnannotatedRomName()
+    {
+        File.WriteAllText(Path.Combine(_folder, "Game (USA) (En).png"), "x");
+
+        var service = CreateService();
+        Assert.Equal(Path.Combine(_folder, "Game (USA) (En).png"),
+            service.FindCoverImagePath("Game", "Test", _folder));
+    }
+
+    [Fact]
     public void FuzzyMatch_FindsMisspelledCover()
     {
         File.WriteAllText(Path.Combine(_folder, "Super Mario Bros.png"), "x");

@@ -90,11 +90,14 @@ internal static class CoverImageLoader
                 LazyThreadSafetyMode.ExecutionAndPublication));
 
         // Remove the shared entry once the decode completes, so a failed decode is not cached
-        // forever and a later request retries it.
+        // forever and a later request retries it. Remove only THIS lazy instance: a newer
+        // request may already have registered a replacement, which must not be evicted by
+        // the older task's continuation.
+        var inFlightKey = new KeyValuePair<string, Lazy<Task<Bitmap?>>>(path, lazy);
         _ = lazy.Value.ContinueWith(completedTask =>
             {
                 _ = completedTask;
-                InFlight.TryRemove(path, out _);
+                InFlight.TryRemove(inFlightKey);
             }, CancellationToken.None,
             TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
@@ -104,6 +107,14 @@ internal static class CoverImageLoader
         }
         catch (OperationCanceledException)
         {
+            return null;
+        }
+        catch (Exception ex)
+        {
+            // A faulted Lazy would otherwise poison this path for the rest of the process
+            // and surface as an unobserved task exception.
+            Log.Debug(ex, "Cover image load failed for {Path}", path);
+            InFlight.TryRemove(inFlightKey);
             return null;
         }
     }
