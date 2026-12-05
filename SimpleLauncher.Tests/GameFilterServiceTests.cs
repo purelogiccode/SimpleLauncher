@@ -267,5 +267,10 @@ public class GameFilterServiceTests
         {
             return "default.png";
         }
+
+        /// <summary>No-op: the test stub has no cache.</summary>
+        public void InvalidateCache()
+        {
+        }
     }
 }

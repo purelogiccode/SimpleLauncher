@@ -4,6 +4,8 @@
         xmlns:ext="using:SimpleLauncher.Avalonia.Extensions"
         xmlns:models="using:SimpleLauncher.Avalonia.Models"
         xmlns:vm="using:SimpleLauncher.Avalonia.ViewModels"
+        xmlns:controls="using:SimpleLauncher.Avalonia.Controls"
+        xmlns:labs="using:Avalonia.Labs.Controls"
         Title="Simple Launcher"
         Height="800" Width="1280"
         MinHeight="650" MinWidth="1050"
@@ -874,7 +876,13 @@
                                 </ListBox.Styles>
                                 <ListBox.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <WrapPanel />
+                                        <!-- Virtualizes the card grid: only the visible rows (plus
+                                             one cache row) are realized, so page changes and large
+                                             pages no longer create every card and decode every
+                                             cover up front. SpacingMode=None keeps the previous
+                                             packed-left WrapPanel look. -->
+                                        <labs:VirtualizingWrapPanel CacheRows="1" SpacingMode="None"
+                                                                    ItemSize="{Binding CardSize}" />
                                     </ItemsPanelTemplate>
                                 </ListBox.ItemsPanel>
                                 <ListBox.ItemTemplate>
@@ -934,12 +942,13 @@
                                                                 Margin="8" />
                                                         </Border>
 
-                                                        <!-- Cover image -->
-                                                        <Image
-                                                            Source="{Binding CoverPath, Converter={StaticResource PathToImage}}"
+                                                        <!-- Cover image (decoded off the UI thread; virtualized cards
+                                                             load only when visible) -->
+                                                        <controls:CoverImage
+                                                            SourcePath="{Binding CoverPath}"
                                                             Stretch="Uniform"
                                                             IsVisible="{Binding HasCover}"
-                                                            RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                                            RenderOptions.BitmapInterpolationMode="MediumQuality" />
 
                                                         <!-- Favorite heart (WPF favorite-star position: top-left) -->
                                                         <Border Background="#99000000"
@@ -1096,7 +1105,7 @@
                                         <TextBlock Text="{ext:Translate PreviewImage}" FontWeight="Bold"
                                                    HorizontalAlignment="Center" Margin="0,0,0,5" />
                                         <Border Grid.Row="1" ClipToBounds="True" CornerRadius="6">
-                                            <Image x:Name="ListViewPreviewImage"
+                                            <controls:CoverImage x:Name="ListViewPreviewImage"
                                                    Stretch="Uniform"
                                                    HorizontalAlignment="Center"
                                                    VerticalAlignment="Center"
@@ -1257,8 +1266,8 @@
                                                Margin="0,0,0,10" />
                                     <Border Grid.Row="1" BorderBrush="{DynamicResource BorderSubtleBrush}"
                                             BorderThickness="1" Padding="5">
-                                        <Image
-                                            Source="{Binding PreviewImagePath, Converter={StaticResource PathToImage}}"
+                                        <controls:CoverImage
+                                            SourcePath="{Binding PreviewImagePath}"
                                             Stretch="Uniform"
                                             HorizontalAlignment="Center"
                                             VerticalAlignment="Center"
@@ -1339,8 +1348,8 @@
                                               VerticalAlignment="Stretch" />
                                 <Border Grid.Column="2" BorderBrush="{DynamicResource BorderSubtleBrush}"
                                         BorderThickness="1" Padding="5">
-                                    <Image
-                                        Source="{Binding SelectedItem.CoverImage, Converter={StaticResource PathToImage}}"
+                                    <controls:CoverImage
+                                        SourcePath="{Binding SelectedItem.CoverImage}"
                                         Stretch="Uniform"
                                         HorizontalAlignment="Center"
                                         VerticalAlignment="Center"
@@ -1435,8 +1444,8 @@
                                               VerticalAlignment="Stretch" />
                                 <Border Grid.Column="2" BorderBrush="{DynamicResource BorderSubtleBrush}"
                                         BorderThickness="1" Padding="5">
-                                    <Image
-                                        Source="{Binding SelectedResult.CoverImage, Converter={StaticResource PathToImage}}"
+                                    <controls:CoverImage
+                                        SourcePath="{Binding SelectedResult.CoverImage}"
                                         Stretch="Uniform"
                                         HorizontalAlignment="Center"
                                         VerticalAlignment="Center"

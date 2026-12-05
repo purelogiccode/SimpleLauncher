@@ -114,6 +114,9 @@
         <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
         <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
         <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
+        <!-- Official Avalonia virtualization panels (MIT). VirtualizingWrapPanel keeps the
+             game-grid ListBox virtualization while preserving list-item accessibility. -->
+        <PackageReference Include="Avalonia.Labs.Panels" Version="12.2.0" />
         <!-- Markdown.Avalonia 12.x is required for Avalonia 12 — 11.0.3 crashes with
              MissingMethodException (DynamicResourceExtension.ProvideValue) at XAML load -->
         <PackageReference Include="Markdown.Avalonia" Version="12.0.2" />

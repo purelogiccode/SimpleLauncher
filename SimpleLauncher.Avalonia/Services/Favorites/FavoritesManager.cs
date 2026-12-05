@@ -19,10 +19,10 @@ namespace SimpleLauncher.Avalonia.Services.Favorites;
 ///     LocalAppData folder when a portable-mode write fails.
 /// </summary>
 [MessagePackObject(AllowPrivate = true)]
-internal class FavoritesManager
+internal partial class FavoritesManager
 {
-    [IgnoreMember] private static readonly Lock ListLock = new();
-    [IgnoreMember] private static readonly DataFileLocation FileLocation = new("favorites.dat");
+    private static readonly Lock ListLock = new();
+    private static readonly DataFileLocation FileLocation = new("favorites.dat");
     [IgnoreMember] private ILogger? _logger;
 
     [Key(0)] public ObservableCollection<Favorite> FavoriteList { get; set; } = [];

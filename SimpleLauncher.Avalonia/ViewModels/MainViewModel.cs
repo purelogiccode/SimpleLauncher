@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Avalonia;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -33,6 +35,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     private const int ZoomStep = 50;
     private readonly FavoritesManager _favoritesManager;
     private readonly IFindCoverImageService _findCoverImage;
+    private readonly SystemArtRatioService _artRatio;
     private readonly AvaloniaGameFilterService _gameFilter;
     private readonly LauncherService _launcher;
     private readonly Lock _launchGate = new();
@@ -89,6 +92,36 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     /// </summary>
     [ObservableProperty]
     public partial string ButtonAspectRatio { get; set; }
+
+    /// <summary>
+    ///     The uniform size of one game card, including its outer margin. Used by the
+    ///     virtualizing wrap panel to compute the scroll extent and the visible range
+    ///     without measuring every card.
+    /// </summary>
+    public Size CardSize => new(
+        CardWidth + SystemArtRatioService.CardOuterMargin,
+        _artRatio.GetArtHeight(CardWidth, SelectedSystem, IsMixedView, ButtonAspectRatio) +
+        SystemArtRatioService.CardCaptionHeight + SystemArtRatioService.CardOuterMargin);
+
+    partial void OnCardWidthChanged(double value)
+    {
+        OnPropertyChanged(nameof(CardSize));
+    }
+
+    partial void OnSelectedSystemChanged(string value)
+    {
+        OnPropertyChanged(nameof(CardSize));
+    }
+
+    partial void OnIsMixedViewChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CardSize));
+    }
+
+    partial void OnButtonAspectRatioChanged(string value)
+    {
+        OnPropertyChanged(nameof(CardSize));
+    }
 
     /// <summary>
     ///     The full (un-paginated) game list of the current view. Pagination slices this
@@ -197,7 +230,8 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         AvaloniaLoadingOverlayService loadingOverlay,
         LocalizationService localization,
         ISystemImageResolverService? systemImageResolver = null,
-        IRetroAchievementsSystemMatcher? raSystemMatcher = null)
+        IRetroAchievementsSystemMatcher? raSystemMatcher = null,
+        SystemArtRatioService? artRatioService = null)
     {
         _favoritesManager = favoritesManager;
         _playHistoryManager = playHistoryManager;
@@ -205,6 +239,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         _launcher = launcher;
         _launcher.GamePlayed += OnGamePlayed;
         _findCoverImage = findCoverImage;
+        _artRatio = artRatioService ?? new SystemArtRatioService(settings);
         _settings = settings;
         _pagination = pagination;
         _loadingOrchestrator = loadingOrchestrator;
@@ -1121,6 +1156,9 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     {
         var generation = ++_viewGeneration;
         ReleaseSupersededViewLoadOverlay();
+        // One system → use its per-system box-art ratio; several systems → the uniform
+        // mixed-view ratio (matches the virtualizing panel's ItemSize).
+        IsMixedView = systems.Count != 1 || string.IsNullOrEmpty(SelectedSystem);
         if (!preservePagination) ClearGameViewBeforeLoad();
         var (matched, total) = await Task.Run(() =>
         {
@@ -1414,6 +1452,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         }
 
         IsShowingRetroAchievements = false;
+        IsMixedView = false; // search is validated to run against the selected system
         LetterFilter = "";
 
         // WPF parity: the main search applies to the selected system, not to every
@@ -1561,6 +1600,9 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
             Log.Debug("Navigating to Favorites");
             IsShowingFavorites = true;
             IsShowingRetroAchievements = false;
+            // Global favorites span every system: use the mixed-view ratio so the card height
+            // matches the virtualizing panel's uniform item size.
+            IsMixedView = true;
             LetterFilter = "";
 
             // Force the Show Games filter to ShowAll and persist it (WPF parity)
@@ -1606,6 +1648,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
             Log.Debug("Navigating to Favorites of the selected system");
             IsShowingFavorites = true;
             IsShowingRetroAchievements = false;
+            IsMixedView = string.IsNullOrEmpty(SelectedSystem);
             LetterFilter = "";
 
             // Force the Show Games filter to ShowAll and persist it (WPF parity)
@@ -1654,6 +1697,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         {
             Log.Debug("Navigating to Recently Played");
             IsShowingRetroAchievements = false;
+            IsMixedView = true;
             LetterFilter = "";
 
             var recent = await RunViewLoadAsync(
@@ -1691,6 +1735,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         {
             Log.Debug("Navigating to Recently Added");
             IsShowingRetroAchievements = false;
+            IsMixedView = true;
             LetterFilter = "";
 
             var recent = await RunViewLoadAsync(
@@ -1912,6 +1957,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     /// </summary>
     private List<GameCardViewModel> ScanGames(List<SystemManagerConfig> systems)
     {
+        var startedAt = Stopwatch.GetTimestamp();
         var games = new List<GameCardViewModel>();
 
         foreach (var system in systems)
@@ -1962,7 +2008,10 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         // file list is sorted before the cards are rendered. Without this, the grid
         // showed the raw directory-enumeration order and the "All" letter button
         // appeared unsorted even with the configured FileName/MachineDescription order.
-        return _gameFilter.SortByMameOrder(games, _mameSortOrder);
+        var sorted = _gameFilter.SortByMameOrder(games, _mameSortOrder);
+        Log.Debug("Built {GameCount} game card(s) for {SystemCount} system(s) in {ElapsedMs} ms",
+            sorted.Count, systems.Count, Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds);
+        return sorted;
     }
 
     /// <summary>
@@ -2004,6 +2053,10 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     public void InvalidateGameFileCacheForSystem(string systemName)
     {
         _loadingOrchestrator.InvalidateSystem(systemName);
+
+        // Cover indexes are validated against the folder timestamp on every lookup, but drop
+        // them explicitly too so a watcher-triggered refresh always sees newly added covers.
+        _findCoverImage.InvalidateCache();
     }
 
     /// <summary>
@@ -2013,6 +2066,16 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     public void InvalidateAllGameFileCaches()
     {
         _loadingOrchestrator.InvalidateAll();
+        _findCoverImage.InvalidateCache();
+    }
+
+    /// <summary>
+    ///     Drops the cached cover-folder indexes (called after a cover download/delete so the
+    ///     next scan resolves covers from the current folder contents).
+    /// </summary>
+    public void InvalidateCoverCache()
+    {
+        _findCoverImage.InvalidateCache();
     }
 
     private async Task LoadAllGamesAsync(bool preservePagination = false)

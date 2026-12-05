@@ -15,7 +15,7 @@ namespace SimpleLauncher.Avalonia.Converters;
 internal class ConsoleToCardHeightConverter : IMultiValueConverter
 {
     private const double DefaultCardWidth = 168.0;
-    private const double CaptionHeight = 48.0; // 48px for caption area (title + rating)
+    private const double CaptionHeight = SystemArtRatioService.CardCaptionHeight; // caption area (title + rating)
     private static readonly Lock ServiceLock = new();
     private static SystemArtRatioService? _ratioService;
 

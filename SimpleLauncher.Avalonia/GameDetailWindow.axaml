@@ -1,6 +1,7 @@
 <Window x:Class="SimpleLauncher.Avalonia.GameDetailWindow"
         xmlns="https://github.com/avaloniaui"
         xmlns:ext="using:SimpleLauncher.Avalonia.Extensions"
+        xmlns:controls="using:SimpleLauncher.Avalonia.Controls"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{ext:Translate GameDetails}"
         Width="500" Height="450"
@@ -21,8 +22,8 @@
                         Cursor="Hand"
                         ToolTip.Tip="{ext:Translate ClickToViewFullSize}"
                         PointerPressed="CoverImage_PointerPressed">
-                    <Image x:Name="CoverImage"
-                           Source="{Binding CoverPath, Converter={StaticResource PathToImage}}"
+                    <controls:CoverImage x:Name="CoverImage"
+                           SourcePath="{Binding CoverPath}"
                            Stretch="Uniform"
                            RenderOptions.BitmapInterpolationMode="HighQuality" />
                 </Border>

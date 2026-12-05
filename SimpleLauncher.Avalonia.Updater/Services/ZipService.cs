@@ -94,7 +94,7 @@ internal class ZipService
                 OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
             // Use ZipReader for streaming extraction - no upfront indexing needed
-            using (var reader = ZipReader.OpenReader(zipStream, new ReaderOptions { LeaveStreamOpen = true }))
+            using (var reader = ZipReader.Open(zipStream, new ReaderOptions { LeaveStreamOpen = true }))
             {
                 while (reader.MoveToNextEntry())
                 {

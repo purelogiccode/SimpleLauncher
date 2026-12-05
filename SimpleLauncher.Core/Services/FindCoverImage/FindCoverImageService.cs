@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text;
 using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core.Interfaces;
@@ -8,17 +9,29 @@ namespace SimpleLauncher.Core.Services.FindCoverImage;
 
 /// <summary>
 ///     Locates cover image files for games using exact name matching and optional Jaro-Winkler fuzzy matching,
-///     falling back to a default image when no match is found.
+///     falling back to a default image when no match is found. Each image folder is indexed once and the
+///     index is rebuilt automatically when the folder changes on disk (new games/covers added manually).
 /// </summary>
 public class FindCoverImageService : IFindCoverImageService
 {
     private const double PrefixScale = 0.1;
     private const int MaxPrefixLength = 4;
 
+    // Above this many files the fuzzy scan is restricted to the candidates that share the first
+    // character (same threshold as the cover catalog lookup). Small/medium folders keep the
+    // original full scan so their matches stay byte-for-byte identical to the previous
+    // implementation.
+    private const int FuzzyFullScanLimit = 2000;
+
     private static readonly string GlobalDefaultImagePath =
         Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "images", "default.png");
 
-    private readonly IConfiguration _configuration;
+    private static readonly StringComparer PathComparer =
+        OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+
+    private readonly ConcurrentDictionary<string, CoverFolderIndexHolder> _folderIndexes =
+        new(PathComparer);
+    private readonly string[] _imageExtensions;
     private readonly SettingsManagerService _settings;
 
     /// <summary>
@@ -29,8 +42,21 @@ public class FindCoverImageService : IFindCoverImageService
     public FindCoverImageService(IConfiguration configuration,
         SettingsManagerService settings)
     {
-        _configuration = configuration;
         _settings = settings;
+
+        // Cache the extension list: the previous implementation resolved it from configuration
+        // (and allocated the fallback array) for every one of the library's games.
+        // Read the children directly: GetValue<string[]> returns null when a provider exposes
+        // the parent key as an empty scalar (in-memory collections do), which silently made the
+        // old code fall back to the defaults.
+        var configured = configuration.GetSection("ImageExtensions").GetChildren()
+            .Select(child => child.Value)
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(value => value!)
+            .ToArray();
+        _imageExtensions = (configured.Length > 0 ? configured : [".png", ".jpg", ".jpeg"])
+            .Select(NormalizeExtension)
+            .ToArray();
     }
 
     /// <summary>
@@ -43,111 +69,36 @@ public class FindCoverImageService : IFindCoverImageService
     /// <returns>The full path to the matching cover image, or a default image path.</returns>
     public string FindCoverImagePath(string fileNameWithoutExtension, string systemName, string systemImageFolder)
     {
-        var imageExtensions = _configuration.GetValue<string[]>("ImageExtensions") ?? [".png", ".jpg", ".jpeg"];
-
         // ROM-derived name: strip any directory components so "../../evil" cannot
         // escape the image folder via Path.Combine (CORE-30).
         fileNameWithoutExtension =
             Path.GetFileName(fileNameWithoutExtension ?? string.Empty);
 
-        string resolvedImageFolder;
-        if (string.IsNullOrEmpty(systemImageFolder))
-        {
-            resolvedImageFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "images", systemName ?? "");
-        }
-        else
-        {
-            resolvedImageFolder = PathHelper.ResolveRelativeToAppDirectory(systemImageFolder) ??
-                                  Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "images", systemName ?? "");
-        }
+        var resolvedImageFolder = ResolveImageFolder(systemName, systemImageFolder);
 
         if (!string.IsNullOrEmpty(resolvedImageFolder) && Directory.Exists(resolvedImageFolder))
         {
-            // Exact match
-            foreach (var ext in imageExtensions)
-            {
-                var imagePath = Path.Combine(resolvedImageFolder, $"{fileNameWithoutExtension}{ext}");
-                if (File.Exists(imagePath))
-                    return imagePath;
-            }
+            var index = GetFolderIndex(resolvedImageFolder);
+            var match = index.Find(fileNameWithoutExtension, _settings.EnableAnnotationStripping,
+                _settings.EnableFuzzyMatching, _settings.FuzzyMatchingThreshold);
+            if (match is not null) return match;
 
-            // Normalized exact match (strip annotations like region, language, version)
-            if (_settings.EnableAnnotationStripping)
-            {
-                var strippedRomName = StripAnnotations(fileNameWithoutExtension);
-                if (!string.Equals(strippedRomName, fileNameWithoutExtension, StringComparison.Ordinal))
-                {
-                    // Try exact match with stripped name
-                    foreach (var ext in imageExtensions)
-                    {
-                        var imagePath = Path.Combine(resolvedImageFolder, $"{strippedRomName}{ext}");
-                        if (File.Exists(imagePath))
-                            return imagePath;
-                    }
-
-                    // Try stripping annotations from image filenames too
-                    foreach (var fileInFolder in Directory.EnumerateFiles(resolvedImageFolder)
-                                 .Where(f => imageExtensions.Any(ext =>
-                                     f.EndsWith(ext, StringComparison.OrdinalIgnoreCase))))
-                    {
-                        var fileWithoutExt = Path.GetFileNameWithoutExtension(fileInFolder);
-                        if (string.IsNullOrEmpty(fileWithoutExt)) continue;
-
-                        if (string.Equals(strippedRomName, StripAnnotations(fileWithoutExt),
-                                StringComparison.OrdinalIgnoreCase))
-                        {
-                            return fileInFolder;
-                        }
-                    }
-                }
-            }
-
-            // Fuzzy match
-            if (_settings.EnableFuzzyMatching)
-            {
-                var filesInImageFolder = Directory.EnumerateFiles(resolvedImageFolder)
-                    .Where(f => imageExtensions.Any(ext => f.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
-                    .ToList();
-
-                string? bestMatchPath = null;
-                double highestSimilarity = 0;
-                var lowerRomName = fileNameWithoutExtension.ToLowerInvariant();
-                var normalizedRomName = _settings.EnableAnnotationStripping
-                    ? StripAnnotations(lowerRomName)
-                    : lowerRomName;
-
-                foreach (var filePathInFolder in filesInImageFolder)
-                {
-                    var fileWithoutExt = Path.GetFileNameWithoutExtension(filePathInFolder);
-                    if (string.IsNullOrEmpty(fileWithoutExt)) continue;
-
-                    var lowerFileName = fileWithoutExt.ToLowerInvariant();
-                    var normalizedFileName = _settings.EnableAnnotationStripping
-                        ? StripAnnotations(lowerFileName)
-                        : lowerFileName;
-
-                    var similarity = CalculateJaroWinklerSimilarity(normalizedRomName, normalizedFileName);
-
-                    if (similarity > highestSimilarity)
-                    {
-                        highestSimilarity = similarity;
-                        bestMatchPath = filePathInFolder;
-                    }
-                }
-
-                if (bestMatchPath != null && highestSimilarity >= _settings.FuzzyMatchingThreshold)
-                    return bestMatchPath;
-            }
+            // Fall back to default images
+            var defaultSystemImagePath = Path.Combine(resolvedImageFolder, "default.png");
+            if (File.Exists(defaultSystemImagePath)) return defaultSystemImagePath;
         }
 
-        // Fall back to default images
-        if (string.IsNullOrEmpty(resolvedImageFolder)) return GlobalDefaultImagePath;
-
-        var defaultSystemImagePath = Path.Combine(resolvedImageFolder, "default.png");
-        if (File.Exists(defaultSystemImagePath))
-            return defaultSystemImagePath;
-
         return GlobalDefaultImagePath;
+    }
+
+    /// <summary>
+    ///     Drops every cached folder index. The next lookup rebuilds from disk. Folder indexes also
+    ///     validate the directory timestamp on every use, so this is only needed when a caller wants
+    ///     an immediate, deterministic refresh (for example after a cover download batch).
+    /// </summary>
+    public void InvalidateCache()
+    {
+        _folderIndexes.Clear();
     }
 
     /// <summary>
@@ -167,42 +118,6 @@ public class FindCoverImageService : IFindCoverImageService
         result = result.Trim().TrimEnd('.', '_', ' ');
 
         return string.IsNullOrWhiteSpace(result) ? fileName : result;
-    }
-
-    private static string RemoveBalancedBracketGroups(string input, char open, char close)
-    {
-        var result = new StringBuilder(input.Length);
-        var i = 0;
-        while (i < input.Length)
-        {
-            if (input[i] == open)
-            {
-                var depth = 1;
-                var j = i + 1;
-                while (j < input.Length && depth > 0)
-                {
-                    if (input[j] == open)
-                        depth++;
-                    else if (input[j] == close) depth--;
-
-                    j++;
-                }
-
-                if (depth == 0)
-                {
-                    // Strip preceding whitespace before the bracket group
-                    while (result.Length > 0 && (result[^1] == ' ' || result[^1] == '\t')) result.Length--;
-
-                    i = j;
-                    continue;
-                }
-            }
-
-            result.Append(input[i]);
-            i++;
-        }
-
-        return result.ToString();
     }
 
     /// <summary>
@@ -274,4 +189,278 @@ public class FindCoverImageService : IFindCoverImageService
 
         return jaroDistance + prefix * PrefixScale * (1 - jaroDistance);
     }
+
+    private static string NormalizeExtension(string extension)
+    {
+        var trimmed = extension.Trim();
+        return trimmed.StartsWith('.') ? trimmed : "." + trimmed;
+    }
+
+    /// <summary>
+    ///     Resolves the image folder for a system. An empty configured folder falls back to
+    ///     <c>images/{systemName}</c> beside the application; relative paths and
+    ///     <c>%BASEFOLDER%</c> are resolved against the application directory.
+    /// </summary>
+    /// <param name="systemName">The system name.</param>
+    /// <param name="systemImageFolder">The configured system image folder (may be empty).</param>
+    /// <returns>The absolute image-folder path.</returns>
+    public static string ResolveImageFolder(string systemName, string systemImageFolder)
+    {
+        if (string.IsNullOrEmpty(systemImageFolder))
+            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "images", systemName ?? "");
+
+        return PathHelper.ResolveRelativeToAppDirectory(systemImageFolder) ??
+               Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "images", systemName ?? "");
+    }
+
+    private CoverFolderIndex GetFolderIndex(string folder)
+    {
+        var holder = _folderIndexes.GetOrAdd(folder, static _ => new CoverFolderIndexHolder());
+        return holder.Get(folder, _imageExtensions);
+    }
+
+    private static string RemoveBalancedBracketGroups(string input, char open, char close)
+    {
+        var result = new StringBuilder(input.Length);
+        var i = 0;
+        while (i < input.Length)
+        {
+            if (input[i] == open)
+            {
+                var depth = 1;
+                var j = i + 1;
+                while (j < input.Length && depth > 0)
+                {
+                    if (input[j] == open)
+                        depth++;
+                    else if (input[j] == close) depth--;
+
+                    j++;
+                }
+
+                if (depth == 0)
+                {
+                    // Strip preceding whitespace before the bracket group
+                    while (result.Length > 0 && (result[^1] == ' ' || result[^1] == '\t')) result.Length--;
+
+                    i = j;
+                    continue;
+                }
+            }
+
+            result.Append(input[i]);
+            i++;
+        }
+
+        return result.ToString();
+    }
+
+    /// <summary>
+    ///     Holds one folder index and rebuilds it when the directory timestamp changes.
+    /// </summary>
+    private sealed class CoverFolderIndexHolder
+    {
+        private readonly Lock _lock = new();
+        private CoverFolderIndex? _index;
+
+        public CoverFolderIndex Get(string folder, string[] imageExtensions)
+        {
+            DateTime lastWriteUtc;
+            try
+            {
+                lastWriteUtc = Directory.GetLastWriteTimeUtc(folder);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Folder disappeared or is unreadable: behave like "no covers" instead of
+                // destabilizing the whole library scan.
+                return CoverFolderIndex.Empty;
+            }
+
+            var current = Volatile.Read(ref _index);
+            if (current is not null && current.LastWriteUtc == lastWriteUtc) return current;
+
+            lock (_lock)
+            {
+                current = _index;
+                if (current is not null && current.LastWriteUtc == lastWriteUtc) return current;
+
+                current = CoverFolderIndex.Build(folder, imageExtensions, lastWriteUtc);
+                Volatile.Write(ref _index, current);
+                return current;
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Immutable index of the cover files in one image folder. Exact and annotation-stripped names are
+    ///     dictionary lookups; fuzzy matching iterates the candidate list (or a first-character bucket for
+    ///     large folders).
+    /// </summary>
+    private sealed class CoverFolderIndex
+    {
+        public static readonly CoverFolderIndex Empty = new(
+            DateTime.MinValue,
+            [],
+            new Dictionary<string, IndexedCover>(PathComparer),
+            new Dictionary<string, IndexedCover>(StringComparer.OrdinalIgnoreCase),
+            new Dictionary<char, List<IndexedCover>>(),
+            new Dictionary<char, List<IndexedCover>>());
+
+        private readonly Dictionary<string, IndexedCover> _exact;
+        private readonly List<IndexedCover> _files;
+        private readonly Dictionary<char, List<IndexedCover>> _fuzzyByFirstRaw;
+        private readonly Dictionary<char, List<IndexedCover>> _fuzzyByFirstStripped;
+        private readonly Dictionary<string, IndexedCover> _stripped;
+
+        private CoverFolderIndex(DateTime lastWriteUtc,
+            List<IndexedCover> files,
+            Dictionary<string, IndexedCover> exact,
+            Dictionary<string, IndexedCover> stripped,
+            Dictionary<char, List<IndexedCover>> fuzzyByFirstRaw,
+            Dictionary<char, List<IndexedCover>> fuzzyByFirstStripped)
+        {
+            LastWriteUtc = lastWriteUtc;
+            _files = files;
+            _exact = exact;
+            _stripped = stripped;
+            _fuzzyByFirstRaw = fuzzyByFirstRaw;
+            _fuzzyByFirstStripped = fuzzyByFirstStripped;
+        }
+
+        public DateTime LastWriteUtc { get; }
+
+        public static CoverFolderIndex Build(string folder, string[] imageExtensions, DateTime lastWriteUtc)
+        {
+            var extensionPriorities = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < imageExtensions.Length; i++) extensionPriorities.TryAdd(imageExtensions[i], i);
+
+            var files = new List<IndexedCover>();
+            var exact = new Dictionary<string, IndexedCover>(PathComparer);
+            var stripped = new Dictionary<string, IndexedCover>(StringComparer.OrdinalIgnoreCase);
+            var fuzzyByFirstRaw = new Dictionary<char, List<IndexedCover>>();
+            var fuzzyByFirstStripped = new Dictionary<char, List<IndexedCover>>();
+
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(folder))
+                {
+                    var extension = Path.GetExtension(file);
+                    if (!extensionPriorities.TryGetValue(extension, out var priority)) continue;
+
+                    var name = Path.GetFileNameWithoutExtension(file);
+                    if (string.IsNullOrEmpty(name)) continue;
+
+                    var strippedName = StripAnnotations(name);
+                    var item = new IndexedCover(file, name.ToLowerInvariant(),
+                        strippedName.ToLowerInvariant(), priority);
+                    files.Add(item);
+
+                    // Extension priority follows the configured ImageExtensions order, matching the
+                    // previous "probe .png, then .jpg, then .jpeg" behavior.
+                    if (!exact.TryGetValue(name, out var existing) || priority < existing.ExtensionPriority)
+                        exact[name] = item;
+
+                    // The previous stripped-name scan returned the first file in enumeration order.
+                    stripped.TryAdd(strippedName, item);
+
+                    AddToBucket(fuzzyByFirstRaw, item.RawLower, item);
+                    AddToBucket(fuzzyByFirstStripped, item.StrippedLower, item);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The folder changed/disappeared while being indexed; serve the files read so far.
+            }
+
+            return new CoverFolderIndex(lastWriteUtc, files, exact, stripped, fuzzyByFirstRaw, fuzzyByFirstStripped);
+        }
+
+        public string? Find(string fileNameWithoutExtension, bool stripAnnotations, bool enableFuzzyMatching,
+            double fuzzyThreshold)
+        {
+            // Exact match
+            if (_exact.TryGetValue(fileNameWithoutExtension, out var exact)) return exact.Path;
+
+            string? strippedRomName = null;
+            if (stripAnnotations)
+            {
+                strippedRomName = StripAnnotations(fileNameWithoutExtension);
+                if (!string.Equals(strippedRomName, fileNameWithoutExtension, StringComparison.Ordinal))
+                {
+                    // Exact match with the stripped name
+                    if (_exact.TryGetValue(strippedRomName, out var strippedExact)) return strippedExact.Path;
+
+                    // Match a cover whose filename also carries annotations
+                    if (_stripped.TryGetValue(strippedRomName, out var strippedMatch)) return strippedMatch.Path;
+                }
+            }
+
+            if (!enableFuzzyMatching) return null;
+
+            var lowerRomName = fileNameWithoutExtension.ToLowerInvariant();
+            var normalizedRomName = stripAnnotations ? StripAnnotations(lowerRomName) : lowerRomName;
+
+            var candidates = SelectFuzzyCandidates(normalizedRomName, stripAnnotations);
+            string? bestMatchPath = null;
+            double highestSimilarity = 0;
+            var useLengthFilter = _files.Count > FuzzyFullScanLimit;
+
+            foreach (var candidate in candidates)
+            {
+                var normalizedFileName = stripAnnotations ? candidate.StrippedLower : candidate.RawLower;
+
+                // Only applied for large folders; small folders keep the original full-scan results.
+                if (useLengthFilter)
+                {
+                    var lengthDelta = Math.Abs(normalizedFileName.Length - normalizedRomName.Length);
+                    if (lengthDelta > Math.Max(8, normalizedRomName.Length / 2)) continue;
+                }
+
+                var similarity = CalculateJaroWinklerSimilarity(normalizedRomName, normalizedFileName);
+
+                if (similarity > highestSimilarity)
+                {
+                    highestSimilarity = similarity;
+                    bestMatchPath = candidate.Path;
+                }
+            }
+
+            return bestMatchPath != null && highestSimilarity >= fuzzyThreshold ? bestMatchPath : null;
+        }
+
+        private IReadOnlyList<IndexedCover> SelectFuzzyCandidates(string normalizedRomName, bool stripAnnotations)
+        {
+            if (_files.Count <= FuzzyFullScanLimit) return _files;
+            if (normalizedRomName.Length == 0) return [];
+
+            var buckets = stripAnnotations ? _fuzzyByFirstStripped : _fuzzyByFirstRaw;
+            return buckets.TryGetValue(normalizedRomName[0], out var candidates) ? candidates : [];
+        }
+
+        private static void AddToBucket(Dictionary<char, List<IndexedCover>> buckets, string normalizedName,
+            IndexedCover item)
+        {
+            if (normalizedName.Length == 0) return;
+
+            var first = normalizedName[0];
+            if (!buckets.TryGetValue(first, out var list))
+            {
+                list = [];
+                buckets.Add(first, list);
+            }
+
+            list.Add(item);
+        }
+    }
+
+    /// <summary>
+    ///     One cover file with its pre-normalized names (the index avoids re-normalizing every file for
+    ///     every game lookup).
+    /// </summary>
+    private sealed record IndexedCover(
+        string Path,
+        string RawLower,
+        string StrippedLower,
+        int ExtensionPriority);
 }

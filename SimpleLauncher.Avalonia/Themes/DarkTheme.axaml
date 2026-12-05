@@ -389,8 +389,10 @@
             </ControlTemplate>
         </Setter>
         <Style.Animations>
-            <!-- Fade-in on attach (WPF GameButtonStyle Loaded storyboard parity) -->
-            <Animation Duration="0:0:0.5" FillMode="Forward">
+            <!-- Fade-in on attach (WPF GameButtonStyle Loaded storyboard parity).
+                 Kept short: virtualized scrolling realizes cards continuously, and a long
+                 fade makes recycled cards look like they are still "loading". -->
+            <Animation Duration="0:0:0.15" FillMode="Forward">
                 <KeyFrame Cue="0%">
                     <Setter Property="Opacity" Value="0" />
                 </KeyFrame>

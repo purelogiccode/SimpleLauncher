@@ -1043,22 +1043,15 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            if (GameDataGrid.SelectedItem is GameCardViewModel game && !string.IsNullOrEmpty(game.CoverPath))
-            {
-                var converter = new PathToImageConverter();
-                var bmp =
-                    converter.Convert(game.CoverPath, typeof(Bitmap), null, CultureInfo.InvariantCulture) as Bitmap;
-                ListViewPreviewImage.Source = bmp;
-            }
-            else
-            {
-                ListViewPreviewImage.Source = null;
-            }
+            // The CoverImage control decodes on the thread pool; never block the UI thread
+            // here while the user arrows through a long list.
+            ListViewPreviewImage.SourcePath =
+                GameDataGrid.SelectedItem is GameCardViewModel game ? game.CoverPath : null;
         }
         catch (Exception ex)
         {
             Log.Debug(ex, "Failed to update list view preview");
-            ListViewPreviewImage.Source = null;
+            ListViewPreviewImage.SourcePath = null;
         }
     }
 
@@ -2791,7 +2784,11 @@ internal partial class MainWindow : Window, IPaginationHost
             _viewModel.SetStatusText(summary);
             ShowToast(_localization.GetString("CoverDownloadComplete", "Cover download complete."), summary);
 
-            if (result.Downloaded > 0) await _viewModel.ReloadCurrentSystemAsync();
+            if (result.Downloaded > 0)
+            {
+                _viewModel.InvalidateCoverCache();
+                await _viewModel.ReloadCurrentSystemAsync();
+            }
         }
         catch (OperationCanceledException)
         {

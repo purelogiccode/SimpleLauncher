@@ -8,6 +8,12 @@ namespace SimpleLauncher.Avalonia.Services;
 /// </summary>
 internal class SystemArtRatioService
 {
+    /// <summary>Height reserved for the card caption (title + optional machine name/rating).</summary>
+    public const double CardCaptionHeight = 48.0;
+
+    /// <summary>Outer card margin (the game-button-3d style uses 5 px on each side).</summary>
+    public const double CardOuterMargin = 10.0;
+
     private static readonly Dictionary<string, double> BoxRatios = new(StringComparer.OrdinalIgnoreCase)
     {
         // Atari

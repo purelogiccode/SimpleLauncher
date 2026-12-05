@@ -1,18 +1,21 @@
+using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core.Models;
+using SimpleLauncher.Core.Services.FindCoverImage;
 using SimpleLauncher.Core.Services.GameFileWatcher;
 
 namespace SimpleLauncher.Avalonia.Services;
 
 /// <summary>
 ///     Avalonia-friendly wrapper around the Core <see cref="GameFileWatcherService" />.
-///     Starts watching every configured system's ROM folders and re-raises the
-///     <see cref="GameFilesChanged" /> event (with the affected system name) so the
-///     main window can refresh the library live — no WPF dependencies.
+///     Starts watching every configured system's ROM folders and image folder and re-raises the
+///     <see cref="GameFilesChanged" /> event (with the affected system name) so the main window can
+///     refresh the library live — no WPF dependencies.
 /// </summary>
 internal class AvaloniaGameFileWatcherService : IDisposable
 {
     private readonly ILogger _logger;
     private readonly GameFileWatcherService _watcher;
+    private readonly string[] _imageExtensions;
     private bool _disposed;
 
     /// <summary>
@@ -20,11 +23,20 @@ internal class AvaloniaGameFileWatcherService : IDisposable
     /// </summary>
     /// <param name="watcher">The Core watcher service.</param>
     /// <param name="logger">The Serilog logger.</param>
-    public AvaloniaGameFileWatcherService(GameFileWatcherService watcher, ILogger logger)
+    /// <param name="configuration">The application configuration (image extensions for cover watchers).</param>
+    public AvaloniaGameFileWatcherService(GameFileWatcherService watcher, ILogger logger,
+        IConfiguration? configuration = null)
     {
         _watcher = watcher;
         _logger = logger;
         _watcher.GameFilesChanged += OnGameFilesChanged;
+
+        var configured = configuration?.GetSection("ImageExtensions").GetChildren()
+            .Select(child => child.Value)
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(value => value!)
+            .ToArray();
+        _imageExtensions = configured is { Length: > 0 } ? configured : [".png", ".jpg", ".jpeg"];
     }
 
     /// <summary>
@@ -53,7 +65,7 @@ internal class AvaloniaGameFileWatcherService : IDisposable
     public event EventHandler<EventArgs<string>>? GameFilesChanged;
 
     /// <summary>
-    ///     Starts watching the ROM folders of every configured system. Stops any
+    ///     Starts watching the ROM and cover-image folders of every configured system. Stops any
     ///     previously monitored folders first.
     /// </summary>
     /// <param name="systems">The system configurations to watch.</param>
@@ -68,7 +80,16 @@ internal class AvaloniaGameFileWatcherService : IDisposable
 
         var systemManagerConfigs = systems.ToList();
         foreach (var system in systemManagerConfigs)
+        {
             _watcher.StartWatching(system.SystemFolders, system.SystemName, system.FileFormatsToSearch, false);
+
+            // Cover files are not ROMs: watch the image folder with the image extensions so a
+            // cover dropped beside a newly copied game triggers the same live refresh.
+            var imageFolder = FindCoverImageService.ResolveImageFolder(system.SystemName,
+                system.SystemImageFolder ?? "");
+            if (Directory.Exists(imageFolder))
+                _watcher.StartWatching([imageFolder], system.SystemName, _imageExtensions, false);
+        }
 
         _logger.Debug("[AvaloniaGameFileWatcherService] Started watching {Count} system(s)",
             systemManagerConfigs.Count);

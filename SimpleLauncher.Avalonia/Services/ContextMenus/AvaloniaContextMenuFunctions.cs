@@ -830,6 +830,10 @@ internal class AvaloniaContextMenuFunctions(
 
                 _logErrors.Information("[ContextMenu] Deleted cover image '{CoverPath}'", coverPath);
 
+                // Drop the cover-folder index before rebuilding the list so the deleted file
+                // cannot be served from the index.
+                _findCoverImage.InvalidateCache();
+
                 // Invalidate the cards' cached covers and reload the current Game List
                 await RefreshCurrentGameListAsync(context);
             }
@@ -1006,6 +1010,9 @@ internal class AvaloniaContextMenuFunctions(
                 var mainViewModel = context.MainViewModel;
                 if (!string.IsNullOrEmpty(mainViewModel.SelectedSystem))
                 {
+                    // The context menu can add/replace/delete cover files
+                    // (screenshot, delete cover) — rebuild the folder index on refresh.
+                    _findCoverImage.InvalidateCache();
                     mainViewModel.NavigateToSystemCommand.Execute(mainViewModel.SelectedSystem);
                     _logErrors.Debug("[ContextMenu] Reloaded the current game list");
                 }

@@ -164,6 +164,25 @@ public class MainViewModelOverlayButtonTests : IDisposable
         File.WriteAllText(Path.Combine(folder, name), "fake rom");
     }
 
+    /// <summary>
+    ///     Waits until the dispatcher-posted overlay states stop changing. Does not initialize the
+    ///     headless platform: when no dispatcher pump is running (standalone test runs) the count
+    ///     is already stable, and when the shared headless pump is running (full suite) this drains
+    ///     the navigation's posts before the snapshot.
+    /// </summary>
+    private async Task WaitForOverlayToSettleAsync()
+    {
+        var previousCount = -1;
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            var currentCount = _loadingHost.States.Count;
+            if (currentCount == previousCount && !_loadingHost.IsLoading) return;
+
+            previousCount = currentCount;
+            await Task.Delay(10);
+        }
+    }
+
     private static LauncherService CreateLauncher(SystemManagerService systemManager, SettingsManagerService settings)
     {
         var config = new ConfigurationBuilder().Build();
@@ -242,6 +261,11 @@ public class MainViewModelOverlayButtonTests : IDisposable
         _viewModel.SetLetterFilter("A");
         var visibleCount = _viewModel.Games.Count;
         Assert.True(visibleCount > 0);
+
+        // The overlay host is updated through Dispatcher.UIThread.Post; let any pending
+        // posts from the navigation drain before snapshotting so this test observes only
+        // the effect of RefreshOverlayButtons (which must not touch the overlay at all).
+        await WaitForOverlayToSettleAsync();
         var overlayStatesBefore = _loadingHost.States.Count;
 
         _settings.OverlayRetroAchievementButton = true;

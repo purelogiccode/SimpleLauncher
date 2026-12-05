@@ -18,11 +18,11 @@ namespace SimpleLauncher.Avalonia.Services.PlayHistory;
 ///     database exists yet).
 /// </summary>
 [MessagePackObject(AllowPrivate = true)]
-internal class PlayHistoryManager
+internal partial class PlayHistoryManager
 {
     private const string IsoDateFormat = "yyyy-MM-dd";
     private const string IsoTimeFormat = "HH:mm:ss";
-    [IgnoreMember] private static readonly DataFileLocation FileLocation = new("playhistory.dat");
+    private static readonly DataFileLocation FileLocation = new("playhistory.dat");
     [IgnoreMember] private readonly Lock _historyLock = new();
     [IgnoreMember] private ILogger? _logger;
 

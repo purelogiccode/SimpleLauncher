@@ -8,8 +8,9 @@ using Avalonia.Platform;
 namespace SimpleLauncher.Avalonia.Converters;
 
 /// <summary>
-///     Two-tier image cache converter: weak ConcurrentDictionary + LRU strong tier (1500 entries).
-///     Ported from Emutastic pattern. Loads cover art images asynchronously.
+///     Two-tier image cache converter: weak ConcurrentDictionary + LRU strong tier (128 entries).
+///     Ported from Emutastic pattern. Used for small embedded UI icons; game covers are decoded
+///     asynchronously by <see cref="SimpleLauncher.Avalonia.Controls.CoverImage" />.
 /// </summary>
 internal class PathToImageConverter : IValueConverter
 {
@@ -17,7 +18,9 @@ internal class PathToImageConverter : IValueConverter
     // until GC runs; this bounds the weak-reference table without blocking the UI thread).
     private const int WeakCachePruneThreshold = 4096;
 
-    private const int LruCapacity = 1500;
+    // The converter now only serves small embedded UI icons and the preview panes' fallback;
+    // game covers use the async CoverImageLoader with its own byte-budgeted cache.
+    private const int LruCapacity = 128;
 
     // Path comparer: Windows/macOS file systems are (usually) case-insensitive, but Linux
     // is case-sensitive — OrdinalIgnoreCase there would collide "Game.PNG" with a
@@ -153,8 +156,9 @@ internal class PathToImageConverter : IValueConverter
     ///     entry is already dead, no live view holds a reference, so prompt disposal releases
     ///     native memory now instead of waiting for finalization. Bitmaps with a live weak
     ///     target are left alone: disposing them would crash views still showing them with
-    ///     ObjectDisposedException on the next render (the grid is not virtualized) — the GC
-    ///     reclaims those once views drop them (AV-03). Callers must hold <see cref="LruLock" />.
+    ///     ObjectDisposedException on the next render (the bitmap converter is also used by
+    ///     embedded icons and preview panes) — the GC reclaims those once views drop them
+    ///     (AV-03). Callers must hold <see cref="LruLock" />.
     /// </summary>
     private static void DisposeIfUnreferenced(string path, Bitmap bitmap)
     {

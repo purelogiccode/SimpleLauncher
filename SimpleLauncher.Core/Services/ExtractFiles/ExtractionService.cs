@@ -732,7 +732,7 @@ public class ExtractionService : IExtractionService
             return OpenCompressedTarArchive(archivePath, static input => new XZStream(input));
         }
 
-        return new ArchiveHandle(ArchiveFactory.OpenArchive(archivePath), null);
+        return new ArchiveHandle(ArchiveFactory.Open(archivePath), null);
     }
 
     private static ArchiveHandle OpenCompressedTarArchive(string archivePath, Func<Stream, Stream> decompressor)
@@ -747,7 +747,7 @@ public class ExtractionService : IExtractionService
                 decompressedStream.CopyTo(outputStream);
             }
 
-            return new ArchiveHandle(TarArchive.OpenArchive(temporaryTarPath), temporaryTarPath);
+            return new ArchiveHandle(TarArchive.Open(temporaryTarPath), temporaryTarPath);
         }
         catch
         {

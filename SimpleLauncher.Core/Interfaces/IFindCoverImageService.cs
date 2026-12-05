@@ -13,4 +13,9 @@ public interface IFindCoverImageService
     /// <param name="systemImageFolder">The path to the system's image folder.</param>
     /// <returns>The path to the cover image file.</returns>
     string FindCoverImagePath(string fileNameWithoutExtension, string systemName, string systemImageFolder);
+
+    /// <summary>
+    ///     Drops cached cover-folder indexes so the next lookup re-reads the folders from disk.
+    /// </summary>
+    void InvalidateCache();
 }

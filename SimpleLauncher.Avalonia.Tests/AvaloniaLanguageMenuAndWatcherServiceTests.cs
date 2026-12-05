@@ -146,6 +146,37 @@ public class AvaloniaLanguageMenuAndWatcherServiceTests
     }
 
     [Fact]
+    public async Task StartWatching_RaisesGameFilesChanged_WhenACoverAppears()
+    {
+        HeadlessAvalonia.EnsureInitialized();
+        using var romDir = new TempDirectory();
+        using var imageDir = new TempDirectory();
+        var coreWatcher = new GameFileWatcherService(new Mock<ILogger>().Object);
+        using var watcher = new AvaloniaGameFileWatcherService(coreWatcher, new Mock<ILogger>().Object);
+        watcher.DebounceDelay = TimeSpan.FromMilliseconds(50);
+
+        var changed = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        watcher.GameFilesChanged += (_, e) => changed.TrySetResult(e.Value);
+
+        watcher.StartWatchingForSystems(
+        [
+            new SystemManagerConfig
+            {
+                SystemName = "NES",
+                SystemFolders = [romDir.Path],
+                SystemImageFolder = imageDir.Path,
+                FileFormatsToSearch = [".nes"]
+            }
+        ]);
+
+        File.WriteAllBytes(Path.Combine(imageDir.Path, "cover.png"), [1]);
+
+        var completed = await Task.WhenAny(changed.Task, Task.Delay(10000));
+        Assert.True(completed == changed.Task, "GameFilesChanged was not raised for a cover file.");
+        Assert.Equal("NES", await changed.Task);
+    }
+
+    [Fact]
     public async Task StopWatching_SuppressesFurtherEvents()
     {
         HeadlessAvalonia.EnsureInitialized();

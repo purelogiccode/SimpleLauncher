@@ -567,6 +567,11 @@ public class GameFilterServiceExtendedTests
         {
             return "default.png";
         }
+
+        /// <summary>No-op: the test stub has no cache.</summary>
+        public void InvalidateCache()
+        {
+        }
     }
 
     private class FindCoverImageAlwaysHasCover : IFindCoverImageService
@@ -581,6 +586,11 @@ public class GameFilterServiceExtendedTests
         public string FindCoverImagePath(string fileNameWithoutExtension, string systemName, string systemImageFolder)
         {
             return $"C:\\covers\\{fileNameWithoutExtension}.png";
+        }
+
+        /// <summary>No-op: the test stub has no cache.</summary>
+        public void InvalidateCache()
+        {
         }
     }
 }

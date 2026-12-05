@@ -1100,7 +1100,7 @@ public class MountZipFiles : IMountZipFiles
 
         try
         {
-            using var archive = ArchiveFactory.OpenArchive(archivePath);
+            using var archive = ArchiveFactory.Open(archivePath);
 
             foreach (var entry in archive.Entries)
             {
@@ -1638,7 +1638,7 @@ public class MountZipFiles : IMountZipFiles
 
         try
         {
-            using var archive = ArchiveFactory.OpenArchive(archivePath);
+            using var archive = ArchiveFactory.Open(archivePath);
 
             foreach (var entry in archive.Entries)
             {
