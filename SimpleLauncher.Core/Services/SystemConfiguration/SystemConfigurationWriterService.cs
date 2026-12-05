@@ -67,11 +67,15 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
                         UnifiedSettingsDatabase.EnsureCreated();
                         var config = ToSystemManagerConfig(systemConfig);
 
-                        // Handle renames: remove the old key when the name changed.
+                        // Handle renames with a single UPDATE. Deleting the old key first and
+                        // inserting the new one in a second statement loses the system
+                        // entirely if the process dies between them; insert-then-delete
+                        // would instead drop the new row on a case-only rename because the
+                        // primary key is case-insensitive.
                         if (!string.IsNullOrWhiteSpace(originalSystemName) &&
-                            !string.Equals(originalSystemName, config.SystemName, StringComparison.OrdinalIgnoreCase))
+                            !string.Equals(originalSystemName, config.SystemName, StringComparison.Ordinal))
                         {
-                            UnifiedSettingsDatabase.DeleteSystem(originalSystemName);
+                            UnifiedSettingsDatabase.RenameSystem(originalSystemName, config.SystemName);
                         }
 
                         UnifiedSettingsDatabase.SaveSystem(config.SystemName, SystemConfigStore.Serialize(config));

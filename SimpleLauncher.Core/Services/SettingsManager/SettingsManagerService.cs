@@ -48,6 +48,11 @@ public class SettingsManagerService : IDisposable
     // overwrite a newer snapshot (lost toggles) or fail the move mid-shutdown.
     private readonly SemaphoreSlim _saveSemaphore = new(1, 1);
 
+    // Set when settings.dat exists but could not be read (lock, sharing violation, I/O
+    // error). Saves are suppressed for the rest of the session so an in-memory defaults
+    // snapshot can never replace the user's still-valid database (CORE-SETTINGS-01).
+    private volatile bool _databaseUnavailable;
+
     private readonly HashSet<string> _validAccentColors =
     [
         with(StringComparer.Ordinal),
@@ -418,22 +423,54 @@ public class SettingsManagerService : IDisposable
     /// </summary>
     public void Load()
     {
-        if (UseUnifiedDatabase && UnifiedSettingsDatabase.IsValidDatabase())
+        if (UseUnifiedDatabase)
         {
-            try
+            var dbPath = UnifiedSettingsDatabase.GetDatabasePath();
+            var state = UnifiedSettingsDatabase.GetFileState(dbPath, out _, out var readError);
+
+            if (state == UnifiedSettingsDatabase.DatabaseFileState.Valid)
             {
-                LoadFromDatabase();
+                try
+                {
+                    LoadFromDatabase();
+                    _databaseUnavailable = false;
+                    return;
+                }
+                catch (NewerSchemaVersionException ex)
+                {
+                    // Another process upgraded the schema between the probe and the load:
+                    // keep the newer file untouched and fall through to the legacy/default
+                    // path (all saves will be refused by EnsureCreated).
+                    _logger.Information(ex,
+                        "The unified settings database now uses a newer schema; leaving it untouched");
+                }
+                catch (Exception ex)
+                {
+                    // A database that validated but failed to load is an environment failure
+                    // (or a race with another process). Preserve a copy and keep the file
+                    // untouched for this session instead of resetting defaults over it.
+                    TryPreserveUnreadableSettingsFile(dbPath);
+                    _databaseUnavailable = true;
+                    _logger.Information(ex,
+                        "Error loading settings from the unified database; keeping the database untouched");
+                    return;
+                }
+            }
+            else if (state == UnifiedSettingsDatabase.DatabaseFileState.Unreadable)
+            {
+                // Never call SetDefaultsAndSave here: the defaults save would DELETE the
+                // user's AppSettings/EmulatorSettings/SystemPlayTimes rows. Run with the
+                // in-memory defaults, suppress persistence and leave the file intact.
+                TryPreserveUnreadableSettingsFile(dbPath);
+                _databaseUnavailable = true;
+                _logger.Information(readError,
+                    "The unified settings database is currently unreadable; using in-memory defaults for this session and leaving the database untouched");
                 return;
             }
-            catch (Exception ex)
-            {
-                // An unreadable database (lock, I/O error, corruption) is an expected
-                // environment condition. Preserve a copy BEFORE the defaults are saved over
-                // it, so a transient failure can never destroy the user's settings.
-                TryPreserveUnreadableSettingsFile(UnifiedSettingsDatabase.GetDatabasePath());
-                _logger.Information(ex,
-                    "Error loading settings from the unified database; falling back to legacy files");
-            }
+
+            // A missing, corrupt or newer-schema database falls through to the legacy
+            // file / defaults path. EnsureCreated quarantines a genuinely corrupt file or
+            // refuses a newer schema when saving, so valid data is never overwritten.
         }
 
         XElement? settings = null;
@@ -806,21 +843,9 @@ public class SettingsManagerService : IDisposable
     /// </summary>
     public Task SaveAsync()
     {
-        SettingsManagerService snapshot;
-        _settingsLock.EnterReadLock();
-        try
-        {
-            snapshot = new SettingsManagerService(_configuration, _logger, _credentialProtector, _messageBox,
-                UseUnifiedDatabase);
-            snapshot.CopyFrom(this);
-        }
-        finally
-        {
-            _settingsLock.ExitReadLock();
-        }
-
         return Task.Run(async () =>
         {
+            SettingsManagerService? snapshot = null;
             try
             {
                 try
@@ -834,6 +859,29 @@ public class SettingsManagerService : IDisposable
 
                 try
                 {
+                    // Capture the snapshot AFTER acquiring the save gate. Capturing it in
+                    // the caller let two overlapping saves reach the gate out of order and
+                    // persist the older snapshot last; capturing here always writes the
+                    // state as it is once the previous save has finished.
+                    try
+                    {
+                        _settingsLock.EnterReadLock();
+                        try
+                        {
+                            snapshot = new SettingsManagerService(_configuration, _logger, _credentialProtector,
+                                _messageBox, UseUnifiedDatabase);
+                            snapshot.CopyFrom(this);
+                        }
+                        finally
+                        {
+                            _settingsLock.ExitReadLock();
+                        }
+                    }
+                    catch (Exception ex) when (ex is ObjectDisposedException or SynchronizationLockException)
+                    {
+                        return; // Service disposed while the save was waiting for the gate.
+                    }
+
                     await WriteSnapshotAsync(snapshot);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException
@@ -868,7 +916,7 @@ public class SettingsManagerService : IDisposable
                 // The snapshot owns its own ReaderWriterLockSlim/SemaphoreSlim instances;
                 // disposing it here (on every path, including the shutdown early-return)
                 // avoids leaking a disposable service per save.
-                snapshot.Dispose();
+                snapshot?.Dispose();
             }
         });
     }
@@ -877,6 +925,16 @@ public class SettingsManagerService : IDisposable
     {
         if (snapshot.UseUnifiedDatabase)
         {
+            if (_databaseUnavailable)
+            {
+                // The database existed but could not be read at startup. Writing this
+                // session's defaults snapshot would replace the user's real settings, so
+                // leave the file untouched until the next launch can read it again.
+                _logger.Information(
+                    "Skipping settings save: the unified settings database was unreadable at startup and is left untouched");
+                return;
+            }
+
             await Task.Run(() => snapshot.SaveToDatabase());
             return;
         }

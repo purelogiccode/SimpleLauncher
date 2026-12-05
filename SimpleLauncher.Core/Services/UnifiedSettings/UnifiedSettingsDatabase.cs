@@ -145,7 +145,33 @@ public static class UnifiedSettingsDatabase
         }
     }
 
-    /// <summary>Returns true when the database file exists on disk.</summary>
+    /// <summary>
+    ///     Classifies <c>settings.dat</c> without creating, moving or modifying it. A file
+    ///     that exists but cannot be read right now (lock, sharing violation, I/O error) is
+    ///     <see cref="Unreadable" />, never <see cref="Corrupt" />: treating a transient read
+    ///     failure as corruption would quarantine or overwrite the user's settings.
+    /// </summary>
+    internal enum DatabaseFileState
+    {
+        /// <summary>The file does not exist.</summary>
+        Missing,
+
+        /// <summary>A readable settings database with a schema this build understands.</summary>
+        Valid,
+
+        /// <summary>A readable settings database written by a newer build.</summary>
+        NewerSchema,
+
+        /// <summary>The file exists but is not a settings database (quarantineable).</summary>
+        Corrupt,
+
+        /// <summary>The file exists but cannot be read right now (never quarantine).</summary>
+        Unreadable
+    }
+
+    /// <summary>
+    ///     Returns true when the database file exists on disk.
+    /// </summary>
     public static bool DatabaseExists(string? dbPath = null)
     {
         return File.Exists(dbPath ?? GetDatabasePath());
@@ -175,12 +201,27 @@ public static class UnifiedSettingsDatabase
     /// <summary>
     ///     Reads the stored schema version without side effects (read-only open: no file
     ///     creation, no read-only-attribute clearing). Returns null when the file is
-    ///     missing or unreadable.
+    ///     missing, unreadable or not a settings database.
     /// </summary>
     internal static int? TryGetSchemaVersion(string path)
     {
+        return GetFileState(path, out var schemaVersion, out _)
+            is DatabaseFileState.Valid or DatabaseFileState.NewerSchema
+            ? schemaVersion
+            : null;
+    }
+
+    /// <summary>
+    ///     Classifies the database file with a single read-only probe. <paramref name="readError" />
+    ///     carries the exception when the state is <see cref="DatabaseFileState.Unreadable" />.
+    /// </summary>
+    internal static DatabaseFileState GetFileState(string path, out int? schemaVersion, out Exception? readError)
+    {
+        schemaVersion = null;
+        readError = null;
+
         if (!File.Exists(path))
-            return null;
+            return DatabaseFileState.Missing;
 
         try
         {
@@ -188,18 +229,34 @@ public static class UnifiedSettingsDatabase
             using var cmd = connection.CreateCommand();
             cmd.CommandText = "SELECT Value FROM Meta WHERE Key = 'schema_version';";
             var value = Convert.ToString(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+            // A readable SQLite file without a usable schema row is not our database
+            // (an unrelated .dat, a truncated file, or a pre-schema database).
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) || parsed < 1)
+                return DatabaseFileState.Corrupt;
+
+            schemaVersion = parsed;
             // Any readable schema from version 1 up: EnsureCreated upgrades older
             // databases in place, so treating a known-old schema as corrupt would
             // quarantine the user's data instead of migrating it. Newer-than-current
             // schemas are reported (not valid) but never quarantined — see EnsureCreated.
-            return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var schemaVersion)
-                ? schemaVersion
-                : null;
+            return parsed > CurrentSchemaVersion
+                ? DatabaseFileState.NewerSchema
+                : DatabaseFileState.Valid;
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode is 1 or 11 or 26)
+        {
+            // SQLITE_ERROR (no such table), SQLITE_CORRUPT and SQLITE_NOTADB describe a
+            // file that is readable but is not a usable settings database: quarantine it.
+            readError = ex;
+            return DatabaseFileState.Corrupt;
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "[UnifiedSettings] Database validation failed for '{Path}'", path);
-            return null;
+            // Locks, sharing violations and I/O failures are transient. Do NOT classify
+            // them as corruption: the caller must leave the user's file untouched.
+            readError = ex;
+            Log.Debug(ex, "[UnifiedSettings] Database is currently unreadable for '{Path}'", path);
+            return DatabaseFileState.Unreadable;
         }
     }
 
@@ -220,20 +277,30 @@ public static class UnifiedSettingsDatabase
 
         if (File.Exists(path))
         {
-            var storedVersion = TryGetSchemaVersion(path);
-            if (storedVersion is null)
+            switch (GetFileState(path, out var storedVersion, out var readError))
             {
-                QuarantineCorruptDatabase(path);
-            }
-            else if (storedVersion > CurrentSchemaVersion)
-            {
-                // Running an older build against a newer database (a downgrade) is an expected
-                // environment condition, not a bug — Information keeps it out of the bug-report
-                // API while the exception tells callers to fail safe.
-                Log.Information(
-                    "[UnifiedSettings] Database '{Path}' uses schema version {Version}, newer than this build (version {Current}). Leaving it untouched; upgrade the app to use it.",
-                    path, storedVersion, CurrentSchemaVersion);
-                throw new NewerSchemaVersionException(path, storedVersion.Value, CurrentSchemaVersion);
+                case DatabaseFileState.Unreadable:
+                    // A transient lock/sharing/I/O failure is NOT corruption. Throwing an
+                    // IOException leaves the file untouched: callers treat it as a failed
+                    // save (Information level) and retry on the next write, whereas
+                    // quarantining here would silently replace the user's settings with an
+                    // empty database.
+                    throw new IOException(
+                        $"The settings database '{path}' is currently unreadable; it was left untouched.",
+                        readError);
+
+                case DatabaseFileState.Corrupt:
+                    QuarantineCorruptDatabase(path);
+                    break;
+
+                case DatabaseFileState.NewerSchema:
+                    // Running an older build against a newer database (a downgrade) is an expected
+                    // environment condition, not a bug — Information keeps it out of the bug-report
+                    // API while the exception tells callers to fail safe.
+                    Log.Information(
+                        "[UnifiedSettings] Database '{Path}' uses schema version {Version}, newer than this build (version {Current}). Leaving it untouched; upgrade the app to use it.",
+                        path, storedVersion, CurrentSchemaVersion);
+                    throw new NewerSchemaVersionException(path, storedVersion!.Value, CurrentSchemaVersion);
             }
         }
 

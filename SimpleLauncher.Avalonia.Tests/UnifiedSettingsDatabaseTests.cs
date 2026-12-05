@@ -381,6 +381,26 @@ public sealed class UnifiedSettingsDatabaseTests : IDisposable
         Assert.Equal(1800L, playTime.PlayTimeSeconds);
     }
 
+    [Fact]
+    public void EnsureCreated_UnreadableDatabase_IsNotQuarantined()
+    {
+        // FileShare.None blocks SQLite's open on Windows. A transient lock must be treated
+        // as "unreadable", not "corrupt": moving the live database aside would lose every
+        // setting on the next save.
+        if (!OperatingSystem.IsWindows()) return;
+
+        UnifiedSettingsDatabase.EnsureCreated(_dbPath);
+        using var exclusive = new FileStream(_dbPath, FileMode.Open, FileAccess.Read, FileShare.None);
+
+        Assert.Throws<IOException>(() => UnifiedSettingsDatabase.EnsureCreated(_dbPath));
+
+        // The file is still where the user's data lives and no quarantine copy was made.
+        Assert.True(File.Exists(_dbPath));
+        Assert.Empty(Directory.GetFiles(
+            Path.GetDirectoryName(_dbPath)!,
+            Path.GetFileName(_dbPath) + ".corrupt.*.bak"));
+    }
+
     /// <summary>
     ///     Bug #67097: a settings.dat that carries the read-only attribute made SQLite
     ///     fail with 'attempt to write a readonly database'. Opening the database must

@@ -512,8 +512,12 @@ internal class SystemManagerService
                             disableRecursiveSearch = existing.DisableRecursiveSearch;
                         }
 
-                        if (!string.Equals(identifier, systemName, StringComparison.OrdinalIgnoreCase))
-                            UnifiedSettingsDatabase.DeleteSystem(identifier, dbPathOverride);
+                        // Rename with a single UPDATE: deleting first then inserting loses
+                        // the system if the second statement fails, while inserting first
+                        // then deleting drops the new row on a case-only rename (the key is
+                        // case-insensitive).
+                        if (!string.Equals(identifier, systemName, StringComparison.Ordinal))
+                            UnifiedSettingsDatabase.RenameSystem(identifier, systemName, dbPathOverride);
 
                         var config = new SystemManagerConfig
                         {
