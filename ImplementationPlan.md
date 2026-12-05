@@ -190,3 +190,140 @@ is not available to Brazilian individuals/companies.
   manager/installer, never by the in-app updater.
 - **No tests in CI:** CI builds and packages only; verification runs locally (fast suites during
   iteration, slow suites before deploy).
+
+---
+
+## Appendix C - Product roadmap: becoming the best emulator frontend
+
+> Strategic recommendations recorded 2026-12-05, ordered by expected impact rather than by
+> release commitment. All new work belongs in `SimpleLauncher.Core` / `SimpleLauncher.Avalonia`;
+> the WPF reference stays frozen. Update `docs/comparison.md` as each competitive gap closes.
+
+### C.1 A real 10-foot / TV mode (highest impact)
+
+This is the biggest gap versus ES-DE and LaunchBox Big Box. Gamepad navigation inside a desktop
+window is not the same product as a couch interface.
+
+- Full-screen, platform-first layout: system carousel -> game grid -> details pane with art,
+  video and metadata.
+- Gamepad-first focus model: confirm/back, shoulder buttons for system paging, quick search with
+  an on-screen keyboard, "resume last game".
+- Launch directly into it (`--tv` flag or setting) with a simple exit confirmation.
+- Optional attract mode / screensaver and startup video.
+- Steam Deck defaults: 1280x800 safe area, Game Mode startup, suspend/resume handling.
+- Reuse `MainViewModel` and existing services; add a separate TV view shell rather than forking
+  the app.
+- Use `scripts/gui-test-harness/` to automate gamepad navigation and accessibility checks.
+
+### C.2 Metadata and media pipeline
+
+The comparison page correctly lists "cover art + RetroAchievements data; no video/manual scraper"
+as a weakness. Build a provider-agnostic scraper layer:
+
+- Providers: ScreenScraper, TheGamesDB, IGDB (already linked), SteamGridDB, MobyGames and
+  EmuMovies where licensed.
+- Hash-first matching: CRC32/SHA1 against No-Intro/Redump/MAME/FBNeo DATs, with normalized
+  filename parsing and fuzzy matching as fallbacks.
+- Media types: 2D/3D box art, screenshots, title screens, marquees/wheels, fanart, videos,
+  manuals and music.
+- Region/language priority, per-game overrides, batch scrape with progress/cancel, and a
+  "missing media" report.
+- Store metadata in the local SQLite database. Never rename or mutate ROMs unless the user
+  explicitly asks, and always with a backup.
+- In-app video playback in the details pane (hardware-decoded, muted by default), with a
+  poster/thumbnail fallback.
+- Respect provider API terms and rate limits; support user-supplied API keys and offline cache.
+
+### C.3 Library intelligence
+
+- Smart collections/playlists: genre, players, region, rating, year, completion status,
+  installed/emulated, store source, "never played", "recently added".
+- Saved filters and a global command palette (keyboard and gamepad).
+- DAT audit: unknown/misnamed/missing ROMs, optional rename/organize with a dry-run preview.
+- Duplicate detection, multi-disc/M3U tooling, and a save-state/save-file backup manager.
+- Import from LaunchBox, ES-DE, Playnite and RetroArch playlists to lower the switching cost.
+- "Continue playing", random game, and per-system "recently played" shelves.
+
+### C.4 Store library depth (the Playnite moat)
+
+Current scanning covers installed games only. Stage the expansion:
+
+1. **Read-only account libraries:** Steam Web API owned games/playtime/achievements; Epic/GOG/
+   Amazon metadata; show "not installed" entries in a unified library.
+2. **Metadata/playtime import** from stores, merged with emulated play history.
+3. **Install/update/uninstall orchestration** only after the read-only experience is solid; this
+   is a large, fragile surface and should not be the first step.
+4. Keep scanner parity tests and per-store feature flags so a broken store API never blocks
+   startup.
+
+### C.5 Emulator management 2.0
+
+Easy Mode is a genuine differentiator; extend it:
+
+- Declarative system/emulator definition packs (JSON) updatable independently of the app.
+- Auto-detect installed emulators and cores; health checks for missing/wrong-architecture
+  emulators and missing cores.
+- Per-game emulator/core overrides, fallback emulators, and per-game config injection.
+- RetroArch core/version management with pinned versions and rollback.
+- Expand "install full system stack" to verified checksums and a one-click repair path.
+
+### C.6 Extensibility, staged
+
+Do not start with a full plugin runtime. Start declarative, then open it up:
+
+1. JSON packs for systems, emulators, launch strategies and scraper providers.
+2. Theme packs: package the existing theme resources, add "download theme from URL/GitHub",
+   live preview and rollback.
+3. Only then a versioned plugin API (assembly load context, sandboxed, strict compatibility) for
+   community scrapers/themes.
+
+### C.7 Opt-in cloud sync
+
+- Sync settings, systems, favorites, playlists, play history and metadata first; not save files.
+- Use a user-chosen folder (OneDrive/Dropbox/WebDAV/S3) or a self-hosted endpoint, with
+  end-to-end encryption for credentials.
+- Save-file sync later, with explicit conflict resolution and per-game version history. Saves are
+  the highest-risk data and should not be treated like settings.
+
+### C.8 Distribution and trust
+
+- Submit the prepared winget manifest; it is free distribution and a credibility signal.
+- Add beta/stable update channels and rollback.
+- Steam Deck: verify Flatpak in Game Mode, controller-only navigation, suspend/resume and the
+  1280x800 layout.
+- macOS signing/notarization would remove the Gatekeeper friction, but per `AGENTS.md` this
+  requires the admin's explicit approval — it is a decision, not a default task.
+- Add a "doctor" diagnostics command: database integrity, emulator paths, permissions, helper
+  binaries and log-bundle export.
+
+### C.9 Quality bar to protect the lead
+
+- Performance budgets: cold start, first game visible, scan of 10k/100k files, memory ceiling,
+  cover decode latency.
+- Crash-safe writes and automatic backups for settings, library and metadata.
+- Accessibility as a release gate: full keyboard/gamepad focus, screen-reader names, high
+  contrast, text scaling and RTL.
+- Cross-platform CI for the app itself, not only packaging; the fast suite is already strong.
+- Keep the WPF reference frozen and put all new work in Core/Avalonia.
+
+### C.10 Suggested 90-day sequence
+
+- [ ] Weeks 1-4: scraper abstraction + first provider (ScreenScraper or TheGamesDB) + video/
+      manual support + per-game overrides.
+- [ ] Weeks 5-8: smart collections/playlists + DAT audit + import from other frontends.
+- [ ] Weeks 8-12: TV mode MVP (`--tv`, system carousel, game grid, details, gamepad focus,
+      attract mode).
+- [ ] In parallel: winget submission, theme-pack downloader, emulator definition packs.
+- [ ] Then evaluate account-based store libraries and cloud sync once the metadata/library
+      foundation is stable.
+
+### C.11 What not to build
+
+- **Netplay:** RetroArch and the emulators already do it better; integrate/launch rather than
+  reimplement.
+- **A full plugin runtime before a theme/metadata pack format:** it multiplies support and
+  security work.
+- **Automatic ROM renaming/organizing by default:** opt-in, dry-run and backup only.
+- **Save-file cloud sync before settings/library sync:** conflict handling is much harder and the
+  damage is worse.
+
