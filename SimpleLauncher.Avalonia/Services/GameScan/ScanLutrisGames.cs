@@ -16,10 +16,13 @@ internal sealed class ScanLutrisGames : IGamePlatformScanner
     {
         if (!OperatingSystem.IsLinux()) return;
 
-        var seen = new HashSet<long>();
-
         foreach (var database in UnixGamePaths.LutrisDatabasePaths())
         {
+            // Native Lutris and Flatpak Lutris each keep an independent pga.db, and their
+            // game IDs start at 1. De-duplicating across databases dropped every game whose
+            // ID collided with one already seen in the other database.
+            var seen = new HashSet<long>();
+
             foreach (var game in ReadGames(database.Path, logErrors))
             {
                 if (!seen.Add(game.Id)) continue;

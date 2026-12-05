@@ -167,10 +167,15 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
 
             if (!File.Exists(powerShellPath)) powerShellPath = "powershell.exe";
 
+            // Pass the script as UTF-16LE Base64: the script contains quoted strings
+            // (e.g. the AppID built from the package family name) and newlines, which
+            // break powershell.exe argument quoting when passed through -Command.
+            var encodedScript = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+
             var startInfo = new ProcessStartInfo
             {
                 FileName = powerShellPath,
-                Arguments = $"-NoProfile -Command \"{script}\"",
+                Arguments = $"-NoProfile -NonInteractive -EncodedCommand {encodedScript}",
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
@@ -182,6 +187,8 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
             string errorOutput;
             int exitCode;
             Process? process = null;
+            Task<string>? outputTask = null;
+            Task<string>? errorTask = null;
 
             try
             {
@@ -200,8 +207,8 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
                 // stderr deadlocks as soon as PowerShell fills the stderr pipe buffer: the
                 // child blocks in WriteFile, never closes stdout, and the 30s token never
                 // fires because the synchronous StandardOutput stream ignores it.
-                var outputTask = process.StandardOutput.ReadToEndAsync(cts.Token);
-                var errorTask = process.StandardError.ReadToEndAsync(cts.Token);
+                outputTask = process.StandardOutput.ReadToEndAsync(cts.Token);
+                errorTask = process.StandardError.ReadToEndAsync(cts.Token);
                 await process.WaitForExitAsync(cts.Token);
                 output = await outputTask;
                 errorOutput = await errorTask;
@@ -217,6 +224,12 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
                 {
                     // Already exited / access denied — nothing else to do.
                 }
+
+                // The pipe read tasks can outlive the kill (a descendant may keep the
+                // handle open) and fault when the process is disposed below. Observe
+                // them so a timed-out scan cannot surface as an unobserved exception.
+                ObserveReadTask(outputTask);
+                ObserveReadTask(errorTask);
 
                 _logger.Debug(
                     "[ScanMicrosoftStoreGames] PowerShell scan timed out after 30 seconds. Skipping Microsoft Store scan");
@@ -308,7 +321,10 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
                     // display name; resolve it with SHLoadIndirectString exactly like
                     // Playnite's Resources.GetIndirectResourceString.
                     if (!string.IsNullOrEmpty(packageFullName) && !string.IsNullOrEmpty(packageName))
-                        name = ResolveStoreDisplayName(packageFullName, packageName, name);
+                    {
+                        var resolvedName = ResolveStoreDisplayName(packageFullName, packageName, name);
+                        if (!string.IsNullOrWhiteSpace(resolvedName)) name = resolvedName;
+                    }
 
                     // Skip duplicates
                     if (!seenAppIds.Add(appId)) continue;
@@ -928,4 +944,19 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
 
     [GeneratedRegex("[\0-\b\v\f\x0E-\x1F]", RegexOptions.None, 1000)]
     private static partial Regex MyRegex();
+
+    /// <summary>
+    ///     Attaches a continuation that observes a faulted pipe-read task without blocking.
+    ///     A timed-out PowerShell scan abandons the reads; without this, disposing the
+    ///     process can fault them and raise <see cref="TaskScheduler.UnobservedTaskException" />.
+    /// </summary>
+    private static void ObserveReadTask(Task<string>? task)
+    {
+        if (task is null) return;
+
+        _ = task.ContinueWith(static completed => _ = completed.Exception, CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
+
 }
