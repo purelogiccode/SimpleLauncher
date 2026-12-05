@@ -177,6 +177,75 @@ public class AvaloniaLanguageMenuAndWatcherServiceTests
     }
 
     [Fact]
+    public async Task StartWatching_CoalescedChangesInDifferentSystems_RaisesEachSystem()
+    {
+        HeadlessAvalonia.EnsureInitialized();
+        using var dirA = new TempDirectory();
+        using var dirB = new TempDirectory();
+        var coreWatcher = new GameFileWatcherService(new Mock<ILogger>().Object);
+        using var watcher = new AvaloniaGameFileWatcherService(coreWatcher, new Mock<ILogger>().Object);
+        watcher.DebounceDelay = TimeSpan.FromMilliseconds(100);
+
+        var changedSystems = new System.Collections.Concurrent.ConcurrentBag<string>();
+        watcher.GameFilesChanged += (_, e) => changedSystems.Add(e.Value);
+
+        watcher.StartWatchingForSystems(
+        [
+            new SystemManagerConfig
+            {
+                SystemName = "System A",
+                SystemFolders = [dirA.Path],
+                FileFormatsToSearch = [".zip"]
+            },
+            new SystemManagerConfig
+            {
+                SystemName = "System B",
+                SystemFolders = [dirB.Path],
+                FileFormatsToSearch = [".zip"]
+            }
+        ]);
+
+        // Both changes land inside the same debounce window. The old single-name debounce
+        // refreshed only the last system.
+        File.WriteAllText(Path.Combine(dirA.Path, "a.zip"), "x");
+        File.WriteAllText(Path.Combine(dirB.Path, "b.zip"), "x");
+
+        await WaitForAsync(() => changedSystems.Distinct(StringComparer.OrdinalIgnoreCase).Count() >= 2);
+
+        Assert.Contains(changedSystems, system => string.Equals(system, "System A", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(changedSystems, system => string.Equals(system, "System B", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task WatcherError_SchedulesRescanForTheAffectedSystem()
+    {
+        HeadlessAvalonia.EnsureInitialized();
+        using var dir = new TempDirectory();
+        using var coreWatcher = new GameFileWatcherService(new Mock<ILogger>().Object);
+        coreWatcher.DebounceDelay = TimeSpan.FromMilliseconds(50);
+
+        var changed = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        coreWatcher.GameFilesChanged += (_, e) => changed.TrySetResult(e.Value);
+        coreWatcher.StartWatching([dir.Path], "System A", [".zip"]);
+
+        var watchersField = typeof(GameFileWatcherService).GetField("_watchers",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        Assert.NotNull(watchersField);
+        var watchers = (System.Collections.IDictionary)watchersField.GetValue(coreWatcher)!;
+        var fileSystemWatcher = Assert.IsType<FileSystemWatcher>(watchers.Keys.Cast<object>().First());
+
+        // A buffer overflow is reported through the Error event; notifications after it
+        // are lost, so the watcher must schedule a rescan of the affected system.
+        var onError = typeof(GameFileWatcherService).GetMethod("OnWatcherError",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        Assert.NotNull(onError);
+        onError.Invoke(coreWatcher, [fileSystemWatcher, new ErrorEventArgs(new InternalBufferOverflowException())]);
+
+        var system = await changed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal("System A", system, ignoreCase: true);
+    }
+
+    [Fact]
     public async Task StopWatching_SuppressesFurtherEvents()
     {
         HeadlessAvalonia.EnsureInitialized();

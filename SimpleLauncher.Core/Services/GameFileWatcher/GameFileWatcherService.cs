@@ -13,6 +13,11 @@ public sealed class GameFileWatcherService : IDisposable
     private readonly Lock _lock = new();
     private readonly ILogger _logger;
     private readonly Dictionary<FileSystemWatcher, WatcherTag> _watchers = new();
+
+    // Systems whose files changed during the current debounce window. A single debounce
+    // timer serves every watcher, so tracking the names prevents a batch copy that touches
+    // several systems from refreshing only the last one (CORE-14).
+    private readonly HashSet<string> _pendingSystems = new(StringComparer.OrdinalIgnoreCase);
     private CancellationTokenSource? _debounceCts;
     private volatile bool _disposed;
 
@@ -81,10 +86,13 @@ public sealed class GameFileWatcherService : IDisposable
 
         var extensionFilter = fileExtensions?.Select(static e => e.TrimStart('.').ToLowerInvariant())
             .ToHashSet(StringComparer.Ordinal);
+        var folderComparer = OperatingSystem.IsWindows()
+            ? StringComparer.OrdinalIgnoreCase
+            : StringComparer.Ordinal;
         var resolvedFolders = folders
             .Select(static f => PathHelper.TryGetExistingDirectory(f))
             .Where(static f => f != null)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Distinct(folderComparer)
             .ToList();
 
         if (resolvedFolders.Count == 0)
@@ -107,6 +115,10 @@ public sealed class GameFileWatcherService : IDisposable
                         {
                             NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName,
                             IncludeSubdirectories = true,
+                            // The 8 KB default overflows while a ROM set is copied/extracted
+                            // (the app itself writes into these folders), silently dropping
+                            // every later notification until the watcher is recreated.
+                            InternalBufferSize = 64 * 1024,
                             EnableRaisingEvents = false
                         };
 
@@ -140,9 +152,13 @@ public sealed class GameFileWatcherService : IDisposable
     /// </summary>
     public void StopWatching()
     {
+        List<FileSystemWatcher> watchersToDispose;
+
         lock (_lock)
         {
-            foreach (var (watcher, _) in _watchers)
+            watchersToDispose = _watchers.Keys.ToList();
+
+            foreach (var watcher in watchersToDispose)
             {
                 try
                 {
@@ -151,19 +167,33 @@ public sealed class GameFileWatcherService : IDisposable
                     watcher.Deleted -= OnFileChanged;
                     watcher.Renamed -= OnFileChanged;
                     watcher.Error -= OnWatcherError;
-                    watcher.Dispose();
                 }
                 catch (Exception ex)
                 {
-                    _logger.Debug($"[GameFileWatcherService] Error disposing watcher: {ex.Message}");
+                    _logger.Debug($"[GameFileWatcherService] Error stopping watcher: {ex.Message}");
                 }
             }
 
             _watchers.Clear();
+            _pendingSystems.Clear();
 
             // Cancel while still holding _lock so a concurrent OnFileChanged cannot
             // publish a new debounce between the clear and the cancel (CORE-13).
             CancelPendingDebounceLocked();
+        }
+
+        // Dispose outside the lock: FileSystemWatcher.Dispose may wait for a callback that is
+        // itself waiting for _lock in OnFileChanged, which would deadlock the caller.
+        foreach (var watcher in watchersToDispose)
+        {
+            try
+            {
+                watcher.Dispose();
+            }
+            catch (Exception ex)
+            {
+                _logger.Debug($"[GameFileWatcherService] Error disposing watcher: {ex.Message}");
+            }
         }
 
         _logger.Debug("[GameFileWatcherService] Stopped all watchers");
@@ -204,6 +234,21 @@ public sealed class GameFileWatcherService : IDisposable
         // GetException() is null for buffer-overflow notifications — never dereference it (CORE-12).
         var message = e.GetException()?.Message ?? "unknown error (no exception details)";
         _logger.Debug($"[GameFileWatcherService] Watcher error: {message}");
+
+        if (_disposed || sender is not FileSystemWatcher watcher) return;
+
+        WatcherTag? tag;
+        lock (_lock)
+        {
+            if (_disposed || !_watchers.TryGetValue(watcher, out tag)) return;
+        }
+
+        // A buffer overflow means change notifications were LOST. Without a rescan the
+        // game list stays stale until the user manually refreshes or restarts, which is
+        // exactly what happens after extracting a large ROM set into a watched folder.
+        _logger.Debug(
+            $"[GameFileWatcherService] Watcher error for '{tag.SystemName}'; scheduling a rescan because notifications may have been lost.");
+        DebounceAndRaiseEvent(tag.SystemName);
     }
 
     private void DebounceAndRaiseEvent(string systemName)
@@ -217,6 +262,7 @@ public sealed class GameFileWatcherService : IDisposable
             if (_disposed) return;
 
             CancelPendingDebounceLocked();
+            _pendingSystems.Add(systemName);
 
             var cts = new CancellationTokenSource();
             _debounceCts = cts;
@@ -233,17 +279,34 @@ public sealed class GameFileWatcherService : IDisposable
             {
                 await Task.Delay(delay, token);
 
+                string[] changedSystems;
                 lock (_lock)
                 {
                     // Suppress stale debounces: cancelled, superseded by a newer change,
                     // or orphaned by StopWatching/Dispose (CORE-13).
                     if (_disposed || token.IsCancellationRequested || generation != _debounceGeneration)
                         return;
+
+                    changedSystems = _pendingSystems.ToArray();
+                    _pendingSystems.Clear();
                 }
 
-                _logger.Debug(
-                    $"[GameFileWatcherService] Debounce complete. Raising GameFilesChanged for system '{systemName}'.");
-                GameFilesChanged?.Invoke(this, new EventArgs<string>(systemName));
+                foreach (var changedSystem in changedSystems)
+                {
+                    _logger.Debug(
+                        $"[GameFileWatcherService] Debounce complete. Raising GameFilesChanged for system '{changedSystem}'.");
+
+                    try
+                    {
+                        GameFilesChanged?.Invoke(this, new EventArgs<string>(changedSystem));
+                    }
+                    catch (Exception ex)
+                    {
+                        // One faulty subscriber must not suppress the other systems' refresh.
+                        _logger.Debug(
+                            $"[GameFileWatcherService] GameFilesChanged subscriber failed for '{changedSystem}': {ex.Message}");
+                    }
+                }
             }
             catch (TaskCanceledException)
             {
