@@ -422,11 +422,17 @@ public class DownloadManager : IDisposable
                     }
                     catch (OperationCanceledException)
                     {
+                        // A cancel during the retry delay must not leave the partial file.
+                        await DeleteFiles.TryDeleteFileAsync(downloadFilePath);
                         return null;
                     }
                 }
             }
 
+            // Every attempt either failed or ended cleanly with fewer bytes than the
+            // server declared (truncated response). Never leave that partial file behind
+            // in the shared temp folder.
+            await DeleteFiles.TryDeleteFileAsync(downloadFilePath);
             return null;
         }
         finally
@@ -872,8 +878,17 @@ public class DownloadManager : IDisposable
         try
         {
             folderPath = Path.GetFullPath(folderPath);
-            var driveInfo = new DriveInfo(Path.GetPathRoot(folderPath) ??
-                                          throw new InvalidOperationException("Could not get the drive info"));
+            var root = Path.GetPathRoot(folderPath) ??
+                       throw new InvalidOperationException("Could not get the drive info");
+
+            // DriveInfo rejects UNC roots ("Drive name must be a root directory"), which
+            // turned every download into "Cannot check disk space" when %TEMP% is
+            // redirected to a file share (VDI/roaming profiles). The check is advisory,
+            // so treat an unavailable free-space figure as "enough" and let the download
+            // proceed instead of failing it.
+            if (root.StartsWith('\\')) return true;
+
+            var driveInfo = new DriveInfo(root);
             return driveInfo.AvailableFreeSpace > requiredSpace;
         }
         catch

@@ -225,6 +225,43 @@ public class DownloadManagerTests
         }
     }
 
+    [Fact]
+    public async Task DownloadFileAsync_TruncatedBodyFailsAfterRetriesAndCleansUp()
+    {
+        using var manager = CreateStreamingManager(
+            () => new TruncatedContent(new byte[128], declaredLength: 4096), out _);
+        var tempFile = Path.Combine(manager.TempFolder, "truncated.zip");
+        try
+        {
+            var result = await manager.DownloadFileAsync("https://example.com/truncated.zip");
+
+            Assert.Null(result);
+            Assert.False(File.Exists(tempFile),
+                "a response shorter than Content-Length must not leave the partial file behind");
+        }
+        finally
+        {
+            DeleteTempDownload(tempFile);
+        }
+    }
+
+    [Fact]
+    public void CheckAvailableDiskSpace_UncTempFolder_DoesNotFailTheDownload()
+    {
+        // DriveInfo rejects UNC roots, which used to make every download fail with
+        // "Cannot check disk space" when %TEMP% points at a file share. The check is
+        // advisory, so a UNC path must be treated as "enough space" instead of fatal.
+        if (!OperatingSystem.IsWindows()) return;
+
+        var method = typeof(DownloadManager).GetMethod("CheckAvailableDiskSpace",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        Assert.NotNull(method);
+
+        var result = (bool?)method.Invoke(null, [@"\\server\share\temp", 0L]);
+
+        Assert.True(result);
+    }
+
     /// <summary>
     ///     Emits a fixed prefix and then blocks until the read is canceled, simulating a
     ///     connection that dies while the response body is still streaming.
@@ -361,6 +398,39 @@ public class DownloadManagerTests
         var standardError = await process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync();
         return (process.ExitCode, standardOutput, standardError);
+    }
+
+    /// <summary>
+    ///     Delivers fewer bytes than the declared Content-Length and then ends cleanly,
+    ///     like a proxy/CDN that truncates a response without an error.
+    /// </summary>
+    private sealed class TruncatedContent : HttpContent
+    {
+        private readonly byte[] _payload;
+        private readonly long _declaredLength;
+
+        public TruncatedContent(byte[] payload, long declaredLength)
+        {
+            _payload = payload;
+            _declaredLength = declaredLength;
+            Headers.ContentLength = declaredLength;
+        }
+
+        protected override Task<Stream> CreateContentReadStreamAsync()
+        {
+            return Task.FromResult<Stream>(new MemoryStream(_payload, writable: false));
+        }
+
+        protected override Task SerializeToStreamAsync(Stream target, TransportContext? context)
+        {
+            return target.WriteAsync(_payload).AsTask();
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = _declaredLength;
+            return true;
+        }
     }
 
     private sealed class RawStreamContent(Stream stream) : HttpContent
