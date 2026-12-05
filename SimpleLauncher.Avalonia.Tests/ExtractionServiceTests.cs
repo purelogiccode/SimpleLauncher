@@ -6,6 +6,7 @@ using System.Text;
 using Moq;
 using Serilog.Core;
 using Serilog.Events;
+using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.ExtractFiles;
 using Xunit.Sdk;
 
@@ -396,6 +397,21 @@ public class ExtractionServiceTests
         {
             Events.Add(logEvent);
         }
+    }
+
+    [Fact]
+    public void TryPreserveLastWriteTime_MissingParentDirectory_DoesNotThrow()
+    {
+        // Bug #70890: setting the timestamp after a successful write threw
+        // DirectoryNotFoundException on a destination whose parent became unavailable
+        // (removable/network drive, antivirus quarantine). Timestamp metadata is optional
+        // and must never abort the extraction.
+        var service = new ExtractionService(new Mock<IMessageBoxLibraryService>().Object,
+            new Mock<ILogger>().Object);
+        var missingPath = Path.Combine(Path.GetTempPath(),
+            "sl_missing_" + Guid.NewGuid().ToString("N"), "chinese-fallback-font.txt");
+
+        service.TryPreserveLastWriteTime(missingPath, DateTime.UtcNow);
     }
 
     private static string? FindBundledSevenZip()

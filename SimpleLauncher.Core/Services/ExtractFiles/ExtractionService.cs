@@ -332,7 +332,7 @@ public class ExtractionService : IExtractionService
 
                             // Preserve file time if available
                             if (entry.LastModifiedTime.HasValue)
-                                File.SetLastWriteTime(destinationPath, entry.LastModifiedTime.Value);
+                                TryPreserveLastWriteTime(destinationPath, entry.LastModifiedTime.Value);
 
                             // Tar archives carry Unix permission bits; restore them so extracted
                             // emulator binaries (e.g. Redream's `redream`) stay executable.
@@ -417,6 +417,31 @@ public class ExtractionService : IExtractionService
     }
 
     /// <summary>
+    ///     Best-effort restoration of an archive entry's last-write time. Timestamp metadata is
+    ///     optional: the file can disappear or its parent can become temporarily unavailable
+    ///     between the write and this attribute update (antivirus quarantine, removable/network
+    ///     destination). That previously aborted the whole extraction with
+    ///     <see cref="DirectoryNotFoundException" /> (bug #70890); extraction now continues.
+    /// </summary>
+    /// <param name="destinationPath">The extracted file.</param>
+    /// <param name="lastModifiedTime">The timestamp stored in the archive.</param>
+    internal void TryPreserveLastWriteTime(string destinationPath, DateTime lastModifiedTime)
+    {
+        try
+        {
+            // A missing file/directory is not an extraction failure: the content was already
+            // written successfully, and the next entry creates its own directories.
+            if (!File.Exists(destinationPath)) return;
+            File.SetLastWriteTime(destinationPath, lastModifiedTime);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
+                                       or NotSupportedException or SecurityException)
+        {
+            _logger.Debug(ex, "Could not preserve the last-write time for extracted file {File}", destinationPath);
+        }
+    }
+
+    /// <summary>
     ///     Restores the Unix permission bits stored in a tar entry (tar.gz/tgz emulator
     ///     downloads) so extracted binaries keep their execute bits. No-op on Windows and
     ///     for non-tar archives.
@@ -482,7 +507,7 @@ public class ExtractionService : IExtractionService
 
             // Preserve file time if available
             if (entry.LastModifiedTime.HasValue)
-                File.SetLastWriteTime(destinationPath, entry.LastModifiedTime.Value);
+                TryPreserveLastWriteTime(destinationPath, entry.LastModifiedTime.Value);
 
             ApplyTarUnixPermissions(destinationPath, entry);
         }
@@ -601,7 +626,7 @@ public class ExtractionService : IExtractionService
 
                         // Preserve file time if available
                         if (entry.LastModifiedTime.HasValue)
-                            File.SetLastWriteTime(destinationPath, entry.LastModifiedTime.Value);
+                            TryPreserveLastWriteTime(destinationPath, entry.LastModifiedTime.Value);
                     }
                 }
                 else
@@ -625,7 +650,7 @@ public class ExtractionService : IExtractionService
 
                             // Preserve file time if available
                             if (entry.LastModifiedTime.HasValue)
-                                File.SetLastWriteTime(destinationPath, entry.LastModifiedTime.Value);
+                                TryPreserveLastWriteTime(destinationPath, entry.LastModifiedTime.Value);
                         }
                     }
                 }
