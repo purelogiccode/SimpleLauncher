@@ -42,6 +42,11 @@ Code already in `master` after `release5.9.3` — verify it in the packaged buil
 - [x] Microsoft Store scan aligned with Playnite `XboxLibrary`: all Store packages (not only
       `Get-StartApps`), manifest app id/logo/display name, `ms-resource` resolution, local art
       before the network image API.
+- [x] Deep-review hardening (2026-12-05): an unreadable `settings.dat` is never quarantined or
+      overwritten with defaults, solid-7z failure cleanup preserves pre-existing files, the file
+      watcher coalesces per system and rescans after a buffer overflow, stale decoded covers are
+      invalidated, truncated downloads and UNC `%TEMP%` are handled, Lutris IDs are scoped per
+      database, and search/delete/UI-reset refreshes no longer blank or rescan the view.
 - [x] NuGet update compile repairs (`SharpCompress 1.0` API renames, `MessagePack 4` partial /
       source-generator requirements).
 
@@ -51,7 +56,7 @@ Release steps:
       (and the synchronized files enforced by `VersionConsistencyTests`).
 - [ ] Update `SimpleLauncher/WhatsNew.md` / `docs/17-release-notes.md` with the five post-5.9.3
       fixes above and the closed bug IDs.
-- [ ] Run the fast suites: `SimpleLauncher.Avalonia.Tests` (green at last run: 902 tests).
+- [ ] Run the fast suites: `SimpleLauncher.Avalonia.Tests` (green at last run: 912 tests).
       Run slow suites only before deploying or when the admin asks.
 - [ ] Run `package-dry-run.yml` (or the equivalent local packaging) with **all** formats and
       the latest installers; confirm 0 warnings in Debug and Release solution builds.
