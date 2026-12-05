@@ -324,6 +324,18 @@
         <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
         <Setter Property="Foreground" Value="White" />
     </Style>
+    <Style Selector="Button.toolbar-icon Path">
+        <Setter Property="Width" Value="20" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="Stretch" Value="Uniform" />
+        <Setter Property="Fill" Value="{DynamicResource TextSecondaryBrush}" />
+    </Style>
+    <Style Selector="Button.toolbar-icon:pointerover Path">
+        <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Button.toolbar-icon:pressed Path">
+        <Setter Property="Fill" Value="{DynamicResource AccentPressedBrush}" />
+    </Style>
 
     <!-- ── NAV RAIL ICON BUTTON (left 64px rail — WPF LeftNavigationPanel parity) ── -->
     <Style Selector="Button.nav-icon">
@@ -356,6 +368,18 @@
     </Style>
     <Style Selector="Button.nav-icon:pressed">
         <Setter Property="Background" Value="{DynamicResource BgQuaternaryBrush}" />
+    </Style>
+    <Style Selector="Button.nav-icon Path">
+        <Setter Property="Width" Value="20" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="Stretch" Value="Uniform" />
+        <Setter Property="Fill" Value="{DynamicResource TextSecondaryBrush}" />
+    </Style>
+    <Style Selector="Button.nav-icon:pointerover Path">
+        <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Button.nav-icon:pressed Path">
+        <Setter Property="Fill" Value="{DynamicResource AccentPressedBrush}" />
     </Style>
 
     <!-- ── 3D BUTTON EFFECT (WPF GameButton3DTemplate / SystemButton3DTemplate parity) ──

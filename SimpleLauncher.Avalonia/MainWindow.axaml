@@ -14,6 +14,23 @@
         Opened="Window_Opened"
         Closing="Window_Closing">
 
+    <Window.Resources>
+        <!-- Material Design Icons (Apache 2.0), 24x24. Used by the left navigation rail. -->
+        <StreamGeometry x:Key="NavIconHome">M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z</StreamGeometry>
+        <StreamGeometry x:Key="NavIconHeart">M12,21.35L10.55,20.03C5.4,15.36 2,12.27 2,8.5C2,5.41 4.42,3 7.5,3C9.24,3 10.91,3.81 12,5.08C13.09,3.81 14.76,3 16.5,3C19.58,3 22,5.41 22,8.5C22,12.27 18.6,15.36 13.45,20.03L12,21.35Z</StreamGeometry>
+        <StreamGeometry x:Key="NavIconSearch">M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z</StreamGeometry>
+        <StreamGeometry x:Key="NavIconHistory">M13.5,8H12V13L16.28,15.54L17,14.33L13.5,12.25V8M13,3A9,9 0 0,0 4,12H1L4.96,16.03L9,12H6A7,7 0 0,1 13,5A7,7 0 0,1 20,12A7,7 0 0,1 13,19C11.07,19 9.32,18.21 8.06,16.94L6.64,18.36C8.27,20 10.5,21 13,21A9,9 0 0,0 22,12A9,9 0 0,0 13,3</StreamGeometry>
+        <StreamGeometry x:Key="NavIconTrophy">M18 2C17.1 2 16 3 16 4H8C8 3 6.9 2 6 2H2V11C2 12 3 13 4 13H6.2C6.6 15 7.9 16.7 11 17V19.08C8 19.54 8 22 8 22H16C16 22 16 19.54 13 19.08V17C16.1 16.7 17.4 15 17.8 13H20C21 13 22 12 22 11V2H18M6 11H4V4H6V11M20 11H18V4H20V11Z</StreamGeometry>
+        <StreamGeometry x:Key="NavIconSettings">M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z</StreamGeometry>
+        <StreamGeometry x:Key="NavIconView">M3,11H11V3H3M3,21H11V13H3M13,21H21V13H13M13,3V11H21V3</StreamGeometry>
+        <StreamGeometry x:Key="NavIconRatio">M19,12H17V15H14V17H19V12M7,9H10V7H5V12H7V9M21,3H3A2,2 0 0,0 1,5V19A2,2 0 0,0 3,21H21A2,2 0 0,0 23,19V5A2,2 0 0,0 21,3M21,19H3V5H21V19Z</StreamGeometry>
+        <StreamGeometry x:Key="NavIconZoomIn">M9,2A7,7 0 0,1 16,9C16,10.57 15.5,12 14.61,13.19L15.41,14H16L22,20L20,22L14,16V15.41L13.19,14.61C12,15.5 10.57,16 9,16A7,7 0 0,1 2,9A7,7 0 0,1 9,2M8,5V8H5V10H8V13H10V10H13V8H10V5H8Z</StreamGeometry>
+        <StreamGeometry x:Key="NavIconZoomOut">M9,2A7,7 0 0,1 16,9C16,10.57 15.5,12 14.61,13.19L15.41,14H16L22,20L20,22L14,16V15.41L13.19,14.61C12,15.5 10.57,16 9,16A7,7 0 0,1 2,9A7,7 0 0,1 9,2M5,8V10H13V8H5Z</StreamGeometry>
+        <StreamGeometry x:Key="ToolbarIconStar">M12,17.27L18.18,21L16.54,13.97L22,9.24L14.81,8.62L12,2L9.19,8.62L2,9.24L7.45,13.97L5.82,21L12,17.27Z</StreamGeometry>
+        <StreamGeometry x:Key="ToolbarIconDice">M5,3H19A2,2 0 0,1 21,5V19A2,2 0 0,1 19,21H5A2,2 0 0,1 3,19V5A2,2 0 0,1 5,3M7,5A2,2 0 0,0 5,7A2,2 0 0,0 7,9A2,2 0 0,0 9,7A2,2 0 0,0 7,5M17,15A2,2 0 0,0 15,17A2,2 0 0,0 17,19A2,2 0 0,0 19,17A2,2 0 0,0 17,15M17,5A2,2 0 0,0 15,7A2,2 0 0,0 17,9A2,2 0 0,0 19,7A2,2 0 0,0 17,5M12,10A2,2 0 0,0 10,12A2,2 0 0,0 12,14A2,2 0 0,0 14,12A2,2 0 0,0 12,10M7,15A2,2 0 0,0 5,17A2,2 0 0,0 7,19A2,2 0 0,0 9,17A2,2 0 0,0 7,15Z</StreamGeometry>
+        <StreamGeometry x:Key="ToolbarIconSort">M19 17H22L18 21L14 17H17V3H19M11 13V15L7.67 19H11V21H5V19L8.33 15H5V13M9 3H7C5.9 3 5 3.9 5 5V11H7V9H9V11H11V5C11 3.9 10.11 3 9 3M9 7H7V5H9Z</StreamGeometry>
+    </Window.Resources>
+
     <Grid RowDefinitions="Auto,*">
 
         <!-- ═══ MENU BAR (Row 0) ═══ -->
@@ -627,69 +644,59 @@
                     <Button x:Name="NavRestartButton" Classes="nav-icon" ToolTip.Tip="{ext:Translate TooltipRestart}"
                             AutomationProperties.Name="{ext:Translate TooltipRestart}"
                             Click="NavRestartButton_Click">
-                        <Image Source="avares://SimpleLauncher.Avalonia/images/home.png"
-                               Width="27" Height="27" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <Path Data="{StaticResource NavIconHome}" />
                     </Button>
                     <Button x:Name="NavFavoritesButton" Classes="nav-icon"
                             ToolTip.Tip="{ext:Translate TooltipFavorites}"
                             AutomationProperties.Name="{ext:Translate TooltipFavorites}"
                             Click="NavFavoritesButton_Click">
-                        <Image Source="avares://SimpleLauncher.Avalonia/images/heart.png"
-                               Width="27" Height="27" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <Path Data="{StaticResource NavIconHeart}" />
                     </Button>
                     <Button x:Name="NavGlobalSearchButton" Classes="nav-icon"
                             ToolTip.Tip="{ext:Translate TooltipGlobalSearch}"
                             AutomationProperties.Name="{ext:Translate TooltipGlobalSearch}"
                             Click="NavGlobalSearchButton_Click">
-                        <Image Source="avares://SimpleLauncher.Avalonia/images/search2.png"
-                               Width="27" Height="27" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <Path Data="{StaticResource NavIconSearch}" />
                     </Button>
                     <Button x:Name="NavHistoryButton" Classes="nav-icon"
                             ToolTip.Tip="{ext:Translate TooltipPlayHistory}"
                             AutomationProperties.Name="{ext:Translate TooltipPlayHistory}"
                             Click="NavHistoryButton_Click">
-                        <Image Source="avares://SimpleLauncher.Avalonia/images/playhistory.png"
-                               Width="27" Height="27" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <Path Data="{StaticResource NavIconHistory}" />
                     </Button>
                     <Button x:Name="NavRetroAchievementsButton" Classes="nav-icon"
                             ToolTip.Tip="{ext:Translate TooltipRetroAchievements}"
                             AutomationProperties.Name="{ext:Translate TooltipRetroAchievements}"
                             Click="NavRetroAchievementsButton_Click">
-                        <Image Source="avares://SimpleLauncher.Avalonia/images/trophy.png"
-                               Width="27" Height="27" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <Path Data="{StaticResource NavIconTrophy}" />
                     </Button>
                     <Button x:Name="NavEditSystemButton" Classes="nav-icon"
                             ToolTip.Tip="{ext:Translate TooltipEditSystem}"
                             AutomationProperties.Name="{ext:Translate TooltipEditSystem}"
                             Click="NavEditSystemButton_Click">
-                        <Image Source="avares://SimpleLauncher.Avalonia/images/settings.png"
-                               Width="27" Height="27" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <Path Data="{StaticResource NavIconSettings}" />
                     </Button>
                     <Button x:Name="NavToggleViewModeButton" Classes="nav-icon"
                             ToolTip.Tip="{ext:Translate TooltipToggleViewMode}"
                             AutomationProperties.Name="{ext:Translate TooltipToggleViewMode}"
                             Click="NavToggleViewModeButton_Click">
-                        <Image Source="avares://SimpleLauncher.Avalonia/images/show.png"
-                               Width="27" Height="27" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <Path Data="{StaticResource NavIconView}" />
                     </Button>
                     <Button x:Name="NavToggleButtonAspectRatioButton" Classes="nav-icon"
                             ToolTip.Tip="{ext:Translate TooltipToggleAspectRatio}"
                             AutomationProperties.Name="{ext:Translate TooltipToggleAspectRatio}"
                             Click="NavToggleButtonAspectRatioButton_Click">
-                        <Image Source="avares://SimpleLauncher.Avalonia/images/aspectratio.png"
-                               Width="27" Height="27" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <Path Data="{StaticResource NavIconRatio}" />
                     </Button>
                     <Button x:Name="NavZoomInButton" Classes="nav-icon" ToolTip.Tip="{ext:Translate TooltipZoomIn}"
                             AutomationProperties.Name="{ext:Translate TooltipZoomIn}"
                             Click="NavZoomInButton_Click">
-                        <Image Source="avares://SimpleLauncher.Avalonia/images/zoom-in.png"
-                               Width="27" Height="27" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <Path Data="{StaticResource NavIconZoomIn}" />
                     </Button>
                     <Button x:Name="NavZoomOutButton" Classes="nav-icon" ToolTip.Tip="{ext:Translate TooltipZoomOut}"
                             AutomationProperties.Name="{ext:Translate TooltipZoomOut}"
                             Click="NavZoomOutButton_Click">
-                        <Image Source="avares://SimpleLauncher.Avalonia/images/zoom-out.png"
-                               Width="27" Height="27" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <Path Data="{StaticResource NavIconZoomOut}" />
                     </Button>
                 </StackPanel>
             </Border>
@@ -746,8 +753,7 @@
                                     AutomationProperties.Name="{ext:Translate TooltipSearch}"
                                     ToolTip.Tip="{ext:Translate TooltipSearch}"
                                     Click="SearchButton_Click">
-                                <Image Source="avares://SimpleLauncher.Avalonia/images/search3.png"
-                                       Width="27" Height="27" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                <Path Data="{StaticResource NavIconSearch}" />
                             </Button>
                         </StackPanel>
 
@@ -772,8 +778,7 @@
                                 AutomationProperties.Name="{ext:Translate TooltipSelectedSystemFavorite2}"
                                 ToolTip.Tip="{ext:Translate TooltipSelectedSystemFavorite2}"
                                 Click="SelectedSystemFavoriteButton_Click">
-                            <Image Source="avares://SimpleLauncher.Avalonia/images/star.png"
-                                   Width="27" Height="27" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                            <Path Data="{StaticResource ToolbarIconStar}" />
                         </Button>
                         <Button x:Name="RandomGameButton"
                                 Classes="toolbar-icon" Padding="8,4"
@@ -782,8 +787,7 @@
                                 AutomationProperties.Name="{ext:Translate TooltipFeelingLucky}"
                                 ToolTip.Tip="{ext:Translate TooltipFeelingLucky}"
                                 Click="RandomGameButton_Click">
-                            <Image Source="avares://SimpleLauncher.Avalonia/images/dice.png"
-                                   Width="27" Height="27" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                            <Path Data="{StaticResource ToolbarIconDice}" />
                         </Button>
                         <Button x:Name="RetroAchievementsGameButton"
                                 Classes="toolbar-icon" Padding="8,4"
@@ -792,8 +796,7 @@
                                 AutomationProperties.Name="{ext:Translate TooltipShowGamesWithRA}"
                                 ToolTip.Tip="{ext:Translate TooltipShowGamesWithRA}"
                                 Command="{Binding ShowGamesWithRetroAchievementsCommand}">
-                            <Image Source="avares://SimpleLauncher.Avalonia/images/trophy.png"
-                                   Width="27" Height="27" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                            <Path Data="{StaticResource NavIconTrophy}" />
                         </Button>
                         <Button x:Name="MameSortOrderButton"
                                 Classes="toolbar-icon" Padding="8,4"
@@ -802,8 +805,7 @@
                                 AutomationProperties.Name="{ext:Translate TooltipSortOrder}"
                                 ToolTip.Tip="{ext:Translate TooltipSortOrder}"
                                 Click="MameSortOrderButton_Click">
-                            <Image Source="avares://SimpleLauncher.Avalonia/images/sort-az.png"
-                                   Width="27" Height="27" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                            <Path Data="{StaticResource ToolbarIconSort}" />
                         </Button>
 
                         <!-- Column 7: Card size slider (Avalonia extra, kept by request) -->
