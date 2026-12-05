@@ -496,12 +496,16 @@ public class ExtractionService : IExtractionService
             if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
                 Directory.CreateDirectory(directory);
 
+            // Track only files this run CREATED: a pre-existing file may be overwritten
+            // by the extraction, but the failure cleanup must never delete it (CORE-01).
+            var destinationExistedBefore = File.Exists(destinationPath);
+
             await using (var entryStream = reader.OpenEntryStream())
             await using (var fileStream = File.Create(destinationPath))
             {
                 // Track the file as soon as it exists on disk: if the copy fails
                 // halfway the partial file must still be cleaned up.
-                extractedFiles.Add(destinationPath);
+                if (!destinationExistedBefore) extractedFiles.Add(destinationPath);
                 await entryStream.CopyToAsync(fileStream);
             }
 
@@ -895,15 +899,32 @@ public class ExtractionService : IExtractionService
 
             var outputBuilder = new StringBuilder();
             var errorBuilder = new StringBuilder();
+
+            // WaitForExitAsync does not guarantee the asynchronous output pumps have
+            // delivered their final null callback, and StringBuilder is not thread-safe.
+            // Signal completion per stream so the builders are only read after the pumps
+            // are done (CORE-EXTRACT-OUTPUT).
+            var outputCompleted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var errorCompleted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             process.OutputDataReceived += (_, e) =>
             {
-                if (!string.IsNullOrEmpty(e.Data))
-                    outputBuilder.AppendLine(e.Data);
+                if (e.Data is null)
+                {
+                    outputCompleted.TrySetResult();
+                    return;
+                }
+
+                if (e.Data.Length != 0) outputBuilder.AppendLine(e.Data);
             };
             process.ErrorDataReceived += (_, e) =>
             {
-                if (!string.IsNullOrEmpty(e.Data))
-                    errorBuilder.AppendLine(e.Data);
+                if (e.Data is null)
+                {
+                    errorCompleted.TrySetResult();
+                    return;
+                }
+
+                if (e.Data.Length != 0) errorBuilder.AppendLine(e.Data);
             };
 
             _logger.Debug($"[ExtractionService] Running 7za fallback for: {archivePath}");
@@ -937,8 +958,26 @@ public class ExtractionService : IExtractionService
                 return true;
             }
 
+            // Give the output pumps a moment to deliver their final callbacks. A stuck
+            // descendant can keep a pipe open, so never block indefinitely just to log.
+            string errorText;
+            string outputText;
+            try
+            {
+                await Task.WhenAll(outputCompleted.Task, errorCompleted.Task)
+                    .WaitAsync(TimeSpan.FromSeconds(2));
+                errorText = errorBuilder.ToString();
+                outputText = outputBuilder.ToString();
+            }
+            catch (TimeoutException)
+            {
+                // Do not read the builders while the pumps may still be appending.
+                errorText = "(timed out collecting output)";
+                outputText = "(timed out collecting output)";
+            }
+
             _logger.Debug(
-                $"[ExtractionService] 7za extraction failed. ExitCode: {process.ExitCode}. Error: {errorBuilder} Output: {outputBuilder}");
+                $"[ExtractionService] 7za extraction failed. ExitCode: {process.ExitCode}. Error: {errorText} Output: {outputText}");
             return false;
         }
         catch (Exception ex)

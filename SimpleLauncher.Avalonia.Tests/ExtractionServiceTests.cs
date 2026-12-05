@@ -100,6 +100,48 @@ public class ExtractionServiceTests
     }
 
     [Fact]
+    public async Task ExtractToFolderAsync_FailedExtraction_DoesNotDeletePreexistingOverwrittenFile()
+    {
+        var folder = Directory.CreateTempSubdirectory("sl-extract-cleanup-");
+        try
+        {
+            // Two entries, both plain files. The first overwrites a file the user already had;
+            // the second cannot be created because a directory occupies its destination, so the
+            // extraction fails halfway through and runs the partial-extraction cleanup.
+            var archivePath = Path.Combine(folder.FullName, "update.zip");
+            await using (var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create))
+            {
+                foreach (var entryName in new[] { "a-config.txt", "zzz-blocked.txt" })
+                {
+                    await using var stream = archive.CreateEntry(entryName).Open();
+                    await using var writer = new StreamWriter(stream);
+                    await writer.WriteAsync($"archive content of {entryName}");
+                }
+            }
+
+            var destination = Path.Combine(folder.FullName, "out");
+            Directory.CreateDirectory(destination);
+            var preexisting = Path.Combine(destination, "a-config.txt");
+            await File.WriteAllTextAsync(preexisting, "user content");
+            Directory.CreateDirectory(Path.Combine(destination, "zzz-blocked.txt"));
+
+            var service = new ExtractionService(
+                TestDependencies.MessageBox().Object, TestDependencies.Logger().Object);
+
+            Assert.False(await service.ExtractToFolderAsync(archivePath, destination));
+
+            // Cleanup must only remove files created by this run. Deleting the overwritten
+            // pre-existing file leaves the user without a config/executable that existed before.
+            Assert.True(File.Exists(preexisting), "The pre-existing file was deleted by failure cleanup.");
+            Assert.Equal("archive content of a-config.txt", await File.ReadAllTextAsync(preexisting));
+        }
+        finally
+        {
+            Directory.Delete(folder.FullName, true);
+        }
+    }
+
+    [Fact]
     public async Task ExtractToFolderAsync_ExtractsTarGzAndRestoresUnixExecuteBits()
     {
         var folder = Directory.CreateTempSubdirectory("sl-extract-targz-");
