@@ -4308,7 +4308,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
         // Dialogs are thread-affine. Store scanners run on thread-pool threads and may report
         // an image download timeout from there; constructing the Avalonia window on a worker
         // thread throws "The calling thread cannot access this object because a different
-        // thread owns it" (bug 70837). Always create and show the dialog on the UI thread.
+        // thread owns it" (bugs 70837/70892). Always create and show the dialog on the UI thread.
         if (Dispatcher.UIThread.CheckAccess())
             return await MessageDialogWindow.ShowAsync(GetDialogOwner(owner), message, caption, buttons, icon);
 

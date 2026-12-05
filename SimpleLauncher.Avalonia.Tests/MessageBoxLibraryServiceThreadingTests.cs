@@ -7,7 +7,7 @@ using SimpleLauncher.Core.Interfaces;
 namespace SimpleLauncher.Avalonia.Tests;
 
 /// <summary>
-///     Regression guards for message boxes raised from background work (bug 70837).
+///     Regression guards for message boxes raised from background work (bugs 70837/70892).
 /// </summary>
 public class MessageBoxLibraryServiceThreadingTests
 {

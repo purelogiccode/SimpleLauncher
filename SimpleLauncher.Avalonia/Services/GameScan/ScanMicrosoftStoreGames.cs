@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 using SimpleLauncher.Avalonia.Interfaces;
 using System.Text.Json;
@@ -47,14 +49,53 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
 
         try
         {
-            // Enhanced PowerShell script:
-            // 1. Gets Start Menu Apps (for the correct Display Name and AppID).
-            // 2. Gets AppxPackages (for InstallLocation and Logo).
-            // 3. Filters out Frameworks, Resources, and Non-Store/Developer signed apps (System components).
-            // 4. Matches them based on PackageFamilyName.
+            // Playnite XboxLibrary parity:
+            // 1. Gets Start Menu Apps (resolved display name and AppID).
+            // 2. Gets AppxPackages and enumerates EVERY Store package, not only Start entries
+            //    (the XboxLibrary extension uses Programs.GetUWPApps(), which finds installed
+            //    Store games that have no Start Menu shortcut).
+            // 3. Reads AppxManifest.xml (or a bundle's inner manifest) for the application id,
+            //    VisualElements logo and display name; ms-resource names are resolved with
+            //    SHLoadIndirectString exactly like Playnite's Resources.GetIndirectResourceString.
+            // 4. Filters frameworks/resources and System packages.
             const string script = """
                                   $ErrorActionPreference = 'SilentlyContinue'
                                   $OutputEncoding = [Console]::OutputEncoding = [System.Text.Encoding]::UTF8;
+
+                                  function Get-ManifestInfo($pkg) {
+                                      $info = @{ AppId = $null; DisplayName = $null; Logo = $pkg.Logo }
+                                      if (-not $pkg.InstallLocation) { return $info }
+
+                                      $manifestPath = Join-Path $pkg.InstallLocation 'AppxManifest.xml'
+                                      if (-not (Test-Path -LiteralPath $manifestPath)) {
+                                          $manifestPath = Get-ChildItem -LiteralPath $pkg.InstallLocation -Filter 'AppxManifest.xml' -Recurse -ErrorAction SilentlyContinue |
+                                              Select-Object -First 1 -ExpandProperty FullName
+                                      }
+                                      if (-not $manifestPath -or -not (Test-Path -LiteralPath $manifestPath)) { return $info }
+
+                                      try {
+                                          [xml]$manifest = Get-Content -LiteralPath $manifestPath -ErrorAction Stop
+                                          $application = $manifest.Package.Applications.Application | Select-Object -First 1
+                                          if ($application) {
+                                              $info.AppId = $application.Id
+                                              if ($application.VisualElements) {
+                                                  $visual = $application.VisualElements
+                                                  $logoRel = $visual.Square150x150Logo
+                                                  if (-not $logoRel) { $logoRel = $visual.Square70x70Logo }
+                                                  if (-not $logoRel) { $logoRel = $visual.Square44x44Logo }
+                                                  if (-not $logoRel) { $logoRel = $visual.Logo }
+                                                  if ($logoRel) { $info.Logo = Join-Path $pkg.InstallLocation $logoRel }
+                                              }
+                                          }
+
+                                          $displayName = $manifest.Package.Properties.DisplayName
+                                          if ($displayName) { $info.DisplayName = $displayName }
+                                      } catch {
+                                          # Manifest unreadable: keep the package Logo property.
+                                      }
+                                      return $info
+                                  }
+
                                   $apps = Get-StartApps
                                   $packages = Get-AppxPackage
                                   $pkgHash = @{}
@@ -67,29 +108,57 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
                                   }
 
                                   $results = @()
+                                  $seenFamilies = @{}
 
                                   foreach ($app in $apps) {
                                       # AppID is usually "FamilyName!AppId"
                                       if ([string]::IsNullOrEmpty($app.AppID)) { continue }
-                                      
+
                                       $parts = $app.AppID.Split('!')
                                       $famName = $parts[0]
-                                      
+
                                       if ($pkgHash.ContainsKey($famName)) {
                                           $pkg = $pkgHash[$famName]
-                                          
+
                                           # Filter out System apps that might have slipped through (Signature check)
                                           if ($pkg.SignatureKind -eq 'System') { continue }
-                                          
+
+                                          $seenFamilies[$famName] = $true
+                                          $info = Get-ManifestInfo $pkg
                                           $results += @{
                                               Name = $app.Name
                                               AppID = $app.AppID
                                               InstallLocation = $pkg.InstallLocation
                                               PackageFamilyName = $pkg.PackageFamilyName
-                                              Logo = $pkg.Logo
+                                              PackageFullName = $pkg.PackageFullName
+                                              PackageName = $pkg.Name
+                                              Logo = $info.Logo
                                           }
                                       }
                                   }
+
+                                  # Playnite parity: add Store packages that have no Start Menu entry.
+                                  foreach ($pkg in $pkgHash.Values) {
+                                      if ($seenFamilies.ContainsKey($pkg.PackageFamilyName)) { continue }
+                                      if ($pkg.SignatureKind -ne 'Store') { continue }
+
+                                      $info = Get-ManifestInfo $pkg
+                                      if (-not $info.AppId) { continue }
+
+                                      $displayName = $info.DisplayName
+                                      if (-not $displayName) { $displayName = $pkg.Name }
+
+                                      $results += @{
+                                          Name = $displayName
+                                          AppID = "$($pkg.PackageFamilyName)!$($info.AppId)"
+                                          InstallLocation = $pkg.InstallLocation
+                                          PackageFamilyName = $pkg.PackageFamilyName
+                                          PackageFullName = $pkg.PackageFullName
+                                          PackageName = $pkg.Name
+                                          Logo = $info.Logo
+                                      }
+                                  }
+
                                   $results | ConvertTo-Json -Depth 2 -Compress
                                   """;
 
@@ -229,8 +298,17 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
                     var packageFamilyName =
                         element.TryGetProperty("PackageFamilyName", out var pfn) ? pfn.GetString() : "";
                     var logoRelativePath = element.TryGetProperty("Logo", out var lg) ? lg.GetString() : null;
+                    var packageFullName =
+                        element.TryGetProperty("PackageFullName", out var pfull) ? pfull.GetString() : null;
+                    var packageName = element.TryGetProperty("PackageName", out var pname) ? pname.GetString() : null;
 
                     if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(appId)) continue;
+
+                    // Packages without a Start Menu entry expose an unresolved ms-resource
+                    // display name; resolve it with SHLoadIndirectString exactly like
+                    // Playnite's Resources.GetIndirectResourceString.
+                    if (!string.IsNullOrEmpty(packageFullName) && !string.IsNullOrEmpty(packageName))
+                        name = ResolveStoreDisplayName(packageFullName, packageName, name);
 
                     // Skip duplicates
                     if (!seenAppIds.Add(appId)) continue;
@@ -298,6 +376,41 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
             logErrors.Error(ex, "An error occurred while scanning for Microsoft Store games");
         }
     }
+
+    /// <summary>
+    ///     Resolves an <c>ms-resource:</c> display name through the package resource loader,
+    ///     mirroring Playnite's <c>Resources.GetIndirectResourceString</c>. Falls back to the
+    ///     package identity name when the resource cannot be loaded.
+    /// </summary>
+    private static string ResolveStoreDisplayName(string packageFullName, string packageName, string resource)
+    {
+        if (!resource.StartsWith("ms-resource", StringComparison.OrdinalIgnoreCase)) return resource;
+
+        string indirectString;
+        if (resource.StartsWith("ms-resource://", StringComparison.OrdinalIgnoreCase))
+        {
+            indirectString = $"@{{{packageFullName}? {resource}}}";
+        }
+        else if (resource.Contains('/'))
+        {
+            indirectString =
+                $"@{{{packageFullName}? ms-resource://{packageName}/{resource.Replace("ms-resource:", "", StringComparison.OrdinalIgnoreCase).Trim('/')}}}";
+        }
+        else
+        {
+            var lastSegment = resource[(resource.LastIndexOf('/') + 1)..];
+            indirectString = $"@{{{packageFullName}? ms-resource://{packageName}/resources/{lastSegment}}}";
+        }
+
+        var buffer = new StringBuilder(1024);
+        return SHLoadIndirectString(indirectString, buffer, buffer.Capacity, IntPtr.Zero) == 0
+            ? buffer.ToString()
+            : packageName;
+    }
+
+    [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHLoadIndirectString(string source, StringBuilder buffer, int bufferSize,
+        IntPtr reserved);
 
     private async Task<List<StoreAppInfo>> ClassifyGamesViaApiAsync(List<StoreAppInfo> installedApps, ILogger logErrors)
     {
@@ -405,16 +518,16 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
             // If file exists but is empty/corrupt, we continue to overwrite it
         }
 
-        // 1. Try API first
-        if (await gameScannerService.TryDownloadImageFromApiAsync(gameName, destPath, logErrors)) return;
-
+        // Playnite XboxLibrary parity: prefer the package manifest's VisualElements logo.
+        // The network image API is only a fallback, so packages with local art never hit
+        // the timeout dialog that aborted the scan in bug #70892.
         try
         {
-            // 2. Try the Logo property returned by PowerShell (often points to Assets\StoreLogo.png or similar)
+            // 1. Try the manifest logo path returned by PowerShell (usually VisualElements)
             if (!string.IsNullOrEmpty(logoRelativePath))
             {
-                var fullLogoPath = Path.Combine(installPath, logoRelativePath);
-                if (File.Exists(fullLogoPath) &&
+                var fullLogoPath = ResolveStoreLogoPath(installPath, logoRelativePath);
+                if (fullLogoPath != null &&
                     await TryCopyStoreLogoAsync(fullLogoPath, destPath, sanitizedGameName, logErrors))
                 {
                     return;
@@ -511,6 +624,9 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
                 }
             }
 
+            // 3. Network API fallback, only when the package ships no usable local art.
+            if (await gameScannerService.TryDownloadImageFromApiAsync(gameName, destPath, logErrors)) return;
+
             // 4. Final fallback to extracting icon from an EXE in the install folder
             await gameScannerService.ExtractIconFromGameFolderAsync(logErrors, installPath, sanitizedGameName,
                 windowsImagesPath);
@@ -520,6 +636,60 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
             logErrors.Error(ex, $"Failed to extract Microsoft Store icon for {sanitizedGameName}");
         }
     }
+
+    /// <summary>
+    ///     Resolves a manifest logo path, including the scale/target-size variants packaged
+    ///     alongside the base asset (Playnite's <c>GetUWPGameIcon</c> behavior).
+    /// </summary>
+    /// <param name="installPath">The package install location.</param>
+    /// <param name="logoRelativePath">The logo path from the package manifest.</param>
+    /// <returns>The best existing logo path, or null when none can be resolved.</returns>
+    private static string? ResolveStoreLogoPath(string installPath, string logoRelativePath)
+    {
+        try
+        {
+            var fullPath = Path.IsPathRooted(logoRelativePath)
+                ? logoRelativePath
+                : Path.Combine(installPath, logoRelativePath);
+            if (File.Exists(fullPath)) return fullPath;
+
+            var directory = Path.GetDirectoryName(fullPath);
+            var baseName = Path.GetFileNameWithoutExtension(fullPath);
+            if (string.IsNullOrEmpty(directory) || string.IsNullOrEmpty(baseName) || !Directory.Exists(directory))
+                return null;
+
+            return Directory.EnumerateFiles(directory, "*.png")
+                .Where(path => Path.GetFileName(path)
+                    .StartsWith(baseName + ".", StringComparison.OrdinalIgnoreCase))
+                .Select(static path => (Path: path, Scale: GetAssetScale(path)))
+                .Where(static candidate => candidate.Scale > 0)
+                .OrderByDescending(static candidate => candidate.Scale)
+                .Select(static candidate => candidate.Path)
+                .FirstOrDefault();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///     Extracts the scale/target-size number from a packaged asset file name
+    ///     (e.g. <c>Logo.scale-200.png</c> or <c>Logo.targetsize-256.png</c>).
+    /// </summary>
+    private static int GetAssetScale(string path)
+    {
+        var match = ScaleSuffixRegex.Match(Path.GetFileNameWithoutExtension(path));
+        return match.Success &&
+               int.TryParse(match.Groups["scale"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture,
+                   out var scale)
+            ? scale
+            : 0;
+    }
+
+    private static readonly Regex ScaleSuffixRegex = new(@"(?:\.scale-|\.targetsize-)(?<scale>\d+)$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        TimeSpan.FromMilliseconds(100));
 
     /// <summary>
     ///     Copies a store logo into the images folder, falling back to a byte-level copy when the
