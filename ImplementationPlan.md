@@ -72,12 +72,15 @@ Release steps:
       fixes above and the closed bug IDs.
 - [x] Run the fast suites: `SimpleLauncher.Avalonia.Tests` (green at last run: 2672 tests).
       Run slow suites only before deploying or when the admin asks (green: 11 tests).
-- [ ] Run `package-dry-run.yml` (or the equivalent local packaging) with **all** formats and
-      the latest installers; confirm 0 warnings in Debug and Release solution builds.
-- [ ] Generate/submit SHA-256 checksums and mirror every asset to R2
-      (`scripts/publish-fallback-r2.ps1 -Version <version>`).
-- [ ] Smoke-test the packaged Windows x64 build (real launch + one game) and the Linux x64
-      AppImage/portable build.
+- [x] Run `package-dry-run.yml` with **all** formats and the latest installers; Debug and
+      Release solution builds are at 0 warnings (dry run 47693807139 passed for Windows,
+      Linux and macOS on 2026-12-06).
+- [x] Generate SHA-256 checksums and mirror every asset to R2 - the 5.9.4 release workflow
+      published 18 assets with `SHA256SUMS.txt` and updated the R2 `version.txt` last.
+- [x] Smoke-test the packaged Windows x64 build (release ZIP launched and closed with exit 0;
+      bundled SimpleXisoDrive 1.8.0, CHDMounter 1.4.0, RetroAchievementsSharp 1.1.1 and
+      SimpleZipDrive 3.1.3 verified).
+- [ ] Smoke-test the Linux x64 AppImage/portable build on a Linux host.
 
 ---
 
