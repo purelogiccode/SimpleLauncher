@@ -102,6 +102,36 @@ public sealed class FindCoverImageServiceIndexTests : IDisposable
     }
 
     [Fact]
+    public void FuzzyMatch_WhenScopeDisallowsIt_FallsBackToDefault()
+    {
+        File.WriteAllText(Path.Combine(_folder, "Super Mario Bros.png"), "x");
+
+        var settings = CreateSettings(enableFuzzyMatching: true);
+        var service = new FindCoverImageService(CreateConfiguration(null), settings);
+
+        var result = service.FindCoverImagePath("Super Mario Bro", "Test", _folder,
+            allowFuzzyMatching: false);
+
+        Assert.NotEqual(Path.Combine(_folder, "Super Mario Bros.png"), result, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void LargeFolder_FuzzyMatch_UsesLengthWindowAndFindsCover()
+    {
+        // Above the 2000-file threshold fuzzy matching selects candidates from the sorted
+        // first-character bucket; exercise that path with a realistic folder size.
+        for (var i = 0; i < 2001; i++)
+            File.WriteAllText(Path.Combine(_folder, $"S{i:D4}.png"), "x");
+        File.WriteAllText(Path.Combine(_folder, "Super Mario Bros.png"), "x");
+
+        var settings = CreateSettings(enableFuzzyMatching: true);
+        var service = new FindCoverImageService(CreateConfiguration(null), settings);
+
+        Assert.Equal(Path.Combine(_folder, "Super Mario Bros.png"),
+            service.FindCoverImagePath("Super Mario Bro", "Test", _folder));
+    }
+
+    [Fact]
     public void InvalidateCache_DropsIndexedFolder()
     {
         File.WriteAllText(Path.Combine(_folder, "Game.png"), "x");

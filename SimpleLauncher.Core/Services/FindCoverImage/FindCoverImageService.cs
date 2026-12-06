@@ -66,8 +66,13 @@ public class FindCoverImageService : IFindCoverImageService
     /// <param name="fileNameWithoutExtension">The game filename without its extension.</param>
     /// <param name="systemName">The system name used to resolve the image folder.</param>
     /// <param name="systemImageFolder">Optional explicit image folder path for the system.</param>
+    /// <param name="allowFuzzyMatching">
+    ///     Whether fuzzy matching may run. Mixed views pass false so fuzzy matching only applies
+    ///     inside the selected system.
+    /// </param>
     /// <returns>The full path to the matching cover image, or a default image path.</returns>
-    public string FindCoverImagePath(string fileNameWithoutExtension, string systemName, string systemImageFolder)
+    public string FindCoverImagePath(string fileNameWithoutExtension, string systemName, string systemImageFolder,
+        bool allowFuzzyMatching = true)
     {
         // ROM-derived name: strip any directory components so "../../evil" cannot
         // escape the image folder via Path.Combine (CORE-30).
@@ -80,7 +85,7 @@ public class FindCoverImageService : IFindCoverImageService
         {
             var index = GetFolderIndex(resolvedImageFolder);
             var match = index.Find(fileNameWithoutExtension, _settings.EnableAnnotationStripping,
-                _settings.EnableFuzzyMatching, _settings.FuzzyMatchingThreshold);
+                _settings.EnableFuzzyMatching && allowFuzzyMatching, _settings.FuzzyMatchingThreshold);
             if (match is not null) return match;
 
             // Directory timestamps have coarse/lazy granularity on some filesystems (FAT,
@@ -152,8 +157,11 @@ public class FindCoverImageService : IFindCoverImageService
         // so identical "a"/"a" would score 0.0 (CORE-31).
         var matchDistance = Math.Max(0, Math.Max(len1, len2) / 2 - 1);
         var matches = 0;
-        var s1Matches = new bool[len1];
-        var s2Matches = new bool[len2];
+
+        // Short names (the common case) use stack storage; huge library scans call this
+        // millions of times and the two bool arrays were the main allocation cost.
+        Span<bool> s1Matches = len1 <= 256 ? stackalloc bool[len1] : new bool[len1];
+        Span<bool> s2Matches = len2 <= 256 ? stackalloc bool[len2] : new bool[len2];
 
         for (var i = 0; i < len1; i++)
         {
@@ -392,6 +400,14 @@ public class FindCoverImageService : IFindCoverImageService
                 complete = false;
             }
 
+            // Large folders select fuzzy candidates by first character and by name length.
+            // Sorting each bucket once makes that a binary-search range per game instead of a
+            // linear scan over every cover that starts with the same character.
+            foreach (var list in fuzzyByFirstRaw.Values)
+                list.Sort(static (left, right) => left.RawLower.Length.CompareTo(right.RawLower.Length));
+            foreach (var list in fuzzyByFirstStripped.Values)
+                list.Sort(static (left, right) => left.StrippedLower.Length.CompareTo(right.StrippedLower.Length));
+
             return new CoverFolderIndex(lastWriteUtc, files, exact, stripped, fuzzyByFirstRaw, fuzzyByFirstStripped);
         }
 
@@ -421,18 +437,11 @@ public class FindCoverImageService : IFindCoverImageService
             var candidates = SelectFuzzyCandidates(normalizedRomName, stripAnnotations);
             string? bestMatchPath = null;
             double highestSimilarity = 0;
-            var useLengthFilter = _files.Count > FuzzyFullScanLimit;
 
-            foreach (var candidate in candidates)
+            for (var index = candidates.Start; index < candidates.Start + candidates.Count; index++)
             {
+                var candidate = candidates.Files[index];
                 var normalizedFileName = stripAnnotations ? candidate.StrippedLower : candidate.RawLower;
-
-                // Only applied for large folders; small folders keep the original full-scan results.
-                if (useLengthFilter)
-                {
-                    var lengthDelta = Math.Abs(normalizedFileName.Length - normalizedRomName.Length);
-                    if (lengthDelta > Math.Max(8, normalizedRomName.Length / 2)) continue;
-                }
 
                 var similarity = CalculateJaroWinklerSimilarity(normalizedRomName, normalizedFileName);
 
@@ -446,13 +455,49 @@ public class FindCoverImageService : IFindCoverImageService
             return bestMatchPath != null && highestSimilarity >= fuzzyThreshold ? bestMatchPath : null;
         }
 
-        private IReadOnlyList<IndexedCover> SelectFuzzyCandidates(string normalizedRomName, bool stripAnnotations)
+        private CandidateRange SelectFuzzyCandidates(string normalizedRomName, bool stripAnnotations)
         {
-            if (_files.Count <= FuzzyFullScanLimit) return _files;
-            if (normalizedRomName.Length == 0) return [];
+            if (_files.Count <= FuzzyFullScanLimit) return CandidateRange.All(_files);
+            if (normalizedRomName.Length == 0) return CandidateRange.None;
 
             var buckets = stripAnnotations ? _fuzzyByFirstStripped : _fuzzyByFirstRaw;
-            return buckets.TryGetValue(normalizedRomName[0], out var candidates) ? candidates : [];
+            if (!buckets.TryGetValue(normalizedRomName[0], out var candidates) || candidates.Count == 0)
+                return CandidateRange.None;
+
+            // Jaro-Winkler matches are only meaningful for names of a similar length; keep the
+            // historical length tolerance (large folders already applied it per candidate).
+            // The buckets are sorted by that length at build time, so a binary search produces
+            // the same window without scanning every cover that shares the first character.
+            var maxDelta = Math.Max(8, normalizedRomName.Length / 2);
+            var start = LowerBound(candidates, normalizedRomName.Length - maxDelta, stripAnnotations);
+            var end = LowerBound(candidates, normalizedRomName.Length + maxDelta + 1, stripAnnotations);
+            return new CandidateRange(candidates, start, Math.Max(0, end - start));
+        }
+
+        private static int LowerBound(List<IndexedCover> candidates, int length, bool stripAnnotations)
+        {
+            var low = 0;
+            var high = candidates.Count;
+            while (low < high)
+            {
+                var middle = low + (high - low) / 2;
+                var candidateLength = stripAnnotations
+                    ? candidates[middle].StrippedLower.Length
+                    : candidates[middle].RawLower.Length;
+                if (candidateLength < length)
+                    low = middle + 1;
+                else
+                    high = middle;
+            }
+
+            return low;
+        }
+
+        private readonly record struct CandidateRange(List<IndexedCover> Files, int Start, int Count)
+        {
+            private static readonly List<IndexedCover> EmptyCandidates = [];
+            public static CandidateRange None => new(EmptyCandidates, 0, 0);
+            public static CandidateRange All(List<IndexedCover> files) => new(files, 0, files.Count);
         }
 
         private static void AddToBucket(Dictionary<char, List<IndexedCover>> buckets, string normalizedName,

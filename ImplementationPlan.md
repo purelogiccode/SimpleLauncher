@@ -38,7 +38,9 @@ Code already in `master` after `release5.9.3` — verify it in the packaged buil
 - [x] Extraction timestamp restoration is best-effort; a vanished destination cannot abort
       the whole extraction (bug #70890).
 - [x] Game grid virtualized (`Avalonia.Labs.Panels`) + async, cancellation-aware cover decoding
-      with a byte-budgeted cache.
+      with a byte-budgeted cache; fuzzy cover matching is scoped to the selected system (mixed
+      views use exact/stripped matches) and large cover folders use a length-indexed candidate
+      window, so toggling fuzzy matching no longer rescans every system or stalls the overlay.
 - [x] Microsoft Store scan aligned with Playnite `XboxLibrary`: all Store packages (not only
       `Get-StartApps`), manifest app id/logo/display name, `ms-resource` resolution, local art
       before the network image API.
@@ -54,9 +56,9 @@ Release steps:
 
 - [ ] Bump the canonical version in `SimpleLauncher.Avalonia/SimpleLauncher.Avalonia.csproj`
       (and the synchronized files enforced by `VersionConsistencyTests`).
-- [ ] Update `SimpleLauncher/WhatsNew.md` / `docs/17-release-notes.md` with the five post-5.9.3
+- [ ] Update `SimpleLauncher/WhatsNew.md` / `docs/17-release-notes.md` with the post-5.9.3
       fixes above and the closed bug IDs.
-- [ ] Run the fast suites: `SimpleLauncher.Avalonia.Tests` (green at last run: 912 tests).
+- [ ] Run the fast suites: `SimpleLauncher.Avalonia.Tests` (green at last run: 915 tests).
       Run slow suites only before deploying or when the admin asks.
 - [ ] Run `package-dry-run.yml` (or the equivalent local packaging) with **all** formats and
       the latest installers; confirm 0 warnings in Debug and Release solution builds.

@@ -314,7 +314,8 @@ internal partial class GlobalSearchSectionViewModel : ObservableObject
                         SystemName = systemManager.SystemName,
                         EmulatorManager = systemManager.Emulators.FirstOrDefault(),
                         CoverImage = _findCoverImage.FindCoverImagePath(
-                            fileNameWithoutExtension, systemManager.SystemName, systemManager.SystemImageFolder)
+                            fileNameWithoutExtension, systemManager.SystemName, systemManager.SystemImageFolder,
+                            allowFuzzyMatching: false)
                     });
                 }
             }

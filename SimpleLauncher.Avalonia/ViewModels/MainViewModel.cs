@@ -105,21 +105,25 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
     partial void OnCardWidthChanged(double value)
     {
+        _ = value; // Parameter is required by the generated partial method signature.
         OnPropertyChanged(nameof(CardSize));
     }
 
     partial void OnSelectedSystemChanged(string value)
     {
+        _ = value; // Parameter is required by the generated partial method signature.
         OnPropertyChanged(nameof(CardSize));
     }
 
     partial void OnIsMixedViewChanged(bool value)
     {
+        _ = value; // Parameter is required by the generated partial method signature.
         OnPropertyChanged(nameof(CardSize));
     }
 
     partial void OnButtonAspectRatioChanged(string value)
     {
+        _ = value; // Parameter is required by the generated partial method signature.
         OnPropertyChanged(nameof(CardSize));
     }
 
@@ -1961,6 +1965,13 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
         foreach (var system in systems)
         {
+            // Fuzzy matching is scoped to the selected system. All Games, global Favorites
+            // and other mixed views only use exact/annotation-stripped lookups; fuzzy
+            // matching across every configured system made large libraries look stuck.
+            var allowFuzzyMatching = !IsMixedView &&
+                                     string.Equals(system.SystemName, SelectedSystem,
+                                         StringComparison.OrdinalIgnoreCase);
+
             foreach (var file in _loadingOrchestrator.GetGameFiles(system))
             {
                 // Group Files by Folder emits a directory: use the folder name for cover
@@ -1972,7 +1983,8 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
                 var coverPath = _findCoverImage.FindCoverImagePath(
                     fileNameWithoutExt,
                     system.SystemName,
-                    system.SystemImageFolder);
+                    system.SystemImageFolder,
+                    allowFuzzyMatching);
 
                 var machineDescription = _mameData.Lookup.TryGetValue(fileNameWithoutExt, out var desc) ? desc : "";
                 var folderPath = Path.GetDirectoryName(file) ?? "";

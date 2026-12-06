@@ -2656,9 +2656,10 @@ internal partial class MainWindow : Window, IPaginationHost
             var window = App.ServiceProvider.GetRequiredService<SetFuzzyMatchingWindow>();
             await window.ShowDialog(this);
 
-            // WPF parity: a changed threshold only takes effect on the next library scan,
-            // so reload the current view when fuzzy matching is enabled.
-            if (_settings.EnableFuzzyMatching)
+            // WPF parity: a changed threshold only takes effect on the next library scan.
+            // Fuzzy matching is scoped to the selected system, so only refresh when one is
+            // selected; mixed views keep their exact/stripped covers.
+            if (_settings.EnableFuzzyMatching && !string.IsNullOrEmpty(_viewModel.SelectedSystem))
             {
                 _viewModel.StatusText = _localization.GetString("ReloadingGames", "Reloading games...");
                 await _viewModel.RefreshCurrentViewAsync();
@@ -2897,7 +2898,13 @@ internal partial class MainWindow : Window, IPaginationHost
 
             _settings.EnableFuzzyMatching = item.IsChecked;
             await _settings.SaveAsync();
-            await _viewModel.ReloadGamesAsync();
+
+            // Fuzzy matching only affects cover lookup inside the selected system. In a
+            // mixed view (All Games, global Favorites/history/search) the visible covers
+            // are unchanged, so refreshing would rescan every configured system for
+            // nothing. Inside a system, refresh just that system's view.
+            if (!string.IsNullOrEmpty(_viewModel.SelectedSystem))
+                await _viewModel.RefreshCurrentViewAsync();
             Log.Information("Fuzzy matching {State}", item.IsChecked ? "enabled" : "disabled");
             _playSound.PlayNotificationSound();
         }
@@ -2915,7 +2922,10 @@ internal partial class MainWindow : Window, IPaginationHost
 
             _settings.EnableAnnotationStripping = item.IsChecked;
             await _settings.SaveAsync();
-            await _viewModel.ReloadGamesAsync();
+
+            // Cover lookup reads this setting, so rebuild the current view only instead of
+            // jumping to a full all-system scan.
+            await _viewModel.RefreshCurrentViewAsync();
             Log.Information("Annotation stripping {State}", item.IsChecked ? "enabled" : "disabled");
             _playSound.PlayNotificationSound();
         }

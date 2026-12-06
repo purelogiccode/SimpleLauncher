@@ -155,7 +155,8 @@ internal partial class FavoritesSectionViewModel : ObservableObject
                             CoverImage = system is null
                                 ? ""
                                 : _findCoverImage.FindCoverImagePath(
-                                    fileNameWithoutExtension, systemName, system.SystemImageFolder)
+                                    fileNameWithoutExtension, systemName, system.SystemImageFolder,
+                                    allowFuzzyMatching: false)
                         });
                     }
                     catch (Exception ex)

@@ -248,7 +248,7 @@ internal partial class PlayHistorySectionViewModel : ObservableObject
             CoverImage = systemManager is null
                 ? ""
                 : _findCoverImage.FindCoverImagePath(fileNameWithoutExtension, source.SystemName,
-                    systemManager.SystemImageFolder)
+                    systemManager.SystemImageFolder, allowFuzzyMatching: false)
         };
     }
 

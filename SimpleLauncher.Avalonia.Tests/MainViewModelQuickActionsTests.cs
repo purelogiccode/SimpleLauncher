@@ -190,6 +190,26 @@ public class MainViewModelQuickActionsTests : IDisposable
     }
 
     [Fact]
+    public async Task FuzzyMatching_IsPassedOnlyForSelectedSystemViews()
+    {
+        var fuzzyFlags = new List<bool>();
+        _findCover
+            .Setup(s => s.FindCoverImagePath(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
+                It.IsAny<bool>()))
+            .Returns((string)null!)
+            .Callback<string, string, string, bool>((_, _, _, allowFuzzy) => fuzzyFlags.Add(allowFuzzy));
+
+        await _viewModel.NavigateToSystemCommand.ExecuteAsync("Test System");
+        Assert.NotEmpty(fuzzyFlags);
+        Assert.All(fuzzyFlags, static allowFuzzy => Assert.True(allowFuzzy));
+
+        fuzzyFlags.Clear();
+        await _viewModel.NavigateToAllGamesCommand.ExecuteAsync(null);
+        Assert.NotEmpty(fuzzyFlags);
+        Assert.All(fuzzyFlags, static allowFuzzy => Assert.False(allowFuzzy));
+    }
+
+    [Fact]
     public async Task LetterFilter_FiltersByFirstLetterOfFileName()
     {
         await _viewModel.NavigateToAllGamesCommand.ExecuteAsync(null);
