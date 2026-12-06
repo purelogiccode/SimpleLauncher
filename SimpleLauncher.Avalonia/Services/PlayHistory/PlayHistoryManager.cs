@@ -401,7 +401,10 @@ internal partial class PlayHistoryManager
         {
             foreach (var item in PlayHistoryList)
             {
-                if (string.Equals(item.SystemName, oldSystemName, StringComparison.OrdinalIgnoreCase))
+                // Legacy play-history entries may have a null SystemName; compare
+                // null-safely instead of dereferencing it (WPF bug #68900).
+                if (item is not null &&
+                    string.Equals(item.SystemName, oldSystemName, StringComparison.OrdinalIgnoreCase))
                 {
                     item.SystemName = newSystemName;
                     changed = true;

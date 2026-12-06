@@ -540,7 +540,10 @@ internal partial class FavoritesManager
         {
             foreach (var favorite in FavoriteList)
             {
-                if (string.Equals(favorite.SystemName, oldSystemName, StringComparison.OrdinalIgnoreCase))
+                // Legacy favorites.dat/database entries may have a null SystemName; compare
+                // null-safely instead of dereferencing it (WPF bug #68900).
+                if (favorite is not null &&
+                    string.Equals(favorite.SystemName, oldSystemName, StringComparison.OrdinalIgnoreCase))
                 {
                     favorite.SystemName = newSystemName;
                     changed = true;
