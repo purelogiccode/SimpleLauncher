@@ -52,9 +52,9 @@ public static class BundledToolPathResolver
 
     /// <summary>
     ///     Allows a bundled framework-dependent helper built for an older .NET major version
-    ///     to run on the app's newer runtime. CHDMounter 1.4.0 and SimpleXisoDrive 1.6.0
-    ///     target .NET 10; the app ships .NET 11, so without major roll-forward those
-    ///     helpers would fail to start on a machine that has no .NET 10 runtime installed.
+    ///     to run on the app's newer runtime. CHDMounter 1.4.0 targets .NET 10 while the app
+    ///     ships .NET 11, so without major roll-forward it would fail to start on a machine
+    ///     that has no .NET 10 runtime installed (SimpleXisoDrive 1.8.0 targets .NET 11).
     /// </summary>
     /// <param name="startInfo">The child process configuration to update.</param>
     public static void ConfigureDotNetRollForward(ProcessStartInfo startInfo)

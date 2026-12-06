@@ -1810,7 +1810,9 @@ internal partial class MainWindow : Window, IPaginationHost
         var sp = App.ServiceProvider;
         var fileNameWithExtension = fileNameWithExtensionOverride ?? Path.GetFileName(filePath);
         var safeFilePath = filePath ?? "";
-        var fileNameWithoutExtension = Path.GetFileNameWithoutExtension(safeFilePath);
+        // Group-by-folder cards pass a directory; their FileName already has the folder
+        // name (dots included), while GetFileNameWithoutExtension would truncate it.
+        var fileNameWithoutExtension = card?.FileName ?? Path.GetFileNameWithoutExtension(safeFilePath);
         return new AvaloniaRightClickContext(
             safeFilePath,
             fileNameWithExtension,

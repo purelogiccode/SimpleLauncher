@@ -63,6 +63,10 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     // newer request and must not overwrite the current view.
     private int _viewGeneration;
 
+    // True when the Favorites view was opened for the selected system (not the global
+    // Favorites view). RefreshCurrentViewAsync uses it to keep the same scope.
+    private bool _favoritesScopeIsSystem;
+
     // View loads own at most one loading-overlay reference. When a newer view load
     // supersedes an older scan, the older count is released immediately instead of
     // waiting for the (uncancellable) scan to finish - otherwise the overlay can stay
@@ -1029,7 +1033,10 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
         if (IsShowingFavorites)
         {
-            await NavigateToFavoritesCoreAsync(preservePagination: true);
+            if (_favoritesScopeIsSystem)
+                await NavigateToSelectedSystemFavoritesCoreAsync(preservePagination: true);
+            else
+                await NavigateToFavoritesCoreAsync(preservePagination: true);
             return;
         }
 
@@ -1605,6 +1612,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
             Log.Debug("Navigating to Favorites");
             IsShowingFavorites = true;
             IsShowingRetroAchievements = false;
+            _favoritesScopeIsSystem = false;
             // Global favorites span every system: use the mixed-view ratio so the card height
             // matches the virtualizing panel's uniform item size.
             IsMixedView = true;
@@ -1646,7 +1654,12 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     ///     for the currently selected system (all systems when none is selected).
     /// </summary>
     [RelayCommand]
-    private async Task NavigateToSelectedSystemFavoritesAsync()
+    private Task NavigateToSelectedSystemFavoritesAsync()
+    {
+        return NavigateToSelectedSystemFavoritesCoreAsync(preservePagination: false);
+    }
+
+    private async Task NavigateToSelectedSystemFavoritesCoreAsync(bool preservePagination)
     {
         try
         {
@@ -1654,6 +1667,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
             IsShowingFavorites = true;
             IsShowingRetroAchievements = false;
             IsMixedView = string.IsNullOrEmpty(SelectedSystem);
+            _favoritesScopeIsSystem = !string.IsNullOrEmpty(SelectedSystem);
             LetterFilter = "";
 
             // Force the Show Games filter to ShowAll and persist it (WPF parity)
@@ -1678,11 +1692,12 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
                     var allGames = ScanGames(systems);
                     ApplyFavoritesAndHistory(allGames);
                     return allGames.Where(g => g.IsFavorite).ToList();
-                });
+                },
+                clearBeforeLoad: !preservePagination);
 
             if (favorites is null) return; // superseded by a newer view load
 
-            ShowGames(favorites);
+            ShowGames(favorites, preservePagination);
 
             StatusText = string.IsNullOrEmpty(SelectedSystem)
                 ? _localization.GetString("Status.Favorites", "Favorites")
@@ -1983,6 +1998,13 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
                 ? AvaloniaGameFileLoadingOrchestrator.GetSearchExtensions(system)
                 : null;
 
+            // Resolve the RA support flags once per system: the matcher populates a log-once
+            // cache and must not be hit concurrently from the parallel card build.
+            var isRaSupported = _raSystemMatcher?.IsSystemSupportedForHashing(system.SystemName)
+                                ?? GameCardViewModel.IsSystemRaSupported(system.SystemName);
+            var showRaOverlay = _settings.OverlayRetroAchievementButton &&
+                                GameCardViewModel.IsSystemRaSupported(system.SystemName);
+
             // Cover lookup and card construction are independent per file. On systems with
             // tens of thousands of entries (MAME/Arcade) fuzzy matching dominated the scan;
             // build the cards in parallel and write into a preallocated array so the input
@@ -2019,12 +2041,10 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
                     // Show art only when the file actually exists (the service falls back
                     // to default.png, which may itself be missing → placeholder instead)
                     HasCover = File.Exists(coverPath),
-                    IsRaSupported = _raSystemMatcher?.IsSystemSupportedForHashing(system.SystemName)
-                                    ?? GameCardViewModel.IsSystemRaSupported(system.SystemName),
+                    IsRaSupported = isRaSupported,
                     // Overlay buttons follow the Options menu settings (WPF parity: RA also
                     // requires a supported system, video/info are setting-only).
-                    ShowRetroAchievementOverlay = _settings.OverlayRetroAchievementButton &&
-                                                  GameCardViewModel.IsSystemRaSupported(system.SystemName),
+                    ShowRetroAchievementOverlay = showRaOverlay,
                     ShowVideoOverlay = _settings.OverlayOpenVideoButton,
                     ShowInfoOverlay = _settings.OverlayOpenInfoButton
                 };

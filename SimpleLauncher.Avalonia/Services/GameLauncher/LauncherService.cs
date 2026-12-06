@@ -5,6 +5,7 @@ using System.Runtime.Versioning;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Win32;
 using SimpleLauncher.Avalonia.Interfaces;
+using SimpleLauncher.Avalonia.Services.GameLauncher.Strategies;
 using SimpleLauncher.Avalonia.Services.PlayHistory;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
@@ -223,13 +224,11 @@ internal class LauncherService : ILauncherService
 
                     // Emulators that can read archives directly (RetroArch, etc.) receive the
                     // archive path unchanged. Emulators needing real files (or the system's
-                    // ExtractFileBeforeLaunch flag) get the archive extracted first.
-                    var requiresRealFiles = selectedSystemManager.ExtractFileBeforeLaunch ||
-                                            EmulatorMatches(emulatorName, emulatorLocation,
-                                                "DuckStation", "Azahar", "Citra", "Ootake", "SameBoy") ||
-                                            emulatorName.Contains("Ymir", StringComparison.OrdinalIgnoreCase) ||
-                                            emulatorName.Contains("Yumir", StringComparison.OrdinalIgnoreCase) ||
-                                            IsYmirEmulatorLocation(emulatorLocation);
+                    // ExtractFileBeforeLaunch flag) get the archive extracted first; DOSBox
+                    // Pure is exempt because Easy Mode sets that flag for classic DOSBox.
+                    var requiresRealFiles = RequiresRealArchiveFiles(
+                        selectedSystemManager.ExtractFileBeforeLaunch, emulatorName, emulatorLocation,
+                        rawEmulatorParameters);
                     if (requiresRealFiles)
                     {
                         loadingStateProvider?.SetLoadingState(true,
@@ -1528,6 +1527,32 @@ internal class LauncherService : ILauncherService
         return keywords.Any(keyword =>
             emulatorName.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
             emulatorLocation.Contains(keyword, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    ///     Decides whether an archive must be extracted to a temporary folder before launch.
+    ///     DOSBox Pure reads ZIP content natively, so the Easy Mode DOS systems (which set
+    ///     <c>ExtractFileBeforeLaunch</c> for classic DOSBox) must not extract it.
+    /// </summary>
+    /// <param name="extractFileBeforeLaunch">The system's configured extraction flag.</param>
+    /// <param name="emulatorName">The emulator display name.</param>
+    /// <param name="emulatorLocation">The emulator executable or folder.</param>
+    /// <param name="rawEmulatorParameters">The configured launch parameters.</param>
+    /// <returns>True when the archive should be extracted to real files first.</returns>
+    internal static bool RequiresRealArchiveFiles(bool extractFileBeforeLaunch, string emulatorName,
+        string emulatorLocation, string rawEmulatorParameters)
+    {
+        if (DosBoxLaunchStrategy.IsDosBoxPureName(emulatorName) ||
+            DosBoxLaunchStrategy.IsDosBoxPureName(emulatorLocation) ||
+            DosBoxLaunchStrategy.IsDosBoxPureName(rawEmulatorParameters))
+            return false;
+
+        return extractFileBeforeLaunch ||
+               EmulatorMatches(emulatorName, emulatorLocation,
+                   "DuckStation", "Azahar", "Citra", "Ootake", "SameBoy") ||
+               emulatorName.Contains("Ymir", StringComparison.OrdinalIgnoreCase) ||
+               emulatorName.Contains("Yumir", StringComparison.OrdinalIgnoreCase) ||
+               IsYmirEmulatorLocation(emulatorLocation);
     }
 
     // ── Post-exit error analysis constants ──

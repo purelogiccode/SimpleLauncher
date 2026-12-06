@@ -247,7 +247,8 @@ public class RetroAchievementsSystemMatcher : IRetroAchievementsSystemMatcher
         "atari 5200", "atari 8-bit"
     ];
 
-    private readonly HashSet<string> _loggedUnmatchedSystems = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, byte> _loggedUnmatchedSystems =
+        new(StringComparer.OrdinalIgnoreCase);
     private readonly ILogger _logger;
 
     // Hash-support decisions are deterministic (the mappings are static) and the UI asks
@@ -297,7 +298,7 @@ public class RetroAchievementsSystemMatcher : IRetroAchievementsSystemMatcher
         // No match found, log it once per unique system name for future improvement.
         // Expected user-side condition (custom system name): Information only, so it
         // never files a bug report (bug #68227: system name 'SFC').
-        if (_loggedUnmatchedSystems.Add(inputSystemName))
+        if (_loggedUnmatchedSystems.TryAdd(inputSystemName, 0))
         {
             _logger?.Information(
                 $"[RA System Matcher] No match found for system name: '{inputSystemName}'. Consider adding it as an alias.");

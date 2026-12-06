@@ -36,6 +36,25 @@ public sealed class FavoritesManagerReconciliationTests : IDisposable
             favorite => string.Equals(favorite.FileName, "deleted.zip", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task BackfillMissingSystemNames_ResolvesLegacyFavoriteByFileName()
+    {
+        var roms = Path.Combine(_tempRoot, "roms", "NES");
+        Directory.CreateDirectory(roms);
+        File.WriteAllText(Path.Combine(roms, "legacy.zip"), "zip");
+
+        var manager = new FavoritesManager();
+        manager.FavoriteList.Add(new Favorite { FileName = "legacy.zip", SystemName = "" });
+
+        var filled = await manager.BackfillMissingSystemNamesAsync(
+        [
+            new SystemManagerConfig { SystemName = "NES", SystemFolders = [roms] }
+        ]);
+
+        Assert.Equal(1, filled);
+        Assert.Equal("NES", Assert.Single(manager.FavoriteList).SystemName);
+    }
+
     public void Dispose()
     {
         UnifiedTestDatabase.ClearRedirect();

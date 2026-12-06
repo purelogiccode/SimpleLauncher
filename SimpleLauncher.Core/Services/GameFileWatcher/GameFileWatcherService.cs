@@ -86,9 +86,11 @@ public sealed class GameFileWatcherService : IDisposable
 
         var extensionFilter = fileExtensions?.Select(static e => e.TrimStart('.').ToLowerInvariant())
             .ToHashSet(StringComparer.Ordinal);
-        var folderComparer = OperatingSystem.IsWindows()
-            ? StringComparer.OrdinalIgnoreCase
-            : StringComparer.Ordinal;
+        // macOS (APFS) is case-insensitive by default and Linux is not: dedupe folders
+        // with the same rules the rest of the path helpers use.
+        var folderComparer = OperatingSystem.IsLinux()
+            ? StringComparer.Ordinal
+            : StringComparer.OrdinalIgnoreCase;
         var resolvedFolders = folders
             .Select(static f => PathHelper.TryGetExistingDirectory(f))
             .Where(static f => f != null)

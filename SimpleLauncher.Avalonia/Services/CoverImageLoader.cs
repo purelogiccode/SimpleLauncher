@@ -39,6 +39,10 @@ internal static class CoverImageLoader
     private static readonly SemaphoreSlim DecodeGate = new(MaxParallelDecodes, MaxParallelDecodes);
     private static long _cachedBytes;
 
+    // Incremented whenever the caches are cleared. A decode that started against an older
+    // generation must not repopulate the cache after a cover was replaced on disk.
+    private static long _cacheGeneration;
+
     /// <summary>
     ///     Gets a cached cover without touching the disk. Returns null when the cover has not
     ///     been decoded yet (or was evicted and collected).
@@ -61,8 +65,13 @@ internal static class CoverImageLoader
             }
         }
 
+        var generation = Interlocked.Read(ref _cacheGeneration);
         if (!WeakCache.TryGetValue(path, out var weak) || !weak.TryGetTarget(out var bitmap))
             return null;
+
+        // The cache may have been cleared while the weak target was being read (cover
+        // replaced): never promote a previous-generation bitmap back into the strong tier.
+        if (Interlocked.Read(ref _cacheGeneration) != generation) return null;
 
         // Still alive (a live view holds it): promote it back into the bounded strong cache.
         AddToLru(path, bitmap);
@@ -84,10 +93,20 @@ internal static class CoverImageLoader
         var cached = GetCached(path);
         if (cached is not null) return cached;
 
-        var lazy = InFlight.GetOrAdd(path,
-            static p => new Lazy<Task<Bitmap?>>(
-                () => Task.Run(() => DecodeAsync(p)),
-                LazyThreadSafetyMode.ExecutionAndPublication));
+        Lazy<Task<Bitmap?>> lazy;
+        while (true)
+        {
+            var generation = Interlocked.Read(ref _cacheGeneration);
+            lazy = InFlight.GetOrAdd(path,
+                p => new Lazy<Task<Bitmap?>>(
+                    () => Task.Run(() => DecodeAsync(p, generation)),
+                    LazyThreadSafetyMode.ExecutionAndPublication));
+
+            // A cache clear between the read and the registration invalidates this lazy;
+            // forget it and register against the new generation.
+            if (Interlocked.Read(ref _cacheGeneration) == generation) break;
+            InFlight.TryRemove(new KeyValuePair<string, Lazy<Task<Bitmap?>>>(path, lazy));
+        }
 
         // Remove the shared entry once the decode completes, so a failed decode is not cached
         // forever and a later request retries it. Remove only THIS lazy instance: a newer
@@ -127,15 +146,19 @@ internal static class CoverImageLoader
     {
         lock (LruLock)
         {
+            Interlocked.Increment(ref _cacheGeneration);
             LruList.Clear();
             LruIndex.Clear();
             _cachedBytes = 0;
         }
 
+        // Forget in-flight decodes too: they belong to the old generation and must not be
+        // handed to controls that are about to bind the replaced cover.
+        InFlight.Clear();
         WeakCache.Clear();
     }
 
-    private static async Task<Bitmap?> DecodeAsync(string path)
+    private static async Task<Bitmap?> DecodeAsync(string path, long generation)
     {
         await DecodeGate.WaitAsync().ConfigureAwait(false);
         try
@@ -148,6 +171,11 @@ internal static class CoverImageLoader
                 FileShare.ReadWrite | FileShare.Delete, 64 * 1024, FileOptions.SequentialScan);
 
             var bitmap = Bitmap.DecodeToWidth(stream, DecodeWidth, BitmapInterpolationMode.MediumQuality);
+
+            // The cover may have been replaced while this decode was running. Returning null
+            // keeps the stale bitmap out of both the cache and the refreshed view.
+            if (Interlocked.Read(ref _cacheGeneration) != generation) return null;
+
             AddToLru(path, bitmap);
             return bitmap;
         }

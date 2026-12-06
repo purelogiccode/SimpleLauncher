@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Configuration;
+using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Avalonia.Services.Favorites;
 using SimpleLauncher.Avalonia.Services.SystemManager;
 using SimpleLauncher.Core.Interfaces;
@@ -24,7 +25,7 @@ internal partial class FavoritesSectionViewModel : ObservableObject
     private readonly FavoritesManager _favoritesManager;
     private readonly IFindCoverImageService _findCoverImage;
     private readonly ILogger _logErrors;
-    private readonly Services.LocalizationService _localization;
+    private readonly LocalizationService _localization;
     private readonly MainViewModel _mainViewModel;
     private readonly IMameDataService _mameData;
     private readonly IMessageBoxLibraryService _messageBox;
@@ -51,7 +52,7 @@ internal partial class FavoritesSectionViewModel : ObservableObject
         IConfiguration configuration,
         MainViewModel mainViewModel,
         ILogger logErrors,
-        Services.LocalizationService localization)
+        LocalizationService localization)
     {
         _favoritesManager = favoritesManager;
         _systemManager = systemManager;
@@ -113,6 +114,21 @@ internal partial class FavoritesSectionViewModel : ObservableObject
                 _logErrors.Error(ex, "Error reconciling favorites against configured systems");
             }
 
+            // Legacy entries without a system name were kept by reconciliation; resolve
+            // them against the configured ROM folders so they remain launchable.
+            try
+            {
+                var backfilled = await _favoritesManager.BackfillMissingSystemNamesAsync(
+                    _systemManager.LoadSystems());
+                if (backfilled > 0)
+                    _logErrors.Information(
+                        "Attributed {Count} legacy favorite(s) to their configured systems", backfilled);
+            }
+            catch (Exception ex)
+            {
+                _logErrors.Error(ex, "Error resolving legacy favorites without a system name");
+            }
+
             var rows = await Task.Run(() =>
             {
                 var favorites = _favoritesManager.FavoriteList.ToList();
@@ -124,15 +140,30 @@ internal partial class FavoritesSectionViewModel : ObservableObject
                     {
                         // An entry with no file name cannot be resolved or launched. It used
                         // to be removed by reconciliation, but legacy empty-system entries
-                        // are now intentionally kept — skip the unusable row here instead.
+                        // are now intentionally kept - skip the unusable row here instead.
                         if (string.IsNullOrWhiteSpace(favorite.FileName)) continue;
 
                         // WPF parity: FileName is a bare file name resolved against the
-                        // system folders (older entries may hold full paths — kept as-is).
+                        // system folders (older entries may hold full paths - kept as-is).
                         var storedName = favorite.FileName ?? "";
                         var systemName = favorite.SystemName ?? "";
                         var system = _systemManager.GetSystem(systemName);
-                        var fileNameWithoutExtension = Path.GetFileNameWithoutExtension(storedName);
+                        var fileNameWithoutExtension = MainViewModel.GetGameFileName(storedName,
+                            system is { GroupByFolder: true }
+                                ? AvaloniaGameFileLoadingOrchestrator.GetSearchExtensions(system)
+                                : null);
+
+                        // A legacy entry that still cannot be attributed stays in the
+                        // database (it may reappear when its system folder is re-added),
+                        // but showing a row that can neither preview nor launch only
+                        // confuses the user.
+                        if (system is null && string.IsNullOrEmpty(systemName))
+                        {
+                            _logErrors.Information(
+                                "[Favorites] Legacy favorite '{FileName}' does not match any configured system folder; skipping the row",
+                                storedName);
+                            continue;
+                        }
 
                         // Resolve the stored file name to a full path inside the system
                         // folders (the WPF favorites page shows FileName from the resolved

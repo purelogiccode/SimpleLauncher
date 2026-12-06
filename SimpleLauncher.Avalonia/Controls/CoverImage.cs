@@ -93,13 +93,17 @@ internal sealed class CoverImage : Image
             return;
         }
 
+        // A decode for this control is already running; reattaching must not start a second one.
+        if (_loadCts is not null) return;
+
         var cts = new CancellationTokenSource();
         _loadCts = cts;
-        _ = LoadAsync(path, cts.Token);
+        _ = LoadAsync(path, cts);
     }
 
-    private async Task LoadAsync(string path, CancellationToken token)
+    private async Task LoadAsync(string path, CancellationTokenSource cts)
     {
+        var token = cts.Token;
         try
         {
             var bitmap = await CoverImageLoader.LoadAsync(path, token).ConfigureAwait(false);
@@ -127,6 +131,13 @@ internal sealed class CoverImage : Image
         {
             // Never let a background cover decode escape as an unobserved task exception.
             Log.Debug(ex, "Cover image load failed for {Path}", path);
+        }
+        finally
+        {
+            // The control may outlive many scroll cycles: release the completed source so a
+            // later reattach can retry and virtualized cards do not accumulate CTS objects.
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _loadCts, null, cts), cts))
+                cts.Dispose();
         }
     }
 

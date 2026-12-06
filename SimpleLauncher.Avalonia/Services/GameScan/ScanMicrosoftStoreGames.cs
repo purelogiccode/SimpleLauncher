@@ -402,26 +402,33 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
     {
         if (!resource.StartsWith("ms-resource", StringComparison.OrdinalIgnoreCase)) return resource;
 
-        string indirectString;
-        if (resource.StartsWith("ms-resource://", StringComparison.OrdinalIgnoreCase))
-        {
-            indirectString = $"@{{{packageFullName}? {resource}}}";
-        }
-        else if (resource.Contains('/'))
-        {
-            indirectString =
-                $"@{{{packageFullName}? ms-resource://{packageName}/{resource.Replace("ms-resource:", "", StringComparison.OrdinalIgnoreCase).Trim('/')}}}";
-        }
-        else
-        {
-            var lastSegment = resource[(resource.LastIndexOf('/') + 1)..];
-            indirectString = $"@{{{packageFullName}? ms-resource://{packageName}/resources/{lastSegment}}}";
-        }
+        var indirectString = BuildIndirectResourceString(packageFullName, packageName, resource);
 
         var buffer = new StringBuilder(1024);
         return SHLoadIndirectString(indirectString, buffer, buffer.Capacity, IntPtr.Zero) == 0
             ? buffer.ToString()
             : packageName;
+    }
+
+    /// <summary>
+    ///     Builds the <c>@{PackageFullName? ms-resource://...}</c> indirect string used by
+    ///     <c>SHLoadIndirectString</c>. A bare <c>ms-resource:AppName</c> must lose its
+    ///     scheme prefix before it is placed in the resource path.
+    /// </summary>
+    /// <param name="packageFullName">The package full name (identity, version, architecture, publisher).</param>
+    /// <param name="packageName">The package identity name.</param>
+    /// <param name="resource">The manifest display name, either an <c>ms-resource:</c> name or URI.</param>
+    /// <returns>The indirect resource string.</returns>
+    internal static string BuildIndirectResourceString(string packageFullName, string packageName, string resource)
+    {
+        if (resource.StartsWith("ms-resource://", StringComparison.OrdinalIgnoreCase))
+            return $"@{{{packageFullName}? {resource}}}";
+
+        var resourceName = resource.Replace("ms-resource:", "", StringComparison.OrdinalIgnoreCase).Trim('/');
+        if (resourceName.Contains('/'))
+            return $"@{{{packageFullName}? ms-resource://{packageName}/{resourceName}}}";
+
+        return $"@{{{packageFullName}? ms-resource://{packageName}/resources/{resourceName}}}";
     }
 
     [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]

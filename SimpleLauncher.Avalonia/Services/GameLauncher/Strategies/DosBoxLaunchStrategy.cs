@@ -79,18 +79,24 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
             return false;
         }
 
+        var ext = Path.GetExtension(context.ResolvedFilePath).ToUpperInvariant();
+        var isDosBoxPure = IsDosBoxPureEmulator(context);
+
+        // Pure loads ZIP/DOSZ content itself, including when RetroArch selects the
+        // dosbox_pure core through the launch parameters. Claim these before the
+        // DOSBox-family gate: "RetroArch" alone is not a DOSBox emulator name.
+        if (isDosBoxPure && PureContentArchiveFormats.Contains(ext))
+            return true;
+
         if (!IsDosBoxEmulator(context))
             return false;
 
         if (Directory.Exists(context.ResolvedFilePath))
             return true;
 
-        var ext = Path.GetExtension(context.ResolvedFilePath).ToUpperInvariant();
-
-        // .dosz is a DOSBox Pure container (a ZIP with a different extension). Classic
-        // DOSBox cannot read it, so only the Pure pass-through claims it here.
+        // .dosz is a DOSBox Pure container; classic DOSBox cannot read it.
         if (string.Equals(ext, ".DOSZ", StringComparison.Ordinal))
-            return IsDosBoxPureEmulator(context);
+            return false;
 
         return ext is ".ZIP" or ".7Z" or ".RAR" or ".ISO" or ".CHD";
     }
@@ -241,14 +247,24 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
     /// <summary>
     ///     Determines whether the launch context targets DOSBox Pure (the standalone
     ///     Unleashed build or the RetroArch core), which can load ZIP/DOSZ content natively.
+    ///     RetroArch users normally keep the emulator named "RetroArch" and select the core
+    ///     through <c>-L ...dosbox_pure_libretro.dll</c>, so the parameters are inspected too.
     /// </summary>
     internal static bool IsDosBoxPureEmulator(LaunchContext context)
     {
         return IsDosBoxPureName(context.EmulatorName) ||
-               IsDosBoxPureName(context.EmulatorManager?.EmulatorLocation);
+               IsDosBoxPureName(context.EmulatorManager?.EmulatorLocation) ||
+               IsDosBoxPureName(context.Parameters);
     }
 
-    private static bool IsDosBoxPureName(string? value)
+    /// <summary>
+    ///     Determines whether a name, path or parameter set identifies DOSBox Pure. Spaces,
+    ///     hyphens and underscores are ignored, so "DOSBox Pure", "dosbox_pure" and
+    ///     "DOSBox-Pure" all match.
+    /// </summary>
+    /// <param name="value">The emulator name, executable path or launch parameters.</param>
+    /// <returns>True when the value identifies DOSBox Pure.</returns>
+    internal static bool IsDosBoxPureName(string? value)
     {
         if (string.IsNullOrEmpty(value)) return false;
 

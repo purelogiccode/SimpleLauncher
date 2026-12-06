@@ -1,4 +1,5 @@
 using Moq;
+using SimpleLauncher.Avalonia.Services.GameLauncher;
 using SimpleLauncher.Avalonia.Services.GameLauncher.Strategies;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
@@ -12,16 +13,18 @@ namespace SimpleLauncher.Avalonia.Tests;
 public class DosBoxPureLaunchTests
 {
     [Theory]
-    [InlineData("DOSBox Pure", "")]
-    [InlineData("DOSBox Pure Unleashed", "")]
-    [InlineData("RetroArch dosbox_pure", "")]
-    [InlineData("DOSBox", @"C:\Emulators\DOSBoxPure\DOSBoxPure.exe")]
-    public void DosBoxPure_MatchesZipAndDosz(string emulatorName, string emulatorLocation)
+    [InlineData("DOSBox Pure", "", "")]
+    [InlineData("DOSBox Pure Unleashed", "", "")]
+    [InlineData("RetroArch dosbox_pure", "", "")]
+    [InlineData("DOSBox", @"C:\Emulators\DOSBoxPure\DOSBoxPure.exe", "")]
+    [InlineData("RetroArch", @"C:\Emulators\RetroArch\retroarch.exe",
+        "-L \"C:\\Emulators\\RetroArch\\cores\\dosbox_pure_libretro.dll\" -f")]
+    public void DosBoxPure_MatchesZipAndDosz(string emulatorName, string emulatorLocation, string parameters)
     {
         var strategy = CreateStrategy(new Mock<IExtractionService>(MockBehavior.Strict).Object);
 
-        Assert.True(strategy.IsMatch(Context(@"C:\games\doom.zip", emulatorName, emulatorLocation)));
-        Assert.True(strategy.IsMatch(Context(@"C:\games\doom.dosz", emulatorName, emulatorLocation)));
+        Assert.True(strategy.IsMatch(Context(@"C:\games\doom.zip", emulatorName, emulatorLocation, parameters)));
+        Assert.True(strategy.IsMatch(Context(@"C:\games\doom.dosz", emulatorName, emulatorLocation, parameters)));
     }
 
     [Fact]
@@ -31,6 +34,21 @@ public class DosBoxPureLaunchTests
 
         Assert.True(strategy.IsMatch(Context(@"C:\games\doom.zip", "DOSBox-X")));
         Assert.False(strategy.IsMatch(Context(@"C:\games\doom.dosz", "DOSBox-X")));
+    }
+
+    [Theory]
+    [InlineData(true, "DOSBox Pure", "", "", false)]
+    [InlineData(true, "RetroArch", @"C:\RetroArch\retroarch.exe",
+        "-L \"C:\\RetroArch\\cores\\dosbox_pure_libretro.dll\" -f", false)]
+    [InlineData(true, "DOSBox-X", "", "", true)]
+    [InlineData(false, "DuckStation", "", "", true)]
+    [InlineData(false, "RetroArch", @"C:\RetroArch\retroarch.exe", "-L \"C:\\cores\\snes9x_libretro.dll\"",
+        false)]
+    public void ArchiveExtraction_IsSkippedOnlyForDosBoxPure(bool extractFileBeforeLaunch, string emulatorName,
+        string emulatorLocation, string parameters, bool expected)
+    {
+        Assert.Equal(expected, LauncherService.RequiresRealArchiveFiles(extractFileBeforeLaunch, emulatorName,
+            emulatorLocation, parameters));
     }
 
     [Fact]
@@ -80,7 +98,7 @@ public class DosBoxPureLaunchTests
         const string parameters = "-L \"C:\\cores\\dosbox_pure_libretro.dll\" -f";
 
         await strategy.ExecuteAsync(
-            Context(@"C:\games\doom.zip", "RetroArch dosbox_pure", parameters: parameters),
+            Context(@"C:\games\doom.zip", "RetroArch", parameters: parameters),
             launcher.Object);
 
         Assert.Equal(@"C:\games\doom.zip", launched.Path);

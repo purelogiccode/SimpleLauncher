@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Moq;
+using System.Collections.Concurrent;
 using SimpleLauncher.Avalonia.Models;
 using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Avalonia.Services.Favorites;
@@ -192,12 +193,12 @@ public class MainViewModelQuickActionsTests : IDisposable
     [Fact]
     public async Task FuzzyMatching_IsPassedOnlyForSelectedSystemViews()
     {
-        var fuzzyFlags = new List<bool>();
+        var fuzzyFlags = new ConcurrentQueue<bool>();
         _findCover
             .Setup(s => s.FindCoverImagePath(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
                 It.IsAny<bool>()))
             .Returns((string)null!)
-            .Callback<string, string, string, bool>((_, _, _, allowFuzzy) => fuzzyFlags.Add(allowFuzzy));
+            .Callback<string, string, string, bool>((_, _, _, allowFuzzy) => fuzzyFlags.Enqueue(allowFuzzy));
 
         await _viewModel.NavigateToSystemCommand.ExecuteAsync("Test System");
         Assert.NotEmpty(fuzzyFlags);
@@ -320,6 +321,22 @@ public class MainViewModelQuickActionsTests : IDisposable
         await _viewModel.RefreshCurrentViewAsync();
 
         Assert.Equal(2, _pagination.CurrentPage);
+    }
+
+    [Fact]
+    public async Task RefreshCurrentView_KeepsPerSystemFavoritesScope()
+    {
+        await _viewModel.NavigateToSystemCommand.ExecuteAsync("Test System");
+        await _viewModel.NavigateToSelectedSystemFavoritesCommand.ExecuteAsync(null);
+
+        Assert.False(_viewModel.IsMixedView);
+        Assert.Contains("Test System", _viewModel.StatusText, StringComparison.Ordinal);
+
+        await _viewModel.RefreshCurrentViewAsync();
+
+        // The refresh must not switch the per-system favorites view to global favorites.
+        Assert.False(_viewModel.IsMixedView);
+        Assert.Contains("Test System", _viewModel.StatusText, StringComparison.Ordinal);
     }
 
     // ── System information panel (WPF DisplaySystemInformation parity) ──

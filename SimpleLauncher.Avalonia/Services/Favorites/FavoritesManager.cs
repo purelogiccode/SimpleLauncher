@@ -3,6 +3,7 @@ using MessagePack;
 using Microsoft.Data.Sqlite;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services;
+using SimpleLauncher.Core.Services.CheckPaths;
 using SimpleLauncher.Core.Services.UnifiedSettings;
 using ILogger = Serilog.ILogger;
 
@@ -552,6 +553,43 @@ internal partial class FavoritesManager
         }
 
         if (changed) await SaveFavoritesAsync();
+    }
+
+    /// <summary>
+    ///     Resolves legacy favorites that predate the per-system favorite format (empty
+    ///     <see cref="Favorite.SystemName" />) by searching the configured ROM folders. A
+    ///     resolved entry is attributed to the owning system and saved, so the Favorites
+    ///     page and launching work without waiting for the next rename/migration.
+    /// </summary>
+    /// <param name="systems">The currently configured systems.</param>
+    /// <returns>The number of favorites that received a system name.</returns>
+    public async Task<int> BackfillMissingSystemNamesAsync(IEnumerable<SystemManagerConfig> systems)
+    {
+        var systemList = systems.ToList();
+        var resolved = 0;
+
+        lock (ListLock)
+        {
+            foreach (var favorite in FavoriteList)
+            {
+                if (favorite is null || !string.IsNullOrEmpty(favorite.SystemName) ||
+                    string.IsNullOrWhiteSpace(favorite.FileName))
+                    continue;
+
+                foreach (var system in systemList)
+                {
+                    if (PathHelper.FindFileInSystemFolders(system.SystemFolders, favorite.FileName) is null)
+                        continue;
+
+                    favorite.SystemName = system.SystemName;
+                    resolved++;
+                    break;
+                }
+            }
+        }
+
+        if (resolved > 0) await SaveFavoritesAsync();
+        return resolved;
     }
 
     /// <summary>

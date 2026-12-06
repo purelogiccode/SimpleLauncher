@@ -77,8 +77,8 @@ public class BundledToolPathResolverTests
     }
 
     /// <summary>
-    ///     Verifies that bundled .NET 10 helpers are configured to roll forward onto the
-    ///     app's .NET 11 runtime (CHDMounter 1.4.0 and SimpleXisoDrive 1.6.0).
+    ///     Verifies that bundled helpers built for an older .NET major version are configured
+    ///     to roll forward onto the app's .NET 11 runtime (CHDMounter 1.4.0 targets .NET 10).
     /// </summary>
     [Fact]
     public void ConfigureDotNetRollForwardSetsLatestMajor()

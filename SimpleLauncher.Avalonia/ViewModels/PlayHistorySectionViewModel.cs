@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Avalonia.Services.PlayHistory;
 using SimpleLauncher.Avalonia.Services.SystemManager;
 using SimpleLauncher.Core.Interfaces;
@@ -17,7 +18,7 @@ namespace SimpleLauncher.Avalonia.ViewModels;
 internal partial class PlayHistorySectionViewModel : ObservableObject
 {
     private readonly IFindCoverImageService _findCoverImage;
-    private readonly Services.LocalizationService _localization;
+    private readonly LocalizationService _localization;
     private readonly ILogger _logErrors;
     private readonly MainViewModel _mainViewModel;
     private readonly IMameDataService _mameData;
@@ -43,7 +44,7 @@ internal partial class PlayHistorySectionViewModel : ObservableObject
         MainViewModel mainViewModel,
         IMessageBoxLibraryService messageBox,
         ILogger logErrors,
-        Services.LocalizationService localization)
+        LocalizationService localization)
     {
         _playHistoryManager = playHistoryManager;
         _systemManager = systemManager;
@@ -230,13 +231,18 @@ internal partial class PlayHistorySectionViewModel : ObservableObject
 
     private PlayHistoryItem CreateProcessedItem(PlayHistoryItem source)
     {
-        var fileNameWithoutExtension = Path.GetFileNameWithoutExtension(source.FileName);
         var systemManager = _systemManager.GetSystem(source.SystemName);
+        // Group-by-folder history entries store the folder name (dots included), so a
+        // plain GetFileNameWithoutExtension would truncate the lookup name.
+        var fileNameWithoutExtension = MainViewModel.GetGameFileName(source.FileName ?? "",
+            systemManager is { GroupByFolder: true }
+                ? AvaloniaGameFileLoadingOrchestrator.GetSearchExtensions(systemManager)
+                : null);
 
         return new PlayHistoryItem
         {
-            FileName = source.FileName,
-            SystemName = source.SystemName,
+            FileName = source.FileName ?? "",
+            SystemName = source.SystemName ?? "",
             TotalPlayTime = source.TotalPlayTime,
             TimesPlayed = source.TimesPlayed,
             LastPlayDate = source.LastPlayDate,
@@ -247,7 +253,7 @@ internal partial class PlayHistorySectionViewModel : ObservableObject
             DefaultEmulator = systemManager?.Emulators.FirstOrDefault()?.EmulatorName ?? "Unknown",
             CoverImage = systemManager is null
                 ? ""
-                : _findCoverImage.FindCoverImagePath(fileNameWithoutExtension, source.SystemName,
+                : _findCoverImage.FindCoverImagePath(fileNameWithoutExtension, source.SystemName ?? "",
                     systemManager.SystemImageFolder, allowFuzzyMatching: false)
         };
     }
