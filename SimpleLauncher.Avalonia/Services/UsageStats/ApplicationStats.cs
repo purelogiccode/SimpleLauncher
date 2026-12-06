@@ -44,7 +44,7 @@ internal static class ApplicationStats
                 {
                     // Expected condition (rate limit or hosting/WAF block): not a bug, keep it
                     // out of the bug report service.
-                    Log.Information("ApplicationStats API returned: {StatusCode} (expected external condition)",
+                    logErrors.Information("ApplicationStats API returned: {StatusCode} (expected external condition)",
                         response.StatusCode);
                 }
                 else
@@ -56,17 +56,17 @@ internal static class ApplicationStats
         }
         catch (OperationCanceledException)
         {
-            Log.Debug("ApplicationStats API call timed out");
+            logErrors.Debug("ApplicationStats API call timed out");
         }
         catch (Exception ex)
         {
-            Log.Debug("ApplicationStats API call failed: {Message}", ex.Message);
+            logErrors.Debug("ApplicationStats API call failed: {Message}", ex.Message);
 
             // DNS/connection failures are expected network conditions (offline, DNS down,
             // TLS errors) — log at Information, not as a bug. Only unexpected exceptions
             // are reported.
             if (ex is HttpRequestException or SocketException)
-                Log.Information(ex, "ApplicationStats API call failed: {Message}", ex.Message);
+                logErrors.Information(ex, "ApplicationStats API call failed: {Message}", ex.Message);
             else
                 logErrors.Error(ex, "ApplicationStats API call failed: {Message}", ex.Message);
         }
