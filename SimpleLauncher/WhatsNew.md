@@ -33,9 +33,11 @@
 - **DOSBox Pure pass-through** - `.zip` and `.dosz` content is handed to DOSBox Pure
   (standalone Unleashed, or RetroArch when the `dosbox_pure` core is selected with
   `-L ...dosbox_pure_libretro.dll`) untouched, preserving per-content saves, save states and
-  auto-start mappings. The pass-through also overrides Easy Mode's `ExtractFileBeforeLaunch`
-  flag, which remains in effect for classic DOSBox, DOSBox-X and DOSBox Staging, and `.dosz`
-  is claimed only by Pure.
+  auto-start mappings. A ZIP that carries its own `dosbox.conf` is passed through as-is, so
+  Pure can load the per-game config (set `Emulation > Loading of dosbox.conf` to
+  "Try 'dosbox.conf' in the loaded content"). The pass-through also overrides Easy Mode's
+  `ExtractFileBeforeLaunch` flag, which remains in effect for classic DOSBox, DOSBox-X and
+  DOSBox Staging, and `.dosz` is claimed only by Pure.
 
 ## Reliability
 - **Settings database** - a locked or unreadable `settings.dat` is no longer treated as corrupt:
