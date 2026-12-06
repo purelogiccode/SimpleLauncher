@@ -85,8 +85,10 @@ Ordered by `Priority`; first `IsMatch` wins:
 Unleashed, or the RetroArch `dosbox_pure` core), `.zip` and `.dosz` games are passed to the
 emulator untouched instead of being extracted. This keeps Pure's per-content save files, save
 states and auto-start mappings. Pure loads `dosbox.conf` from inside the ZIP when
-`Emulation > Loading of dosbox.conf` is set to "Try 'dosbox.conf' in the loaded content". Classic
-DOSBox/DOSBox-X/DOSBox Staging keep the extract-and-generate-conf behavior.
+`Emulation > Loading of dosbox.conf` is set to "Try 'dosbox.conf' in the loaded content". This
+applies even when the system sets `ExtractFileBeforeLaunch` (Easy Mode's DOS systems set it for
+classic DOSBox). Classic DOSBox/DOSBox-X/DOSBox Staging keep the extract-and-generate-conf
+behavior.
 
 ## Extraction (`ExtractionService`)
 

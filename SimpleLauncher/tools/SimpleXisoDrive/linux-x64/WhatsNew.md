@@ -1,3 +1,79 @@
+# What's New in 1.8.0 (since 1.7.0)
+
+Prepared for the `release_1.8.0` tag. All downloads are framework-dependent and require the .NET
+11.0 Runtime plus the platform mount driver.
+
+## Linux packages
+
+- **AppImage, `.tar.gz`, `.deb` and `.rpm`.** Linux x64 and ARM64 builds are now published in all
+  four formats. The AppImage is self-contained as an AppImage (the .NET runtime is still required)
+  and includes a desktop entry and icon; the `.deb`/`.rpm` install `SimpleXisoDrive` under
+  `/usr/bin` with documentation.
+- **Native packaging.** Linux packages are built on native x64 and ARM64 runners so AppImage
+  runtimes and RPM architecture metadata are correct.
+- **Installer dependencies.** The `.deb` declares `libfuse3-3`; the `.rpm` declares `fuse3-libs`.
+  Both recommend the .NET 11 runtime.
+
+## macOS packaging
+
+- **Apple-silicon `.dmg`.** macOS releases now ship as a single `osx-arm64.dmg` for Apple silicon.
+  macOS Intel builds are no longer published; build from source if needed.
+
+## Windows packaging
+
+- **Unchanged zip layout.** Windows x64 and ARM64 releases remain portable `.zip` archives with the
+  single-file executable and documentation.
+
+## Release engineering
+
+- **Native release matrix.** Windows packages build on Windows, Linux packages build on native
+  Ubuntu x64/ARM64 runners, and the macOS dmg builds on an Apple-silicon runner.
+- **Writable log fallback.** Installed packages and AppImages write logs and local error reports to
+  the per-user application-data directory when the executable folder is read-only; portable builds
+  keep writing next to the executable.
+- **Dependency and test state.** The 1.7.0 platform and Dokan fixes remain in place. The app suite
+  is **448 tests** (414 core + 34 Unix) on .NET 11.
+
+# What's New in 1.7.0 (since 1.6.0)
+
+Prepared for the `release_1.7.0` tag. Framework-dependent `win-x64`/`win-arm64`,
+`linux-x64`/`linux-arm64` and `osx-x64`/`osx-arm64` builds require the .NET 11.0 Runtime (the base
+runtime; the Desktop Runtime also works but is not required).
+
+## Platform and language
+
+- **.NET 11.** All five projects now target `net11.0` (`net11.0-windows` for the Windows app and
+  core tests). The bundles remain framework-dependent, so the .NET 11.0 Runtime is required.
+- **C# 15.** Every project builds with `LangVersion` 15, and `global.json` pins the .NET 11 SDK
+  (`11.0.0`, `rollForward: latestMajor`).
+- **Single-file publish restored.** XISOSharp 2.x's build-time `Microsoft.NET.ILLink.Tasks` 11.0.0
+  dependency now matches the .NET 11 SDK, so the six framework-dependent single-file bundles publish
+  without the `NU1605` package-downgrade error.
+
+## Dokan compatibility
+
+- **Outdated Dokan runtimes are detected before mounting.** DokanNet 2.3 calls
+  `DokanRegisterWaitForFileSystemClosed`, which was introduced in Dokan 2.1.0. The application now
+  checks the installed `dokan2.dll` for that export and exits with upgrade instructions instead of
+  starting a mount that would crash on a background thread.
+- **Clear update prompt.** When the runtime is too old, the Windows front end shows the installed
+  version, requires Dokan 2.1.0 or newer, and offers to open the Dokan releases page. The check is
+  logged at Information level, so it is not reported as an application bug.
+- **No false outage for newer runtimes.** Compatibility is decided by the exported entry point, not
+  only by the file version, so newer Dokan builds and custom packaging keep working.
+
+## Dependencies and fixes
+
+- **XISOSharp 2.2.0.** Updated from 1.8.0 through the 1.9 and 2.x releases. Single-file
+  XBLA/XBLIG STFS packages are now detected as `XisoImageFormat.Stfs`; SimpleXisoDrive normalizes
+  that refusal to `InvalidImageException` so the existing "file table, not a disc image" guidance is
+  preserved.
+- **CHDSharp 1.7.3, Serilog 4.4.1.** Dependency refresh with no application API changes.
+- **Build and test tooling.** Meziantou.Analyzer 3.0.344, Microsoft.NET.Test.Sdk 18.12.0 and
+  coverlet.collector 10.1.1, all running on the .NET 11 SDK.
+- **Tests.** The app suite is **448 tests** (414 core + 34 Unix), including Dokan export probing,
+  the outdated-runtime update message and the STFS regression.
+
 # What's New in 1.6.0 (since 1.5.2)
 
 Prepared for the `release_1.6.0` tag. Framework-dependent `win-x64`/`win-arm64`,

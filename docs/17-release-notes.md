@@ -2,6 +2,16 @@
 
 > Condensed changelog. The canonical, fully detailed file is `SimpleLauncher\WhatsNew.md` (shown in-app via **Help → Update History**).
 
+## 5.9.4 - 2026-12-06
+
+- **Library performance**: group-by-folder classification no longer probes every entry, cards build in parallel and fuzzy cover matches are cached. A 43.9k-entry MAME set that spent minutes on the loading overlay loads in about 2.6 seconds. The game grid is virtualized, covers decode off the UI thread through a shared byte-budgeted cache, and fuzzy matching only runs for the selected system.
+- **Microsoft Store scanning**: matches Playnite's XboxLibrary by enumerating every Store package, reading `AppxManifest.xml` for the app id/logo/name, resolving `ms-resource` names (including bare `ms-resource:Name` values), keeping logo scale variants and preferring local package art (bug #70892). Lutris native and Flatpak databases now scope their IDs independently, and the Store script tolerates quoted AppIDs.
+- **DOSBox Pure**: `.zip`/`.dosz` games are passed through without extraction so Pure keeps per-content saves, states and auto-start mappings - including RetroArch when the `dosbox_pure` core is selected with `-L` and even when Easy Mode's `ExtractFileBeforeLaunch` flag is set; classic DOSBox variants still extract.
+- **Reliability**: an unreadable settings database is left untouched and saves are suppressed for the session; failed solid-archive extraction keeps pre-existing files; 7-Zip output is drained; timestamp failures no longer abort extraction (bug #70890); truncated downloads delete partial files and UNC `%TEMP%` works; watcher batches refresh every affected system and recover from buffer overflows; cover indexes, replaced covers and detached remote images refresh correctly; legacy favorites are attributed to their system on first load; null-safe favorites/history renames (bug #68900); background scans raise message boxes on the UI thread (bug #70837).
+- **UI**: navigation rail and toolbar use vector Material Design icons that follow the theme and accent colors.
+- **Tools and tests**: SimpleXisoDrive 1.8.0 for Win/Linux x64/ARM64 (CHDMounter 1.4.0, RetroAchievementsSharp 1.1.1, SimpleZipDrive 3.1.3 and 7-Zip 26.06 already current); WPF test projects removed after porting shared-Core coverage, leaving 2,672 Avalonia fast tests and 11 slow tests; GitHub Actions pinned to commit SHAs.
+- **Dependencies**: Avalonia 12.2.1, SharpCompress 1.0.0, MessagePack 4.0.0, NAudio.Wasapi 22.0.0, Serilog 4.4.2 (+ sinks), YamlDotNet 18.1.1, Meziantou.Analyzer 3.0.344.
+
 ## 5.9.3 - 2026-11-29
 
 - **First-run dialog crash**: the first-run wizard no longer fails with "Cannot show window with non-visible owner" when the main window was minimized to the tray (or closed) while the store scan was running. The wizard opens as an independent window and the onboarding flow completes; the post-update update-history window uses the same handling (bug #70742).

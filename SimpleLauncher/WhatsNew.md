@@ -1,3 +1,80 @@
+# Release 5.9.4
+*2026-12-06*
+---
+
+## Library Performance
+- **Large arcade libraries open in seconds** - scanning no longer probes every entry with
+  `Directory.Exists` to detect group-by-folder layouts; the classification uses the configured
+  search extensions. Cards are built in parallel and fuzzy cover matches are cached per cover
+  folder, so a 43,900-entry MAME set that spent minutes on the loading overlay now loads in
+  about 2.6 seconds.
+- **Virtualized game grid** - only the visible rows are realized (Avalonia.Labs
+  VirtualizingWrapPanel), and covers decode off the UI thread with cancellation, shared
+  in-flight work and a byte-budgeted LRU cache. Cover folders are indexed once and invalidated
+  when files, downloads or deletes change them.
+- **Fuzzy matching stays scoped** - toggling fuzzy matching refreshes only the selected system,
+  and mixed views (All Games, favorites, history, search) skip the expensive fuzzy pass. Large
+  cover folders use a length-indexed window instead of scanning a whole first-character bucket.
+
+## Store Scanning
+- **Microsoft Store aligned with Playnite XboxLibrary** - the scan enumerates every Store
+  package instead of only Start Menu entries, reads `AppxManifest.xml` for the application id,
+  logo and display name, resolves `ms-resource` names (including bare `ms-resource:Name`
+  values) with `SHLoadIndirectString`, preserves `.scale-*`/`.targetsize-*` logo variants and
+  prefers local package art before the network image API (bug #70892). Store apps without a
+  Start Menu entry are found again (41 on the test machine, including Night Skies PREMIUM).
+- **Lutris libraries** - native and Flatpak `pga.db` files keep independent ID sets, so games
+  from the second library are no longer dropped.
+- **Store scan hardening** - the Microsoft Store PowerShell script runs through
+  `-EncodedCommand` so quoted AppIDs survive parsing, a blank `ms-resource` result keeps the
+  existing display name, and pipe readers are observed when a scan times out.
+
+## Launching
+- **DOSBox Pure pass-through** - `.zip` and `.dosz` content is handed to DOSBox Pure
+  (standalone Unleashed, or RetroArch when the `dosbox_pure` core is selected with
+  `-L ...dosbox_pure_libretro.dll`) untouched, preserving per-content saves, save states and
+  auto-start mappings. The pass-through also overrides Easy Mode's `ExtractFileBeforeLaunch`
+  flag, which remains in effect for classic DOSBox, DOSBox-X and DOSBox Staging, and `.dosz`
+  is claimed only by Pure.
+
+## Reliability
+- **Settings database** - a locked or unreadable `settings.dat` is no longer treated as corrupt:
+  the file stays untouched, saves are suppressed for the session, and system renames use a
+  single atomic `UPDATE`. `EnsureCreated` no longer quarantines a live database.
+- **Extraction** - a failed solid-archive extraction keeps files that existed before the
+  attempt, 7-Zip output pumps are drained before their output is read, and a failed timestamp
+  restoration is logged at Debug instead of aborting the extraction (bug #70890).
+- **Downloads** - truncated responses delete their partial file (including during the retry
+  delay), and a UNC `%TEMP%` root no longer fails the disk-space advisory check.
+- **Covers and views** - folder indexes are cached only after a complete enumeration,
+  FAT/SMB folders with coarse timestamps probe the requested name directly, annotated covers
+  match ROMs without annotations, replaced covers reload, and detached `RemoteImage` controls
+  resume downloads. Legacy favorites without a system name are attributed to their configured
+  system on first load, so they preview and launch again. Searches, deletes and resets keep
+  every view in sync, deleting a game verifies the file was removed, and favorites/history
+  entries with a null system name no longer break system renames (bug #68900).
+- **File watcher** - a copy touching several systems refreshes all of them, the notification
+  buffer is larger, a buffer overflow schedules a rescan, Linux folders dedupe case-sensitively,
+  and watchers are disposed outside the lock.
+- **Message boxes** - scans running on the thread pool raise their dialogs on the UI thread
+  (bug #70837).
+
+## UI and Quality
+- **Vector icons** - the navigation rail and toolbar use Material Design geometries at 20 px
+  that inherit the theme colors and switch to the accent color on hover/press; accessible names
+  are unchanged.
+- **Dependencies** - Avalonia 12.2.1, SharpCompress 1.0.0, MessagePack 4.0.0, NAudio.Wasapi
+  22.0.0, Serilog 4.4.2 with the 2.2/3.0/8.0 sinks, YamlDotNet 18.1.1 and Meziantou.Analyzer
+  3.0.344.
+- **Tests** - the retired WPF test projects were removed after porting their shared-Core
+  coverage; the Avalonia fast suite now has 2,672 tests and the slow suite 11. GitHub Actions
+  are pinned to immutable commit SHAs.
+- **Bundled tools** - SimpleXisoDrive refreshed to 1.8.0 for Windows and Linux on x64/ARM64;
+  CHDMounter 1.4.0, RetroAchievementsSharp 1.1.1, SimpleZipDrive 3.1.3 and 7-Zip 26.06 were
+  already current.
+
+---
+
 # Release 5.9.3
 *2026-11-29*
 ---

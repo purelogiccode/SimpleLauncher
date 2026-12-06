@@ -1,6 +1,6 @@
 # SimpleLauncher — Implementation Plan
 
-> **Baseline:** v5.9.3 (2026-12-05). Avalonia is the shipping app; the WPF project is frozen
+> **Baseline:** v5.9.4 (2026-12-06). Avalonia is the shipping app; the WPF project is frozen
 > reference code (`SimpleLauncher.Wpf.Reference.sln`) and is not built by CI.
 > **Legend:** `[x]` done · `[ ]` open. Completed work from the old 1.x–5.x plan was removed.
 > **Sources of truth:** `docs/manual-tests.md` (verification backlog),
@@ -57,7 +57,7 @@ Code already in `master` after `release5.9.3` — verify it in the packaged buil
       `SimpleLauncher.Avalonia.Tests` (path/security helpers, settings, cover matching, file
       finders, emulator config injection, sanitizers, models, cleanup, favorites/play history,
       launch strategies, parameter resolver, system persistence, stats failure handling and
-      RetroAchievements tests): the fast suite grew from 920 to 2661 tests. The WPF test
+      RetroAchievements tests): the fast suite grew from 920 to 2672 tests. The WPF test
       projects were then removed; only the frozen WPF application source remains.
 - [x] Legacy favorites/play-history entries with a null system name no longer throw during
       a system rename (WPF bug #68900); the ported manager tests cover the null-safe path.
@@ -66,12 +66,12 @@ Code already in `master` after `release5.9.3` — verify it in the packaged buil
 
 Release steps:
 
-- [ ] Bump the canonical version in `SimpleLauncher.Avalonia/SimpleLauncher.Avalonia.csproj`
+- [x] Bump the canonical version in `SimpleLauncher.Avalonia/SimpleLauncher.Avalonia.csproj`
       (and the synchronized files enforced by `VersionConsistencyTests`).
-- [ ] Update `SimpleLauncher/WhatsNew.md` / `docs/17-release-notes.md` with the post-5.9.3
+- [x] Update `SimpleLauncher/WhatsNew.md` / `docs/17-release-notes.md` with the post-5.9.3
       fixes above and the closed bug IDs.
-- [ ] Run the fast suites: `SimpleLauncher.Avalonia.Tests` (green at last run: 2661 tests).
-      Run slow suites only before deploying or when the admin asks.
+- [x] Run the fast suites: `SimpleLauncher.Avalonia.Tests` (green at last run: 2672 tests).
+      Run slow suites only before deploying or when the admin asks (green: 11 tests).
 - [ ] Run `package-dry-run.yml` (or the equivalent local packaging) with **all** formats and
       the latest installers; confirm 0 warnings in Debug and Release solution builds.
 - [ ] Generate/submit SHA-256 checksums and mirror every asset to R2

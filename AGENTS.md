@@ -23,6 +23,7 @@ disk.
   during the same session is allowed, but only that.
 - These folders are gitignored (`[Bb]in/`), so git operations will never touch them; the rule
   protects against direct filesystem operations.
+- Always run "jb inspectcode" ---- fix all warnings and errors before any commit
 
 ## ✅ Standing policies (do not revert or bypass)
 

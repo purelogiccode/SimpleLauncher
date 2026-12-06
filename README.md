@@ -128,6 +128,8 @@ Want the longer story, including where the other frontends are stronger? Read th
 * **MessagePack Engine:** High-speed MessagePack serialization for near-instant settings loading
 * **Native ARM64 Support:** ARM64 builds of the app and its runtime helpers for Windows on ARM (Surface Pro, Snapdragon X Elite) and Linux ARM64, alongside x64. The Windows ARM64 (Avalonia) and Linux ARM64 (portable tarball + AppImage) bundles are validated on real ARM64 hosts.
 * **Asynchronous Architecture:** Multi-threaded game scanning and validation with a fluid UI - the Avalonia app shows the system-selection grid immediately and refreshes library counts in the background
+* **Virtualized Game Grid:** Only the visible card rows are created (Avalonia.Labs VirtualizingWrapPanel), and covers decode off the UI thread through a shared, byte-budgeted LRU cache. Cover folders are indexed once and refreshed when files change, so large libraries stay responsive
+* **Fast Arcade Libraries:** Group-by-folder detection no longer probes every entry, cards build in parallel and fuzzy cover matches are cached - a 43.9k-entry MAME set loads in seconds instead of minutes
 * **Fast Startup:** the system grid renders without waiting for a full ROM count scan or per-system file watchers; that work starts when you open a system, and system icons decode just after the first frame
 * **Single Instance Enforcement:** Only one Simple Launcher instance runs at a time; launching another brings the running window to the foreground (legacy WPF installs share the same guard during migration)
 * **Elevation Detection:** Automatically detects games requiring Administrator privileges
@@ -237,8 +239,9 @@ they remain available as separate downloads from their own repositories.
 * **Framework:** .NET 11 (Avalonia; the WPF project remains as a source reference in `SimpleLauncher.Wpf.Reference.sln`, outside the main solution and CI)
 * **Language:** C# 15
 * **Data Serialization:** Unified SQLite `settings.dat` (settings, favorites, play history, systems), MessagePack (RA/MAME/history databases) & XML (legacy migration)
-* **Dependencies:** MahApps.Metro (UI), SharpDX (Input), SharpCompress (Archives), DokanNet (Mounting), NAudio 3 + NLayer (Audio; managed MP3/WAV on Linux/macOS), YamlDotNet, Tomlyn, PBPSharp - RetroAchievements hashing is delegated to the bundled `RetroAchievementsSharp` CLI tool (`tools\RetroAchievementsSharp\`)
+* **Dependencies:** Avalonia 12.2 + Avalonia.Labs (UI), SharpCompress 1.0 (archives), DokanNet (mounting), NAudio 22 + NLayer (audio; managed MP3/WAV on Linux/macOS), MessagePack 4, Serilog 4, YamlDotNet, Tomlyn, PBPSharp - RetroAchievements hashing is delegated to the bundled `RetroAchievementsSharp` CLI tool (`tools\RetroAchievementsSharp\`)
 * **Architecture:** Modular service-based architecture with dependency injection
+* **Tests:** Avalonia fast suite (2,672 tests) plus a cross-platform slow suite (11 tests); the frozen WPF reference is outside the main solution and CI
 * **Storage:** Unified SQLite `settings.dat` shared by the app and the WPF reference; legacy `settings.xml` / `favorites.dat` / `playhistory.dat` / `system.xml` are migrated automatically on first launch
 
 </details>
