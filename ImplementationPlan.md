@@ -53,6 +53,10 @@ Code already in `master` after `release5.9.3` — verify it in the packaged buil
       watcher coalesces per system and rescans after a buffer overflow, stale decoded covers are
       invalidated, truncated downloads and UNC `%TEMP%` are handled, Lutris IDs are scoped per
       database, and search/delete/UI-reset refreshes no longer blank or rescan the view.
+- [x] Port the first curated batch of shared-Core WPF reference tests into
+      `SimpleLauncher.Avalonia.Tests` (path/security helpers, settings, cover matching, file
+      finders, emulator config injection, RetroAchievements, mount and model tests): the fast
+      suite grew from 920 to 1517 tests with no runtime regression.
 - [x] NuGet update compile repairs (`SharpCompress 1.0` API renames, `MessagePack 4` partial /
       source-generator requirements).
 
@@ -62,7 +66,7 @@ Release steps:
       (and the synchronized files enforced by `VersionConsistencyTests`).
 - [ ] Update `SimpleLauncher/WhatsNew.md` / `docs/17-release-notes.md` with the post-5.9.3
       fixes above and the closed bug IDs.
-- [ ] Run the fast suites: `SimpleLauncher.Avalonia.Tests` (green at last run: 920 tests).
+- [ ] Run the fast suites: `SimpleLauncher.Avalonia.Tests` (green at last run: 1517 tests).
       Run slow suites only before deploying or when the admin asks.
 - [ ] Run `package-dry-run.yml` (or the equivalent local packaging) with **all** formats and
       the latest installers; confirm 0 warnings in Debug and Release solution builds.

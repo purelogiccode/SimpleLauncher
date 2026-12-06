@@ -26,11 +26,12 @@ reference/parity work. The WPF solution is **not** built by CI, published or bun
 
 ### WPF reference solution - `SimpleLauncher.Wpf.Reference.sln` (6 projects)
 
-`SimpleLauncher` (WPF app), `SimpleLauncher.Tests` (~154 test files, fast reference suite),
+`SimpleLauncher` (WPF app), `SimpleLauncher.Tests` (~182 test files, fast reference suite),
 `SimpleLauncher.SlowTests` (app-launch/mount/live-endpoint reference suite),
 `SimpleLauncher.Core`, `SimpleLauncher.ResourceTranslator` and `Tools\XmlToBinaryConverter`.
 The WPF reference is frozen: it is intentionally outside CI and is not updated to mirror
-Avalonia/Core changes.
+Avalonia/Core changes. Shared-Core test coverage from this suite is being ported into
+`SimpleLauncher.Avalonia.Tests`; the WPF-only UI tests stay with the reference app.
 
 Dependency edges: `SimpleLauncher -> SimpleLauncher.Core`; `SimpleLauncher.Tests -> SimpleLauncher`;
 `SimpleLauncher.Avalonia.Tests -> SimpleLauncher.Avalonia`; `SimpleLauncher.Avalonia.Updater`

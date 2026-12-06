@@ -29,6 +29,27 @@ internal static class TestDependencies
     }
 
     /// <summary>
+    ///     Credential protector that leaves values unchanged (matches the WPF test helper).
+    /// </summary>
+    public static ICredentialProtector IdentityCredentialProtector()
+    {
+        return new IdentityProtector();
+    }
+
+    private sealed class IdentityProtector : ICredentialProtector
+    {
+        public string Protect(string plaintext)
+        {
+            return plaintext;
+        }
+
+        public string Unprotect(string protectedData)
+        {
+            return protectedData;
+        }
+    }
+
+    /// <summary>
     ///     IResourceProvider mock that returns the supplied fallback (default-value) string,
     ///     mirroring the app behavior when a key is missing.
     /// </summary>
