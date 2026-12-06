@@ -12,6 +12,9 @@ namespace SimpleLauncher.Avalonia.Services;
 /// </summary>
 internal class AvaloniaGameFileLoadingOrchestrator
 {
+    private static readonly string[] DefaultSearchExtensions =
+        [".zip", ".7z", ".rar", ".iso", ".chd", ".cue", ".bin", ".exe", ".bat"];
+
     private readonly AvaloniaGameCacheService _cache;
     private readonly ILogger _logger;
 
@@ -114,12 +117,31 @@ internal class AvaloniaGameFileLoadingOrchestrator
     }
 
     /// <summary>
+    ///     Builds the normalized extension set used to filter game files. Shared with the
+    ///     view model so a GroupByFolder entry can be classified without a filesystem probe.
+    /// </summary>
+    /// <param name="system">The system configuration.</param>
+    /// <returns>The normalized extensions, including the leading dot.</returns>
+    internal static HashSet<string> GetSearchExtensions(SystemManagerConfig system)
+    {
+        var extensions = system.FileFormatsToSearch.Count > 0
+            ? system.FileFormatsToSearch
+            : DefaultSearchExtensions;
+
+        return extensions
+            .Select(static e => e.StartsWith('.') ? e : $".{e}")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     ///     Enumerates game files for a system from its configured folders,
     ///     resolving %BASEFOLDER% / relative paths to real directories first.
     /// </summary>
     private IEnumerable<string> EnumerateSystemFiles(SystemManagerConfig system)
     {
         _logger.Debug("[AvaloniaGameFileLoadingOrchestrator] Populating from disk for '{System}'.", system.SystemName);
+        var extensionSet = GetSearchExtensions(system);
+
         foreach (var folder in system.SystemFolders)
         {
             var resolvedFolder = PathHelper.ResolveRelativeToAppDirectory(folder);
@@ -129,14 +151,6 @@ internal class AvaloniaGameFileLoadingOrchestrator
                     resolvedFolder ?? folder);
                 continue;
             }
-
-            var extensions = system.FileFormatsToSearch.Count > 0
-                ? system.FileFormatsToSearch
-                : [".zip", ".7z", ".rar", ".iso", ".chd", ".cue", ".bin", ".exe", ".bat"];
-
-            var extensionSet = extensions
-                .Select(static e => e.StartsWith('.') ? e : $".{e}")
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             // Same rule as the WPF GetListOfFilesService: recursion stays on when
             // GroupByFolder is enabled even if DisableRecursiveSearch is set — games

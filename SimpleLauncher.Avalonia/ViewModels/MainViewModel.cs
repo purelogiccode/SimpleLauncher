@@ -398,7 +398,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
         Log.Debug("Refreshing filename display titles ({FilenameDisplayMode})", _settings.FilenameDisplayMode);
         foreach (var game in _currentBaseGames)
-            game.DisplayTitle = GetDisplayTitle(game.FilePath);
+            game.DisplayTitle = GetDisplayTitle(game.FileName);
     }
 
     /// <summary>
@@ -1972,13 +1972,29 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
                                      string.Equals(system.SystemName, SelectedSystem,
                                          StringComparison.OrdinalIgnoreCase);
 
-            foreach (var file in _loadingOrchestrator.GetGameFiles(system))
+            var files = _loadingOrchestrator.GetGameFiles(system);
+            if (files.Count == 0) continue;
+
+            // GroupByFolder entries are either ROM files (a configured extension) or a
+            // collapsed subfolder path. Classify them from the extension instead of
+            // calling Directory.Exists per entry: on slow external/network drives that
+            // probe cost seconds per thousand games (Arcade has 40k+ MAME zips).
+            var searchExtensions = system.GroupByFolder
+                ? AvaloniaGameFileLoadingOrchestrator.GetSearchExtensions(system)
+                : null;
+
+            // Cover lookup and card construction are independent per file. On systems with
+            // tens of thousands of entries (MAME/Arcade) fuzzy matching dominated the scan;
+            // build the cards in parallel and write into a preallocated array so the input
+            // order (and therefore the WPF-parity sort below) is preserved.
+            var cards = new GameCardViewModel[files.Count];
+            Parallel.For(0, files.Count, i =>
             {
+                var file = files[i];
+
                 // Group Files by Folder emits a directory: use the folder name for cover
                 // lookup, MAME lookup and the card caption (WPF folder-card parity).
-                var fileNameWithoutExt = Directory.Exists(file)
-                    ? Path.GetFileName(file)
-                    : Path.GetFileNameWithoutExtension(file);
+                var fileNameWithoutExt = GetGameFileName(file, searchExtensions);
 
                 var coverPath = _findCoverImage.FindCoverImagePath(
                     fileNameWithoutExt,
@@ -1989,9 +2005,9 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
                 var machineDescription = _mameData.Lookup.TryGetValue(fileNameWithoutExt, out var desc) ? desc : "";
                 var folderPath = Path.GetDirectoryName(file) ?? "";
 
-                games.Add(new GameCardViewModel
+                cards[i] = new GameCardViewModel
                 {
-                    DisplayTitle = GetDisplayTitle(file),
+                    DisplayTitle = GetDisplayTitle(fileNameWithoutExt),
                     FileName = fileNameWithoutExt,
                     FilePath = file,
                     FolderPath = folderPath,
@@ -2011,8 +2027,10 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
                                                   GameCardViewModel.IsSystemRaSupported(system.SystemName),
                     ShowVideoOverlay = _settings.OverlayOpenVideoButton,
                     ShowInfoOverlay = _settings.OverlayOpenInfoButton
-                });
-            }
+                };
+            });
+
+            games.AddRange(cards);
         }
 
         // WPF parity (GameFileLoadingOrchestratorService.SortByMameDescription): the
@@ -2026,20 +2044,32 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     }
 
     /// <summary>
-    ///     Applies the Filename Preferences setting (Original / CleanUp / NoFilename)
-    ///     to a game file path, mirroring the WPF game button titles.
+    ///     Resolves the name used for cover lookup, MAME lookup and the card caption for a
+    ///     GroupByFolder entry. Folder entries are recognized from the configured search
+    ///     extensions instead of a per-game <see cref="System.IO.Directory.Exists(string)" />
+    ///     probe, which is slow on external/network drives with tens of thousands of games.
     /// </summary>
-    private string GetDisplayTitle(string filePath)
+    /// <param name="file">The cached game file or folder entry.</param>
+    /// <param name="searchExtensions">The normalized extensions, or null when grouping is off.</param>
+    /// <returns>The file name without its extension, or the folder name.</returns>
+    internal static string GetGameFileName(string file, HashSet<string>? searchExtensions)
     {
-        var name = Directory.Exists(filePath)
-            ? Path.GetFileName(filePath)
-            : Path.GetFileNameWithoutExtension(filePath);
+        var isFolderEntry = searchExtensions is not null &&
+                            !searchExtensions.Contains(Path.GetExtension(file));
+        return isFolderEntry ? Path.GetFileName(file) : Path.GetFileNameWithoutExtension(file);
+    }
 
+    /// <summary>
+    ///     Applies the Filename Preferences setting (Original / CleanUp / NoFilename)
+    ///     to a game's display name, mirroring the WPF game button titles.
+    /// </summary>
+    private string GetDisplayTitle(string fileNameWithoutExtension)
+    {
         return _settings.FilenameDisplayMode switch
         {
-            "CleanUp" => CleanUpTitle(name),
+            "CleanUp" => CleanUpTitle(fileNameWithoutExtension),
             "NoFilename" => "",
-            _ => name
+            _ => fileNameWithoutExtension
         };
     }
 

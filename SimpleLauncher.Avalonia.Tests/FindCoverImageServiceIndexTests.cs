@@ -132,6 +132,42 @@ public sealed class FindCoverImageServiceIndexTests : IDisposable
     }
 
     [Fact]
+    public void FuzzyMatch_CachedResultStillHonorsCurrentThreshold()
+    {
+        File.WriteAllText(Path.Combine(_folder, "Super Mario Bros.png"), "x");
+
+        var settings = CreateSettings(enableFuzzyMatching: true);
+        settings.FuzzyMatchingThreshold = 0.8;
+        var service = new FindCoverImageService(CreateConfiguration(null), settings);
+
+        var cover = Path.Combine(_folder, "Super Mario Bros.png");
+        Assert.Equal(cover, service.FindCoverImagePath("Super Mario Bro", "Test", _folder));
+
+        // The cached best match stores its similarity, so raising the threshold must
+        // reject it without rebuilding the folder index.
+        settings.FuzzyMatchingThreshold = 1.0;
+        Assert.NotEqual(cover, service.FindCoverImagePath("Super Mario Bro", "Test", _folder),
+            StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void FuzzyMiss_IsRetriedAfterFolderChanges()
+    {
+        var settings = CreateSettings(enableFuzzyMatching: true);
+        var service = new FindCoverImageService(CreateConfiguration(null), settings);
+
+        // First lookup caches a failed fuzzy scan for this name.
+        Assert.NotEqual(Path.Combine(_folder, "Super Mario Bros.png"),
+            service.FindCoverImagePath("Super Mario Bro", "Test", _folder), StringComparer.Ordinal);
+
+        File.WriteAllText(Path.Combine(_folder, "Super Mario Bros.png"), "x");
+        Directory.SetLastWriteTimeUtc(_folder, DateTime.UtcNow.AddSeconds(5));
+
+        Assert.Equal(Path.Combine(_folder, "Super Mario Bros.png"),
+            service.FindCoverImagePath("Super Mario Bro", "Test", _folder));
+    }
+
+    [Fact]
     public void InvalidateCache_DropsIndexedFolder()
     {
         File.WriteAllText(Path.Combine(_folder, "Game.png"), "x");

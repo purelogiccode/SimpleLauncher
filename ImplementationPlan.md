@@ -41,6 +41,10 @@ Code already in `master` after `release5.9.3` — verify it in the packaged buil
       with a byte-budgeted cache; fuzzy cover matching is scoped to the selected system (mixed
       views use exact/stripped matches) and large cover folders use a length-indexed candidate
       window, so toggling fuzzy matching no longer rescans every system or stalls the overlay.
+- [x] Large systems no longer probe the filesystem per game: GroupByFolder entries are
+      classified from the configured search extensions, cards are built in parallel, and fuzzy
+      results are cached per folder index. Arcade (43.9k MAME zips on a slow disk) loads in
+      ~2.6 s instead of stalling for minutes.
 - [x] Microsoft Store scan aligned with Playnite `XboxLibrary`: all Store packages (not only
       `Get-StartApps`), manifest app id/logo/display name, `ms-resource` resolution, local art
       before the network image API.
@@ -58,7 +62,7 @@ Release steps:
       (and the synchronized files enforced by `VersionConsistencyTests`).
 - [ ] Update `SimpleLauncher/WhatsNew.md` / `docs/17-release-notes.md` with the post-5.9.3
       fixes above and the closed bug IDs.
-- [ ] Run the fast suites: `SimpleLauncher.Avalonia.Tests` (green at last run: 915 tests).
+- [ ] Run the fast suites: `SimpleLauncher.Avalonia.Tests` (green at last run: 920 tests).
       Run slow suites only before deploying or when the admin asks.
 - [ ] Run `package-dry-run.yml` (or the equivalent local packaging) with **all** formats and
       the latest installers; confirm 0 warnings in Debug and Release solution builds.

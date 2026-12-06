@@ -830,6 +830,19 @@ public class MainViewModelQuickActionsTests : IDisposable
     // ── Filename preferences (no full-library reload on toggle) ──
 
     [Fact]
+    public void GetGameFileName_ClassifiesFolderEntriesFromSearchExtensions()
+    {
+        var extensions = new HashSet<string>([".zip"], StringComparer.OrdinalIgnoreCase);
+
+        Assert.Equal("Root Game",
+            MainViewModel.GetGameFileName(Path.Combine("roms", "Root Game.zip"), extensions));
+        Assert.Equal("Folder.v1",
+            MainViewModel.GetGameFileName(Path.Combine("roms", "Folder.v1"), extensions));
+        Assert.Equal("Folder",
+            MainViewModel.GetGameFileName(Path.Combine("roms", "Folder.v1"), null));
+    }
+
+    [Fact]
     public async Task RefreshFilenameDisplayTitles_NoFilename_ClearsTitlesInPlaceAndKeepsView()
     {
         await _viewModel.NavigateToSystemCommand.ExecuteAsync("Test System");

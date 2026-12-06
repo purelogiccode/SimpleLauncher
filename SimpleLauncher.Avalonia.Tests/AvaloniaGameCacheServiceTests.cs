@@ -350,6 +350,34 @@ public class AvaloniaGameCacheServiceTests
     }
 
     [Fact]
+    public void GetSearchExtensions_NormalizesConfiguredFormats()
+    {
+        var system = new SystemManagerConfig
+        {
+            SystemName = "Test",
+            FileFormatsToSearch = ["zip", ".ISO"]
+        };
+
+        var extensions = AvaloniaGameFileLoadingOrchestrator.GetSearchExtensions(system);
+
+        Assert.Equal(2, extensions.Count);
+        Assert.Contains(".zip", extensions);
+        Assert.Contains(".iso", extensions);
+    }
+
+    [Fact]
+    public void GetSearchExtensions_UsesDefaultsWhenNoFormatsAreConfigured()
+    {
+        var system = new SystemManagerConfig { SystemName = "Test", FileFormatsToSearch = [] };
+
+        var extensions = AvaloniaGameFileLoadingOrchestrator.GetSearchExtensions(system);
+
+        Assert.Contains(".zip", extensions);
+        Assert.Contains(".chd", extensions);
+        Assert.Contains(".bat", extensions);
+    }
+
+    [Fact]
     public void InvalidateSystem_RefreshesCachedFiles()
     {
         using var tempDir = CreateTempDir();

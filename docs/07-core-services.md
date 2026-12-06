@@ -57,7 +57,7 @@ All Core services follow the same conventions: Serilog `ILogger` injected (globa
 | Class | Purpose |
 |---|---|
 | `GetListOfFiles\GetListOfFilesService` | Enumerate files (filters, recursion) |
-| `FindCoverImage\FindCoverImageService` | Cover lookup with fuzzy matching (Jaro-Winkler) + annotation stripping; fuzzy is scoped to the selected system and large folders use a length-indexed candidate window |
+| `FindCoverImage\FindCoverImageService` | Cover lookup with fuzzy matching (Jaro-Winkler) + annotation stripping; fuzzy is scoped to the selected system, cached per folder index, and large folders use a length-indexed candidate window |
 | `MameManager\MameManagerService` | Loads `mame.dat` (MessagePack), machine descriptions |
 | `MameData\MameDataService` | App-facing MAME data access (`Machines`, `Lookup`) |
 | `RomHistory\RomHistoryLoader` | Loads ROM history: `history.dat` (MessagePack) with `history.xml` fallback |

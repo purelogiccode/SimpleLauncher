@@ -334,6 +334,7 @@ public class FindCoverImageService : IFindCoverImageService
         private readonly List<IndexedCover> _files;
         private readonly Dictionary<char, List<IndexedCover>> _fuzzyByFirstRaw;
         private readonly Dictionary<char, List<IndexedCover>> _fuzzyByFirstStripped;
+        private readonly ConcurrentDictionary<FuzzyCacheKey, FuzzyMatch> _fuzzyMatches = new();
         private readonly Dictionary<string, IndexedCover> _stripped;
 
         private CoverFolderIndex(DateTime lastWriteUtc,
@@ -434,6 +435,23 @@ public class FindCoverImageService : IFindCoverImageService
             var lowerRomName = fileNameWithoutExtension.ToLowerInvariant();
             var normalizedRomName = stripAnnotations ? StripAnnotations(lowerRomName) : lowerRomName;
 
+            // Fuzzy matching is by far the most expensive lookup in a large folder and the
+            // same names are resolved again on every view refresh. Cache the best candidate
+            // and its score per folder index; the threshold is applied per call so changing
+            // it does not require recomputing the scan. A rebuilt index starts with a fresh
+            // cache, so covers added/removed on disk are still picked up.
+            var cacheKey = new FuzzyCacheKey(normalizedRomName, stripAnnotations);
+            if (!_fuzzyMatches.TryGetValue(cacheKey, out var match))
+            {
+                match = ComputeFuzzyMatch(normalizedRomName, stripAnnotations);
+                _fuzzyMatches.TryAdd(cacheKey, match);
+            }
+
+            return match.Path is not null && match.Similarity >= fuzzyThreshold ? match.Path : null;
+        }
+
+        private FuzzyMatch ComputeFuzzyMatch(string normalizedRomName, bool stripAnnotations)
+        {
             var candidates = SelectFuzzyCandidates(normalizedRomName, stripAnnotations);
             string? bestMatchPath = null;
             double highestSimilarity = 0;
@@ -452,7 +470,7 @@ public class FindCoverImageService : IFindCoverImageService
                 }
             }
 
-            return bestMatchPath != null && highestSimilarity >= fuzzyThreshold ? bestMatchPath : null;
+            return new FuzzyMatch(bestMatchPath, highestSimilarity);
         }
 
         private CandidateRange SelectFuzzyCandidates(string normalizedRomName, bool stripAnnotations)
@@ -499,6 +517,10 @@ public class FindCoverImageService : IFindCoverImageService
             public static CandidateRange None => new(EmptyCandidates, 0, 0);
             public static CandidateRange All(List<IndexedCover> files) => new(files, 0, files.Count);
         }
+
+        private readonly record struct FuzzyCacheKey(string NormalizedName, bool UseAnnotationStripping);
+
+        private readonly record struct FuzzyMatch(string? Path, double Similarity);
 
         private static void AddToBucket(Dictionary<char, List<IndexedCover>> buckets, string normalizedName,
             IndexedCover item)
