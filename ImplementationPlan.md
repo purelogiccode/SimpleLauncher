@@ -57,7 +57,8 @@ Code already in `master` after `release5.9.3` — verify it in the packaged buil
       `SimpleLauncher.Avalonia.Tests` (path/security helpers, settings, cover matching, file
       finders, emulator config injection, sanitizers, models, cleanup, favorites/play history,
       launch strategies, parameter resolver, system persistence, stats failure handling and
-      RetroAchievements tests): the fast suite grew from 920 to 2661 tests.
+      RetroAchievements tests): the fast suite grew from 920 to 2661 tests. The WPF test
+      projects were then removed; only the frozen WPF application source remains.
 - [x] Legacy favorites/play-history entries with a null system name no longer throw during
       a system rename (WPF bug #68900); the ported manager tests cover the null-safe path.
 - [x] NuGet update compile repairs (`SharpCompress 1.0` API renames, `MessagePack 4` partial /
@@ -196,9 +197,8 @@ is not available to Brazilian individuals/companies.
 
 ## Appendix B — Frozen / non-goals
 
-- **WPF reference:** frozen; do not mirror Avalonia/Core changes into
-  `SimpleLauncher`, `SimpleLauncher.Tests` or `SimpleLauncher.SlowTests`, and do not build them
-  as part of routine verification.
+- **WPF reference:** frozen; do not mirror Avalonia/Core changes into `SimpleLauncher`, and do
+  not build it as part of routine verification. Its test projects were removed in this cycle.
 - **Package-managed installs:** DEB/RPM (and Flatpak/macOS bundles) are updated by their package
   manager/installer, never by the in-app updater.
 - **No tests in CI:** CI builds and packages only; verification runs locally (fast suites during

@@ -23,9 +23,6 @@ dotnet build SimpleLauncher.Avalonia/SimpleLauncher.Avalonia.csproj -c Debug
 # main fast suite - Avalonia (net11.0, headless)
 dotnet test SimpleLauncher.Avalonia.Tests/SimpleLauncher.Avalonia.Tests.csproj -c Debug
 
-# optional frozen WPF reference fast suite
-dotnet test SimpleLauncher.Tests/SimpleLauncher.Tests.csproj -c Debug
-
 # WSL2 / Linux - Avalonia only (net11.0 TFM, no Windows desktop pack)
 dotnet build SimpleLauncher.Avalonia/SimpleLauncher.Avalonia.csproj -c Debug -f net11.0
 dotnet test SimpleLauncher.Avalonia.Tests/SimpleLauncher.Avalonia.Tests.csproj -c Debug

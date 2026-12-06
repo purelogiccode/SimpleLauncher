@@ -119,9 +119,7 @@ the Cloudflare R2 fallback next to the Windows and Linux assets.
    RetroArch + a core (for example `gambatte` for Game Boy), Xemu and Vita3K.
 4. Launch a game with each installed emulator, check audio, gamepad navigation and the data
    folder (`~/Library/Application Support/SimpleLauncher`).
-5. Run the fast suites (`SimpleLauncher.Avalonia.Tests` on macOS, plus
-   the WPF reference suite in `SimpleLauncher.Wpf.Reference.sln` on Windows) and, before publishing, the slow suites with the live
-   URL checks.
+5. Run the Avalonia fast suite (`SimpleLauncher.Avalonia.Tests` on macOS) and, before publishing, the Avalonia slow suite with the live URL checks.
 6. `nomac stop` when finished — this ends billing and deletes the Mac (`~/drive` survives).
 
 **Validation status (2026-11-19, NoMac Apple M5 Pro, macOS 26.6.2, arm64):**

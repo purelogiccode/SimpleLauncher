@@ -83,8 +83,7 @@ disk.
 - **Fast/slow test split (no filtering)**: the suites are split **by project**, never by
   `[Trait]`/filter. The main solution's fast suite is `SimpleLauncher.Avalonia.Tests`; its slow
   suite is `SimpleLauncher.Avalonia.SlowTests` (cross-platform mount extraction/guards). The WPF
-  reference's `SimpleLauncher.Tests` / `SimpleLauncher.SlowTests` are frozen legacy suites: do
-  not mirror new Avalonia/Core behavior into them and do not treat them as required verification.
+  reference test projects were removed; only the frozen WPF application/reference remains.
   Every test in a project always runs unfiltered with `dotnet test` - never add a filter,
   quarantine, runtime skip, or exclusion mechanism for flaky tests. Run only the **fast suites**
   during iteration; run the slow suites **only before a deploy or when the admin explicitly asks**
@@ -131,17 +130,10 @@ disk.
 - Fast suites (run during iteration):
   - `dotnet test SimpleLauncher.Avalonia.Tests/SimpleLauncher.Avalonia.Tests.csproj` (~75 s) -
     the main fast suite, including the shared version/localization guards.
-  - `dotnet test SimpleLauncher.Tests/SimpleLauncher.Tests.csproj` (~70 s) - the frozen WPF
-    reference suite; not part of routine Avalonia iteration. Run it only when touching the
-    reference itself (optional).
 - Slow suites (**do not run during iteration** - only before a deploy or when the admin explicitly
   asks for them):
   - `dotnet test SimpleLauncher.Avalonia.SlowTests/SimpleLauncher.Avalonia.SlowTests.csproj`
     (~1 s) - cross-platform mount extraction fallback and platform guards.
-  - `dotnet test SimpleLauncher.SlowTests/SimpleLauncher.SlowTests.csproj` (~3.5 min) - WPF
-    reference: launches `SimpleLauncher.exe` for the language checks (no other SimpleLauncher
-    instance may run), mounts real ZIP/CHD images (needs Dokan + the bundled mount tools; skips
-    cleanly when the images/tools are absent) and hits the live GitHub/PureLogicCode endpoints.
 
 ### Test temp path (drive D)
 

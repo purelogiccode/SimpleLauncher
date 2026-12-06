@@ -1,7 +1,7 @@
 # Simple Launcher — Manual Test Plan (areas not covered by unit tests)
 
-**Scope:** This document lists only functionality **not covered** by the automated tests in the main `SimpleLauncher.Avalonia.Tests` suite and the WPF reference `SimpleLauncher.Tests` suite
-(150 test files). The unit suite covers the core logic layer (settings, system manager, favorites, play history,
+**Scope:** This document lists only functionality **not covered** by the automated tests in the main `SimpleLauncher.Avalonia.Tests` suite
+(228 test files). The unit suite covers the core logic layer (settings, system manager, favorites, play history,
 game scanner, file finder, search orchestrator, launch strategies, mount-strategy matching, config-injection services,
 models, path/URL/pagination helpers, RetroAchievements manager/matcher/hasher, Steam VDF parser, update-check logic,
 API connectivity, converters' strategy classes, parameter resolver API service, `system.xml` writer, emulator XML
@@ -12,16 +12,16 @@ Everything below must be verified by hand in the running application. Items mark
 external components (emulators, store clients, API endpoints, network) and cannot be fully verified otherwise.
 
 **Method note:** coverage was determined by scanning all production types in `SimpleLauncher` + `SimpleLauncher.Core`
-(462 types) against references in the main and WPF reference test suites; 259 types have no test reference. Windows, Views, ViewModels,
-and dispatcher-dependent WPF services are inherently untested and are the bulk of this list.
+against references in the Avalonia fast suite. Windows, Views, ViewModels, and dispatcher-dependent WPF services are
+inherently untested and are the bulk of this list.
 
 **Suggested workflow:** one full pass through Easy Mode → Edit System → Emulator Settings → launch a game per emulator →
 RetroAchievements → a download → a store-game scan covers most of this checklist.
 
 **5.9.2 release gate (2026-11-29):** Debug/Release builds 0 warnings; fast suite **876/876**;
-slow suites **11/11 + 84/84**; `jb inspectcode -e=WARNING` 0 issues; Windows x64/ARM64, Linux
-x64/ARM64 and macOS arm64 bundles built and verified by the release workflow. The WPF reference
-fast suite remains **2275/2275** (frozen reference).
+slow suites **11/11**; `jb inspectcode -e=WARNING` 0 issues; Windows x64/ARM64, Linux
+x64/ARM64 and macOS arm64 bundles built and verified by the release workflow. The Avalonia
+suite has since grown to **2,661/2,661**; the WPF reference test projects were removed.
 
 **Recorded platform verification:** SimpleLauncher.Avalonia 5.8.0 (`linux-x64`, current HEAD `1142d050`, packaged with
 `scripts/package-release-linux.ps1`) was smoke-tested on **Debian 13 (trixie) x64** in a VMware Workstation VM — GNOME

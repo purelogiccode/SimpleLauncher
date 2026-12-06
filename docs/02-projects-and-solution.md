@@ -15,7 +15,7 @@ reference/parity work. The WPF solution is **not** built by CI, published or bun
 |---|---|---|
 | `SimpleLauncher.Core` | Class library | **Shared logic** - services, models, interfaces, persistence, emulator config injection |
 | `SimpleLauncher.Diagnostics` | Class library | Shared Serilog bug-report sink, app-data/log-path resolution and OS details (app, updater, tools) |
-| `SimpleLauncher.Avalonia.Tests` | xUnit test project | 879 tests (`net11.0`, runs on Windows + Linux/WSL2 + macOS via `Avalonia.Headless`); **main fast suite**, including the shared version/localization guards |
+| `SimpleLauncher.Avalonia.Tests` | xUnit test project | 2,661 tests (`net11.0`, runs on Windows + Linux/WSL2 + macOS via `Avalonia.Headless`); **main fast suite**, including the shared version/localization guards |
 | `SimpleLauncher.Avalonia.SlowTests` | xUnit test project | Main slow suite: cross-platform mount extraction fallback and platform guards |
 | `SimpleLauncher.Avalonia.Updater` | Avalonia app (WinExe) | The single updater (`Updater.exe`) - downloads the release zip, extracts over the app folder, relaunches the app that launched it and migrates legacy WPF installs to the Avalonia `SimpleLauncher.exe` |
 | `SimpleLauncher.Avalonia` | Avalonia UI app | **The shipped launcher** (Windows + Linux + macOS, x64/ARM64), published on Windows as `SimpleLauncher.exe`. Windows-only features (Dokan mounting, emulator config injection, F8 hotkey) are hidden/no-ops elsewhere; storefront scanning is available on Windows, Linux and macOS; Linux gets FUSE 3 mounting plus native launch paths (temp extraction, CHDSharp conversion, DOSBox `imgmount`); macOS ships an unsigned Apple Silicon DMG with extraction/conversion fallbacks (no FUSE, no bundled helpers, no in-app updater) |
@@ -24,16 +24,14 @@ reference/parity work. The WPF solution is **not** built by CI, published or bun
 | `Tools\RetroAchievements.DataFetcher` | CLI tool | Fetches the RA game database into `RetroAchievements.dat` |
 | `Tools\XmlToBinaryConverter` | WPF tool | Converts `history.xml` ↔ `history.dat` (MessagePack) |
 
-### WPF reference solution - `SimpleLauncher.Wpf.Reference.sln` (6 projects)
+### WPF reference solution - `SimpleLauncher.Wpf.Reference.sln` (4 projects)
 
-`SimpleLauncher` (WPF app), `SimpleLauncher.Tests` (~182 test files, fast reference suite),
-`SimpleLauncher.SlowTests` (app-launch/mount/live-endpoint reference suite),
-`SimpleLauncher.Core`, `SimpleLauncher.ResourceTranslator` and `Tools\XmlToBinaryConverter`.
-The WPF reference is frozen: it is intentionally outside CI and is not updated to mirror
-Avalonia/Core changes. Shared-Core test coverage from this suite is being ported into
-`SimpleLauncher.Avalonia.Tests`; the WPF-only UI tests stay with the reference app.
+`SimpleLauncher` (WPF app), `SimpleLauncher.Core`, `SimpleLauncher.ResourceTranslator` and
+`Tools\XmlToBinaryConverter`. The WPF reference is frozen: it is intentionally outside CI and
+is not updated to mirror Avalonia/Core changes. Its test projects were removed; shared-Core
+coverage was ported into `SimpleLauncher.Avalonia.Tests`.
 
-Dependency edges: `SimpleLauncher -> SimpleLauncher.Core`; `SimpleLauncher.Tests -> SimpleLauncher`;
+Dependency edges: `SimpleLauncher -> SimpleLauncher.Core`;
 `SimpleLauncher.Avalonia.Tests -> SimpleLauncher.Avalonia`; `SimpleLauncher.Avalonia.Updater`
 references `SimpleLauncher.Diagnostics`; `SimpleLauncher.Avalonia` references Core + Diagnostics;
 `SimpleLauncher.Core -> SimpleLauncher.Diagnostics`; `SimpleLauncher.Diagnostics` has no project
@@ -61,7 +59,7 @@ Key properties:
 ```
 
 - **Versioning:** `5.9.3`; the WPF reference is frozen and no longer the version source. `SimpleLauncher.Avalonia/SimpleLauncher.Avalonia.csproj` is canonical; Core, the Avalonia manifest and the updater are synchronized by `VersionConsistencyTests` (Avalonia fast suite); packaging scripts read the Avalonia csproj too.
-- **`InternalsVisibleTo("SimpleLauncher.Tests")`** — tests reach internal members.
+- **`InternalsVisibleTo`:** `SimpleLauncher`, `SimpleLauncher.Avalonia`, `SimpleLauncher.Avalonia.Tests`, `SimpleLauncher.Avalonia.SlowTests`.
 - **Copy-to-output payloads** (`<None Update=... CopyToOutputDirectory>`):
   - `appsettings.json` (Always), `WhatsNew.md` (PreserveNewest), `mame.dat` (Always), system images `images\systems\*.png` (Always), `audio\*.mp3`.
   - `tools\*` runtime helpers: `CHDMounter\`, `RetroAchievementsSharp\`, `SimpleXisoDrive\`, `SimpleZipDrive\` (one subfolder per OS/architecture) and the `SevenZip\` fallback binaries - see [11 — Bundled Tools](11-bundled-tools.md).
@@ -96,7 +94,7 @@ Key properties:
 
 Key properties: `net11.0-windows`, `IsPackable=true`, `Nullable` enabled, `LangVersion 15`, `DebugType=embedded`, version `5.9.3`.
 
-- **`InternalsVisibleTo`:** `SimpleLauncher.Tests`, `SimpleLauncher`, `SimpleLauncher.New`, `SimpleLauncher.Avalonia`, `SimpleLauncher.Avalonia.Tests`, `SimpleLauncher.New.Tests`.
+- **`InternalsVisibleTo`:** `SimpleLauncher`, `SimpleLauncher.Avalonia`, `SimpleLauncher.Avalonia.Tests`, `SimpleLauncher.Avalonia.SlowTests`.
 - **Global usings:** `System.IO`, `System.Net.Http`, `Serilog` — so every Core service takes a Serilog `ILogger` by convention.
 - Packages: the same core set as the app (CommunityToolkit.Mvvm, MessagePack, Microsoft.Extensions.*, SharpCompress, NAudio, SharpDX*, Serilog, Tomlyn, YamlDotNet, SourceGear.sqlite3, Meziantou.Analyzer) — no WPF/MahApps (it targets `net11.0-windows` because of DPAPI `ProtectedData`, `System.Drawing`-adjacent helpers, and Windows-specific services, but stays UI-agnostic). RetroAchievements hashing is **not** a package: all hash computation is delegated to the bundled `tools\RetroAchievementsSharp\` CLI binaries (see [09 — RetroAchievements](09-retroachievements.md#hashing)).
 - **Shared localization packs:** `Localization\strings.{lang}.json` (18 languages, canonical `strings.en.json`) are the single source for the shipped Avalonia app and the WPF reference — both embed them in their assemblies (WPF pack resources, Avalonia manifest resources; see [15 — Development](15-development.md#localization)).
