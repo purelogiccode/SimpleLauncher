@@ -24,9 +24,18 @@ x64/ARM64 and macOS arm64 bundles built and verified by the release workflow. Th
 suite has since grown to **2,672/2,672**; the WPF reference test projects were removed.
 
 **Recorded platform verification:** SimpleLauncher.Avalonia 5.8.0 (`linux-x64`, current HEAD `1142d050`, packaged with
-`scripts/package-release-linux.ps1`) was smoke-tested on **Debian 13 (trixie) x64** in a VMware Workstation VM — GNOME
+`scripts/package-release-linux.ps1`) was smoke-tested on **Debian 13 (trixie) x64** in a VMware Workstation VM - GNOME
 Wayland session, app rendered through Xwayland. `unzip` restored the executable bits from the ZIP; the first-run
 "Welcome" dialog and the main window rendered correctly and the app produced no stdout/stderr errors (2026-09-24).
+
+**5.9.4 release platform gate (2026-12-06):** Windows x64 portable ZIP launched and closed with exit 0;
+bundled SimpleXisoDrive 1.8.0, CHDMounter 1.4.0, RetroAchievementsSharp 1.1.1 and SimpleZipDrive
+3.1.3 verified. On `linuxgpu` (Linux Mint 22.3 x64, X11) the portable `release_5.9.4_linux-x64.tar.gz`
+and `SimpleLauncher-5.9.4-linux-x64.AppImage` both launched and rendered the main window, and the
+four bundled Linux helpers executed. On NoMac (macOS 26.6.2, Apple M5 Pro arm64) the
+`SimpleLauncher-5.9.4-osx-arm64.dmg` mounted with version 5.9.4 and an arm64 ad-hoc-signed
+executable; the installed app rendered the Welcome wizard and main window. The Mac was stopped
+afterwards to end billing.
 
 On **Linux Mint 22.3 (X11)** in the Hyper-V `LinuxMint` VM the Easy Mode download path was verified end-to-end on
 2026-09-26: PPSSPP (AppImage) and Redream (tar.gz, after fixing BUG-03) were downloaded and installed through Easy

@@ -80,7 +80,14 @@ Release steps:
 - [x] Smoke-test the packaged Windows x64 build (release ZIP launched and closed with exit 0;
       bundled SimpleXisoDrive 1.8.0, CHDMounter 1.4.0, RetroAchievementsSharp 1.1.1 and
       SimpleZipDrive 3.1.3 verified).
-- [ ] Smoke-test the Linux x64 AppImage/portable build on a Linux host.
+- [x] Smoke-test the Linux x64 bundles on `linuxgpu` (2026-12-06): the portable `tar.gz` and
+      the self-contained AppImage both launched and rendered the main window on Linux Mint
+      22.3 X11; all four bundled Linux helpers executed (`SimpleXisoDrive 1.8.0`,
+      CHDMounter, RetroAchievementsSharp, SimpleZipDrive).
+- [x] Smoke-test the macOS arm64 DMG on NoMac (2026-12-06): the 5.9.4 bundle mounted,
+      reported version 5.9.4 with an arm64 ad-hoc-signed executable, installed to
+      `~/Applications`, and rendered both the Welcome wizard and main window. The Mac was
+      stopped afterwards to end billing.
 
 ---
 
