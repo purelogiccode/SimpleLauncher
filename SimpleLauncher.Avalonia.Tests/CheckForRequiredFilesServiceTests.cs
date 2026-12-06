@@ -66,4 +66,21 @@ public class CheckForRequiredFilesServiceTests : IDisposable
         Assert.True(reported?.Contains(expected, StringComparison.Ordinal) == true,
             $"Expected '{expected}' in reported '{reported}'");
     }
+
+    [Fact]
+    public async Task MessageBoxFailure_IsLoggedAndDoesNotThrow()
+    {
+        var messageBox = new Mock<IMessageBoxLibraryService>();
+        messageBox.Setup(m => m.HandleMissingRequiredFilesMessageBoxAsync(It.IsAny<string>()))
+            .ThrowsAsync(new InvalidOperationException("MessageBox failure"));
+
+        var service = new CheckForRequiredFilesService(messageBox.Object);
+        var configuration = TestEnvironment.ConfigurationFromJson(
+            """{ "RequiredFiles": [ "missing.png" ] }""");
+
+        var exception = await Record.ExceptionAsync(() =>
+            service.CheckFilesAsync(configuration, TestDependencies.Logger().Object, _root));
+
+        Assert.Null(exception);
+    }
 }

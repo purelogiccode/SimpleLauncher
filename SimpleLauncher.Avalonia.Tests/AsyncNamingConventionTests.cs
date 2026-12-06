@@ -17,6 +17,13 @@ public class AsyncNamingConventionTests
         AssertNoOffenders(typeof(App).Assembly);
     }
 
+    /// <summary>Every Task-returning method in the shared Core library ends with Async.</summary>
+    [Fact]
+    public void CoreAsyncMethodsEndWithAsync()
+    {
+        AssertNoOffenders(typeof(SimpleLauncher.Core.Models.Favorite).Assembly);
+    }
+
     /// <summary>
     ///     Async-void methods that are not framework event handlers must also end with Async.
     /// </summary>
