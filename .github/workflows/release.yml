@@ -421,21 +421,66 @@ jobs:
         run: |
           $tag = "release$env:VERSION"
           $assets = Get-ChildItem -LiteralPath 'artifacts/release' -File | ForEach-Object { $_.FullName }
+          $notesFile = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          $hasNotes = $false
+
+          if (-not [string]::IsNullOrWhiteSpace($env:RELEASE_NOTES)) {
+            Set-Content -LiteralPath $notesFile -Value $env:RELEASE_NOTES -Encoding utf8
+            $hasNotes = $true
+          }
+          else {
+            # Use the matching section from the in-app changelog instead of GitHub's
+            # PR-based auto-generated notes (direct pushes are otherwise missing).
+            $whatsNewPath = 'SimpleLauncher/WhatsNew.md'
+            if (Test-Path -LiteralPath $whatsNewPath) {
+              $lines = Get-Content -LiteralPath $whatsNewPath
+              $header = "# Release $env:VERSION"
+              $start = -1
+              for ($i = 0; $i -lt $lines.Count; $i++) {
+                if ($lines[$i].Trim() -eq $header) { $start = $i; break }
+              }
+
+              if ($start -ge 0) {
+                $end = $lines.Count - 1
+                for ($i = $start + 1; $i -lt $lines.Count; $i++) {
+                  if ($lines[$i] -match '^# Release\s+') { $end = $i - 1; break }
+                }
+
+                $section = @($lines[$start..$end])
+                while ($section.Count -gt 0 -and
+                       ([string]::IsNullOrWhiteSpace($section[-1]) -or $section[-1].Trim() -eq '---')) {
+                  if ($section.Count -eq 1) { $section = @(); break }
+                  $section = @($section[0..($section.Count - 2)])
+                }
+
+                if ($section.Count -gt 0) {
+                  Set-Content -LiteralPath $notesFile -Value $section -Encoding utf8
+                  $hasNotes = $true
+                  Write-Host "Using the '$header' section from WhatsNew.md as release notes"
+                }
+              }
+            }
+
+            if (-not $hasNotes) {
+              Write-Host "No matching WhatsNew.md section for $env:VERSION; falling back to generated notes"
+            }
+          }
 
           gh release view $tag *> $null
           if ($LASTEXITCODE -ne 0) {
             Write-Host "Creating release $tag"
-            if ([string]::IsNullOrWhiteSpace($env:RELEASE_NOTES)) {
-              gh release create $tag --target $env:GITHUB_SHA --title "Version $env:VERSION" --generate-notes
+            if ($hasNotes) {
+              gh release create $tag --target $env:GITHUB_SHA --title "Version $env:VERSION" --notes-file $notesFile
             }
             else {
-              $notesFile = Join-Path $env:RUNNER_TEMP 'release-notes.md'
-              Set-Content -LiteralPath $notesFile -Value $env:RELEASE_NOTES -Encoding utf8
-              gh release create $tag --target $env:GITHUB_SHA --title "Version $env:VERSION" --notes-file $notesFile
+              gh release create $tag --target $env:GITHUB_SHA --title "Version $env:VERSION" --generate-notes
             }
           }
           else {
-            Write-Host "Release $tag already exists, updating its assets"
+            Write-Host "Release $tag already exists, updating its assets and release notes"
+            if ($hasNotes) {
+              gh release edit $tag --notes-file $notesFile
+            }
           }
 
           gh release upload $tag $assets --clobber
