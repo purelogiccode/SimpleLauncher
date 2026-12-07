@@ -118,7 +118,7 @@ internal class ScanEaGames : IGamePlatformScanner
                         var shortcutPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}.url");
 
                         var shortcutContent = $"[InternetShortcut]\nURL=origin2://game/launch?offerIds={game.AppId}";
-                        await File.WriteAllTextAsync(shortcutPath, shortcutContent);
+                        await AtomicFileWriter.WriteAllTextAsync(shortcutPath, shortcutContent);
 
                         await gameScannerService.FindAndSaveGameImageAsync(logErrors, game.Name, game.InstallLocation,
                             sanitizedGameName, windowsImagesPath);

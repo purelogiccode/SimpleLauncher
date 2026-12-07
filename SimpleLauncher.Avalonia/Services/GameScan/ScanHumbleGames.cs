@@ -80,7 +80,7 @@ internal class ScanHumbleGames : IGamePlatformScanner
 
                         // Humble Protocol
                         var shortcutContent = $"[InternetShortcut]\nURL=humble://launch/{machineName}";
-                        await File.WriteAllTextAsync(shortcutPath, shortcutContent);
+                        await AtomicFileWriter.WriteAllTextAsync(shortcutPath, shortcutContent);
 
                         string? fullExePath = null;
                         if (!string.IsNullOrEmpty(installDir) && !string.IsNullOrEmpty(exePath))

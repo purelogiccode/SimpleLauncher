@@ -372,7 +372,7 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
                     var shortcutPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}.bat");
 
                     var batchContent = $"@echo off\r\nstart \"\" \"shell:AppsFolder\\{game.AppId}\"";
-                    await File.WriteAllTextAsync(shortcutPath, batchContent);
+                    await AtomicFileWriter.WriteAllTextAsync(shortcutPath, batchContent);
 
                     if (!string.IsNullOrEmpty(game.InstallLocation) && Directory.Exists(game.InstallLocation))
                     {

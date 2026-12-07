@@ -8,6 +8,7 @@ using SimpleLauncher.Core.Services.SanitizeInputString;
 #if WINDOWS
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
 #endif
 
 namespace SimpleLauncher.Avalonia.Services.GameScan;
@@ -208,7 +209,7 @@ internal class ScanSteamGames : IGamePlatformScanner
                     // rungameid URI; "steam://run" is only kept for mods below because
                     // the mod form needs the extra "-game <folder>" argument.
                     var shortcutContent = $"[InternetShortcut]\nURL=steam://rungameid/{appId}";
-                    await File.WriteAllTextAsync(shortcutPath, shortcutContent);
+                    if (!await TryWriteShortcutAsync(shortcutPath, shortcutContent, logErrors)) return;
 
                     await TryCopySteamArtworkAsync(gameScannerService, logErrors, steamPath, appId, gameName,
                         sanitizedGameName, gameInstallPath, windowsImagesPath);
@@ -373,7 +374,7 @@ internal class ScanSteamGames : IGamePlatformScanner
             // 2. Create the Shortcut
             // The protocol for mods is: steam://run/<BaseAppID>//-game <ModFolderName>
             var shortcutContent = $"[InternetShortcut]\nURL=steam://run/{baseAppId}//-game \"{modFolderName}\"";
-            await File.WriteAllTextAsync(shortcutPath, shortcutContent);
+            if (!await TryWriteShortcutAsync(shortcutPath, shortcutContent, logErrors)) return;
 
             // 3. Handle Icon/Image
             var destArtworkPath = Path.Combine(windowsImagesPath, $"{sanitizedGameName}.png");
@@ -387,7 +388,17 @@ internal class ScanSteamGames : IGamePlatformScanner
                     {
                         using var icon = new Icon(modIcon, 256, 256);
                         using var bmp = icon.ToBitmap();
-                        bmp.Save(destArtworkPath, ImageFormat.Png);
+                        var tempIconPath = Path.Combine(windowsImagesPath,
+                            $".{sanitizedGameName}.{Guid.NewGuid():N}.tmp");
+                        try
+                        {
+                            bmp.Save(tempIconPath, ImageFormat.Png);
+                            AtomicFileWriter.Replace(tempIconPath, destArtworkPath);
+                        }
+                        finally
+                        {
+                            AtomicFileWriter.TryDelete(tempIconPath);
+                        }
                     }
                     catch
                     {
@@ -451,6 +462,26 @@ internal class ScanSteamGames : IGamePlatformScanner
     }
 
     /// <summary>
+    ///     Writes a Steam shortcut, reporting a persistently locked file as an expected condition
+    ///     instead of a bug-reportable error (bugs 70962, 70964).
+    /// </summary>
+    /// <returns>True when the shortcut was written; false when the file stayed locked.</returns>
+    private static async Task<bool> TryWriteShortcutAsync(string shortcutPath, string content, ILogger logErrors)
+    {
+        try
+        {
+            await AtomicFileWriter.WriteAllTextAsync(shortcutPath, content);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logErrors.Information(ex,
+                $"Cannot write the Steam shortcut because the file stays locked: {shortcutPath}");
+            return false;
+        }
+    }
+
+    /// <summary>
     ///     Processes a GoldSrc mod folder: <c>liblist.gam</c> supplies the display name and the
     ///     shortcut launches Half-Life (app 70) with <c>-game &lt;folder&gt;</c>.
     /// </summary>
@@ -471,7 +502,7 @@ internal class ScanSteamGames : IGamePlatformScanner
             var sanitizedGameName = SanitizeInputSystemName.SanitizeFolderName(gameName);
             var shortcutPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}.url");
             var shortcutContent = $"[InternetShortcut]\nURL=steam://run/70//-game \"{folderName}\"";
-            await File.WriteAllTextAsync(shortcutPath, shortcutContent);
+            if (!await TryWriteShortcutAsync(shortcutPath, shortcutContent, logErrors)) return;
 
             await gameScannerService.FindAndSaveGameImageAsync(logErrors, gameName, modDir, sanitizedGameName,
                 windowsImagesPath);
@@ -610,9 +641,23 @@ internal class ScanSteamGames : IGamePlatformScanner
                 if (File.Exists(sourcePath))
                     try
                     {
-                        // Convert JPG to PNG
+                        // Convert JPG to PNG through a temp file: the destination can be held
+                        // open by antivirus or an overlapping scan (bugs 70960-70964).
                         using var image = Image.FromFile(sourcePath);
-                        image.Save(destArtworkPath, ImageFormat.Png);
+                        var destDirectory = Path.GetDirectoryName(destArtworkPath);
+                        if (string.IsNullOrEmpty(destDirectory)) destDirectory = Directory.GetCurrentDirectory();
+                        var tempArtworkPath = Path.Combine(destDirectory,
+                            $".{sanitizedGameName}.{Guid.NewGuid():N}.tmp");
+                        try
+                        {
+                            image.Save(tempArtworkPath, ImageFormat.Png);
+                            AtomicFileWriter.Replace(tempArtworkPath, destArtworkPath);
+                        }
+                        finally
+                        {
+                            AtomicFileWriter.TryDelete(tempArtworkPath);
+                        }
+
                         return; // Successfully converted and saved
                     }
                     catch (DirectoryNotFoundException ex)
@@ -622,6 +667,12 @@ internal class ScanSteamGames : IGamePlatformScanner
                         logErrors.Information(ex,
                             "Cannot save Steam artwork: images directory does not exist. Game: {SanitizedGameName}",
                             sanitizedGameName);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ExternalException)
+                    {
+                        // Expected condition: GDI+ or the file system refused a locked/protected target.
+                        logErrors.Information(ex,
+                            $"Cannot save Steam artwork for {sanitizedGameName} (Source: {sourcePath})");
                     }
                     catch (Exception ex)
                     {

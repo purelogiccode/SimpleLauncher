@@ -88,6 +88,22 @@ public class GameScannerServiceTests : IDisposable
     // ── Orchestration (ScanForStoreGamesCoreAsync) ──
 
     [Fact]
+    public async Task ScanForStoreGamesAsync_CoalescesConcurrentRequests()
+    {
+        var baseFolder = Path.Combine(_tempRoot, "coalesced-base");
+        var systemXml = Path.Combine(baseFolder, "system.xml");
+        var scanner = new CountingScanner(TimeSpan.FromMilliseconds(100));
+        var service = CreateScanner(systemXml, baseFolder, scanner);
+
+        var first = service.ScanForStoreGamesAsync();
+        var second = service.ScanForStoreGamesAsync();
+
+        Assert.Same(first, second);
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(1, scanner.Invocations);
+    }
+
+    [Fact]
     public async Task Scan_CreatesSystemEntryAndShortcuts_OnFirstRun()
     {
         var systemXml = Path.Combine(_tempRoot, "system.xml");
@@ -694,6 +710,23 @@ public class GameScannerServiceTests : IDisposable
     }
 
     /// <summary>
+    ///     Scanner that counts invocations and waits, so concurrent scan requests overlap.
+    /// </summary>
+    private sealed class CountingScanner(TimeSpan delay) : IGamePlatformScanner
+    {
+        private int _invocations;
+
+        public int Invocations => Volatile.Read(ref _invocations);
+
+        public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
+            string windowsImagesPath, ISet<string> ignoredGameNames)
+        {
+            Interlocked.Increment(ref _invocations);
+            await Task.Delay(delay);
+        }
+    }
+
+    /// <summary>
     ///     Test scanner that materializes (name, exePath) pairs as .url shortcuts exactly like the
     ///     real storefront scanners do (sanitized name, ignored names filtered).
     /// </summary>
@@ -711,7 +744,7 @@ public class GameScannerServiceTests : IDisposable
 
                 var sanitized = SanitizeInputSystemName.SanitizeFolderName(name);
                 var shortcutPath = Path.Combine(windowsRomsPath, $"{sanitized}.url");
-                await File.WriteAllTextAsync(shortcutPath, $"[InternetShortcut]\nURL=file:///{exePath}");
+                await AtomicFileWriter.WriteAllTextAsync(shortcutPath, $"[InternetShortcut]\nURL=file:///{exePath}");
             }
         }
     }

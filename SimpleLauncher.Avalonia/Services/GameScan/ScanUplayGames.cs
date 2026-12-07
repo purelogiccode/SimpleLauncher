@@ -62,7 +62,7 @@ internal class ScanUplayGames : IGamePlatformScanner
                         var shortcutPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}.url");
 
                         var shortcutContent = $"[InternetShortcut]\nURL=uplay://launch/{gameId}";
-                        await File.WriteAllTextAsync(shortcutPath, shortcutContent);
+                        await AtomicFileWriter.WriteAllTextAsync(shortcutPath, shortcutContent);
 
                         string? fullExePath = null;
                         if (!string.IsNullOrEmpty(gameExe) && File.Exists(gameExe)) fullExePath = gameExe;

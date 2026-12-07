@@ -64,7 +64,7 @@ internal class ScanGogGames : IGamePlatformScanner
 
                     var sanitizedGameName = SanitizeInputSystemName.SanitizeFolderName(displayName);
                     var shortcutPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}{launch.Value.Extension}");
-                    await File.WriteAllTextAsync(shortcutPath, launch.Value.Content);
+                    await AtomicFileWriter.WriteAllTextAsync(shortcutPath, launch.Value.Content);
 
                     var mainExePath = launch.Value.ExecutablePath;
                     await gameScannerService.FindAndSaveGameImageAsync(logErrors, displayName, installLocation,

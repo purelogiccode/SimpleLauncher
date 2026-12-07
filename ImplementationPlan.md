@@ -57,7 +57,7 @@ Code already in `master` after `release5.9.3` — verify it in the packaged buil
       `SimpleLauncher.Avalonia.Tests` (path/security helpers, settings, cover matching, file
       finders, emulator config injection, sanitizers, models, cleanup, favorites/play history,
       launch strategies, parameter resolver, system persistence, stats failure handling and
-      RetroAchievements tests): the fast suite grew from 920 to 2681 tests. The WPF test
+      RetroAchievements tests): the fast suite grew from 920 to 2684 tests. The WPF test
       projects were then removed; only the frozen WPF application source remains.
 - [x] Legacy favorites/play-history entries with a null system name no longer throw during
       a system rename (WPF bug #68900); the ported manager tests cover the null-safe path.
@@ -70,7 +70,7 @@ Release steps:
       (and the synchronized files enforced by `VersionConsistencyTests`).
 - [x] Update `SimpleLauncher/WhatsNew.md` / `docs/17-release-notes.md` with the post-5.9.3
       fixes above and the closed bug IDs.
-- [x] Run the fast suites: `SimpleLauncher.Avalonia.Tests` (green at last run: 2681 tests).
+- [x] Run the fast suites: `SimpleLauncher.Avalonia.Tests` (green at last run: 2684 tests).
       Run slow suites only before deploying or when the admin asks (green: 11 tests).
 - [x] Run `package-dry-run.yml` with **all** formats and the latest installers; Debug and
       Release solution builds are at 0 warnings (dry run 47693807139 passed for Windows,

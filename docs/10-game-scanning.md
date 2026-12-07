@@ -17,6 +17,11 @@ manifests, native `.app` bundles and CrossOver bottles. The resulting system is 
   **all scanners in parallel** (`Task.WhenAll`, each on the thread pool and isolated so one bad store database
   cannot discard the others' results). The system entry is saved **only when at least one game
   shortcut was created**: an empty scan leaves the configuration empty so the first-run wizard can start.
+- **Concurrency and file safety:** concurrent `ScanForStoreGamesAsync` calls share the scan that is
+  already running, and every shortcut/script/icon is written through `AtomicFileWriter` (unique
+  `.tmp` file in the target folder + a retrying move). An overlapping scan, antivirus or cloud sync
+  can hold a newly created file open for a few milliseconds, so a direct write used to fail with
+  "used by another process" or GDI+ "generic error" (bugs 70960-70964).
 - `IgnoredGameNames`: Steamworks Common Redistributables, Unreal Engine, Fab UE Plugin, Quixel Bridge, DirectX, Google Earth VR, Spacewar, PC Health Check, Rockstar Games Launcher, Battle.net, Ubisoft Connect.
 - **Image handling:** `TryDownloadImageFromApiAsync` (`GameImageClient`, 2 attempts with 5 s retry), `FindAndSaveGameImageAsync`, `ExtractIconFromGameFolderAsync`, `FindMainExecutable` heuristics (name match → contains → largest non-setup/launcher/unins exe), `TryGetExeFiles` (returns null instead of throwing when the folder vanished between the `Directory.Exists` check and enumeration — Microsoft Store `WindowsApps` race).
 - **Interface:** `IGamePlatformScanner.ScanAsync(GameScannerService, ILogger, windowsRomsPath, windowsImagesPath, ignoredGameNames)` — single method, one class per storefront.
@@ -122,7 +127,7 @@ Deliberate differences:
 
 ## Icon extraction
 
-`IconExtractor` (`Services\GameScan\IconExtractor.cs`): P/Invoke icon extraction → PNG files for store-game shortcuts (used when the cover API has no image).
+`IconExtractor` (`Services\GameScan\IconExtractor.cs`): P/Invoke icon extraction → PNG files for store-game shortcuts (used when the cover API has no image). The PNG is saved to a temporary file and moved into place with retries; a GDI+ refusal or a protected image folder is logged at Information so it never becomes a bug report.
 
 ## Related docs
 

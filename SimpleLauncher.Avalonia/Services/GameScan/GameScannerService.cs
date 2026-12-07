@@ -65,9 +65,11 @@ internal class GameScannerService
     private readonly IIconExtractor _iconExtractor;
     private readonly ILogger _logger;
     private readonly IMessageBoxLibraryService _messageBoxLibrary;
+    private readonly Lock _scanGate = new();
     private readonly IEnumerable<IGamePlatformScanner> _scanners;
     private readonly SystemManagerService _systemManager;
 
+    private Task<StorefrontScanResult>? _activeScan;
     private bool _timeoutMessageShown;
     private string _windowsImagesPath = null!;
 
@@ -109,10 +111,18 @@ internal class GameScannerService
     ///     Scans all registered storefront scanners and creates shortcuts for the games they find.
     ///     Windows scanners read the registry and store databases; the Linux/macOS scanners read
     ///     Steam/Heroic/Lutris/desktop-entry/macOS bundle locations instead.
+    ///     Concurrent requests (first-run scan plus a manual scan) share one scan instead of
+    ///     writing the same shortcuts and images twice (bugs 70962, 70964).
     /// </summary>
-    public async Task<StorefrontScanResult> ScanForStoreGamesAsync()
+    public Task<StorefrontScanResult> ScanForStoreGamesAsync()
     {
-        return await ScanForStoreGamesCoreAsync();
+        lock (_scanGate)
+        {
+            if (_activeScan is { IsCompleted: false }) return _activeScan;
+
+            _activeScan = ScanForStoreGamesCoreAsync();
+            return _activeScan;
+        }
     }
 
     /// <summary>
@@ -415,7 +425,7 @@ internal class GameScannerService
                 {
                     // HttpClient supports absolute URLs directly, even when BaseAddress is configured
                     var imageBytes = await client.GetByteArrayAsync(apiResponse.ImageUrl);
-                    await File.WriteAllBytesAsync(destinationPath, imageBytes);
+                    await AtomicFileWriter.WriteAllBytesAsync(destinationPath, imageBytes);
                     _logger.Debug($"[GameScannerService] Successfully downloaded image for '{gameName}' from API.");
                     return true;
                 }

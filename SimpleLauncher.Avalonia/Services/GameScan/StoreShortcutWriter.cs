@@ -14,7 +14,7 @@ internal static class StoreShortcutWriter
     public static async Task<string> WriteUrlAsync(string romsPath, string name, string url)
     {
         var path = ShortcutPath(romsPath, name, ".url");
-        await File.WriteAllTextAsync(path, $"[InternetShortcut]\nURL={url}");
+        await AtomicFileWriter.WriteAllTextAsync(path, $"[InternetShortcut]\nURL={url}");
         return path;
     }
 
@@ -33,7 +33,7 @@ internal static class StoreShortcutWriter
         lines.Add("");
 
         var path = ShortcutPath(romsPath, name, ".sh");
-        await File.WriteAllTextAsync(path, string.Join("\n", lines));
+        await AtomicFileWriter.WriteAllTextAsync(path, string.Join("\n", lines));
         TrySetExecutable(path);
         return path;
     }

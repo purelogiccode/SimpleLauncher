@@ -225,7 +225,7 @@ internal class ScanEpicGames : IGamePlatformScanner
 
         var shortcutContent =
             $"[InternetShortcut]\nURL={BuildLaunchUrl(appName, catalogNamespace, catalogItemId)}";
-        await File.WriteAllTextAsync(shortcutPath, shortcutContent);
+        await AtomicFileWriter.WriteAllTextAsync(shortcutPath, shortcutContent);
 
         string? fullExePath = null;
         if (!string.IsNullOrEmpty(launchExecutable))

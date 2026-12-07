@@ -137,7 +137,7 @@ internal partial class ScanBattleNetGames : IGamePlatformScanner
                         var shortcutPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}.bat");
                         var batContent =
                             $"@echo off\r\ncd /d \"{installLocation}\"\r\nstart \"\" \"{def.Exe}\"";
-                        await File.WriteAllTextAsync(shortcutPath, batContent);
+                        await AtomicFileWriter.WriteAllTextAsync(shortcutPath, batContent);
 
                         await gameScannerService.FindAndSaveGameImageAsync(logErrors, gameName, installLocation,
                             sanitizedGameName, windowsImagesPath, exePath);
@@ -192,7 +192,7 @@ internal partial class ScanBattleNetGames : IGamePlatformScanner
 
         var launchId = string.IsNullOrWhiteSpace(def.ProductId) ? def.InternalId : def.ProductId;
         var shortcutContent = $"[InternetShortcut]\nURL=battlenet://{launchId}";
-        await File.WriteAllTextAsync(shortcutPath, shortcutContent);
+        await AtomicFileWriter.WriteAllTextAsync(shortcutPath, shortcutContent);
 
         await gameScannerService.FindAndSaveGameImageAsync(logErrors, gameName, installLocation,
             sanitizedGameName, windowsImagesPath);

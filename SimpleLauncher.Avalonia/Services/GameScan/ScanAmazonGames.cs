@@ -65,7 +65,7 @@ internal class ScanAmazonGames : IGamePlatformScanner
 
                         // Amazon Games Protocol
                         var shortcutContent = $"[InternetShortcut]\nURL=amazon-games://play/{gameId}";
-                        await File.WriteAllTextAsync(shortcutPath, shortcutContent);
+                        await AtomicFileWriter.WriteAllTextAsync(shortcutPath, shortcutContent);
 
                         await gameScannerService.FindAndSaveGameImageAsync(logErrors, title, installDir,
                             sanitizedGameName, windowsImagesPath);

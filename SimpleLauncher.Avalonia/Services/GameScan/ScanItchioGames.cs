@@ -137,7 +137,7 @@ internal partial class ScanItchioGames : IGamePlatformScanner
                 var batContent = "@echo off\r\n" +
                                  $"cd /d \"{Path.GetDirectoryName(launchPath!)}\"\r\n" +
                                  $"start \"\" \"{Path.GetFileName(launchPath!)}\"{arguments}";
-                await File.WriteAllTextAsync(Path.Combine(windowsRomsPath, $"{sanitizedGameName}.bat"), batContent);
+                await AtomicFileWriter.WriteAllTextAsync(Path.Combine(windowsRomsPath, $"{sanitizedGameName}.bat"), batContent);
             }
             else
             {

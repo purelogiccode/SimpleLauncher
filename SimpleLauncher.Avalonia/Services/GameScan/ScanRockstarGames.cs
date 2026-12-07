@@ -86,7 +86,7 @@ internal partial class ScanRockstarGames : IGamePlatformScanner
                     var shortcutPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}.url");
 
                     var shortcutContent = $"[InternetShortcut]\nURL=rockstargames://launch/{titleId}";
-                    await File.WriteAllTextAsync(shortcutPath, shortcutContent);
+                    await AtomicFileWriter.WriteAllTextAsync(shortcutPath, shortcutContent);
 
                     var exePath = Path.Combine(installLocation, gameDef.Exe);
                     await gameScannerService.FindAndSaveGameImageAsync(logErrors, gameName, installLocation,
