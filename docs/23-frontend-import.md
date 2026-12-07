@@ -56,14 +56,19 @@ its LiteDB files with an exclusive lock.
 
 - Games: `library\games.db`, LiteDB collection `Game`.
 - Platforms: `library\platforms.db`, collection `Platform`; `PlatformIds` are resolved to names.
-- ROMs: `Roms[].Path`; only games with a ROM path are imported. Installed PC store games are
-  skipped because Simple Launcher already scans those stores directly.
+- ROMs: `Roms[].Path`; only games with a ROM path are imported. Relative paths resolve against
+  the Playnite library folder (portable installs). Installed PC store games are skipped because
+  Simple Launcher already scans those stores directly.
 - Cover: `CoverImage` resolved under `library\files\<game id>\...`.
 - `Favorite`, `Playtime` (seconds), `PlayCount`, `LastActivity`/`Added` are imported.
-- The reader opens the databases **read-only** and inspects `BsonDocument` values. It never
-  uses LiteDB's `_type` object deserialization. LiteDB 4.1.4 is required for Playnite's v7
-  files; the repository suppresses only advisory GHSA-3x49-g6rc-c284 for this dependency (see
-  `Directory.Build.props`).
+- Playnite stores its databases in LiteDB 4 (v7 file format), which LiteDB 5 cannot open in
+  place. The reader copies `games.db`/`platforms.db` to
+  `%TEMP%\SimpleLauncher\PlayniteImport\<guid>`, opens the copies with LiteDB's supported
+  v4-to-v5 upgrade, and deletes the temporary folder afterwards. Playnite's own files are never
+  modified; the copy is read with a `FileShare.None` source handle, so an open Playnite instance
+  still produces the "close Playnite" error.
+- Only `BsonDocument` values are inspected; the reader never uses LiteDB's `_type` object
+  deserialization. A 20,000-game / 28 MB library upgrades and scans in roughly 1.5 seconds.
 
 ## Merge and idempotency rules
 

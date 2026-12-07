@@ -1,9 +1,0 @@
-<Project>
-  <ItemGroup>
-    <!-- LiteDB 4.1.4 is required to read Playnite 10.x's v7 library files (Playnite pins
-         the same version). The importer only reads BsonDocument values and never invokes
-         LiteDB's `_type`-based object deserialization, the path behind
-         GHSA-3x49-g6rc-c284. Suppress only that advisory, not NuGet audit as a whole. -->
-    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-3x49-g6rc-c284" />
-  </ItemGroup>
-</Project>

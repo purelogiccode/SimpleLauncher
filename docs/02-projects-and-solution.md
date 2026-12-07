@@ -15,7 +15,7 @@ reference/parity work. The WPF solution is **not** built by CI, published or bun
 |---|---|---|
 | `SimpleLauncher.Core` | Class library | **Shared logic** - services, models, interfaces, persistence, emulator config injection |
 | `SimpleLauncher.Diagnostics` | Class library | Shared Serilog bug-report sink, app-data/log-path resolution and OS details (app, updater, tools) |
-| `SimpleLauncher.Avalonia.Tests` | xUnit test project | 2,680 tests (`net11.0`, runs on Windows + Linux/WSL2 + macOS via `Avalonia.Headless`); **main fast suite**, including the shared version/localization guards |
+| `SimpleLauncher.Avalonia.Tests` | xUnit test project | 2,681 tests (`net11.0`, runs on Windows + Linux/WSL2 + macOS via `Avalonia.Headless`); **main fast suite**, including the shared version/localization guards |
 | `SimpleLauncher.Avalonia.SlowTests` | xUnit test project | Main slow suite: cross-platform mount extraction fallback and platform guards |
 | `SimpleLauncher.Avalonia.Updater` | Avalonia app (WinExe) | The single updater (`Updater.exe`) - downloads the release zip, extracts over the app folder, relaunches the app that launched it and migrates legacy WPF installs to the Avalonia `SimpleLauncher.exe` |
 | `SimpleLauncher.Avalonia` | Avalonia UI app | **The shipped launcher** (Windows + Linux + macOS, x64/ARM64), published on Windows as `SimpleLauncher.exe`. Windows-only features (Dokan mounting, emulator config injection, F8 hotkey) are hidden/no-ops elsewhere; storefront scanning is available on Windows, Linux and macOS; Linux gets FUSE 3 mounting plus native launch paths (temp extraction, CHDSharp conversion, DOSBox `imgmount`); macOS ships an unsigned Apple Silicon DMG with extraction/conversion fallbacks (no FUSE, no bundled helpers, no in-app updater) |
@@ -77,7 +77,7 @@ Key properties:
 | Microsoft.Extensions.* | 11.0.0 | Configuration, DI, HTTP, resilience |
 | Microsoft.Extensions.Http.Resilience | 11.0.1 | Polly retry policy on downloads |
 | Microsoft.Data.Sqlite / SourceGear.sqlite3 | 11.0.0 / 3.53.4 | SQLite (unified `settings.dat`, Amazon scan, Stella settings) |
-| LiteDB | 4.1.4 | Read-only Playnite 10 library import (`games.db`/`platforms.db`) |
+| LiteDB | 5.0.13 | Playnite 10 library import (LiteDB upgrades a temporary copy of the v4 `games.db`/`platforms.db`) |
 | SharpCompress | 1.0.0 | Archive extraction |
 | NAudio (Core / Wasapi / WinMM / SoundFile / Alsa) | 3.3.0 | UI sound effects (Windows + Linux; macOS uses the system `afplay` CoreAudio command) |
 | NLayer + NLayer.NAudioSupport | 3.0.0 | Managed MP3 decoding on Linux (`net11.0` TFM only; no libsndfile needed) |

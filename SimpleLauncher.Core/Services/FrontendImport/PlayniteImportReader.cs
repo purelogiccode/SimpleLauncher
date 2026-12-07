@@ -4,8 +4,9 @@ namespace SimpleLauncher.Core.Services.FrontendImport;
 
 /// <summary>
 ///     Reads a Playnite 10.x library. Playnite stores each collection in a LiteDB 4 file
-///     under <c>%AppData%\Playnite\library</c>; this reader opens them read-only and only
-///     inspects BSON values (never LiteDB's <c>_type</c> object deserialization).
+///     under <c>%AppData%\Playnite\library</c>. LiteDB 5 cannot open those v4 datafiles in
+///     place, so this reader copies them to a temporary folder, lets LiteDB upgrade the copy,
+///     and then inspects only BSON values (never LiteDB's <c>_type</c> object deserialization).
 /// </summary>
 public sealed class PlayniteImportReader : IFrontendImportReader
 {
@@ -31,8 +32,8 @@ public sealed class PlayniteImportReader : IFrontendImportReader
 
         var warnings = new List<string>();
         var platformNames = ReadPlatforms(Path.Combine(libraryDir, "platforms.db"), warnings);
-        using var gamesDb = OpenReadOnly(gamesPath);
-        var games = gamesDb.GetCollection("Game").FindAll();
+        using var gamesDb = OpenUpgradedCopy(gamesPath);
+        var games = gamesDb.Database.GetCollection("Game").FindAll();
         var systems = new Dictionary<string, FrontendImportSystem>(StringComparer.OrdinalIgnoreCase);
         var skippedNoRom = 0;
         var skippedNoPlatform = 0;
@@ -108,7 +109,7 @@ public sealed class PlayniteImportReader : IFrontendImportReader
         if (string.IsNullOrWhiteSpace(dataPath))
             throw new ArgumentException("A Playnite data folder is required.", nameof(dataPath));
 
-        var root = ExpandHome(dataPath.Trim());
+        var root = Path.GetFullPath(ExpandHome(dataPath.Trim()));
         if (File.Exists(Path.Combine(root, "games.db"))) return root;
 
         var library = Path.Combine(root, "library");
@@ -124,8 +125,8 @@ public sealed class PlayniteImportReader : IFrontendImportReader
 
         try
         {
-            using var platformsDb = OpenReadOnly(platformsPath);
-            foreach (var platform in platformsDb.GetCollection("Platform").FindAll())
+            using var platformsDb = OpenUpgradedCopy(platformsPath);
+            foreach (var platform in platformsDb.Database.GetCollection("Platform").FindAll())
             {
                 var id = GetGuid(platform, "_id");
                 var name = GetString(platform, "Name");
@@ -140,21 +141,80 @@ public sealed class PlayniteImportReader : IFrontendImportReader
         return result;
     }
 
-    private static LiteDatabase OpenReadOnly(string path)
+    /// <summary>
+    ///     Copies a Playnite datafile to a temporary folder and opens it with LiteDB 5's
+    ///     v4-to-v5 upgrade, because LiteDB 5 cannot open Playnite's LiteDB 4 files directly.
+    ///     The source file is only read; the temporary copy is deleted on dispose.
+    /// </summary>
+    private static TemporaryDatabase OpenUpgradedCopy(string path)
     {
+        var directory = Path.Combine(Path.GetTempPath(), "SimpleLauncher", "PlayniteImport",
+            Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var copyPath = Path.Combine(directory, Path.GetFileName(path));
+
         try
         {
-            return new LiteDatabase(new ConnectionString
+            // FileShare.None makes the copy fail while Playnite (or another writer) holds the file.
+            using var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+            using var target = new FileStream(copyPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            source.CopyTo(target);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            TryDeleteDirectory(directory);
+            throw new IOException(
+                $"Playnite's library is locked ('{path}'). Close Playnite and try the import again.", ex);
+        }
+
+        try
+        {
+            var database = new LiteDatabase(new ConnectionString
             {
-                Filename = path,
-                Mode = LiteDB.FileMode.ReadOnly,
-                CacheSize = 0
+                Filename = copyPath,
+                Upgrade = true
             });
+            return new TemporaryDatabase(database, directory);
         }
         catch (Exception ex) when (ex is IOException or LiteException)
         {
+            TryDeleteDirectory(directory);
             throw new IOException(
-                $"Playnite's library is locked ('{path}'). Close Playnite and try the import again.", ex);
+                $"Could not read Playnite's database ('{path}'). Close Playnite and try the import again.", ex);
+        }
+    }
+
+    private static void TryDeleteDirectory(string directory)
+    {
+        try
+        {
+            Directory.Delete(directory, true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A leftover temporary copy must never fail the import.
+        }
+    }
+
+    /// <summary>
+    ///     Owns the upgraded temporary database copy and removes its folder on dispose.
+    /// </summary>
+    private sealed class TemporaryDatabase : IDisposable
+    {
+        private readonly string _directory;
+
+        public TemporaryDatabase(LiteDatabase database, string directory)
+        {
+            Database = database;
+            _directory = directory;
+        }
+
+        public LiteDatabase Database { get; }
+
+        public void Dispose()
+        {
+            Database.Dispose();
+            TryDeleteDirectory(_directory);
         }
     }
 
@@ -166,16 +226,26 @@ public sealed class PlayniteImportReader : IFrontendImportReader
         var paths = roms
             .Select(static rom => GetString(rom, "Path"))
             .Where(static path => !string.IsNullOrWhiteSpace(path))
-            .Select(path => ExpandHome(path!))
+            .Select(path => ResolveAgainstLibrary(libraryDir, path!))
             .ToList();
         if (paths.Count == 0) return null;
 
         // Prefer a path that actually exists; otherwise keep the first so a disconnected
         // drive still shows up in the preview with a useful warning.
-        var selected = paths.FirstOrDefault(static path => File.Exists(path) || Directory.Exists(path))
-                       ?? paths[0];
-        if (Path.IsPathRooted(selected)) return selected;
-        return ExpandHome(Path.Combine(libraryDir, selected));
+        return paths.FirstOrDefault(static path => File.Exists(path) || Directory.Exists(path))
+               ?? paths[0];
+    }
+
+    /// <summary>
+    ///     Resolves a Playnite path. Playnite normally stores absolute ROM paths, but portable
+    ///     installs can store them relative to the library folder.
+    /// </summary>
+    private static string ResolveAgainstLibrary(string libraryDir, string value)
+    {
+        var expanded = ExpandHome(value);
+        return Path.IsPathRooted(expanded)
+            ? Path.GetFullPath(expanded)
+            : Path.GetFullPath(Path.Combine(libraryDir, expanded));
     }
 
     private static string? ResolveMediaPath(string libraryDir, string? value)
@@ -185,11 +255,11 @@ public sealed class PlayniteImportReader : IFrontendImportReader
             value.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             return null;
 
-        var normalized = value.Replace('\\', Path.DirectorySeparatorChar);
-        var path = Path.IsPathRooted(normalized)
-            ? normalized
-            : Path.Combine(libraryDir, "files", normalized);
-        path = ExpandHome(path);
+        var expanded = ExpandHome(value.Replace('\\', Path.DirectorySeparatorChar));
+        var path = Path.IsPathRooted(expanded)
+            ? expanded
+            : Path.Combine(libraryDir, "files", expanded);
+        path = Path.GetFullPath(path);
         return File.Exists(path) ? path : null;
     }
 
@@ -203,7 +273,7 @@ public sealed class PlayniteImportReader : IFrontendImportReader
                 path[2..]);
         }
 
-        return Path.GetFullPath(path);
+        return path;
     }
 
     private static string? GetString(BsonDocument document, string name)

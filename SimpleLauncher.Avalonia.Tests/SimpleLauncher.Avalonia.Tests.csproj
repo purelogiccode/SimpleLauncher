@@ -39,6 +39,11 @@
     </ItemGroup>
 
     <ItemGroup>
+        <!-- Playnite 10 datafiles written by its bundled LiteDB 4; exercises the v4-to-v5 upgrade path -->
+        <None Include="Fixtures\Playnite\*.db" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <ItemGroup>
         <Using Include="Serilog" />
         <Using Include="Xunit" />
     </ItemGroup>
