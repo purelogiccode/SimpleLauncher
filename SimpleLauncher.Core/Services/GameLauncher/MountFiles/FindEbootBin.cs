@@ -18,14 +18,6 @@ public static class FindEbootBin
         MatchCasing = MatchCasing.CaseInsensitive
     };
 
-    private static readonly EnumerationOptions RecursiveOptions = new()
-    {
-        RecurseSubdirectories = true,
-        IgnoreInaccessible = true,
-        AttributesToSkip = FileAttributes.None,
-        MatchCasing = MatchCasing.CaseInsensitive
-    };
-
     /// <summary>
     ///     Recursively searches for EBOOT.BIN, prioritizing the top directory and PS3_GAME/USRDIR structure.
     /// </summary>
@@ -60,15 +52,18 @@ public static class FindEbootBin
                 }
             }
 
-            // Fallback to full recursive search if not found in common locations
+            // PS3 archives frequently wrap PS3_GAME in one or more title folders. Walk the
+            // tree one level at a time instead of relying on RecurseSubdirectories: Dokan/
+            // WinFsp virtual drives do not always implement .NET's recursive enumeration
+            // reliably (bug 70910-70916).
             logger.Debug(
-                $"[FindEbootBin.FindEbootBinRecursive] {TargetFileName} not found in typical locations. Starting full recursive search in {directoryPath}...");
-            var fileFoundRecursively = FindFileByName(directoryPath, RecursiveOptions);
-            if (fileFoundRecursively != null)
+                $"[FindEbootBin.FindEbootBinRecursive] {TargetFileName} not found in typical locations. Walking the directory tree in {directoryPath}...");
+            var fileFoundByWalking = FindEbootBinBreadthFirst(directoryPath, logger);
+            if (fileFoundByWalking != null)
             {
                 logger.Debug(
-                    $"[FindEbootBin.FindEbootBinRecursive] Found {TargetFileName} via full recursive search: {fileFoundRecursively}");
-                return fileFoundRecursively;
+                    $"[FindEbootBin.FindEbootBinRecursive] Found {TargetFileName} by walking the tree: {fileFoundByWalking}");
+                return fileFoundByWalking;
             }
         }
         catch (Exception ex)
@@ -82,6 +77,49 @@ public static class FindEbootBin
         }
 
         logger.Debug($"[FindEbootBin.FindEbootBinRecursive] {TargetFileName} not found in {directoryPath}.");
+        return null;
+    }
+
+    /// <summary>
+    ///     Breadth-first directory walk used for virtual drives. Each directory is enumerated
+    ///     one level at a time, which is the operation Dokan/WinFsp implements reliably.
+    /// </summary>
+    private static string? FindEbootBinBreadthFirst(string root, ILogger logger)
+    {
+        const int maxDepth = 10;
+        const int maxDirectories = 20_000;
+        var comparer = OperatingSystem.IsWindows()
+            ? StringComparer.OrdinalIgnoreCase
+            : StringComparer.Ordinal;
+        var visited = new HashSet<string>(comparer);
+        var pending = new Queue<(string Path, int Depth)>();
+        pending.Enqueue((root, 0));
+
+        while (pending.Count > 0 && visited.Count < maxDirectories)
+        {
+            var (directory, depth) = pending.Dequeue();
+            if (!visited.Add(directory)) continue;
+
+            var file = FindFileByName(directory, TopLevelOptions);
+            if (file != null) return file;
+
+            if (depth >= maxDepth) continue;
+
+            IEnumerable<string> children;
+            try
+            {
+                children = Directory.EnumerateDirectories(directory, "*", TopLevelOptions);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                logger.Debug(
+                    $"[FindEbootBin.FindEbootBinBreadthFirst] Skipping unreadable directory {directory}: {ex.Message}");
+                continue;
+            }
+
+            foreach (var child in children) pending.Enqueue((child, depth + 1));
+        }
+
         return null;
     }
 

@@ -396,6 +396,24 @@ public class FindGameFileTests : IDisposable
     }
 
     /// <summary>
+    ///     Verifies that FindEbootBin walks through a title folder that wraps PS3_GAME
+    ///     (the layout used by many PS3 .7z archives; bugs 70910-70916).
+    /// </summary>
+    [Fact]
+    public void FindEbootBinInsideWrappedTitleFolderReturnsPath()
+    {
+        var usrDir = Path.Combine(_testDirectory, "Game Title", "PS3_GAME", "USRDIR");
+        Directory.CreateDirectory(usrDir);
+        var ebootPath = Path.Combine(usrDir, "EBOOT.BIN");
+        File.WriteAllText(ebootPath, "fake");
+
+        var result = FindEbootBin.FindEbootBinRecursive(_testDirectory, _logErrors, _logger);
+
+        Assert.NotNull(result);
+        Assert.Equal(ebootPath, result);
+    }
+
+    /// <summary>
     ///     Verifies that FindEbootBin finds EBOOT.BIN in a deeply nested directory.
     /// </summary>
     [Fact]

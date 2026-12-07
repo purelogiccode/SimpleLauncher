@@ -305,8 +305,10 @@ public class MountZipFiles : IMountZipFiles
 
             _logger.Debug($"[MountZipFiles] Drive {mountDriveRootForChecks} detected. Searching for EBOOT.BIN...");
 
-            // Find EBOOT.BIN
-            var ebootBinPath = FindEbootBin.FindEbootBinRecursive(mountDriveRootForChecks, logErrors, _logger);
+            // The drive letter can appear before SimpleZipDrive has populated the virtual
+            // directory (and PS3 archives often wrap PS3_GAME in a title folder). Poll the
+            // bounded breadth-first search instead of failing on the first empty listing.
+            var ebootBinPath = await WaitForEbootBinAsync(mountDriveRootForChecks, mountProcess, logErrors);
 
             if (string.IsNullOrEmpty(ebootBinPath))
             {
@@ -1320,7 +1322,7 @@ public class MountZipFiles : IMountZipFiles
             {
                 case ZipMountMode.EbootBin:
                 {
-                    var ebootBinPath = FindEbootBin.FindEbootBinRecursive(mountPoint, logErrors, _logger);
+                    var ebootBinPath = await WaitForEbootBinAsync(mountPoint, mountProcess, logErrors);
                     if (string.IsNullOrEmpty(ebootBinPath))
                     {
                         throw new FileNotFoundException(
@@ -1380,6 +1382,28 @@ public class MountZipFiles : IMountZipFiles
     ///     Unix fallback for the RPCS3 flow: extracts the archive to a temporary directory
     ///     (Dokan/SimpleZipDrive are Windows-only), finds EBOOT.BIN and launches it.
     /// </summary>
+    /// <summary>
+    ///     Waits for the mounted virtual drive to expose EBOOT.BIN. SimpleZipDrive can create
+    ///     the drive letter before its directory tree is ready, and PS3 archives often wrap
+    ///     <c>PS3_GAME</c> in a title folder; retry the bounded walk instead of failing on
+    ///     the first empty listing.
+    /// </summary>
+    private async Task<string?> WaitForEbootBinAsync(string mountRoot, Process? mountProcess, ILogger logErrors)
+    {
+        var timeout = TimeSpan.FromSeconds(20);
+        var stopwatch = Stopwatch.StartNew();
+        while (stopwatch.Elapsed < timeout)
+        {
+            var ebootBinPath = FindEbootBin.FindEbootBinRecursive(mountRoot, logErrors, _logger);
+            if (!string.IsNullOrEmpty(ebootBinPath)) return ebootBinPath;
+
+            if (mountProcess is { HasExited: true }) return null;
+            await Task.Delay(500);
+        }
+
+        return null;
+    }
+
     private async Task LaunchEbootFromExtractedArchiveAsync(string resolvedZipFilePath, string selectedEmulatorName,
         ISystemManager selectedSystemManager, Emulator selectedEmulatorManager, string rawEmulatorParameters,
         IWindowContext windowContext, string? logPath, ILauncherService gameLauncher, ILogger logErrors,
