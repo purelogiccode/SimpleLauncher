@@ -120,6 +120,10 @@ disk.
   handlers keep their framework names but must catch and log. Document every public type/member —
   `GenerateDocumentationFile` is enabled in Core, WPF, Avalonia and the updater, so a missing
   XML comment fails the warning-free build.
+  
+## Reference projects
+
+- Reference projects are inside References folder
 
 ## 🔧 Build & test
 
