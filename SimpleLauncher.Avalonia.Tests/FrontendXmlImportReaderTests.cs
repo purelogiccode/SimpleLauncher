@@ -113,6 +113,82 @@ public class FrontendXmlImportReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task LaunchBoxReader_AcceptsThePlatformsFolderAsDataPath()
+    {
+        var root = Path.Combine(_tempRoot, "LaunchBox-Platforms");
+        var platforms = Path.Combine(root, "Data", "Platforms");
+        Directory.CreateDirectory(platforms);
+        var rom = Path.Combine(root, "Games", "NES", "Zelda.zip");
+        Directory.CreateDirectory(Path.GetDirectoryName(rom)!);
+        File.WriteAllText(rom, "rom");
+        File.WriteAllText(Path.Combine(platforms, "Nintendo Entertainment System.xml"), """
+            <?xml version="1.0"?>
+            <LaunchBox>
+              <Game>
+                <Title>Zelda</Title>
+                <ApplicationPath>Games\NES\Zelda.zip</ApplicationPath>
+                <Platform>Nintendo Entertainment System</Platform>
+              </Game>
+            </LaunchBox>
+            """);
+
+        var preview = await new LaunchBoxImportReader().ReadAsync(new FrontendImportOptions
+        {
+            Source = FrontendImportSource.LaunchBox,
+            DataPath = platforms
+        });
+
+        var game = Assert.Single(Assert.Single(preview.Systems).Games);
+        Assert.Equal(rom, game.FilePath);
+    }
+
+    [Fact]
+    public async Task LaunchBoxReader_MatchesSuffixedArtWithoutReenumeratingForEveryGame()
+    {
+        var root = Path.Combine(_tempRoot, "LaunchBox-Covers");
+        Directory.CreateDirectory(Path.Combine(root, "Data", "Platforms"));
+        var coverFolder = Path.Combine(root, "Images", "Arcade", "Box - Front");
+        Directory.CreateDirectory(coverFolder);
+        File.WriteAllText(Path.Combine(coverFolder, "Pac-Man-01.png"), "cover-1");
+        File.WriteAllText(Path.Combine(coverFolder, "Galaga-01.png"), "cover-2");
+
+        var games = string.Join("\n", new[]
+        {
+            """
+              <Game>
+                <Title>Pac-Man</Title>
+                <ApplicationPath>Games\Arcade\Pac-Man.zip</ApplicationPath>
+                <Platform>Arcade</Platform>
+              </Game>
+            """,
+            """
+              <Game>
+                <Title>Galaga</Title>
+                <ApplicationPath>Games\Arcade\Galaga.zip</ApplicationPath>
+                <Platform>Arcade</Platform>
+              </Game>
+            """
+        });
+        File.WriteAllText(Path.Combine(root, "Data", "Platforms", "Arcade.xml"),
+            $"<?xml version=\"1.0\"?>\n<LaunchBox>\n{games}\n</LaunchBox>\n");
+        var roms = Path.Combine(root, "Games", "Arcade");
+        Directory.CreateDirectory(roms);
+        foreach (var name in new[] { "Pac-Man", "Galaga" }) File.WriteAllText(Path.Combine(roms, $"{name}.zip"), "rom");
+
+        var preview = await new LaunchBoxImportReader().ReadAsync(new FrontendImportOptions
+        {
+            Source = FrontendImportSource.LaunchBox,
+            DataPath = root
+        });
+
+        var imported = Assert.Single(preview.Systems).Games;
+        Assert.Equal(Path.Combine(coverFolder, "Pac-Man-01.png"),
+            imported.Single(game => string.Equals(game.Title, "Pac-Man", StringComparison.Ordinal)).CoverPath);
+        Assert.Equal(Path.Combine(coverFolder, "Galaga-01.png"),
+            imported.Single(game => string.Equals(game.Title, "Galaga", StringComparison.Ordinal)).CoverPath);
+    }
+
+    [Fact]
     public async Task LaunchBoxReader_ResolvesGamesAndBoxFrontArt()
     {
         var root = Path.Combine(_tempRoot, "LaunchBox");

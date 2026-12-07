@@ -21,7 +21,8 @@
 
 ### LaunchBox 14.x (Windows)
 
-Select the LaunchBox root folder (the folder containing `Data` and `Images`).
+Select the LaunchBox root folder (the folder containing `Data` and `Images`), its `Data`
+folder, or `Data\Platforms` directly.
 
 - Games: `Data\Platforms\<Platform>.xml` (the reader also accepts the older `Data\Games` layout).
 - Platform list: `Data\Platforms.xml` (`<Platform><Name>`).

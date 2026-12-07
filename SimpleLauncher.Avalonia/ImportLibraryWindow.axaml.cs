@@ -41,7 +41,17 @@ internal partial class ImportLibraryWindow : Window
         CopyCoversCheckBox.IsCheckedChanged += (_, _) => ResetPreview();
         ImportFavoritesCheckBox.IsCheckedChanged += (_, _) => ResetPreview();
         ImportHistoryCheckBox.IsCheckedChanged += (_, _) => ResetPreview();
+        Closing += ImportLibraryWindow_Closing;
         SourceComboBox_SelectionChanged(this, null!);
+    }
+
+    /// <summary>
+    ///     Keeps the window open while a preview/import is running; closing mid-import left the
+    ///     background write running and then tried to show its result on a closed window.
+    /// </summary>
+    private void ImportLibraryWindow_Closing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_busy) e.Cancel = true;
     }
 
     private void SourceComboBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -210,6 +220,7 @@ internal partial class ImportLibraryWindow : Window
         ImportHistoryCheckBox.IsEnabled = !busy;
         PreviewButton.IsEnabled = !busy;
         ImportButton.IsEnabled = !busy && _preview is { TotalGames: > 0 };
+        CloseButton.IsEnabled = !busy;
         if (!string.IsNullOrWhiteSpace(message)) StatusTextBlock.Text = message;
     }
 

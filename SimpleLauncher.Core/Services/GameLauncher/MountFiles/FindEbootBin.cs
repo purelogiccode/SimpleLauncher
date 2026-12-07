@@ -105,19 +105,16 @@ public static class FindEbootBin
 
             if (depth >= maxDepth) continue;
 
-            IEnumerable<string> children;
             try
             {
-                children = Directory.EnumerateDirectories(directory, "*", TopLevelOptions);
+                foreach (var child in Directory.EnumerateDirectories(directory, "*", TopLevelOptions))
+                    pending.Enqueue((child, depth + 1));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 logger.Debug(
                     $"[FindEbootBin.FindEbootBinBreadthFirst] Skipping unreadable directory {directory}: {ex.Message}");
-                continue;
             }
-
-            foreach (var child in children) pending.Enqueue((child, depth + 1));
         }
 
         return null;

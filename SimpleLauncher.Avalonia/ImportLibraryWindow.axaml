@@ -86,7 +86,7 @@
                     Click="ImportButton_ClickAsync"
                     AutomationProperties.Name="{ext:Translate ImportLibrary.Import}"
                     AutomationProperties.AutomationId="ImportLibraryImport" />
-            <Button Content="{ext:Translate Close}" Classes="secondary" Padding="12,6"
+            <Button x:Name="CloseButton" Content="{ext:Translate Close}" Classes="secondary" Padding="12,6"
                     IsCancel="True" Click="CloseButton_Click"
                     AutomationProperties.Name="{ext:Translate Close}"
                     AutomationProperties.AutomationId="ImportLibraryClose" />

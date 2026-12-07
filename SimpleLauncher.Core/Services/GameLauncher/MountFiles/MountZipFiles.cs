@@ -1403,10 +1403,6 @@ public class MountZipFiles : IMountZipFiles
     }
 
     /// <summary>
-    ///     Unix fallback for the RPCS3 flow: extracts the archive to a temporary directory
-    ///     (Dokan/SimpleZipDrive are Windows-only), finds EBOOT.BIN and launches it.
-    /// </summary>
-    /// <summary>
     ///     Waits for the mounted virtual drive to expose EBOOT.BIN. SimpleZipDrive can create
     ///     the drive letter before its directory tree is ready, and PS3 archives often wrap
     ///     <c>PS3_GAME</c> in a title folder; retry the bounded walk instead of failing on
@@ -1428,6 +1424,10 @@ public class MountZipFiles : IMountZipFiles
         return null;
     }
 
+    /// <summary>
+    ///     Unix fallback for the RPCS3 flow: extracts the archive to a temporary directory
+    ///     (Dokan/SimpleZipDrive are Windows-only), finds EBOOT.BIN and launches it.
+    /// </summary>
     private async Task LaunchEbootFromExtractedArchiveAsync(string resolvedZipFilePath, string selectedEmulatorName,
         ISystemManager selectedSystemManager, Emulator selectedEmulatorManager, string rawEmulatorParameters,
         IWindowContext windowContext, string? logPath, ILauncherService gameLauncher, ILogger logErrors,

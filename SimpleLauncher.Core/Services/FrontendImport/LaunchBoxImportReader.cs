@@ -26,6 +26,9 @@ public sealed class LaunchBoxImportReader : IFrontendImportReader
         .Distinct()
         .ToArray();
 
+    private static readonly string[] CoverImageTypes =
+        ["Box - Front", "Box - Front - Reconstructed", "Fanart - Box - Front"];
+
     /// <inheritdoc />
     public FrontendImportSource Source => FrontendImportSource.LaunchBox;
 
@@ -60,6 +63,7 @@ public sealed class LaunchBoxImportReader : IFrontendImportReader
             var fallbackPlatform = Path.GetFileNameWithoutExtension(gamesFile);
             var fileSystems = new Dictionary<string, FrontendImportSystem>(StringComparer.OrdinalIgnoreCase);
             var coverCache = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            var coverIndexes = new Dictionary<string, CoverIndex>(StringComparer.OrdinalIgnoreCase);
 
             try
             {
@@ -86,7 +90,7 @@ public sealed class LaunchBoxImportReader : IFrontendImportReader
                     {
                         try
                         {
-                            cover = FindCover(imagesRoot, platform, title, coverCache);
+                            cover = FindCover(imagesRoot, platform, title, coverIndexes, coverCache);
                         }
                         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                         {
@@ -135,16 +139,26 @@ public sealed class LaunchBoxImportReader : IFrontendImportReader
     {
         if (Directory.Exists(Path.Combine(selected, "Data", "Platforms")) ||
             Directory.Exists(Path.Combine(selected, "Data", "Games"))) return selected;
-        if (string.Equals(Path.GetFileName(selected), "Data", StringComparison.OrdinalIgnoreCase) &&
+
+        var directory = new DirectoryInfo(selected);
+
+        // LaunchBox\Data: the folder that holds Platforms/Games and Platforms.xml.
+        if (directory.Parent is { } launchBoxRoot &&
+            string.Equals(directory.Name, "Data", StringComparison.OrdinalIgnoreCase) &&
             (Directory.Exists(Path.Combine(selected, "Platforms")) ||
              Directory.Exists(Path.Combine(selected, "Games"))))
-            return Path.GetDirectoryName(selected) ?? selected;
-        if (Directory.Exists(Path.Combine(selected, "Platforms")) ||
-            Directory.Exists(Path.Combine(selected, "Games")))
-            return Path.GetDirectoryName(selected) ?? selected;
+            return launchBoxRoot.FullName;
+
+        // LaunchBox\Data\Platforms or LaunchBox\Data\Games: the folder users naturally
+        // pick when they browse to the XML files.
+        if (directory.Parent is { } dataDirectory &&
+            string.Equals(dataDirectory.Name, "Data", StringComparison.OrdinalIgnoreCase) &&
+            (string.Equals(directory.Name, "Platforms", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(directory.Name, "Games", StringComparison.OrdinalIgnoreCase)))
+            return dataDirectory.Parent?.FullName ?? dataDirectory.FullName;
 
         throw new DirectoryNotFoundException(
-            "No LaunchBox 'Data\\Platforms' folder was found. Select the LaunchBox root folder.");
+            "No LaunchBox 'Data\\Platforms' folder was found. Select the LaunchBox root folder or its Data folder.");
     }
 
     private static string ResolveApplicationPath(string root, string applicationPath)
@@ -162,21 +176,59 @@ public sealed class LaunchBoxImportReader : IFrontendImportReader
     }
 
     private static string? FindCover(string imagesRoot, string platform, string title,
-        Dictionary<string, string?> cache)
+        Dictionary<string, CoverIndex> indexes, Dictionary<string, string?> cache)
     {
         var cacheKey = platform + "\0" + title;
         if (cache.TryGetValue(cacheKey, out var cached)) return cached;
 
-        var normalized = NormalizeImageName(title);
-        var variants = new[]
-        {
-            normalized,
-            new string(title.Select(c => InvalidImageNameChars.Contains(c) ? '_' : c).ToArray()).Trim(),
-            new string(title.Where(c => !InvalidImageNameChars.Contains(c)).ToArray()).Trim()
-        }.Where(static value => value.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-
+        var index = GetCoverIndex(imagesRoot, platform, indexes);
         string? result = null;
-        foreach (var imageType in new[] { "Box - Front", "Box - Front - Reconstructed", "Fanart - Box - Front" })
+        foreach (var variant in BuildTitleVariants(title))
+        {
+            if (index.Exact.TryGetValue(variant, out var exact))
+            {
+                result = exact;
+                break;
+            }
+
+            if (index.Numbered.TryGetValue(variant, out var numbered))
+            {
+                result = numbered;
+                break;
+            }
+        }
+
+        cache[cacheKey] = result;
+        return result;
+    }
+
+    /// <summary>
+    ///     Normalizes a title the way LaunchBox names its image files. Used as dictionary
+    ///     keys, so a lookup is O(1) instead of re-enumerating the art folder per game.
+    /// </summary>
+    private static IEnumerable<string> BuildTitleVariants(string title)
+    {
+        var normalized = NormalizeImageName(title);
+        var underscored = new string(title.Select(c => InvalidImageNameChars.Contains(c) ? '_' : c).ToArray()).Trim();
+        var stripped = new string(title.Where(c => !InvalidImageNameChars.Contains(c)).ToArray()).Trim();
+        return new[] { normalized, underscored, stripped }
+            .Where(static value => value.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    ///     Builds (once per platform) an index of normalized image names to files for the
+    ///     box-front folders. Re-enumerating the whole art tree for every game made large
+    ///     LaunchBox imports quadratic.
+    /// </summary>
+    private static CoverIndex GetCoverIndex(string imagesRoot, string platform,
+        Dictionary<string, CoverIndex> indexes)
+    {
+        if (indexes.TryGetValue(platform, out var cached)) return cached;
+
+        var exact = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var numbered = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var imageType in CoverImageTypes)
         {
             foreach (var platformFolder in new[] { platform, NormalizeImageName(platform) }
                          .Distinct(StringComparer.OrdinalIgnoreCase))
@@ -184,28 +236,43 @@ public sealed class LaunchBoxImportReader : IFrontendImportReader
                 var folder = Path.Combine(imagesRoot, platformFolder, imageType);
                 if (!Directory.Exists(folder)) continue;
 
-                foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
-                             .Where(static file => IsImage(file))
-                             .OrderBy(static file => file, StringComparer.OrdinalIgnoreCase))
+                try
                 {
-                    var candidate = NormalizeImageName(Path.GetFileNameWithoutExtension(file));
-                    if (variants.Any(variant =>
-                            string.Equals(candidate, variant, StringComparison.OrdinalIgnoreCase) ||
-                            candidate.StartsWith(variant + "-", StringComparison.OrdinalIgnoreCase)))
+                    foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+                                 .Where(static file => IsImage(file))
+                                 .OrderBy(static file => file, StringComparer.OrdinalIgnoreCase))
                     {
-                        result = file;
-                        break;
+                        var key = NormalizeImageName(Path.GetFileNameWithoutExtension(file));
+                        if (key.Length == 0) continue;
+
+                        exact.TryAdd(key, file);
+                        if (TryGetNumberedBase(key, out var baseKey)) numbered.TryAdd(baseKey, file);
                     }
                 }
-
-                if (result is not null) break;
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // Art is optional; keep the entries indexed so far.
+                }
             }
-
-            if (result is not null) break;
         }
 
-        cache[cacheKey] = result;
-        return result;
+        var index = new CoverIndex(exact, numbered);
+        indexes[platform] = index;
+        return index;
+    }
+
+    /// <summary>Splits LaunchBox's duplicate-art suffix (<c>-01</c>, <c>-02</c>) from a title.</summary>
+    private static bool TryGetNumberedBase(string key, out string baseKey)
+    {
+        baseKey = "";
+        var dash = key.LastIndexOf('-');
+        if (dash <= 0 || dash == key.Length - 1) return false;
+
+        var suffix = key[(dash + 1)..];
+        if (suffix.Length > 3 || !suffix.All(char.IsDigit)) return false;
+
+        baseKey = key[..dash];
+        return true;
     }
 
     private static string NormalizeImageName(string value)
@@ -269,4 +336,7 @@ public sealed class LaunchBoxImportReader : IFrontendImportReader
                 ? parsed
                 : null;
     }
+
+    /// <summary>Exact and duplicate-suffixed image names for one LaunchBox platform.</summary>
+    private sealed record CoverIndex(Dictionary<string, string> Exact, Dictionary<string, string> Numbered);
 }
