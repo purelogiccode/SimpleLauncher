@@ -21,7 +21,7 @@ RetroAchievements → a download → a store-game scan covers most of this check
 **5.9.2 release gate (2026-11-29):** Debug/Release builds 0 warnings; fast suite **876/876**;
 slow suites **11/11**; `jb inspectcode -e=WARNING` 0 issues; Windows x64/ARM64, Linux
 x64/ARM64 and macOS arm64 bundles built and verified by the release workflow. The Avalonia
-suite has since grown to **2,679/2,679**; the WPF reference test projects were removed.
+suite has since grown to **2,680/2,680**; the WPF reference test projects were removed.
 
 **Recorded platform verification:** SimpleLauncher.Avalonia 5.8.0 (`linux-x64`, current HEAD `1142d050`, packaged with
 `scripts/package-release-linux.ps1`) was smoke-tested on **Debian 13 (trixie) x64** in a VMware Workstation VM - GNOME

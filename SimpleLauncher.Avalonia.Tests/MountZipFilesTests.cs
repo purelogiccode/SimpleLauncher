@@ -177,4 +177,31 @@ public class MountZipFilesTests
             File.Delete(zipPath);
         }
     }
+
+    /// <summary>
+    ///     Verifies that the nested-ISO fallback finds a disc image wrapped in a title folder.
+    /// </summary>
+    [Fact]
+    public void FindIsoInMountedTreeFindsWrappedIso()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "sl-iso-search-" + Guid.NewGuid().ToString("N"));
+        var iso = Path.Combine(root, "Game Title", "game.iso");
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(iso)!);
+            File.WriteAllText(iso, "iso");
+            Assert.Equal(iso, MountZipFiles.FindIsoInMountedTree(root));
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(root, true);
+            }
+            catch
+            {
+                // best effort
+            }
+        }
+    }
 }

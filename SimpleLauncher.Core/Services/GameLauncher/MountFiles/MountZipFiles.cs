@@ -312,6 +312,19 @@ public class MountZipFiles : IMountZipFiles
 
             if (string.IsNullOrEmpty(ebootBinPath))
             {
+                // PS3 disc games are sometimes stored as an ISO inside the .7z rather than as
+                // a PS3_GAME folder. RPCS3 reads the ISO directly from the mounted drive.
+                var isoPath = FindIsoInMountedTree(mountDriveRootForChecks);
+                if (!string.IsNullOrEmpty(isoPath))
+                {
+                    _logger.Debug(
+                        $"[MountZipFiles] No EBOOT.BIN found; launching nested PS3 ISO {isoPath} instead.");
+                    await gameLauncher.LaunchRegularEmulatorAsync(isoPath, selectedEmulatorName,
+                        selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters, windowContext,
+                        null, resolvedZipFilePath);
+                    return;
+                }
+
                 _logger.Debug($"[MountZipFiles] EBOOT.BIN not found in {mountDriveRootForChecks}.");
                 throw new FileNotFoundException(
                     $"EBOOT.BIN not found within the mounted ZIP file at {mountDriveRootForChecks}.");
@@ -1325,6 +1338,17 @@ public class MountZipFiles : IMountZipFiles
                     var ebootBinPath = await WaitForEbootBinAsync(mountPoint, mountProcess, logErrors);
                     if (string.IsNullOrEmpty(ebootBinPath))
                     {
+                        var isoPath = FindIsoInMountedTree(mountPoint);
+                        if (!string.IsNullOrEmpty(isoPath))
+                        {
+                            _logger.Debug(
+                                $"[MountZipFiles] No EBOOT.BIN found; launching nested PS3 ISO {isoPath} instead.");
+                            await gameLauncher!.LaunchRegularEmulatorAsync(isoPath, selectedEmulatorName,
+                                selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters, windowContext!,
+                                null, resolvedZipFilePath);
+                            break;
+                        }
+
                         throw new FileNotFoundException(
                             $"EBOOT.BIN not found within the mounted ZIP file at {mountPoint}.");
                     }
@@ -1740,6 +1764,49 @@ public class MountZipFiles : IMountZipFiles
     ///     InvalidOperationException when Start() itself failed (no process
     ///     associated), which used to replace the original error and skip the user-facing dialog.
     /// </summary>
+    /// <summary>
+    ///     Finds the first ISO in a mounted archive tree. PS3 disc games are often stored as
+    ///     a single ISO inside a .7z instead of a PS3_GAME folder.
+    /// </summary>
+    /// <param name="root">The mounted volume root.</param>
+    /// <returns>The ISO path, or null when none is present.</returns>
+    internal static string? FindIsoInMountedTree(string root)
+    {
+        if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)) return null;
+
+        var comparer = OperatingSystem.IsWindows()
+            ? StringComparer.OrdinalIgnoreCase
+            : StringComparer.Ordinal;
+        var visited = new HashSet<string>(comparer);
+        var pending = new Queue<(string Path, int Depth)>();
+        pending.Enqueue((root, 0));
+
+        while (pending.Count > 0 && visited.Count < 20_000)
+        {
+            var (directory, depth) = pending.Dequeue();
+            if (!visited.Add(directory)) continue;
+
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(directory))
+                {
+                    if (string.Equals(Path.GetExtension(file), ".iso", StringComparison.OrdinalIgnoreCase))
+                        return file;
+                }
+
+                if (depth >= 10) continue;
+                foreach (var child in Directory.EnumerateDirectories(directory))
+                    pending.Enqueue((child, depth + 1));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // An unreadable folder must not abort the search for the playable ISO.
+            }
+        }
+
+        return null;
+    }
+
     private static int? GetMountProcessExitCodeOrNull(Process? mountProcess)
     {
         if (mountProcess is null) return null;
