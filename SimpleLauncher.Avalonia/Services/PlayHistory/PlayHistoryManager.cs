@@ -416,6 +416,65 @@ internal partial class PlayHistoryManager
     }
 
     /// <summary>
+    ///     Imports historical play entries from another frontend with a single save.
+    ///     Counts and play time are merged with <see cref="Math.Max(long, long)" /> so a
+    ///     repeated import cannot inflate totals and a locally greater value is kept.
+    /// </summary>
+    /// <param name="entries">The imported history entries.</param>
+    /// <returns>The number of entries added or changed.</returns>
+    public async Task<int> ImportEntriesAsync(IEnumerable<PlayHistoryItem> entries)
+    {
+        var changed = 0;
+        lock (_historyLock)
+        {
+            foreach (var imported in entries)
+            {
+                if (string.IsNullOrWhiteSpace(imported.FileName)) continue;
+
+                var entry = PlayHistoryList.FirstOrDefault(h =>
+                    string.Equals(h.FileName, imported.FileName, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(h.SystemName, imported.SystemName, StringComparison.OrdinalIgnoreCase));
+                var isNew = entry is null;
+                if (entry is null)
+                {
+                    entry = new PlayHistoryItem
+                    {
+                        FileName = imported.FileName,
+                        SystemName = imported.SystemName
+                    };
+                    PlayHistoryList.Add(entry);
+                }
+
+                var newCount = Math.Max(entry.TimesPlayed, imported.TimesPlayed);
+                var newTime = Math.Max(entry.TotalPlayTime, imported.TotalPlayTime);
+                var newDate = string.CompareOrdinal(imported.LastPlayDate, entry.LastPlayDate) > 0
+                    ? imported.LastPlayDate
+                    : entry.LastPlayDate;
+                var newTimeOfDay = string.CompareOrdinal(imported.LastPlayTime, entry.LastPlayTime) > 0
+                    ? imported.LastPlayTime
+                    : entry.LastPlayTime;
+
+                if (newCount == entry.TimesPlayed && newTime == entry.TotalPlayTime &&
+                    string.Equals(newDate, entry.LastPlayDate, StringComparison.Ordinal) &&
+                    string.Equals(newTimeOfDay, entry.LastPlayTime, StringComparison.Ordinal))
+                {
+                    if (isNew) changed++;
+                    continue;
+                }
+
+                entry.TimesPlayed = newCount;
+                entry.TotalPlayTime = newTime;
+                entry.LastPlayDate = newDate;
+                entry.LastPlayTime = newTimeOfDay;
+                changed++;
+            }
+        }
+
+        if (changed > 0) await SavePlayHistoryAsync();
+        return changed;
+    }
+
+    /// <summary>
     ///     Records a play event for the given game. Increments play count and updates timestamps.
     ///     The database keys history by <c>(FileName, SystemName)</c>, so the same ROM path played
     ///     under two systems keeps two independent entries (WPF parity).

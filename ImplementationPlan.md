@@ -57,7 +57,7 @@ Code already in `master` after `release5.9.3` — verify it in the packaged buil
       `SimpleLauncher.Avalonia.Tests` (path/security helpers, settings, cover matching, file
       finders, emulator config injection, sanitizers, models, cleanup, favorites/play history,
       launch strategies, parameter resolver, system persistence, stats failure handling and
-      RetroAchievements tests): the fast suite grew from 920 to 2672 tests. The WPF test
+      RetroAchievements tests): the fast suite grew from 920 to 2678 tests. The WPF test
       projects were then removed; only the frozen WPF application source remains.
 - [x] Legacy favorites/play-history entries with a null system name no longer throw during
       a system rename (WPF bug #68900); the ported manager tests cover the null-safe path.
@@ -70,7 +70,7 @@ Release steps:
       (and the synchronized files enforced by `VersionConsistencyTests`).
 - [x] Update `SimpleLauncher/WhatsNew.md` / `docs/17-release-notes.md` with the post-5.9.3
       fixes above and the closed bug IDs.
-- [x] Run the fast suites: `SimpleLauncher.Avalonia.Tests` (green at last run: 2672 tests).
+- [x] Run the fast suites: `SimpleLauncher.Avalonia.Tests` (green at last run: 2678 tests).
       Run slow suites only before deploying or when the admin asks (green: 11 tests).
 - [x] Run `package-dry-run.yml` with **all** formats and the latest installers; Debug and
       Release solution builds are at 0 warnings (dry run 47693807139 passed for Windows,
@@ -264,7 +264,10 @@ as a weakness. Build a provider-agnostic scraper layer:
 - Saved filters and a global command palette (keyboard and gamepad).
 - DAT audit: unknown/misnamed/missing ROMs, optional rename/organize with a dry-run preview.
 - Duplicate detection, multi-disc/M3U tooling, and a save-state/save-file backup manager.
-- Import from LaunchBox, ES-DE, Playnite and RetroArch playlists to lower the switching cost.
+- [x] Import from LaunchBox, ES-DE and Playnite to lower the switching cost: systems/platform
+      mapping, ROM folders, file formats, box art, favorites and play history (direct Playnite
+      LiteDB read; metadata/videos remain future work). Implemented with the import UI under
+      **Edit System → Import Library**; see [23 - Frontend Import](docs/23-frontend-import.md).
 - "Continue playing", random game, and per-system "recently played" shelves.
 
 ### C.4 Store library depth (the Playnite moat)
@@ -333,7 +336,8 @@ Do not start with a full plugin runtime. Start declarative, then open it up:
 
 - [ ] Weeks 1-4: scraper abstraction + first provider (ScreenScraper or TheGamesDB) + video/
       manual support + per-game overrides.
-- [ ] Weeks 5-8: smart collections/playlists + DAT audit + import from other frontends.
+- [x] Import from LaunchBox, ES-DE and Playnite (systems, ROM folders, formats, box art, favorites and play history; direct Playnite LiteDB read).
+- [ ] Weeks 5-8: smart collections/playlists + DAT audit.
 - [ ] Weeks 8-12: TV mode MVP (`--tv`, system carousel, game grid, details, gamepad focus,
       attract mode).
 - [ ] In parallel: winget submission, theme-pack downloader, emulator definition packs.

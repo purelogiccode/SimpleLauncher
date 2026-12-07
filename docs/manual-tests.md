@@ -1,7 +1,7 @@
 # Simple Launcher — Manual Test Plan (areas not covered by unit tests)
 
 **Scope:** This document lists only functionality **not covered** by the automated tests in the main `SimpleLauncher.Avalonia.Tests` suite
-(229 test files). The unit suite covers the core logic layer (settings, system manager, favorites, play history,
+(232 test files). The unit suite covers the core logic layer (settings, system manager, favorites, play history,
 game scanner, file finder, search orchestrator, launch strategies, mount-strategy matching, config-injection services,
 models, path/URL/pagination helpers, RetroAchievements manager/matcher/hasher, Steam VDF parser, update-check logic,
 API connectivity, converters' strategy classes, parameter resolver API service, `system.xml` writer, emulator XML
@@ -21,7 +21,7 @@ RetroAchievements → a download → a store-game scan covers most of this check
 **5.9.2 release gate (2026-11-29):** Debug/Release builds 0 warnings; fast suite **876/876**;
 slow suites **11/11**; `jb inspectcode -e=WARNING` 0 issues; Windows x64/ARM64, Linux
 x64/ARM64 and macOS arm64 bundles built and verified by the release workflow. The Avalonia
-suite has since grown to **2,672/2,672**; the WPF reference test projects were removed.
+suite has since grown to **2,678/2,678**; the WPF reference test projects were removed.
 
 **Recorded platform verification:** SimpleLauncher.Avalonia 5.8.0 (`linux-x64`, current HEAD `1142d050`, packaged with
 `scripts/package-release-linux.ps1`) was smoke-tested on **Debian 13 (trixie) x64** in a VMware Workstation VM - GNOME
@@ -155,6 +155,14 @@ covered by this pass.
 - [ ] **DOSBox file selection** (`DosBoxFileSelectionWindow` + VM) — a DOS game folder with several `.conf/.bat/.exe/.com` files shows the picker with relative subfolder labels; single-click + Launch and double-click both launch the chosen file; Cancel/X → launch aborted silently; files in the base folder show no subfolder text. (Partially verified 2026-09-27 on Linux Mint 22.3: launching the `Microsoft DOS` system with Wolfenstein 3D (`run.bat` + `WOLF3D.EXE`) showed the picker, selecting the first entry + Launch started DOSBox Staging with a generated `_simplelauncher_dosbox.conf` and the game booted. Double-click/Cancel/X were not exercised. **BUG-15** - the list items' accessible name was the CLR type name - was fixed with a `DosBoxFileItem.ToString()` override and **re-verified live 2026-09-27**: the AT-SPI list items now read `run.bat` / `WOLF3D.EXE` and the same picker flow launched the game.)
 - [ ] **System selection** (`SystemSelectionWindow`) — appears when a game's system can't be auto-matched; current guess pre-selected; confirm with no selection does nothing; Cancel returns false.
 - [ ] **File pickers** (`AvaloniaFilePickerService`) — on Linux the emulator picker shows all files (no `*.exe` restriction) while Windows still offers "Executable Files"; a picker filter with a specific entry plus "All files" (e.g. Sound Configuration MP3) still shows the specific entry (LB-10); opening a picker from a child window (RA settings, Edit System) makes the dialog modal to that window, not the MainWindow (LB-21, noticeable on Wayland/GNOME).
+
+### Frontend import (`ImportLibraryWindow`, 5.9.5+)
+
+- [ ] **LaunchBox import** — select a LaunchBox root containing `Data\Platforms\<Platform>.xml` and `Images\<Platform>\Box - Front`; Preview lists systems/games; Import creates the systems, adds the ROM folders, copies box art, and imports favorites/play count/play time/`LastPlayedDate`. Re-importing does not duplicate systems, favorites or history. New systems report that an emulator still has to be configured.
+- [ ] **ES-DE import** — select the ES-DE folder (or its `gamelists` folder); `settings\es_settings.xml` `ROMDirectory`/`MediaDirectory` are honored, `./` game paths resolve, and covers are found under `downloaded_media\<system>\<type>` by ROM stem. Favorite/playcount/playtime/lastplayed are imported.
+- [ ] **Playnite import** — with Playnite **closed**, select `%AppData%\Playnite` or its `library` folder; ROM-based games are imported with platform names, covers, favorite, playtime/playcount/last activity. Installed PC store games without a ROM path are skipped with a warning.
+- [ ] **Playnite locked** — with Playnite running, Preview shows a friendly "close Playnite" message instead of crashing.
+- [ ] **Idempotency** — re-run each import; existing system emulators/flags/image folder are preserved, and no duplicate favorite/history rows appear.
 
 ## 6. Emulator launch & config injection **[Integration]**
 

@@ -23,6 +23,7 @@
 - [10 - Game Scanning](10-game-scanning.md)
 - [11 - Bundled Tools](11-bundled-tools.md)
 - [22 - Cover Catalog (R2)](22-cover-catalog.md)
+- [23 - Frontend Import](23-frontend-import.md)
 
 - **Help & trust**
 - [FAQ](faq.md)

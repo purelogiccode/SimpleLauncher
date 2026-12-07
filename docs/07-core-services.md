@@ -65,6 +65,18 @@ All Core services follow the same conventions: Serilog `ILogger` injected (globa
 | `CheckApplicationControlPolicyService` | Win32 error classification (elevation 740, AppLocker 5, canceled 1223) and Unix errno mapping for invalid executables (8 ENOEXEC / 13 EACCES — LB-18) |
 | `UsageStats\Stats` | Anonymous usage-statistics API calls (with timeout) |
 
+## Frontend import
+
+| Class | Purpose |
+|---|---|
+| `FrontendImport\FrontendImportModels` | Neutral import model (`FrontendImportOptions`, `FrontendImportPreview/System/Game`) and the `IFrontendImportReader` contract |
+| `FrontendImport\LaunchBoxImportReader` | Reads `Data\Platforms\<Platform>.xml`, resolves application paths against the LaunchBox root, matches `Images\<Platform>\Box - Front\[Region]\<Title>[-NN].<ext>`, and reads favorite/play count/play time/`LastPlayedDate` |
+| `FrontendImport\EsDeImportReader` | Reads `gamelists\<system>\gamelist.xml`, resolves `./` paths against the `ROMDirectory` setting, matches media by ROM stem under `downloaded_media\<system>\<type>`, and reads favorite/play count/play time/last played |
+| `FrontendImport\PlayniteImportReader` | Reads Playnite 10 `library\games.db`/`platforms.db` with LiteDB 4.1.4 in read-only mode (BsonDocument only, no `_type` deserialization), resolves platform IDs and `files\` covers, and imports ROMs plus user data |
+| `FrontendImport\FrontendImportPathHelper` | Expands `~` and normalizes separators for cross-platform XML paths |
+
+The Avalonia coordinator (`SimpleLauncher.Avalonia\Services\FrontendImport\FrontendImportService`) maps platform names to the canonical system names, merges folders/formats into existing systems, copies covers, and imports favorites/play history idempotently. See [23 - Frontend Import](23-frontend-import.md).
+
 ## Download & Easy Mode
 
 | Class | Purpose |

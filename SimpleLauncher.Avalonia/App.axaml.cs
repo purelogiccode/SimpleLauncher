@@ -24,6 +24,7 @@ using SimpleLauncher.Avalonia.Services.AvaloniaServices;
 using SimpleLauncher.Avalonia.Services.ContextMenus;
 using SimpleLauncher.Avalonia.Services.DisplaySystemInfo;
 using SimpleLauncher.Avalonia.Services.Favorites;
+using SimpleLauncher.Avalonia.Services.FrontendImport;
 using SimpleLauncher.Avalonia.Services.GameFilter;
 using SimpleLauncher.Avalonia.Services.GameLauncher;
 using SimpleLauncher.Avalonia.Services.GameLauncher.Handlers;
@@ -58,6 +59,7 @@ using SimpleLauncher.Core.Services.EasyMode;
 using SimpleLauncher.Core.Services.ExtractFiles;
 using SimpleLauncher.Core.Services.FindCoverImage;
 using SimpleLauncher.Core.Services.FirstRun;
+using SimpleLauncher.Core.Services.FrontendImport;
 using SimpleLauncher.Core.Services.GameFileWatcher;
 using SimpleLauncher.Core.Services.GameLauncher.MountFiles;
 using SimpleLauncher.Core.Services.GameLauncher.Strategies;
@@ -890,6 +892,10 @@ public class App : Application, IDisposable
         services.AddSingleton(_ => FavoritesManager.LoadFavorites(Log.Logger));
         services.AddSingleton(_ => PlayHistoryManager.LoadPlayHistory(Log.Logger));
         services.AddSingleton<SystemManagerService>();
+        services.AddSingleton(typeof(IFrontendImportReader), typeof(LaunchBoxImportReader));
+        services.AddSingleton(typeof(IFrontendImportReader), typeof(EsDeImportReader));
+        services.AddSingleton(typeof(IFrontendImportReader), typeof(PlayniteImportReader));
+        services.AddSingleton<FrontendImportService>();
         // Single shared launcher instance: MainViewModel reads LastPlayTime from the
         // concrete type, so ILauncherService and MinimalLauncherService must resolve
         // to the SAME instance.
@@ -1050,6 +1056,7 @@ public class App : Application, IDisposable
         services.AddTransient<EasyModeWindow>();
         services.AddTransient<FirstRunWizardWindow>();
         services.AddTransient<EditSystemWindow>();
+        services.AddTransient<ImportLibraryWindow>();
         // Factory so callers can pass a pre-selected system name to EditSystemWindow
         // (the plain AddTransient above always resolves with the optional null default).
         services.AddTransient<Func<string?, EditSystemWindow>>(sp =>

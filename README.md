@@ -161,6 +161,7 @@ Want the longer story, including where the other frontends are stronger? Read th
 * **Modern Game Store Integration:** Automatic scanning for games from Microsoft Store (Windows Apps), Steam (including non-Steam shortcuts), Epic Games Store, GOG, Amazon Games, Battle.net, EA App, Humble Bundle, itch.io (read directly from `butler.db`), Rockstar Games, and Uplay on Windows; Steam (native and Flatpak, including non-Steam shortcuts), Heroic (Epic/GOG/Amazon), Lutris, itch.io and `.desktop` games on Linux; Steam, Epic, GOG, itch.io, native `.app` bundles and CrossOver bottles on macOS. A Windows scan follows Playnite 10.65's install rules (fully installed only, primary play tasks, manifest launch URLs).
 * **Fuzzy Image Matching:** Intelligent algorithm to find cover art even with imperfect filename matches
 * **Missing-Cover Download:** **Edit System → Download Missing Covers** checks the selected system locally and fetches only the missing art from the project's own R2 catalog (80 systems / 121,812 covers, PNG with transparency preserved); existing covers are never overwritten, and a legacy white JPEG is repaired by adding the transparent PNG beside it
+* **Import From Other Frontends:** **Edit System → Import Library** reads LaunchBox 14, ES-DE 3.5 and Playnite 10 libraries to create systems and ROM folders and to import box art, favorites, play counts, play time and last-played dates. Re-importing is idempotent; the source frontend is never modified
 * **Play History Tracking:** Detailed logs of play count, total playtime, and last played timestamps
 * **Global Search:** Advanced search engine supporting `AND`/`OR` operators across the entire multi-system library
 * **Favorites System:** Mark and organize favorite games with persistent storage
@@ -241,7 +242,7 @@ they remain available as separate downloads from their own repositories.
 * **Data Serialization:** Unified SQLite `settings.dat` (settings, favorites, play history, systems), MessagePack (RA/MAME/history databases) & XML (legacy migration)
 * **Dependencies:** Avalonia 12.2 + Avalonia.Labs (UI), SharpCompress 1.0 (archives), DokanNet (mounting), NAudio 22 + NLayer (audio; managed MP3/WAV on Linux/macOS), MessagePack 4, Serilog 4, YamlDotNet, Tomlyn, PBPSharp - RetroAchievements hashing is delegated to the bundled `RetroAchievementsSharp` CLI tool (`tools\RetroAchievementsSharp\`)
 * **Architecture:** Modular service-based architecture with dependency injection
-* **Tests:** Avalonia fast suite (2,672 tests) plus a cross-platform slow suite (11 tests); the frozen WPF reference is outside the main solution and CI
+* **Tests:** Avalonia fast suite (2,678 tests) plus a cross-platform slow suite (11 tests); the frozen WPF reference is outside the main solution and CI
 * **Storage:** Unified SQLite `settings.dat` shared by the app and the WPF reference; legacy `settings.xml` / `favorites.dat` / `playhistory.dat` / `system.xml` are migrated automatically on first launch
 
 </details>

@@ -2989,13 +2989,33 @@ internal partial class MainWindow : Window, IPaginationHost
             var editWindow = factory(systemToPreselect);
             await editWindow.ShowDialog(this);
 
-            // The Expert window can add, rename, or delete systems — keep the sidebar in
+            // The Expert window can add, rename, or delete systems - keep the sidebar in
             // sync and return to the system selection view.
             await RefreshAfterSystemConfigurationChangeAsync();
         }
         catch (Exception ex)
         {
             Log.Error(ex, "Error in the method ExpertMode_Click");
+        }
+    }
+
+    private async void ImportLibrary_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Log.Information("Opening the frontend library import window");
+            var importWindow = App.ServiceProvider.GetRequiredService<ImportLibraryWindow>();
+            var imported = await importWindow.ShowDialog<bool>(this);
+            if (!imported) return;
+
+            // Covers and game-file caches were built before the import; drop them before
+            // rebuilding the system list so the new systems and art appear immediately.
+            _viewModel.InvalidateAllGameFileCaches();
+            await RefreshAfterSystemConfigurationChangeAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Error in the method ImportLibrary_Click");
         }
     }
 

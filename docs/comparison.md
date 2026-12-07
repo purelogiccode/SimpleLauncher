@@ -40,6 +40,10 @@ whether you want a cross-platform desktop launcher, a TV/arcade interface, or a 
   needs an extension; LaunchBox and RetroBat are Windows-only.
 - **Bundled runtime helpers** for CHD/Xbox/archive mounting, 7-Zip extraction and
   RetroAchievements hashing, without shipping a suite of optional GUI apps.
+- **Import from LaunchBox, ES-DE and Playnite.** **Edit System → Import Library** brings over
+  systems, ROM folders, box art, favorites and play history without modifying the source
+  library; the import is idempotent. The other frontends generally expect you to stay in their
+  ecosystem.
 - **Lightweight, portable and GPLv3.** A portable ZIP or a per-user Windows installer, no account,
   no ads.
 

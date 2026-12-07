@@ -544,6 +544,12 @@
                         <Image Source="avares://SimpleLauncher.Avalonia/images/settings.png" Width="16" Height="16" />
                     </MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="{ext:Translate ImportLibrary.Title}" Click="ImportLibrary_Click"
+                          ToolTip.Tip="{ext:Translate ImportLibrary.Title}">
+                    <MenuItem.Icon>
+                        <Image Source="avares://SimpleLauncher.Avalonia/images/add.png" Width="16" Height="16" />
+                    </MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Header="{ext:Translate DownloadImagePack}" Click="DownloadImagePack_Click"
                           ToolTip.Tip="{ext:Translate TooltipEditSystem}">
                     <MenuItem.Icon>

@@ -376,6 +376,19 @@ internal class AvaloniaHelpUserService
     }
 
     /// <summary>
+    ///     Maps a frontend/platform alias (for example LaunchBox's "Nintendo Entertainment
+    ///     System" or ES-DE's "nes") to the canonical system name used by Simple Launcher.
+    ///     Unknown names are returned unchanged so an import never loses a platform.
+    /// </summary>
+    /// <param name="systemName">The source system/platform name.</param>
+    /// <returns>The canonical Simple Launcher system name.</returns>
+    internal static string GetCanonicalSystemName(string? systemName)
+    {
+        if (string.IsNullOrWhiteSpace(systemName)) return systemName ?? "";
+        return AliasToCanonicalName.GetValueOrDefault(systemName, systemName);
+    }
+
+    /// <summary>
     ///     Updates a <see cref="SelectableTextBlock" /> with WPF-parity formatted help text.
     ///     Uses the same regex pipeline as WPF HelpUserService.SetTextWithMarkdownInternal:
     ///     headings→bold, **bold**, [text](url) links, and raw URLs become clickable hyperlinks.

@@ -1,0 +1,95 @@
+<Window x:Class="SimpleLauncher.Avalonia.ImportLibraryWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:ext="using:SimpleLauncher.Avalonia.Extensions"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{ext:Translate ImportLibrary.Title}"
+        Width="780" Height="580"
+        MinWidth="680" MinHeight="480"
+        WindowStartupLocation="CenterOwner">
+    <Grid Margin="16" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto" ColumnDefinitions="Auto,*">
+        <TextBlock Grid.Row="0" Grid.Column="0" Text="{ext:Translate ImportLibrary.Source}"
+                   Classes="form-label" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,8" />
+        <ComboBox x:Name="SourceComboBox" Grid.Row="0" Grid.Column="1" Margin="0,0,0,8"
+                  SelectedIndex="0"
+                  AutomationProperties.Name="{ext:Translate ImportLibrary.Source}"
+                  AutomationProperties.AutomationId="ImportLibrarySource">
+            <ComboBoxItem Content="LaunchBox" Tag="LaunchBox" />
+            <ComboBoxItem Content="ES-DE" Tag="EsDe" />
+            <ComboBoxItem Content="Playnite" Tag="Playnite" />
+        </ComboBox>
+
+        <TextBlock Grid.Row="1" Grid.Column="0" Text="{ext:Translate ImportLibrary.DataFolder}"
+                   Classes="form-label" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,8" />
+        <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+            <TextBox x:Name="DataPathBox" Grid.Column="0"
+                     AutomationProperties.Name="{ext:Translate ImportLibrary.DataFolder}"
+                     AutomationProperties.AutomationId="ImportLibraryDataPath"
+                     TextChanged="PathBox_TextChanged" />
+            <Button x:Name="BrowseDataFolderButton" Grid.Column="1" Margin="8,0,0,0"
+                    Content="{ext:Translate ImportLibrary.Browse}" Click="BrowseDataFolder_Click"
+                    AutomationProperties.Name="{ext:Translate ImportLibrary.Browse}"
+                    AutomationProperties.AutomationId="ImportLibraryBrowseData" />
+        </Grid>
+
+        <Grid x:Name="RomRootRow" Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
+              ColumnDefinitions="Auto,*" IsVisible="False" Margin="0,0,0,8">
+            <TextBlock Grid.Column="0" Text="{ext:Translate ImportLibrary.RomFolder}"
+                       Classes="form-label" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <Grid Grid.Column="1" ColumnDefinitions="*,Auto">
+                <TextBox x:Name="RomRootBox" Grid.Column="0"
+                         AutomationProperties.Name="{ext:Translate ImportLibrary.RomFolder}"
+                         AutomationProperties.AutomationId="ImportLibraryRomRoot"
+                         TextChanged="PathBox_TextChanged" />
+                <Button x:Name="BrowseRomRootButton" Grid.Column="1" Margin="8,0,0,0"
+                        Content="{ext:Translate ImportLibrary.Browse}" Click="BrowseRomRoot_Click"
+                        AutomationProperties.Name="{ext:Translate ImportLibrary.Browse}"
+                        AutomationProperties.AutomationId="ImportLibraryBrowseRomRoot" />
+            </Grid>
+        </Grid>
+
+        <StackPanel Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,0,0,8">
+            <CheckBox x:Name="CopyCoversCheckBox" IsChecked="True" Margin="0,0,18,0"
+                      Content="{ext:Translate ImportLibrary.CopyCovers}"
+                      AutomationProperties.Name="{ext:Translate ImportLibrary.CopyCovers}"
+                      AutomationProperties.AutomationId="ImportLibraryCopyCovers" />
+            <CheckBox x:Name="ImportFavoritesCheckBox" IsChecked="True" Margin="0,0,18,0"
+                      Content="{ext:Translate ImportLibrary.Favorites}"
+                      AutomationProperties.Name="{ext:Translate ImportLibrary.Favorites}"
+                      AutomationProperties.AutomationId="ImportLibraryFavorites" />
+            <CheckBox x:Name="ImportHistoryCheckBox" IsChecked="True"
+                      Content="{ext:Translate ImportLibrary.History}"
+                      AutomationProperties.Name="{ext:Translate ImportLibrary.History}"
+                      AutomationProperties.AutomationId="ImportLibraryHistory" />
+        </StackPanel>
+
+        <Border Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2"
+                BorderBrush="{DynamicResource BgTertiaryBrush}" BorderThickness="1" CornerRadius="4">
+            <ListBox x:Name="SystemsList" Margin="1"
+                     AutomationProperties.Name="{ext:Translate ImportLibrary.Preview}"
+                     AutomationProperties.AutomationId="ImportLibrarySystems" />
+        </Border>
+
+        <TextBlock x:Name="StatusTextBlock" Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2"
+                   Margin="0,8,0,8" TextWrapping="Wrap"
+                   AutomationProperties.Name="{ext:Translate ImportLibrary.Preview}"
+                   AutomationProperties.AutomationId="ImportLibraryStatus"
+                   AutomationProperties.LiveSetting="Polite" />
+
+        <StackPanel Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal"
+                    HorizontalAlignment="Right">
+            <Button x:Name="PreviewButton" Content="{ext:Translate ImportLibrary.Preview}"
+                    Classes="secondary" Padding="12,6" Margin="0,0,8,0" Click="PreviewButton_ClickAsync"
+                    AutomationProperties.Name="{ext:Translate ImportLibrary.Preview}"
+                    AutomationProperties.AutomationId="ImportLibraryPreview" />
+            <Button x:Name="ImportButton" Content="{ext:Translate ImportLibrary.Import}"
+                    Classes="primary" Padding="12,6" Margin="0,0,8,0" IsEnabled="False"
+                    Click="ImportButton_ClickAsync"
+                    AutomationProperties.Name="{ext:Translate ImportLibrary.Import}"
+                    AutomationProperties.AutomationId="ImportLibraryImport" />
+            <Button Content="{ext:Translate Close}" Classes="secondary" Padding="12,6"
+                    IsCancel="True" Click="CloseButton_Click"
+                    AutomationProperties.Name="{ext:Translate Close}"
+                    AutomationProperties.AutomationId="ImportLibraryClose" />
+        </StackPanel>
+    </Grid>
+</Window>

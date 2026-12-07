@@ -26,7 +26,7 @@ Partials:
 
 Key behaviors: system-combo change (`:472`), token cancellation (`:504`), page navigation (`:527-552`), mouse-wheel pagination (`:560`), favorites/feeling-lucky filters (`:637`, `:670`), `RefreshGameListAfterPlay` (`:713`), `SetLoadingState` (`:767`), selection/double-click/right-click (`:824-964`), `LoadGameFilesAsync` (`:1071`).
 
-## Windows (23 root + 21 inject)
+## Windows (24 root + 21 inject)
 
 | Window | Purpose |
 |---|---|
@@ -37,6 +37,7 @@ Key behaviors: system-combo change (`:472`), token cancellation (`:504`), page n
 | `EasyModeWindow` | Guided system setup wizard (downloads, add system); hosts `EasyModeView` |
 | `FirstRunWizardWindow` | First-run Welcome → Add System (embedded `EasyModeView`) → Finish (P1-33) |
 | `EditSystemWindow` (+ `EditSystemWindow.SaveSystem` partial) | Expert Mode system editor with validation |
+| `ImportLibraryWindow` | Import systems, ROM folders, box art, favorites and play history from LaunchBox, ES-DE or Playnite |
 | `FlashOverlayWindow` | Full-screen white flash for screenshots |
 | `GlobalStatsWindow` | Play-time statistics per system (with emergency overlay release) |
 | `ImageViewerWindow` | Media viewer (covers, snapshots, remote RA badges) |
@@ -70,7 +71,7 @@ All use **CommunityToolkit.Mvvm** (`ObservableObject` + `[RelayCommand]`). Group
 - **Pages:** `FavoritesViewModel`, `GlobalSearchViewModel` (AND/OR parsing, scoring, cancel), `PlayHistoryViewModel` (multi-format date parsing, sorts).
 - **Emulator settings:** `Inject{Emulator}ConfigViewModel` ×21 — each maps `XxxSettings` to fields and calls the matching Core `XxxConfigurationService`.
 - **RA:** `RetroAchievementsViewModel`, `RetroAchievementsSettingsViewModel` (saves credentials; "Configure Emulator" dispatch to `RetroAchievementsEmulatorConfiguratorService`).
-- **Dialogs:** `AboutViewModel`, `DosBoxFileSelectionViewModel`, `DownloadImagePackViewModel`, `FirstRunWizardViewModel`, `FlashOverlayViewModel`, `ImageViewerViewModel`, `RomHistoryViewModel`, `SetFuzzyMatchingViewModel`, `SetGamepadDeadZoneViewModel`, `SetLinksViewModel`, `SoundConfigurationViewModel`, `SupportViewModel`, `SystemSelectionViewModel`, `UpdateHistoryViewModel`, `UpdateLogViewModel`, `WindowSelectionDialogViewModel`.
+- **Dialogs:** `AboutViewModel`, `DosBoxFileSelectionViewModel`, `DownloadImagePackViewModel`, `FirstRunWizardViewModel`, `FlashOverlayViewModel`, `ImageViewerViewModel`, `RomHistoryViewModel`, `SetFuzzyMatchingViewModel`, `SetGamepadDeadZoneViewModel`, `SetLinksViewModel`, `SoundConfigurationViewModel`, `SupportViewModel`, `SystemSelectionViewModel`, `UpdateHistoryViewModel`, `UpdateLogViewModel`, `WindowSelectionDialogViewModel`. `ImportLibraryWindow` uses code-behind for its file-picker/preview/import flow and the Core readers.
 - **Infrastructure:** `GameButtonViewModel` (grid item), `DebugViewModel`.
 
 ## UI services (by area)

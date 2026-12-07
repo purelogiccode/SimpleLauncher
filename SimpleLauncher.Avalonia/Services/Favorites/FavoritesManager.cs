@@ -453,6 +453,37 @@ internal partial class FavoritesManager
     }
 
     /// <summary>
+    ///     Imports a batch of favorites with a single save. Matching uses the same
+    ///     bare-name/system rules as <see cref="AddFavoriteAsync" />, so re-importing the
+    ///     same library is idempotent and never duplicates entries.
+    /// </summary>
+    /// <param name="favorites">The (file path, system name) pairs to import.</param>
+    /// <returns>The number of favorites added.</returns>
+    public async Task<int> ImportFavoritesAsync(IEnumerable<(string FilePath, string SystemName)> favorites)
+    {
+        var added = 0;
+        lock (ListLock)
+        {
+            foreach (var (filePath, systemName) in favorites)
+            {
+                var bareName = ToBareName(filePath);
+                if (string.IsNullOrWhiteSpace(bareName)) continue;
+                if (FavoriteList.Any(f => IsSameFavorite(f, bareName, systemName))) continue;
+
+                FavoriteList.Add(new Favorite
+                {
+                    FileName = Path.GetFileName(filePath),
+                    SystemName = systemName
+                });
+                added++;
+            }
+        }
+
+        if (added > 0) await SaveFavoritesAsync();
+        return added;
+    }
+
+    /// <summary>
     ///     Adds a game to favorites. Returns true if added, false if already present.
     ///     Stores the bare file name (WPF parity); legacy full-path entries still match.
     /// </summary>

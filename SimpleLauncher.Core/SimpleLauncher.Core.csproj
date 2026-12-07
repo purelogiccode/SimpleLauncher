@@ -37,6 +37,7 @@
         <PackageReference Include="CHDSharp" Version="1.7.3" />
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
         <PackageReference Include="InputSimulatorCore" Version="1.0.5" />
+        <PackageReference Include="LiteDB" Version="4.1.4" />
         <PackageReference Include="Meziantou.Analyzer" Version="3.0.344">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
