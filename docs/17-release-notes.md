@@ -2,6 +2,16 @@
 
 > Condensed changelog. The canonical, fully detailed file is `SimpleLauncher\WhatsNew.md` (shown in-app via **Help → Update History**).
 
+## 5.9.5 - 2026-12-07
+
+- **Library import**: **Edit System → Import Library** reads LaunchBox 14, ES-DE 3.5 and Playnite 10 libraries. It creates systems, adds ROM folders and file formats and imports box art, favorites, play counts, play time and last-played dates. Existing emulators and flags are preserved, covers are never overwritten, re-importing is idempotent and the source frontend is never modified.
+- **Playnite 10**: read directly from `library\games.db`/`platforms.db` (close Playnite first). The reader upgrades a temporary LiteDB v4 copy, deletes it afterwards and resolves relative ROM paths against the library folder.
+- **PS3 archives**: wrapped `PS3_GAME` folders are found through a breadth-first mount walk with a 20-second readiness retry, and an archive that contains a PS3 disc image launches its nested `.iso` with RPCS3 (bugs 70910-70916).
+- **Store scanning**: shortcuts, covers, Steam artwork and extracted icons are written through a temp file plus a retrying move, so antivirus, cloud sync or overlapping scans cannot fail a scan with "used by another process" or GDI+ "generic error" (bugs 70960-70964). Concurrent scans share one run and locked files are logged at Information.
+- **Security**: LiteDB 4.1.4 (CVE-2022-23535, `GHSA-3x49-g6rc-c284`) is replaced by LiteDB 5.0.13; the NuGet audit suppression is gone and no vulnerable packages remain.
+- **Localization**: the Import Library window is translated into all 18 languages.
+- **Tests**: 2,686 Avalonia fast tests and 11 slow tests; Debug/Release warning-free and InspectCode clean.
+
 ## 5.9.4 - 2026-12-06
 
 - **Library performance**: group-by-folder classification no longer probes every entry, cards build in parallel and fuzzy cover matches are cached. A 43.9k-entry MAME set that spent minutes on the loading overlay loads in about 2.6 seconds. The game grid is virtualized, covers decode off the UI thread through a shared byte-budgeted cache, and fuzzy matching only runs for the selected system.

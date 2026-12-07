@@ -1,3 +1,49 @@
+# Release 5.9.5
+*2026-12-07*
+---
+
+## Library Import
+- **Import LaunchBox, ES-DE and Playnite libraries** - **Edit System → Import Library** reads
+  LaunchBox 14 (`Data\Platforms` XML and `Box - Front` art), ES-DE 3.5 (`gamelists`, settings
+  `ROMDirectory`/`MediaDirectory`, `downloaded_media`) and Playnite 10 (direct LiteDB access to
+  `library\games.db`/`platforms.db`). It creates systems, adds ROM folders and file formats, and
+  imports box art, favorites, play counts, play time and last-played dates.
+- **Non-destructive merge** - existing systems keep their emulators, image folder and flags; the
+  import only adds missing folders/formats, never overwrites covers, and re-importing the same
+  library is idempotent. The source frontend is never modified.
+- **Playnite without Playnite running** - the reader copies `games.db`/`platforms.db` to a
+  temporary folder, lets LiteDB 5 upgrade the v4 copy, reads it and deletes it. Close Playnite
+  first; a running instance produces a clear "close Playnite" message. Relative `Roms[].Path`
+  values resolve against the Playnite library folder.
+- **Localized** - the Import Library window is translated into all 18 supported languages.
+
+## PS3 Archives
+- **Wrapped `PS3_GAME` folders** - the mounted-archive search now walks the tree breadth-first
+  and retries for up to 20 seconds after the drive letter appears, so a PS3 `.7z` that wraps
+  `PS3_GAME` in a title folder launches instead of failing with "EBOOT.BIN not found"
+  (bugs 70910-70916).
+- **Nested ISO fallback** - when an archive contains a PS3 disc image instead of an extracted
+  game folder, the first `.iso` is handed to RPCS3 directly.
+
+## Store Scanning
+- **Locked shortcut and icon writes** - store shortcuts, downloaded covers, Steam artwork and
+  extracted icons are written to a temporary file and moved into place with retries, so
+  antivirus, cloud sync or a second scan can no longer fail a scan with "used by another
+  process" or GDI+ "generic error" (bugs 70960-70964). Concurrent scans share one run, and
+  persistent lock conditions are logged at Information instead of as bug reports.
+
+## Security
+- **LiteDB 5.0.13** - removes LiteDB 4.1.4 and CVE-2022-23535 (`GHSA-3x49-g6rc-c284`) from the
+  shipped app. There is no NuGet audit suppression left; `dotnet list package --vulnerable`
+  reports no vulnerable packages.
+
+## Tests
+- The Avalonia fast suite now has 2,686 tests and the slow suite 11; Debug and Release build with
+  zero warnings, InspectCode reports no issues, and CI, CodeQL, docs and the package dry run are
+  green.
+
+---
+
 # Release 5.9.4
 *2026-12-06*
 ---

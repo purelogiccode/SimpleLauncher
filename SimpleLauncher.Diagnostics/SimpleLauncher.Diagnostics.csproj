@@ -12,9 +12,9 @@
         <NeutralLanguage>en</NeutralLanguage>
         <DebugType>embedded</DebugType>
         <DebugSymbols>true</DebugSymbols>
-        <AssemblyVersion>5.9.4</AssemblyVersion>
-        <FileVersion>5.9.4</FileVersion>
-        <Version>5.9.4</Version>
+        <AssemblyVersion>5.9.5</AssemblyVersion>
+        <FileVersion>5.9.5</FileVersion>
+        <Version>5.9.5</Version>
     </PropertyGroup>
 
     <ItemGroup>

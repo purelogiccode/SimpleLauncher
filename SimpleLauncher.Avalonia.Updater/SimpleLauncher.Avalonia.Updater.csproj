@@ -14,9 +14,9 @@
 
         <CopyDocumentationFileToOutputDirectory>false</CopyDocumentationFileToOutputDirectory>
         <ImplicitUsings>enable</ImplicitUsings>
-        <AssemblyVersion>5.9.4</AssemblyVersion>
-        <FileVersion>5.9.4</FileVersion>
-        <Version>5.9.4</Version>
+        <AssemblyVersion>5.9.5</AssemblyVersion>
+        <FileVersion>5.9.5</FileVersion>
+        <Version>5.9.5</Version>
         <IsPackable>false</IsPackable>
         <LangVersion>15</LangVersion>
         <ApplicationIcon>icon\icon.ico</ApplicationIcon>
