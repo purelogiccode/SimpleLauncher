@@ -389,7 +389,7 @@ internal partial class GlobalSearchSectionViewModel : ObservableObject
         }
     }
 
-    private static List<SearchResult> ScoreResults(List<SearchResult> results, List<string> searchTerms)
+    internal static List<SearchResult> ScoreResults(List<SearchResult> results, List<string> searchTerms)
     {
         foreach (var result in results)
         {
@@ -406,7 +406,7 @@ internal partial class GlobalSearchSectionViewModel : ObservableObject
             .ThenBy(static r => r.FileName, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    private static int CalculateScore(string text, List<string> searchTerms)
+    internal static int CalculateScore(string text, List<string> searchTerms)
     {
         if (string.IsNullOrEmpty(text)) return 0;
 
@@ -423,7 +423,7 @@ internal partial class GlobalSearchSectionViewModel : ObservableObject
         return score;
     }
 
-    private static bool MatchesSearchQuery(string? text, IReadOnlyCollection<string> searchTerms)
+    internal static bool MatchesSearchQuery(string? text, IReadOnlyCollection<string> searchTerms)
     {
         if (text == null) return false;
 
@@ -444,7 +444,7 @@ internal partial class GlobalSearchSectionViewModel : ObservableObject
         return keywords.All(keyword => text.Contains(keyword, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static List<string> ParseSearchTerms(string searchTerm)
+    internal static List<string> ParseSearchTerms(string searchTerm)
     {
         var terms = new List<string>();
         foreach (Match match in MyRegex().Matches(searchTerm)) terms.Add(match.Value.Trim('"').ToLowerInvariant());

@@ -363,6 +363,160 @@ public class FrontendXmlImportReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task EsDeReader_MalformedGamelistWarnsAndKeepsOtherSystems()
+    {
+        var root = Path.Combine(_tempRoot, "MalformedGamelist");
+        var config = Path.Combine(root, "ES-DE");
+        var roms = Path.Combine(root, "ROMs");
+        Directory.CreateDirectory(Path.Combine(config, "gamelists", "nes"));
+        Directory.CreateDirectory(Path.Combine(config, "gamelists", "snes"));
+        Directory.CreateDirectory(Path.Combine(roms, "nes"));
+        Directory.CreateDirectory(Path.Combine(roms, "snes"));
+        File.WriteAllText(Path.Combine(roms, "nes", "Mario.nes"), "rom");
+        File.WriteAllText(Path.Combine(roms, "snes", "F-Zero.sfc"), "rom");
+        File.WriteAllText(Path.Combine(config, "gamelists", "nes", "gamelist.xml"), "<gameList><game>");
+        File.WriteAllText(Path.Combine(config, "gamelists", "snes", "gamelist.xml"), """
+            <?xml version="1.0"?>
+            <gameList>
+              <game>
+                <path>./F-Zero.sfc</path>
+                <name>F-Zero</name>
+              </game>
+            </gameList>
+            """);
+
+        var preview = await new EsDeImportReader().ReadAsync(new FrontendImportOptions
+        {
+            Source = FrontendImportSource.EsDe,
+            DataPath = config
+        });
+
+        var system = Assert.Single(preview.Systems);
+        Assert.Equal("snes", system.SystemName);
+        Assert.Contains(preview.Warnings,
+            warning => warning.Contains("Could not read ES-DE gamelist", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task EsDeReader_DuplicatePathsAreImportedOnce()
+    {
+        var root = Path.Combine(_tempRoot, "DuplicateEntries");
+        var config = Path.Combine(root, "ES-DE");
+        var roms = Path.Combine(root, "ROMs", "nes");
+        Directory.CreateDirectory(Path.Combine(config, "gamelists", "nes"));
+        Directory.CreateDirectory(roms);
+        File.WriteAllText(Path.Combine(roms, "Mario.nes"), "rom");
+        File.WriteAllText(Path.Combine(config, "gamelists", "nes", "gamelist.xml"), """
+            <?xml version="1.0"?>
+            <gameList>
+              <game><path>./Mario.nes</path><name>Mario</name></game>
+              <game><path>./Mario.nes</path><name>Mario (duplicate)</name><favorite>true</favorite></game>
+            </gameList>
+            """);
+
+        var preview = await new EsDeImportReader().ReadAsync(new FrontendImportOptions
+        {
+            Source = FrontendImportSource.EsDe,
+            DataPath = config
+        });
+
+        var game = Assert.Single(Assert.Single(preview.Systems).Games);
+        Assert.Equal("Mario", game.Title);
+        Assert.False(game.IsFavorite);
+    }
+
+    [Fact]
+    public async Task EsDeReader_UsesThumbnailWhenImageIsMissing()
+    {
+        var root = Path.Combine(_tempRoot, "ThumbnailFallback");
+        var config = Path.Combine(root, "ES-DE");
+        var roms = Path.Combine(root, "ROMs", "nes");
+        Directory.CreateDirectory(Path.Combine(config, "gamelists", "nes"));
+        Directory.CreateDirectory(roms);
+        File.WriteAllText(Path.Combine(roms, "Mario.nes"), "rom");
+        var thumbnail = Path.Combine(roms, "thumb.png");
+        File.WriteAllText(thumbnail, "thumb");
+        File.WriteAllText(Path.Combine(config, "gamelists", "nes", "gamelist.xml"), """
+            <?xml version="1.0"?>
+            <gameList>
+              <game>
+                <path>./Mario.nes</path>
+                <name>Mario</name>
+                <image>./missing.png</image>
+                <thumbnail>./thumb.png</thumbnail>
+              </game>
+            </gameList>
+            """);
+
+        var preview = await new EsDeImportReader().ReadAsync(new FrontendImportOptions
+        {
+            Source = FrontendImportSource.EsDe,
+            DataPath = config
+        });
+
+        Assert.Equal(thumbnail, Assert.Single(Assert.Single(preview.Systems).Games).CoverPath);
+    }
+
+    [Fact]
+    public async Task EsDeReader_ExplicitRomRootTakesPrecedence()
+    {
+        var root = Path.Combine(_tempRoot, "ExplicitRomRoot");
+        var config = Path.Combine(root, "ES-DE");
+        var explicitRoot = Path.Combine(root, "CustomRoms");
+        Directory.CreateDirectory(Path.Combine(config, "gamelists", "nes"));
+        Directory.CreateDirectory(Path.Combine(explicitRoot, "nes"));
+        File.WriteAllText(Path.Combine(explicitRoot, "nes", "Mario.nes"), "rom");
+        File.WriteAllText(Path.Combine(config, "gamelists", "nes", "gamelist.xml"), """
+            <?xml version="1.0"?>
+            <gameList>
+              <game><path>./Mario.nes</path><name>Mario</name></game>
+            </gameList>
+            """);
+
+        var preview = await new EsDeImportReader().ReadAsync(new FrontendImportOptions
+        {
+            Source = FrontendImportSource.EsDe,
+            DataPath = config,
+            RomRoot = explicitRoot
+        });
+
+        var system = Assert.Single(preview.Systems);
+        Assert.Equal(Path.Combine(explicitRoot, "nes"), Assert.Single(system.RomFolders));
+        Assert.Equal(Path.Combine(explicitRoot, "nes", "Mario.nes"), Assert.Single(system.Games).FilePath);
+    }
+
+    [Fact]
+    public async Task EsDeReader_SettingsWithEspathPlaceholderFallsBackToStandardLayout()
+    {
+        var root = Path.Combine(_tempRoot, "EspathSettings");
+        var config = Path.Combine(root, "ES-DE");
+        var roms = Path.Combine(root, "ROMs", "nes");
+        Directory.CreateDirectory(Path.Combine(config, "gamelists", "nes"));
+        Directory.CreateDirectory(Path.Combine(config, "settings"));
+        Directory.CreateDirectory(roms);
+        File.WriteAllText(Path.Combine(roms, "Mario.nes"), "rom");
+        File.WriteAllText(Path.Combine(config, "settings", "es_settings.xml"), """
+            <?xml version="1.0"?>
+            <string name="ROMDirectory" value="%ESPATH%/portable-roms" />
+            """);
+        File.WriteAllText(Path.Combine(config, "gamelists", "nes", "gamelist.xml"), """
+            <?xml version="1.0"?>
+            <gameList>
+              <game><path>./Mario.nes</path><name>Mario</name></game>
+            </gameList>
+            """);
+
+        var preview = await new EsDeImportReader().ReadAsync(new FrontendImportOptions
+        {
+            Source = FrontendImportSource.EsDe,
+            DataPath = config
+        });
+
+        var game = Assert.Single(Assert.Single(preview.Systems).Games);
+        Assert.Equal(Path.Combine(roms, "Mario.nes"), game.FilePath);
+    }
+
+    [Fact]
     public async Task LaunchBoxReader_AcceptsThePlatformsFolderAsDataPath()
     {
         var root = Path.Combine(_tempRoot, "LaunchBox-Platforms");

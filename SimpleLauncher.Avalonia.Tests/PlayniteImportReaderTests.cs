@@ -351,6 +351,135 @@ public class PlayniteImportReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task ReadAsync_UsesLegacyPlatformStringWhenPlatformsDbIsMissing()
+    {
+        var library = Path.Combine(_tempRoot, "legacy-platform-library");
+        Directory.CreateDirectory(library);
+        var romPath = Path.Combine(_tempRoot, "roms", "Mario.nes");
+        Directory.CreateDirectory(Path.GetDirectoryName(romPath)!);
+        File.WriteAllText(romPath, "rom");
+
+        using (var gamesDb = new LiteDatabase(new ConnectionString
+                   { Filename = Path.Combine(library, "games.db") }))
+        {
+            gamesDb.GetCollection("Game").Insert(new BsonDocument
+            {
+                ["_id"] = new BsonValue(Guid.NewGuid()),
+                ["Name"] = "Mario",
+                ["Platform"] = "Nintendo Entertainment System",
+                ["PlatformIds"] = new BsonArray { new BsonValue(Guid.NewGuid()) },
+                ["Roms"] = new BsonArray
+                {
+                    new BsonDocument { ["Name"] = "Play", ["Path"] = romPath }
+                }
+            });
+        }
+
+        var preview = await new PlayniteImportReader().ReadAsync(new FrontendImportOptions
+        {
+            Source = FrontendImportSource.Playnite,
+            DataPath = library
+        });
+
+        var system = Assert.Single(preview.Systems);
+        Assert.Equal("Nintendo Entertainment System", system.SystemName);
+        Assert.Equal(romPath, Assert.Single(system.Games).FilePath);
+    }
+
+    [Fact]
+    public async Task ReadAsync_AcceptsPlatformIdsSerializedAsStrings()
+    {
+        var library = Path.Combine(_tempRoot, "string-id-library");
+        Directory.CreateDirectory(library);
+        var platformId = Guid.NewGuid();
+        var romPath = Path.Combine(_tempRoot, "roms", "Zelda.nes");
+        Directory.CreateDirectory(Path.GetDirectoryName(romPath)!);
+        File.WriteAllText(romPath, "rom");
+
+        using (var platformsDb = new LiteDatabase(new ConnectionString
+                   { Filename = Path.Combine(library, "platforms.db") }))
+        {
+            platformsDb.GetCollection("Platform").Insert(new BsonDocument
+            {
+                ["_id"] = new BsonValue(platformId),
+                ["Name"] = "Nintendo Entertainment System"
+            });
+        }
+
+        using (var gamesDb = new LiteDatabase(new ConnectionString
+                   { Filename = Path.Combine(library, "games.db") }))
+        {
+            gamesDb.GetCollection("Game").Insert(new BsonDocument
+            {
+                ["_id"] = new BsonValue(Guid.NewGuid()),
+                ["Name"] = "Zelda",
+                ["PlatformIds"] = new BsonArray { new BsonValue(platformId.ToString()) },
+                ["Roms"] = new BsonArray
+                {
+                    new BsonDocument { ["Name"] = "Play", ["Path"] = romPath }
+                }
+            });
+        }
+
+        var preview = await new PlayniteImportReader().ReadAsync(new FrontendImportOptions
+        {
+            Source = FrontendImportSource.Playnite,
+            DataPath = library
+        });
+
+        var system = Assert.Single(preview.Systems);
+        Assert.Equal("Nintendo Entertainment System", system.SystemName);
+        Assert.Single(system.Games);
+    }
+
+    [Fact]
+    public async Task ReadAsync_GamesWithoutNameOrRomsAreSkippedWithWarnings()
+    {
+        var library = Path.Combine(_tempRoot, "empty-library");
+        Directory.CreateDirectory(library);
+        var platformId = Guid.NewGuid();
+
+        using (var platformsDb = new LiteDatabase(new ConnectionString
+                   { Filename = Path.Combine(library, "platforms.db") }))
+        {
+            platformsDb.GetCollection("Platform").Insert(new BsonDocument
+            {
+                ["_id"] = new BsonValue(platformId),
+                ["Name"] = "Nintendo Entertainment System"
+            });
+        }
+
+        using (var gamesDb = new LiteDatabase(new ConnectionString
+                   { Filename = Path.Combine(library, "games.db") }))
+        {
+            var games = gamesDb.GetCollection("Game");
+            games.Insert(new BsonDocument
+            {
+                ["_id"] = new BsonValue(Guid.NewGuid()),
+                ["Name"] = "",
+                ["PlatformIds"] = new BsonArray { new BsonValue(platformId) }
+            });
+            games.Insert(new BsonDocument
+            {
+                ["_id"] = new BsonValue(Guid.NewGuid()),
+                ["Name"] = "No Roms",
+                ["PlatformIds"] = new BsonArray { new BsonValue(platformId) },
+                ["Roms"] = new BsonArray()
+            });
+        }
+
+        var preview = await new PlayniteImportReader().ReadAsync(new FrontendImportOptions
+        {
+            Source = FrontendImportSource.Playnite,
+            DataPath = library
+        });
+
+        Assert.Empty(preview.Systems);
+        Assert.Contains(preview.Warnings,
+            warning => warning.Contains("without a ROM path", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task ReadAsync_MissingGamesDbThrowsHelpfulError()
     {
         var exception = await Assert.ThrowsAsync<FileNotFoundException>(() =>
