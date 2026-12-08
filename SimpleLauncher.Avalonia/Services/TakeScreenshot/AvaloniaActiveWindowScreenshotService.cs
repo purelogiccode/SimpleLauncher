@@ -80,23 +80,47 @@ internal sealed partial class AvaloniaActiveWindowScreenshotService
             }
 
             var screenshotDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "screenshot");
-            Directory.CreateDirectory(screenshotDir);
-
             var fileName = $"screenshot_{DateTime.Now:yyyyMMdd_HHmmss_fff}.png";
-            var screenshotPath = Path.Combine(screenshotDir, fileName);
 
+            byte[] pngBytes;
             using (var bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb))
-            using (var graphics = Graphics.FromImage(bitmap))
             {
-                graphics.CopyFromScreen(
-                    new Point(rectangle.Left, rectangle.Top),
-                    Point.Empty,
-                    new Size(width, height));
+                using (var graphics = Graphics.FromImage(bitmap))
+                {
+                    graphics.CopyFromScreen(
+                        new Point(rectangle.Left, rectangle.Top),
+                        Point.Empty,
+                        new Size(width, height));
+                }
 
-                bitmap.Save(screenshotPath, ImageFormat.Png);
+                // Encode in memory: Image.Save(path, ...) reported filesystem failures (read-only
+                // application folder, ACLs, full disk) as the opaque GDI+ ExternalException
+                // "A generic error occurred in GDI+" (bug #70990).
+                using var buffer = new MemoryStream();
+                bitmap.Save(buffer, ImageFormat.Png);
+                pngBytes = buffer.ToArray();
             }
 
-            _logger.Debug($"[AvaloniaActiveWindowScreenshot] Screenshot saved: {screenshotPath}");
+            var result = ScreenshotFileWriter.Save(pngBytes, fileName);
+            if (result.Path is null)
+            {
+                // Missing permissions/full disk are user-environment conditions, not app bugs.
+                _logger.Information(result.Error,
+                    "[AvaloniaActiveWindowScreenshot] Could not save the screenshot to '{ScreenshotDirectory}' or the user data folder.",
+                    screenshotDir);
+                return Task.CompletedTask;
+            }
+
+            if (result.UsedFallback)
+            {
+                _logger.Information(result.Error,
+                    "[AvaloniaActiveWindowScreenshot] Saved the screenshot to '{ScreenshotPath}' because '{ScreenshotDirectory}' is not writable.",
+                    result.Path, screenshotDir);
+            }
+            else
+            {
+                _logger.Debug($"[AvaloniaActiveWindowScreenshot] Screenshot saved: {result.Path}");
+            }
 
             PlaySoundAndFlash();
         }
