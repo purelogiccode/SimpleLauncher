@@ -105,9 +105,10 @@ public sealed class EsDeImportReader : IFrontendImportReader
                     // imported so preview counts and imported history stay free of duplicates.
                     if (!seenPaths.Add(gamePath)) continue;
 
-                    var cover = ResolveMediaPath(ElementValue(element, "image") ??
-                                                 ElementValue(element, "thumbnail"),
-                        systemRomFolder, romRoots, configRoot);
+                    var cover = ResolveMediaPath(ElementValue(element, "image"),
+                                    systemRomFolder, romRoots, configRoot)
+                                ?? ResolveMediaPath(ElementValue(element, "thumbnail"),
+                                    systemRomFolder, romRoots, configRoot);
                     if (cover is null)
                     {
                         var stem = Path.GetFileNameWithoutExtension(gamePath);
