@@ -1,5 +1,4 @@
 using SimpleLauncher.Avalonia.Services.FrontendImport;
-using SimpleLauncher.Core.Services.FrontendImport;
 
 namespace SimpleLauncher.Avalonia.Tests;
 

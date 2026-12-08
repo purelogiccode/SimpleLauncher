@@ -10,7 +10,7 @@ namespace SimpleLauncher.Avalonia.Tests;
 public sealed class FuseMountHelperTests : IDisposable
 {
     private readonly List<string> _mountPoints = [];
-    private readonly SimpleLauncher.Core.Interfaces.ILogger _logger = TestDependencies.Logger().Object;
+    private readonly ILogger _logger = TestDependencies.Logger().Object;
 
     public void Dispose()
     {
@@ -37,7 +37,7 @@ public sealed class FuseMountHelperTests : IDisposable
 
         Assert.True(Directory.Exists(first));
         Assert.True(Directory.Exists(second));
-        Assert.NotEqual(first, second);
+        Assert.False(string.Equals(first, second, StringComparison.Ordinal));
         Assert.StartsWith("simplezip-", Path.GetFileName(first), StringComparison.Ordinal);
         Assert.Empty(Directory.EnumerateFileSystemEntries(first));
     }

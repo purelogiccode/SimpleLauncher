@@ -2,8 +2,6 @@ using System.Reflection;
 using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SettingsManager;
-using SimpleLauncher.Core.Services.SettingsManager.EmulatorSettings;
-using SimpleLauncher.Core.Services.UnifiedSettings;
 
 namespace SimpleLauncher.Avalonia.Tests;
 

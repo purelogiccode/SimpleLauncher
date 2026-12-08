@@ -243,15 +243,15 @@ public class FirstRunWizardStateTests
 
         state.CurrentStep = FirstRunWizardStep.AddSystem;
 
-        Assert.Contains(nameof(FirstRunWizardState.CurrentStep), changed);
-        Assert.Contains(nameof(FirstRunWizardState.StepNumber), changed);
-        Assert.Contains(nameof(FirstRunWizardState.ProgressPercent), changed);
-        Assert.Contains(nameof(FirstRunWizardState.IsWelcomeStep), changed);
-        Assert.Contains(nameof(FirstRunWizardState.IsAddSystemStep), changed);
-        Assert.Contains(nameof(FirstRunWizardState.IsFinishStep), changed);
-        Assert.Contains(nameof(FirstRunWizardState.CanGoBack), changed);
-        Assert.Contains(nameof(FirstRunWizardState.CanGoNext), changed);
-        Assert.Contains(nameof(FirstRunWizardState.CanSkip), changed);
+        Assert.Contains(nameof(FirstRunWizardState.CurrentStep), changed, StringComparer.Ordinal);
+        Assert.Contains(nameof(FirstRunWizardState.StepNumber), changed, StringComparer.Ordinal);
+        Assert.Contains(nameof(FirstRunWizardState.ProgressPercent), changed, StringComparer.Ordinal);
+        Assert.Contains(nameof(FirstRunWizardState.IsWelcomeStep), changed, StringComparer.Ordinal);
+        Assert.Contains(nameof(FirstRunWizardState.IsAddSystemStep), changed, StringComparer.Ordinal);
+        Assert.Contains(nameof(FirstRunWizardState.IsFinishStep), changed, StringComparer.Ordinal);
+        Assert.Contains(nameof(FirstRunWizardState.CanGoBack), changed, StringComparer.Ordinal);
+        Assert.Contains(nameof(FirstRunWizardState.CanGoNext), changed, StringComparer.Ordinal);
+        Assert.Contains(nameof(FirstRunWizardState.CanSkip), changed, StringComparer.Ordinal);
     }
 
     [Fact]
@@ -263,7 +263,7 @@ public class FirstRunWizardStateTests
 
         state.SystemAdded = true;
 
-        Assert.Contains(nameof(FirstRunWizardState.CanGoNext), changed);
+        Assert.Contains(nameof(FirstRunWizardState.CanGoNext), changed, StringComparer.Ordinal);
     }
 
     [Fact]
@@ -275,6 +275,6 @@ public class FirstRunWizardStateTests
 
         state.ErrorMessage = "boom";
 
-        Assert.Contains(nameof(FirstRunWizardState.HasError), changed);
+        Assert.Contains(nameof(FirstRunWizardState.HasError), changed, StringComparer.Ordinal);
     }
 }

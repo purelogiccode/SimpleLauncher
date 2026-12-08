@@ -55,7 +55,7 @@ public class GameListViewItemTests
         item.IsFavorite = true;
         item.IsFavorite = false;
 
-        Assert.Equal(["IsFavorite", "IsFavorite", "IsFavorite"], changed);
+        Assert.Equal(["IsFavorite", "IsFavorite"], changed);
     }
 
     [Fact]

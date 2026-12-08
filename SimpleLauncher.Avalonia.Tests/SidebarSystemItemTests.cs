@@ -51,8 +51,8 @@ public class SidebarSystemItemTests
 
         item.Count = 7;
 
-        Assert.Contains(nameof(SidebarSystemItem.Count), changed);
-        Assert.Contains(nameof(SidebarSystemItem.CountText), changed);
+        Assert.Contains(nameof(SidebarSystemItem.Count), changed, StringComparer.Ordinal);
+        Assert.Contains(nameof(SidebarSystemItem.CountText), changed, StringComparer.Ordinal);
         Assert.Equal("  7", item.CountText);
     }
 
@@ -65,7 +65,7 @@ public class SidebarSystemItemTests
 
         item.Count = 2;
 
-        Assert.DoesNotContain(nameof(SidebarSystemItem.CountText), changed);
+        Assert.DoesNotContain(nameof(SidebarSystemItem.CountText), changed, StringComparer.Ordinal);
     }
 
     [Fact]

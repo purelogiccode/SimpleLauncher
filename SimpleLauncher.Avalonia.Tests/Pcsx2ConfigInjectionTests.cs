@@ -35,8 +35,6 @@ public sealed class Pcsx2ConfigInjectionTests : IDisposable
         {
             // best effort
         }
-
-        GC.SuppressFinalize(this);
     }
 
     [Fact]

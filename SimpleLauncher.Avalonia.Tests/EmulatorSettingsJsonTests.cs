@@ -46,7 +46,7 @@ public class EmulatorSettingsJsonTests
         var settings = EmulatorSettingsJson.Deserialize<Pcsx2Settings>(json);
 
         Assert.NotNull(settings);
-        Assert.Equal(7, settings!.Renderer);
+        Assert.Equal(7, settings.Renderer);
         Assert.True(settings.StartFullscreen);
     }
 
@@ -68,7 +68,7 @@ public class EmulatorSettingsJsonTests
         var settings = EmulatorSettingsJson.Deserialize<Pcsx2Settings>(json);
 
         Assert.NotNull(settings);
-        Assert.Equal(7, settings!.Renderer);
+        Assert.Equal(7, settings.Renderer);
     }
 
     [Fact]

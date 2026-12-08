@@ -110,7 +110,7 @@ public class EmulatorSettingsReflectionTests
             var property = type.GetProperty("ShowSettingsBeforeLaunch");
             Assert.NotNull(property);
             var instance = Activator.CreateInstance(type)!;
-            Assert.False((bool)property!.GetValue(instance)!);
+            Assert.False(property.GetValue(instance) is true);
         }
     }
 

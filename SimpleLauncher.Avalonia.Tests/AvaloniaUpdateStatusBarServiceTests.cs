@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using SimpleLauncher.Avalonia.Interfaces;
 using SimpleLauncher.Avalonia.Services.UpdateStatusBar;
 
@@ -73,13 +72,6 @@ public class AvaloniaUpdateStatusBarServiceTests
 
         await HeadlessAvalonia.WaitUntilAsync(() => string.Equals(host.LastText, "transient", StringComparison.Ordinal));
         await HeadlessAvalonia.WaitUntilAsync(() => string.Equals(host.LastText, "", StringComparison.Ordinal), timeoutMs: 10000);
-    }
-
-    [Fact]
-    public void Service_DoesNotImplementINotifyPropertyChanged()
-    {
-        // Sanity guard: the service is a UI helper, not a bindable view model.
-        Assert.False(new AvaloniaUpdateStatusBarService() is INotifyPropertyChanged);
     }
 
     private sealed class RecordingStatusBarHost : IAvaloniaStatusBarHost

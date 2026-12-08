@@ -26,7 +26,8 @@ public class UnixGamePathsTests
     [Fact]
     public void ExpandHome_TildePrefix_ResolvesAgainstHome()
     {
-        var expected = Path.Combine(UnixGamePaths.Home, "Games", "roms");
+        // Unix-native helper: the remainder keeps its Unix separators on every host.
+        var expected = Path.Combine(UnixGamePaths.Home, "Games/roms");
 
         Assert.Equal(expected, UnixGamePaths.ExpandHome("~/Games/roms"));
     }

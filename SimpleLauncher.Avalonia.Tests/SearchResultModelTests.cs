@@ -34,7 +34,7 @@ public class SearchResultModelTests
             EmulatorManager = new Emulator
             {
                 EmulatorName = "Mesen",
-                EmulatorPath = "/emulators/mesen"
+                EmulatorLocation = "/emulators/mesen"
             }
         };
 

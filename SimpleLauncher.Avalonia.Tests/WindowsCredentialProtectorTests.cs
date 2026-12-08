@@ -1,4 +1,3 @@
-using Moq;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.PlatformServices;
 
@@ -35,7 +34,7 @@ public class WindowsCredentialProtectorTests
         var protectedData = _protector.Protect(plaintext);
 
         Assert.False(string.IsNullOrWhiteSpace(protectedData));
-        Assert.NotEqual(plaintext, protectedData);
+        Assert.False(string.Equals(plaintext, protectedData, StringComparison.Ordinal));
         Assert.Equal(plaintext, _protector.Unprotect(protectedData));
     }
 
@@ -57,47 +56,27 @@ public class WindowsCredentialProtectorTests
     }
 
     [Fact]
-    public void Unprotect_ValidBase64ButNotOurCiphertext_ReturnsNullOrThrowsNothing()
+    public void Unprotect_ValidBase64ThatIsNotACiphertext_DecodesWithThePortableFallback()
     {
-        // On Windows this is valid Base64 but not a DPAPI blob (decryption fails -> null).
-        // On the portable fallback it decodes to arbitrary text, which is acceptable.
+        // The test assembly targets the portable build, so even on Windows the protector
+        // uses the Base64 fallback (DPAPI is compiled only for net*-windows).
         var result = _protector.Unprotect(Convert.ToBase64String("some-random-bytes"u8));
 
-        if (OperatingSystem.IsWindows())
-            Assert.Null(result);
-        else
-            Assert.Equal("some-random-bytes", result);
+        Assert.Equal("some-random-bytes", result);
     }
 
     [Fact]
-    public void PortableFallback_StoresBase64OnNonWindows()
+    public void PortableBuild_StoresBase64()
     {
-        if (OperatingSystem.IsWindows()) return;
-
         const string plaintext = "secret";
 
-        Assert.Equal(Convert.ToBase64String("secret"u8), _protector.Protect(plaintext));
+        Assert.Equal(Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(plaintext)),
+            _protector.Protect(plaintext));
     }
 
     [Fact]
     public void Protector_ImplementsTheInterface()
     {
         Assert.IsAssignableFrom<ICredentialProtector>(_protector);
-    }
-
-    [Fact]
-    public void ProtectedValues_DifferBetweenCallsOnWindows()
-    {
-        if (!OperatingSystem.IsWindows()) return;
-
-        // DPAPI output is not deterministic; this guards against an accidental plaintext pass-through.
-        var first = _protector.Protect("same-value");
-        var second = _protector.Protect("same-value");
-
-        Assert.False(string.IsNullOrWhiteSpace(first));
-        Assert.False(string.IsNullOrWhiteSpace(second));
-        Assert.NotEqual("same-value", first);
-        Assert.Equal("same-value", _protector.Unprotect(first));
-        Assert.Equal("same-value", _protector.Unprotect(second));
     }
 }

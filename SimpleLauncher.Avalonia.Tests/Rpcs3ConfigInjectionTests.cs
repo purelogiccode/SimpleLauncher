@@ -34,8 +34,6 @@ public sealed class Rpcs3ConfigInjectionTests : IDisposable
         {
             // best effort
         }
-
-        GC.SuppressFinalize(this);
     }
 
     [Fact]

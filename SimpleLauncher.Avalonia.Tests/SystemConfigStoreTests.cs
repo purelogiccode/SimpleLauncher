@@ -50,7 +50,7 @@ public class SystemConfigStoreTests
         var loaded = SystemConfigStore.Deserialize("ignored", json);
 
         Assert.NotNull(loaded);
-        Assert.Equal(original.SystemName, loaded!.SystemName);
+        Assert.Equal(original.SystemName, loaded.SystemName);
         Assert.Equal(original.SystemFolders, loaded.SystemFolders);
         Assert.Equal(original.SystemImageFolder, loaded.SystemImageFolder);
         Assert.Equal(original.FileFormatsToSearch, loaded.FileFormatsToSearch);
@@ -81,8 +81,8 @@ public class SystemConfigStoreTests
         var loaded = SystemConfigStore.Deserialize("Nintendo SNES", json);
 
         Assert.NotNull(loaded);
-        Assert.Equal("Nintendo SNES", loaded!.SystemName);
-        Assert.Equal(["/roms"], loaded.SystemFolders);
+        Assert.Equal("Nintendo SNES", loaded.SystemName);
+        Assert.Equal(new[] { "/roms" }, loaded.SystemFolders);
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public class SystemConfigStoreTests
         var loaded = SystemConfigStore.Deserialize("Database Key", json);
 
         Assert.NotNull(loaded);
-        Assert.Equal("Renamed System", loaded!.SystemName);
+        Assert.Equal("Renamed System", loaded.SystemName);
     }
 
     [Theory]
@@ -119,7 +119,7 @@ public class SystemConfigStoreTests
         var loaded = SystemConfigStore.Deserialize("NES", """{"SystemName":"NES"}""");
 
         Assert.NotNull(loaded);
-        Assert.Empty(loaded!.SystemFolders);
+        Assert.Empty(loaded.SystemFolders);
         Assert.Empty(loaded.FileFormatsToSearch);
         Assert.Empty(loaded.FileFormatsToLaunch);
         Assert.Empty(loaded.Emulators);
@@ -137,7 +137,7 @@ public class SystemConfigStoreTests
         var loaded = SystemConfigStore.Deserialize("ignored", json);
 
         Assert.NotNull(loaded);
-        Assert.Equal("NES", loaded!.SystemName);
+        Assert.Equal("NES", loaded.SystemName);
     }
 
     [Fact]
@@ -148,8 +148,8 @@ public class SystemConfigStoreTests
         var loaded = SystemConfigStore.Deserialize("ignored", json);
 
         Assert.NotNull(loaded);
-        Assert.Equal("NES", loaded!.SystemName);
-        Assert.Equal(["/roms"], loaded.SystemFolders);
+        Assert.Equal("NES", loaded.SystemName);
+        Assert.Equal(new[] { "/roms" }, loaded.SystemFolders);
     }
 
     [Fact]
@@ -159,7 +159,8 @@ public class SystemConfigStoreTests
 
         var loaded = SystemConfigStore.Deserialize("ignored", json);
 
-        var emulator = Assert.Single(loaded!.Emulators);
+        Assert.NotNull(loaded);
+        var emulator = Assert.Single(loaded.Emulators);
         Assert.True(emulator.ReceiveANotificationOnEmulatorError);
         Assert.Equal("Mesen", emulator.EmulatorName);
     }

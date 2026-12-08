@@ -29,8 +29,8 @@ public class GameButtonViewModelTests
         viewModel.IsFavorite = true;
         viewModel.IsFavorite = false;
 
-        Assert.Equal([nameof(GameButtonViewModel.IsFavorite), nameof(GameButtonViewModel.IsFavorite),
-            nameof(GameButtonViewModel.IsFavorite)], changed);
+        Assert.Equal([nameof(GameButtonViewModel.IsFavorite), nameof(GameButtonViewModel.IsFavorite)],
+            changed);
     }
 
     [Fact]

@@ -44,7 +44,7 @@ public class RaHashResultTests
     [Fact]
     public void Constructor_KeepsTheTemporaryExtractionPath()
     {
-        var result = new RaHashResult("deadbeef", "/tmp/sl-extract/42", true, null);
+        var result = new RaHashResult("deadbeef", "/tmp/sl-extract/42");
 
         Assert.Equal("deadbeef", result.Hash);
         Assert.Equal("/tmp/sl-extract/42", result.TempExtractionPath);
