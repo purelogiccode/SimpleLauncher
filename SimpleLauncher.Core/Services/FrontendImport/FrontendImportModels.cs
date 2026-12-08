@@ -102,6 +102,13 @@ public sealed class FrontendImportSystem
     /// <summary>Gets the source platform name (before mapping to a Simple Launcher system name).</summary>
     public required string SystemName { get; init; }
 
+    /// <summary>
+    ///     Gets the stable identifier the source frontend uses for the platform (for example
+    ///     Playnite's specification id), or null when the source has none. Used to map a
+    ///     platform the user renamed back to its canonical system.
+    /// </summary>
+    public string? SourceSystemId { get; init; }
+
     /// <summary>Gets the ROM folders derived from the game paths.</summary>
     public List<string> RomFolders { get; init; } = [];
 

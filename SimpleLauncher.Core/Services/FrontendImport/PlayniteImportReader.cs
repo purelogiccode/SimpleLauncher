@@ -37,6 +37,7 @@ public sealed class PlayniteImportReader : IFrontendImportReader
         var systems = new Dictionary<string, FrontendImportSystem>(StringComparer.OrdinalIgnoreCase);
         var skippedNoRom = 0;
         var skippedNoPlatform = 0;
+        var skippedHidden = 0;
 
         foreach (var game in games)
         {
@@ -45,9 +46,18 @@ public sealed class PlayniteImportReader : IFrontendImportReader
             var title = GetString(game, "Name");
             if (string.IsNullOrWhiteSpace(title)) continue;
 
-            var platformId = GetGuids(game, "PlatformIds").FirstOrDefault();
-            string? platformName = null;
-            if (platformId != Guid.Empty) platformNames.TryGetValue(platformId, out platformName);
+            // Playnite excludes hidden games from the default library view; importing them
+            // would make games the user deliberately hid reappear in Simple Launcher.
+            if (GetBoolean(game, "Hidden"))
+            {
+                skippedHidden++;
+                continue;
+            }
+
+            var platformId = GetGuids(game, "PlatformIds").FirstOrDefault(static id => id != Guid.Empty);
+            PlaynitePlatform? platform = null;
+            if (platformId != Guid.Empty) platformNames.TryGetValue(platformId, out platform);
+            var platformName = platform?.Name;
             if (string.IsNullOrWhiteSpace(platformName))
                 platformName = GetString(game, "Platform");
             if (string.IsNullOrWhiteSpace(platformName))
@@ -65,7 +75,11 @@ public sealed class PlayniteImportReader : IFrontendImportReader
 
             if (!systems.TryGetValue(platformName, out var system))
             {
-                system = new FrontendImportSystem { SystemName = platformName };
+                system = new FrontendImportSystem
+                {
+                    SystemName = platformName,
+                    SourceSystemId = platform?.SpecificationId
+                };
                 systems[platformName] = system;
             }
 
@@ -77,12 +91,17 @@ public sealed class PlayniteImportReader : IFrontendImportReader
                 CoverPath = ResolveMediaPath(libraryDir, GetString(game, "CoverImage")),
                 IsFavorite = GetBoolean(game, "Favorite"),
                 PlayCount = ClampToInt(GetInt64(game, "PlayCount")),
-                PlayTimeSeconds = GetInt64(game, "Playtime"),
-                LastPlayed = GetDateTime(game, "LastActivity") ?? GetDateTime(game, "Added"),
+                PlayTimeSeconds = Math.Max(0, GetInt64(game, "Playtime")),
+                // LastActivity is Playnite's "last played" date. Added must not be used as a
+                // fallback: it would give never-played games a phantom play-history entry.
+                LastPlayed = GetDateTime(game, "LastActivity"),
                 Description = GetString(game, "Description"),
                 ReleaseDate = GetString(game, "ReleaseDate")
             });
         }
+
+        if (skippedHidden > 0)
+            warnings.Add($"{skippedHidden} hidden Playnite game(s) were skipped.");
 
         if (skippedNoRom > 0)
         {
@@ -118,9 +137,10 @@ public sealed class PlayniteImportReader : IFrontendImportReader
         return root;
     }
 
-    private static Dictionary<Guid, string> ReadPlatforms(string platformsPath, List<string> warnings)
+    private static Dictionary<Guid, PlaynitePlatform> ReadPlatforms(string platformsPath,
+        List<string> warnings)
     {
-        var result = new Dictionary<Guid, string>();
+        var result = new Dictionary<Guid, PlaynitePlatform>();
         if (!File.Exists(platformsPath)) return result;
 
         try
@@ -129,11 +149,12 @@ public sealed class PlayniteImportReader : IFrontendImportReader
             foreach (var platform in platformsDb.Database.GetCollection("Platform").FindAll())
             {
                 var id = GetGuid(platform, "_id");
-                var name = GetString(platform, "Name");
-                if (id != Guid.Empty && !string.IsNullOrWhiteSpace(name)) result[id] = name;
+                var name = GetString(platform, "Name")?.Trim();
+                if (id != Guid.Empty && !string.IsNullOrWhiteSpace(name))
+                    result[id] = new PlaynitePlatform(name, GetString(platform, "SpecificationId"));
             }
         }
-        catch (Exception ex) when (ex is IOException or LiteException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or LiteException)
         {
             warnings.Add($"Could not read Playnite platforms.db: {ex.Message}");
         }
@@ -223,10 +244,23 @@ public sealed class PlayniteImportReader : IFrontendImportReader
         var roms = GetDocuments(game, "Roms").ToList();
         if (roms.Count == 0) return null;
 
+        // Playnite's emulator scanner can store {InstallDir}/{PlayniteDir} variables in ROM
+        // paths instead of absolute paths.
+        var installDirectory = GetString(game, "InstallDirectory");
+        if (!string.IsNullOrWhiteSpace(installDirectory))
+            installDirectory = ExpandPathVariables(libraryDir, installDirectory);
+
         var paths = roms
             .Select(static rom => GetString(rom, "Path"))
             .Where(static path => !string.IsNullOrWhiteSpace(path))
-            .Select(path => ResolveAgainstLibrary(libraryDir, path!))
+            .Select(path => ExpandPathVariables(libraryDir, path!, installDirectory))
+            // An unexpanded known variable means the game data lacks the value needed to
+            // resolve the ROM (e.g. {InstallDir} with no InstallDirectory); skip it instead
+            // of resolving a bogus path against the library folder.
+            .Where(static path =>
+                !path.Contains("{InstallDir}", StringComparison.OrdinalIgnoreCase) &&
+                !path.Contains("{PlayniteDir}", StringComparison.OrdinalIgnoreCase))
+            .Select(path => ResolveAgainstLibrary(libraryDir, path))
             .ToList();
         if (paths.Count == 0) return null;
 
@@ -234,6 +268,27 @@ public sealed class PlayniteImportReader : IFrontendImportReader
         // drive still shows up in the preview with a useful warning.
         return paths.FirstOrDefault(static path => File.Exists(path) || Directory.Exists(path))
                ?? paths[0];
+    }
+
+    /// <summary>
+    ///     Expands the Playnite path variables that occur in ROM paths. {PlayniteDir} resolves
+    ///     to the library parent (portable installs keep <c>library</c> directly under the
+    ///     program folder); {InstallDir} resolves to the game's install directory.
+    /// </summary>
+    private static string ExpandPathVariables(string libraryDir, string path,
+        string? installDirectory = null)
+    {
+        if (path.Contains("{PlayniteDir}", StringComparison.OrdinalIgnoreCase))
+        {
+            var playniteDir = Path.GetDirectoryName(libraryDir) ?? libraryDir;
+            path = path.Replace("{PlayniteDir}", playniteDir, StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (!string.IsNullOrWhiteSpace(installDirectory) &&
+            path.Contains("{InstallDir}", StringComparison.OrdinalIgnoreCase))
+            path = path.Replace("{InstallDir}", installDirectory, StringComparison.OrdinalIgnoreCase);
+
+        return path;
     }
 
     /// <summary>
@@ -252,7 +307,9 @@ public sealed class PlayniteImportReader : IFrontendImportReader
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
         if (value.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
-            value.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            value.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+            value.StartsWith("resources:", StringComparison.OrdinalIgnoreCase) ||
+            value.StartsWith("pack://", StringComparison.OrdinalIgnoreCase))
             return null;
 
         var expanded = ExpandHome(value.Replace('\\', Path.DirectorySeparatorChar));
@@ -275,6 +332,8 @@ public sealed class PlayniteImportReader : IFrontendImportReader
 
         return path;
     }
+
+    private sealed record PlaynitePlatform(string Name, string? SpecificationId);
 
     private static string? GetString(BsonDocument document, string name)
     {
@@ -306,7 +365,9 @@ public sealed class PlayniteImportReader : IFrontendImportReader
 
     private static Guid GetGuid(BsonDocument document, string name)
     {
-        return document.TryGetValue(name, out var value) && value.IsGuid ? value.AsGuid : Guid.Empty;
+        if (!document.TryGetValue(name, out var value)) return Guid.Empty;
+        if (value.IsGuid) return value.AsGuid;
+        return value.IsString && Guid.TryParse(value.AsString, out var parsed) ? parsed : Guid.Empty;
     }
 
     private static IEnumerable<Guid> GetGuids(BsonDocument document, string name)
