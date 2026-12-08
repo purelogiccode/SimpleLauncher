@@ -6,6 +6,7 @@ using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.CheckPaths;
 using SimpleLauncher.Core.Services.FrontendImport;
+using SimpleLauncher.Core.Services.SanitizeInputString;
 using ILogger = Serilog.ILogger;
 
 namespace SimpleLauncher.Avalonia.Services.FrontendImport;
@@ -146,7 +147,7 @@ internal sealed class FrontendImportService
             }
 
             var imageFolder = string.IsNullOrWhiteSpace(existing?.SystemImageFolder)
-                ? $"%BASEFOLDER%/images/{systemName}"
+                ? $"%BASEFOLDER%/images/{SanitizeInputSystemName.SanitizeFolderName(systemName)}"
                 : existing.SystemImageFolder;
 
             var config = new SystemManagerConfig
@@ -192,19 +193,22 @@ internal sealed class FrontendImportService
                 foreach (var game in games.Where(static game =>
                              game.PlayCount > 0 || game.PlayTimeSeconds > 0 || game.LastPlayed is not null))
                 {
-                    var lastPlayed = game.LastPlayed ?? DateTime.MinValue;
+                    // Playnite stores LastActivity as a UTC instant while ES-DE stores local
+                    // wall-clock time; history uses local date/time strings like the rest of
+                    // Simple Launcher's play history.
+                    var lastPlayed = ToLocalTime(game.LastPlayed);
                     historyEntries.Add(new PlayHistoryItem
                     {
                         FileName = game.FilePath!,
                         SystemName = systemName,
                         TimesPlayed = game.PlayCount,
                         TotalPlayTime = game.PlayTimeSeconds,
-                        LastPlayDate = lastPlayed == DateTime.MinValue
+                        LastPlayDate = lastPlayed is null
                             ? ""
-                            : lastPlayed.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                        LastPlayTime = lastPlayed == DateTime.MinValue
+                            : lastPlayed.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                        LastPlayTime = lastPlayed is null
                             ? ""
-                            : lastPlayed.ToString("HH:mm:ss", CultureInfo.InvariantCulture)
+                            : lastPlayed.Value.ToString("HH:mm:ss", CultureInfo.InvariantCulture)
                     });
                 }
             }
@@ -237,6 +241,47 @@ internal sealed class FrontendImportService
         };
     }
 
+    /// <summary>
+    ///     Gets a value indicating whether the exception describes an expected import problem
+    ///     (the selected folder is not a LaunchBox/ES-DE/Playnite data folder, the Playnite
+    ///     library is locked, or a file cannot be read) instead of an application fault.
+    ///     Callers log these as expected conditions, never as bugs.
+    /// </summary>
+    /// <param name="exception">The exception thrown while reading the frontend library.</param>
+    /// <returns><c>true</c> when the exception is an expected user-input or environment error.</returns>
+    public static bool IsUserInputError(Exception exception)
+    {
+        return exception is IOException or UnauthorizedAccessException;
+    }
+
+    /// <summary>
+    ///     Maps a source platform/system name to the canonical Simple Launcher system name.
+    ///     ES-DE's short system identifiers and Playnite's stable specification ids are
+    ///     translated first so they merge into the matching existing systems instead of
+    ///     creating duplicates (Playnite platform names are user-editable).
+    /// </summary>
+    private static string MapSystemName(FrontendImportSource source, string systemName,
+        string? sourceSystemId)
+    {
+        var platformName = source switch
+        {
+            FrontendImportSource.EsDe => FrontendSystemNameMapper.MapEsDeSystem(systemName),
+            FrontendImportSource.Playnite =>
+                FrontendSystemNameMapper.MapPlayniteSpecification(sourceSystemId) ?? systemName,
+            _ => systemName
+        };
+        return AvaloniaHelpUserService.GetCanonicalSystemName(platformName);
+    }
+
+    /// <summary>
+    ///     Converts a source timestamp to local wall-clock time for play history. ES-DE already
+    ///     provides local time; Playnite provides an instant that LiteDB may surface as UTC.
+    /// </summary>
+    private static DateTime? ToLocalTime(DateTime? value)
+    {
+        return value?.Kind == DateTimeKind.Utc ? value.Value.ToLocalTime() : value;
+    }
+
     private IFrontendImportReader GetReader(FrontendImportSource source)
     {
         return _readers.FirstOrDefault(reader => reader.Source == source)
@@ -248,7 +293,7 @@ internal sealed class FrontendImportService
         var grouped = new Dictionary<string, FrontendImportSystem>(StringComparer.OrdinalIgnoreCase);
         foreach (var system in preview.Systems)
         {
-            var mappedName = AvaloniaHelpUserService.GetCanonicalSystemName(system.SystemName);
+            var mappedName = MapSystemName(preview.Source, system.SystemName, system.SourceSystemId);
             if (string.IsNullOrWhiteSpace(mappedName)) continue;
 
             if (!grouped.TryGetValue(mappedName, out var target))

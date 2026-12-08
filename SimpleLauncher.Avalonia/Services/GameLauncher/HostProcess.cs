@@ -24,33 +24,33 @@ internal static class HostProcess
         bool useShellExecute = false,
         bool redirectOutput = false)
     {
-        if (!PackagingEnvironment.IsFlatpak || useShellExecute)
-        {
-            return new ProcessStartInfo
-            {
-                FileName = fileName,
-                Arguments = arguments,
-                WorkingDirectory = workingDirectory,
-                UseShellExecute = useShellExecute,
-                CreateNoWindow = true,
-                RedirectStandardOutput = redirectOutput,
-                RedirectStandardError = redirectOutput,
-                StandardOutputEncoding = Encoding.UTF8,
-                StandardErrorEncoding = Encoding.UTF8
-            };
-        }
-
         var startInfo = new ProcessStartInfo
         {
-            FileName = "flatpak-spawn",
-            UseShellExecute = false,
-            WorkingDirectory = workingDirectory,
+            UseShellExecute = useShellExecute,
             CreateNoWindow = true,
+            WorkingDirectory = workingDirectory,
             RedirectStandardOutput = redirectOutput,
-            RedirectStandardError = redirectOutput,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8
+            RedirectStandardError = redirectOutput
         };
+
+        // .NET only accepts the encoding properties when the matching stream is
+        // redirected; Process.Start throws InvalidOperationException otherwise. Setting
+        // them unconditionally broke every non-redirected launch (BUG-70992: macOS
+        // .url shortcuts, Linux shell shortcuts).
+        if (redirectOutput)
+        {
+            startInfo.StandardOutputEncoding = Encoding.UTF8;
+            startInfo.StandardErrorEncoding = Encoding.UTF8;
+        }
+
+        if (!PackagingEnvironment.IsFlatpak || useShellExecute)
+        {
+            startInfo.FileName = fileName;
+            startInfo.Arguments = arguments;
+            return startInfo;
+        }
+
+        startInfo.FileName = "flatpak-spawn";
 
         startInfo.ArgumentList.Add("--host");
         if (!string.IsNullOrWhiteSpace(workingDirectory))

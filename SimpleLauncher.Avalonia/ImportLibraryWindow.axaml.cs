@@ -118,6 +118,12 @@ internal partial class ImportLibraryWindow : Window
         {
             SetBusy(true, L("ImportLibrary.Preview", "Preview"));
             var options = BuildOptions();
+            if (string.IsNullOrWhiteSpace(options.DataPath))
+            {
+                StatusTextBlock.Text = L("ImportLibrary.SelectFolder", "Select the frontend data folder");
+                return;
+            }
+
             _preview = await _service.PreviewAsync(options);
             SystemsList.ItemsSource = _preview.Systems
                 .Select(system => $"{system.SystemName} — {system.GameCount} {L("Games", "Games")}")
@@ -135,7 +141,7 @@ internal partial class ImportLibraryWindow : Window
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "Failed to preview the imported frontend library");
+            LogImportFailure(ex, "Failed to preview the imported frontend library");
             _preview = null;
             ImportButton.IsEnabled = false;
             await _messageBox.CustomErrorMessageBoxAsync(ex.Message,
@@ -180,13 +186,26 @@ internal partial class ImportLibraryWindow : Window
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "Failed to import the frontend library");
+            LogImportFailure(ex, "Failed to import the frontend library");
             await _messageBox.CustomErrorMessageBoxAsync(ex.Message, L("Import.Error", "Import Error"));
         }
         finally
         {
             SetBusy(false);
         }
+    }
+
+    /// <summary>
+    ///     Logs an import failure. A missing LaunchBox, ES-DE or Playnite folder/database is a
+    ///     user-input problem (the wrong folder was selected), so it is logged at Information and
+    ///     never reported as an application bug.
+    /// </summary>
+    private void LogImportFailure(Exception exception, string message)
+    {
+        if (FrontendImportService.IsUserInputError(exception))
+            _logger.Information(exception, message);
+        else
+            _logger.Error(exception, message);
     }
 
     private void CloseButton_Click(object? sender, RoutedEventArgs e)

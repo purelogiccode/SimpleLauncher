@@ -8,39 +8,39 @@ namespace SimpleLauncher.Avalonia.Services.AvaloniaServices;
 /// </summary>
 internal class AvaloniaDispatcherService : IDispatcherService
 {
-    private readonly Dispatcher _dispatcher = Dispatcher.UIThread;
+    private static Dispatcher UiDispatcher => Dispatcher.UIThread;
 
     public void Invoke(Action action)
     {
-        if (_dispatcher.CheckAccess())
+        if (UiDispatcher.CheckAccess())
             action();
         else
-            _dispatcher.Invoke(action);
+            UiDispatcher.Invoke(action);
     }
 
     public Task InvokeAsync(Action action)
     {
-        if (_dispatcher.CheckAccess())
+        if (UiDispatcher.CheckAccess())
         {
             action();
             return Task.CompletedTask;
         }
 
-        return _dispatcher.InvokeAsync(action).GetTask();
+        return UiDispatcher.InvokeAsync(action).GetTask();
     }
 
     public Task InvokeAsync(Func<Task> func)
     {
-        if (_dispatcher.CheckAccess()) return func();
+        if (UiDispatcher.CheckAccess()) return func();
 
-        return _dispatcher.InvokeAsync(func);
+        return UiDispatcher.InvokeAsync(func);
     }
 
     public Task<T> InvokeAsync<T>(Func<T> func)
     {
-        if (_dispatcher.CheckAccess())
+        if (UiDispatcher.CheckAccess())
             return Task.FromResult(func());
 
-        return _dispatcher.InvokeAsync(func).GetTask();
+        return UiDispatcher.InvokeAsync(func).GetTask();
     }
 }

@@ -15,7 +15,7 @@ internal static class FrontendImportPathHelper
         if (string.Equals(path, "~", StringComparison.Ordinal)) return home;
         if (path.StartsWith("~/", StringComparison.Ordinal) ||
             path.StartsWith("~\\", StringComparison.Ordinal))
-            return Path.Combine(home, path[2..]);
+            path = Path.Combine(home, path[2..]);
 
         // Frontend XML files mix Windows and Unix separators; normalize for the host so
         // the same import works on Windows, Linux and macOS.

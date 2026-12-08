@@ -1296,9 +1296,37 @@ public class App : Application, IDisposable
 
     private static void TaskScheduler_UnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
     {
-        Log.Error(e.Exception, "Unobserved task exception");
+        // Avalonia's compositor can fault internally while a popup is created during
+        // startup/shutdown on some GPU stacks (bug #70967: Windows ARM64, NullReferenceException
+        // in Compositor.RequestCommitAsync). The application can neither await nor recover that
+        // rendering task, so reporting it as an application error only produced unresolvable
+        // bug reports. It stays in the log/crash file, just not at a reportable level.
+        if (IsFrameworkInternalException(e.Exception))
+            Log.Information(e.Exception, "Unobserved task exception in a framework-internal task");
+        else
+            Log.Error(e.Exception, "Unobserved task exception");
+
         LogExceptionToFile(e.Exception);
         e.SetObserved();
+    }
+
+    /// <summary>
+    ///     Determines whether an exception was thrown entirely inside the Avalonia framework and
+    ///     therefore cannot be handled by the application.
+    /// </summary>
+    /// <param name="exception">The exception to inspect (usually an <see cref="AggregateException" />).</param>
+    /// <returns><c>true</c> when the exception originates from the Avalonia framework.</returns>
+    internal static bool IsFrameworkInternalException(Exception exception)
+    {
+        var current = exception;
+        while (current.InnerException is not null) current = current.InnerException;
+
+        if (current.Source is not { } source || !source.StartsWith("Avalonia", StringComparison.Ordinal))
+            return false;
+
+        // A stack trace that crosses into SimpleLauncher code is ours to diagnose.
+        return current.StackTrace is not { } stack ||
+               !stack.Contains("SimpleLauncher", StringComparison.Ordinal);
     }
 
     private static void LogExceptionToFile(Exception ex)
