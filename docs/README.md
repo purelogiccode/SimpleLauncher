@@ -78,4 +78,4 @@ Both publications use a **side menu**: `docs/_sidebar.md` is the docsify navigat
 - Code facts are cited with `path:line` references into the repository.
 - `⚠` marks behavior that should be verified before relying on it.
 - Relative links (`xx-*.md`) work from within `docs\`; `../` links point to the repo root.
-- Version-specific numbers (package versions, test counts) reflect the repository at doc-write time (5.9.5).
+- Version-specific numbers (package versions, test counts) reflect the repository at doc-write time (5.9.6).

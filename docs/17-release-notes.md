@@ -2,6 +2,14 @@
 
 > Condensed changelog. The canonical, fully detailed file is `SimpleLauncher\WhatsNew.md` (shown in-app via **Help → Update History**).
 
+## 5.9.6 - 2026-12-08
+
+- **ES-DE import**: the real flat `es_settings.xml` layout is parsed (custom ROM/media folders and `ShowHiddenGames`), name-less gamelist entries derive their title from the ROM stem, `0`/`19700101T000000` count as never played, hidden games follow the setting, the ROM-root and legacy per-system gamelist layouts work, `custom_systems\es_systems.xml` contributes ROM paths/extensions, a missing `<image>` falls back to `<thumbnail>`, duplicates are merged and short system ids (`gb`, `gba`, `gc`, `megadrive`, `sfc`, ...) map to canonical systems.
+- **Playnite import**: only `LastActivity` is used for last-played, hidden games are skipped, renamed platforms map through `Platform.SpecificationId`, `{InstallDir}`/`{PlayniteDir}` ROM paths are expanded and resource/web covers are ignored. `Added` no longer fabricates play-history entries.
+- **Reliability**: macOS `.url`/Linux `.sh` shortcut launches work again (#70992), F8 screenshots fall back to the per-user data folder instead of failing with GDI+ "generic error" (#70978-#70990), and expected user conditions plus Avalonia-internal unobserved exceptions are logged at Information instead of being reported as bugs (#70967-#70991).
+- **Tests**: 3,071 fast tests and 11 slow tests, including new import edge cases, first-run/search logic, all emulator settings classes, PCSX2/RPCS3 injection, JSON persistence, store shortcuts, the Battle.net `product.db` reader, FUSE helpers and log paths; the headless Avalonia test host no longer races the xUnit threads.
+- **Dependencies**: LiteDB 5.0.21, SourceGear.sqlite3 3.55.0, Microsoft.Extensions/Data.Sqlite 11.0.1, System.Drawing.Common/ProtectedData 11.0.1, NetAnalyzers 11.0.101, Microsoft.NET.Test.Sdk 18.12.1.
+
 ## 5.9.5 - 2026-12-07
 
 - **Library import**: **Edit System → Import Library** reads LaunchBox 14, ES-DE 3.5 and Playnite 10 libraries. It creates systems, adds ROM folders and file formats and imports box art, favorites, play counts, play time and last-played dates. Existing emulators and flags are preserved, covers are never overwritten, re-importing is idempotent and the source frontend is never modified.

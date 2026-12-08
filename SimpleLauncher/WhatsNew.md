@@ -1,3 +1,50 @@
+# Release 5.9.6
+*2026-12-08*
+---
+
+## Library Import
+- **ES-DE settings are read again** - real ES-DE settings files are a flat, non-standard XML
+  document without a single root; the importer now parses that layout, so custom
+  `ROMDirectory`/`MediaDirectory` folders and `ShowHiddenGames` are honored.
+- **ES-DE gamelists** - entries without `<name>` use the ROM/folder name (ES-DE only writes
+  names that differ from the file stem), `19700101T000000`/`0` mean "never played", hidden games
+  follow `ShowHiddenGames`, duplicate entries are merged and a missing image falls back to the
+  thumbnail.
+- **ES-DE layouts** - selecting the ROM root that contains `gamelists`, the legacy per-system
+  `gamelist.xml` layout and `custom_systems\es_systems.xml` ROM paths/extensions are supported.
+- **Playnite** - `LastActivity` is used for last-played (never `Added`), hidden games are skipped
+  with a warning, renamed platforms map through their stable `SpecificationId`,
+  `{InstallDir}`/`{PlayniteDir}` ROM path variables are expanded and resource/web covers are
+  ignored instead of treated as library files.
+- **Canonical systems** - ES-DE ids (`gb`, `gba`, `gc`, `megadrive`, `sfc`, ...) and Playnite
+  specification ids now merge into the existing Simple Launcher systems instead of creating
+  duplicates; the platform alias table gained the common Playnite/IGDB names (Sega CD/Mega CD,
+  TurboGrafx CD, Wii U, Sony PlayStation, 3DO Interactive Multiplayer, ...).
+
+## Reliability
+- **macOS `.url` and Linux `.sh` shortcuts** - shortcut launches no longer fail with
+  "StandardOutputEncoding is only supported when standard output is redirected" (#70992).
+- **F8 screenshots** - captures are encoded in memory and written with `File.WriteAllBytes`,
+  falling back to the per-user data folder when the application folder is read-only, so the
+  GDI+ "A generic error occurred" reports (#70978-#70990) no longer lose the image.
+- **Expected conditions stay out of bug reports** - missing frontend folders, locked Playnite
+  libraries and read-only config folders are logged at Information (#70968-#70991), and
+  Avalonia-internal unobserved task exceptions (compositor/popup, #70967) are kept in the log
+  and crash file instead of being reported as application bugs.
+
+## Tests
+- **3,071 fast tests and 11 slow tests** - new coverage for the ES-DE/Playnite edge cases,
+  first-run state, global search, all 21 emulator settings classes, PCSX2/RPCS3 injection,
+  unified JSON persistence, store shortcuts, the Battle.net `product.db` reader, FUSE helpers,
+  log paths, external links, credentials and MessagePack contracts.
+- The headless Avalonia test host now initializes before parallel tests can create the
+  dispatcher on an xUnit thread, removing an intermittent test-host crash.
+
+## Dependencies
+- LiteDB 5.0.21, SourceGear.sqlite3 3.55.0, Microsoft.Extensions/Data.Sqlite 11.0.1,
+  System.Drawing.Common and ProtectedData 11.0.1, Microsoft.CodeAnalysis.NetAnalyzers 11.0.101
+  and Microsoft.NET.Test.Sdk 18.12.1.
+
 # Release 5.9.5
 *2026-12-07*
 ---
