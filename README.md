@@ -138,7 +138,7 @@ Want the longer story, including where the other frontends are stronger? Read th
 <summary><strong>Full feature list</strong> (click to expand)</summary>
 
 ### 🚀 Performance & Core Infrastructure
-* **Unified Settings Database:** The Avalonia app and the WPF reference share one SQLite `settings.dat` (settings, favorites, play history, systems) with automatic migration of the legacy XML/dat files
+* **Unified Settings Database:** The Avalonia app and the WPF reference share one SQLite `settings.dat` (settings, favorites, play history, systems) with automatic migration of the legacy XML/dat files; if the bundled SQLite engine cannot load (for example when an application-control policy blocks it), the app keeps working and saving through those legacy files instead of failing
 * **MessagePack Engine:** High-speed MessagePack serialization for near-instant settings loading
 * **Native ARM64 Support:** ARM64 builds of the app and its runtime helpers for Windows on ARM (Surface Pro, Snapdragon X Elite) and Linux ARM64, alongside x64. The Windows ARM64 (Avalonia) and Linux ARM64 (portable tarball + AppImage) bundles are validated on real ARM64 hosts.
 * **Asynchronous Architecture:** Multi-threaded game scanning and validation with a fluid UI - the Avalonia app shows the system-selection grid immediately and refreshes library counts in the background
@@ -256,7 +256,7 @@ they remain available as separate downloads from their own repositories.
 * **Data Serialization:** Unified SQLite `settings.dat` (settings, favorites, play history, systems), MessagePack (RA/MAME/history databases) & XML (legacy migration)
 * **Dependencies:** Avalonia 12.2 + Avalonia.Labs (UI), SharpCompress 1.0 (archives), DokanNet (mounting), NAudio 22 + NLayer (audio; managed MP3/WAV on Linux/macOS), MessagePack 4, LiteDB 5.0.21 (Playnite import), Serilog 4, YamlDotNet, Tomlyn, PBPSharp - RetroAchievements hashing is delegated to the bundled `RetroAchievementsSharp` CLI tool (`tools\RetroAchievementsSharp\`)
 * **Architecture:** Modular service-based architecture with dependency injection
-* **Tests:** Avalonia fast suite (3,071 tests) plus a cross-platform slow suite (11 tests); the frozen WPF reference is outside the main solution and CI
+* **Tests:** Avalonia fast suite (3,077 tests) plus a cross-platform slow suite (11 tests); the frozen WPF reference is outside the main solution and CI
 * **Storage:** Unified SQLite `settings.dat` shared by the app and the WPF reference; legacy `settings.xml` / `favorites.dat` / `playhistory.dat` / `system.xml` are migrated automatically on first launch
 
 </details>

@@ -1,6 +1,6 @@
 # SimpleLauncher — Implementation Plan
 
-> **Baseline:** v5.9.6 (2026-12-08). Avalonia is the shipping app; the WPF project is frozen
+> **Baseline:** v5.9.7 (2026-12-09). Avalonia is the shipping app; the WPF project is frozen
 > reference code (`SimpleLauncher.Wpf.Reference.sln`) and is not built by CI.
 > **Legend:** `[x]` done · `[ ]` open. Completed work from the old 1.x–5.x plan was removed.
 > **Sources of truth:** `docs/manual-tests.md` (verification backlog),
@@ -26,6 +26,9 @@
 - [x] Linux/macOS updater behavior: portable ZIP self-update, AppImage self-replace,
       Flatpak/macOS updates handled externally.
 - [x] ARM64 bundles validated on real `winarm-test` / `linuxarm-test` hosts.
+- [x] A blocked/missing native SQLite library (`e_sqlite3`) degrades to the legacy
+      `settings.xml`/`system.xml`/`favorites.dat`/`playhistory.dat` files, stays at Information
+      (no bug reports) and is retried on the next launch (bugs 71022-71040).
 
 ---
 
@@ -57,7 +60,7 @@ Code already in `master` after `release5.9.3` — verify it in the packaged buil
       `SimpleLauncher.Avalonia.Tests` (path/security helpers, settings, cover matching, file
       finders, emulator config injection, sanitizers, models, cleanup, favorites/play history,
       launch strategies, parameter resolver, system persistence, stats failure handling and
-      RetroAchievements tests): the fast suite grew from 920 to 3071 tests. The WPF test
+      RetroAchievements tests): the fast suite grew from 920 to 3077 tests. The WPF test
       projects were then removed; only the frozen WPF application source remains.
 - [x] Legacy favorites/play-history entries with a null system name no longer throw during
       a system rename (WPF bug #68900); the ported manager tests cover the null-safe path.
@@ -70,7 +73,7 @@ Release steps:
       (and the synchronized files enforced by `VersionConsistencyTests`).
 - [x] Update `SimpleLauncher/WhatsNew.md` / `docs/17-release-notes.md` with the post-5.9.3
       fixes above and the closed bug IDs.
-- [x] Run the fast suites: `SimpleLauncher.Avalonia.Tests` (green at last run: 3071 tests).
+- [x] Run the fast suites: `SimpleLauncher.Avalonia.Tests` (green at last run: 3077 tests).
       Run slow suites only before deploying or when the admin asks (green: 11 tests).
 - [x] Run `package-dry-run.yml` with **all** formats and the latest installers; Debug and
       Release solution builds are at 0 warnings (dry run 47693807139 passed for Windows,

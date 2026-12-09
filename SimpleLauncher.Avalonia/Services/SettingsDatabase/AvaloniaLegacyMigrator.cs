@@ -200,6 +200,25 @@ internal static class AvaloniaLegacyMigrator
 
             return new MigrationResult(MigrationStatus.Failed, 0, 0, 0);
         }
+        catch (Exception ex) when (UnifiedSettingsDatabase.IsNativeLibraryUnavailable(ex))
+        {
+            // The native SQLite library could not be loaded — an application-control policy,
+            // antivirus or a missing native asset blocked it (bugs 71022-71040). This is an
+            // expected environment condition, never a bug report: keep the legacy files for
+            // the next launch, make no attempt to delete anything, and let the managers use
+            // the legacy readers for this session.
+            logger.Information(ex,
+                "[Migration] The native SQLite library is unavailable; keeping the legacy files and using them instead of '{Path}'",
+                dbPath);
+
+            // Allow the next in-process call (and the next launch) to retry.
+            lock (MigrationLock)
+            {
+                _migrationAttempted = false;
+            }
+
+            return new MigrationResult(MigrationStatus.Failed, 0, 0, 0);
+        }
         catch (Exception ex)
         {
             logger.Error(ex, "[Migration] Failed to migrate legacy files into '{Path}'. Legacy files left untouched",

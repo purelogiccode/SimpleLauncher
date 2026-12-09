@@ -44,12 +44,107 @@ public static class UnifiedSettingsDatabase
 
     private static readonly Lock WriteLock = new();
 
+    private static readonly Lock NativeLibraryLock = new();
+    private static bool _nativeLibraryProbed;
+    private static bool _nativeLibraryAvailable = true;
+
+    /// <summary>
+    ///     Test seam: when set, overrides the native SQLite provider probe so tests can
+    ///     exercise the degraded legacy-file paths without a broken native library.
+    ///     Production code never sets this (stays null).
+    /// </summary>
+    internal static bool? NativeLibraryAvailabilityOverride { get; set; }
+
     /// <summary>
     ///     Test seam: when set, every database operation defaults to this path instead of
     ///     the real AppData file. Lets tests run hermetically without touching user data.
     ///     Production code never sets this (stays null).
     /// </summary>
     internal static string? DatabasePathOverride { get; set; }
+
+    /// <summary>
+    ///     Whether the native SQLite library (the bundled <c>e_sqlite3</c>) could not be loaded
+    ///     in this process — an application-control policy or antivirus blocked the file, or the
+    ///     native asset is missing from the installation. Once true the unified database is
+    ///     disabled for the rest of the session: every later attempt would fail the same way, so
+    ///     callers keep using the legacy files and the in-memory state instead.
+    /// </summary>
+    /// <remarks>
+    ///     A blocked/missing native library is an expected environment condition, not an app
+    ///     defect (bugs 71022-71040): it is reported at Information level and never reaches the
+    ///     bug-report API.
+    /// </remarks>
+    public static bool NativeLibraryUnavailable => !IsNativeLibraryAvailable();
+
+    /// <summary>
+    ///     Probes, once per process, whether the native SQLite provider can be loaded by opening
+    ///     an in-memory database. When the library is blocked or missing the unified database is
+    ///     unusable for this session and the caller must fall back to the legacy files.
+    /// </summary>
+    /// <returns>True when the unified database can be used in this process.</returns>
+    public static bool IsNativeLibraryAvailable()
+    {
+        lock (NativeLibraryLock)
+        {
+            if (NativeLibraryAvailabilityOverride is { } overridden)
+                return overridden;
+
+            if (_nativeLibraryProbed)
+                return _nativeLibraryAvailable;
+
+            _nativeLibraryProbed = true;
+            try
+            {
+                using var probe = new SqliteConnection("Data Source=:memory:;Pooling=False");
+                probe.Open();
+                _nativeLibraryAvailable = true;
+            }
+            catch (Exception ex)
+            {
+                _nativeLibraryAvailable = false;
+                // Expected environment condition (blocked/missing native library): Information
+                // keeps it out of the bug-report API and the app keeps working with the
+                // legacy files.
+                Log.Information(ex,
+                    "[UnifiedSettings] The native SQLite library could not be loaded; the unified database is disabled for this session and the legacy files are used instead");
+            }
+
+            return _nativeLibraryAvailable;
+        }
+    }
+
+    /// <summary>
+    ///     Whether the exception (or one of its inner exceptions) reports that a native library
+    ///     could not be loaded or used. Only the native loader's own exceptions count (a blocked,
+    ///     missing or incompatible <c>e_sqlite3</c>); a managed static-initializer defect wrapped
+    ///     in <see cref="TypeInitializationException" /> is still treated as a real bug.
+    /// </summary>
+    public static bool IsNativeLibraryUnavailable(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     Whether a database failure is an expected environment condition (a locked, read-only
+    ///     or unreadable file, a newer schema, or an unavailable native SQLite library) rather
+    ///     than a defect. Callers log these at Information so they never reach the bug-report API.
+    /// </summary>
+    public static bool IsExpectedEnvironmentFailure(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        return exception is IOException or UnauthorizedAccessException or SqliteException
+                   or NewerSchemaVersionException
+               || IsNativeLibraryUnavailable(exception);
+    }
 
     /// <summary>
     ///     Resolves the database path, mirroring the legacy <c>DataFileLocation</c>
@@ -389,7 +484,7 @@ public static class UnifiedSettingsDatabase
     /// </summary>
     internal static SqliteConnection OpenReadConnection(string path)
     {
-        var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        var connection = CreateSqliteConnection(new SqliteConnectionStringBuilder
         {
             DataSource = path,
             Mode = SqliteOpenMode.ReadOnly,
@@ -435,7 +530,7 @@ public static class UnifiedSettingsDatabase
             Pooling = false
         }.ToString();
 
-        var connection = new SqliteConnection(connectionString);
+        var connection = CreateSqliteConnection(connectionString);
         connection.Open();
 
         try
@@ -476,6 +571,35 @@ public static class UnifiedSettingsDatabase
         }
 
         return connection;
+    }
+
+    /// <summary>
+    ///     Creates a SQLite connection and, when the native provider itself cannot be loaded,
+    ///     latches <see cref="NativeLibraryUnavailable" /> so the rest of the session skips the
+    ///     database instead of throwing on every save (bugs 71022-71040).
+    /// </summary>
+    private static SqliteConnection CreateSqliteConnection(string connectionString)
+    {
+        // Test seam: simulate a blocked/missing native library so the degraded paths can be
+        // exercised without an actual broken installation.
+        if (NativeLibraryAvailabilityOverride is false)
+            throw new DllNotFoundException(
+                "Simulated: the native SQLite library is unavailable (test override).");
+
+        try
+        {
+            return new SqliteConnection(connectionString);
+        }
+        catch (Exception ex) when (IsNativeLibraryUnavailable(ex))
+        {
+            lock (NativeLibraryLock)
+            {
+                _nativeLibraryProbed = true;
+                _nativeLibraryAvailable = false;
+            }
+
+            throw;
+        }
     }
 
     private static void ExecuteNonQuery(SqliteConnection connection, SqliteTransaction transaction, string sql)

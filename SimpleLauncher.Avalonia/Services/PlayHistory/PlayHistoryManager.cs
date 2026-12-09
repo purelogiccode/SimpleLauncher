@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using MessagePack;
-using Microsoft.Data.Sqlite;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services;
 using SimpleLauncher.Core.Services.CheckPaths;
@@ -121,8 +120,7 @@ internal partial class PlayHistoryManager
                 fresh.SaveToDatabase();
                 return fresh;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException
-                                           or NewerSchemaVersionException)
+            catch (Exception ex) when (UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(ex))
             {
                 // Expected environment condition (locked/read-only/newer database): the
                 // database is left untouched and the in-memory state is used — Information
@@ -189,8 +187,7 @@ internal partial class PlayHistoryManager
                 SaveToDatabase();
                 return;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException
-                                           or NewerSchemaVersionException)
+            catch (Exception ex) when (UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(ex))
             {
                 // Environment issue (locked/read-only/newer database): never resurrect a
                 // legacy playhistory.dat once the unified database exists. Keep the
@@ -311,8 +308,7 @@ internal partial class PlayHistoryManager
                 SaveToDatabase();
                 return;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException
-                                           or NewerSchemaVersionException)
+            catch (Exception ex) when (UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(ex))
             {
                 // Environment issue (locked/read-only/newer database): never resurrect a
                 // legacy playhistory.dat once the unified database exists. Keep the

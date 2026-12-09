@@ -56,7 +56,7 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
     /// </summary>
     public async Task SaveSystemAsync(ISystemManager systemConfig, string? originalSystemName = null)
     {
-        if (UseUnifiedDatabase)
+        if (UseUnifiedDatabase && UnifiedSettingsDatabase.IsNativeLibraryAvailable())
         {
             await Task.Run(() =>
             {
@@ -82,7 +82,15 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
                     }
                     catch (Exception ex)
                     {
-                        _logger?.Error(ex, "Error saving system configuration to the unified database");
+                        // A blocked/missing native SQLite library (bugs 71022-71040) is an
+                        // expected environment condition: Information keeps it out of the
+                        // bug-report API; a real defect stays an error.
+                        if (UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(ex))
+                            _logger?.Information(ex,
+                                "Could not save the system configuration to the unified database");
+                        else
+                            _logger?.Error(ex, "Error saving system configuration to the unified database");
+
                         throw;
                     }
                 }
@@ -222,7 +230,7 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
     /// </summary>
     public async Task DeleteSystemAsync(string systemName)
     {
-        if (UseUnifiedDatabase)
+        if (UseUnifiedDatabase && UnifiedSettingsDatabase.IsNativeLibraryAvailable())
         {
             await Task.Run(() =>
             {
@@ -235,7 +243,11 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
                     }
                     catch (Exception ex)
                     {
-                        _logger?.Error(ex, $"Error deleting system '{systemName}' from the unified database.");
+                        if (UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(ex))
+                            _logger?.Information(ex,
+                                $"Could not delete system '{systemName}' from the unified database.");
+                        else
+                            _logger?.Error(ex, $"Error deleting system '{systemName}' from the unified database.");
                     }
                 }
             });
@@ -322,7 +334,7 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
     /// </summary>
     public bool SystemExists(string systemName)
     {
-        if (UseUnifiedDatabase)
+        if (UseUnifiedDatabase && UnifiedSettingsDatabase.IsNativeLibraryAvailable())
         {
             lock (XmlLock)
             {

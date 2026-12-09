@@ -43,7 +43,7 @@ Project policy: expected environment/user conditions are logged at **Information
 - **RetroAchievements data** — a missing or empty `RetroAchievements.dat` (expected on an install without the data pack) is logged at Information; packaged read-only installs prefer the database shipped in the bundle.
 - **Statistics API** — HTTP 429 rate-limit responses stay at Information and never reach the bug-report sink.
 - **Updates** — GitHub 403/429, download timeouts after retry, updater "process not found", a GitHub release without assets for the current platform (LB-23).
-- **Settings database** — a `settings.dat` written by a newer app build (downgrade): migration and saves fail safe at Information, leaving the database and the legacy files untouched (`NewerSchemaVersionException`).
+- **Settings database** — a `settings.dat` written by a newer app build (downgrade): migration and saves fail safe at Information, leaving the database and the legacy files untouched (`NewerSchemaVersionException`). A native SQLite library blocked by an application-control policy/antivirus (or missing) is detected once, logged at Information and disables the database for the session, which keeps saving through the legacy XML/dat files; the migration also stays at Information and leaves the legacy files in place.
 - **Files** — missing files on launch/delete, a non-writable install/extraction folder (the app shows the move-to-writable-folder guidance; see `ExtractionService`).
 
 ## Log locations summary

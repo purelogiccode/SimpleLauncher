@@ -1,7 +1,6 @@
 ﻿using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
@@ -52,6 +51,13 @@ public class SettingsManagerService : IDisposable
     // error). Saves are suppressed for the rest of the session so an in-memory defaults
     // snapshot can never replace the user's still-valid database (CORE-SETTINGS-01).
     private volatile bool _databaseUnavailable;
+
+    /// <summary>
+    ///     Test seam: when set, the legacy settings file resolves to this path instead of the
+    ///     real <c>settings.xml</c>. Lets tests verify the XML fallback without touching user
+    ///     data. Production code never sets this (stays null).
+    /// </summary>
+    internal static string? SettingsFilePathOverride { get; set; }
 
     private readonly HashSet<string> _validAccentColors =
     [
@@ -108,7 +114,7 @@ public class SettingsManagerService : IDisposable
         _credentialProtector = credentialProtector;
         _messageBox = messageBox!;
         UseUnifiedDatabase = useUnifiedDatabase;
-        _fileLocation = new DataFileLocation(DefaultSettingsFilePath);
+        _fileLocation = new DataFileLocation(SettingsFilePathOverride ?? DefaultSettingsFilePath);
 
         VideoUrl = configuration.GetValue<string>("Urls:YouTubeSearch") ??
                    "https://www.youtube.com/results?search_query=";
@@ -423,7 +429,10 @@ public class SettingsManagerService : IDisposable
     /// </summary>
     public void Load()
     {
-        if (UseUnifiedDatabase)
+        // A blocked/missing native SQLite library disables the unified database for this
+        // session (bugs 71022-71040): read the legacy settings.xml / defaults instead of
+        // failing every read and save, and never report an expected environment condition.
+        if (UseUnifiedDatabase && UnifiedSettingsDatabase.IsNativeLibraryAvailable())
         {
             var dbPath = UnifiedSettingsDatabase.GetDatabasePath();
             var state = UnifiedSettingsDatabase.GetFileState(dbPath, out _, out var readError);
@@ -884,14 +893,14 @@ public class SettingsManagerService : IDisposable
 
                     await WriteSnapshotAsync(snapshot);
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException
-                                               or NewerSchemaVersionException)
+                catch (Exception ex) when (UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(ex))
                 {
                     // Settings persistence is best-effort and usually fire-and-forget:
                     // never let a failed background save fault the returned task (it would
                     // surface later as an unobserved task exception / bug report). A
                     // read-only, locked, or newer-schema settings.dat is an environment
-                    // issue, not a bug.
+                    // issue, not a bug — and so is a blocked/missing native SQLite library
+                    // (bugs 71022-71040).
                     _logger.Information(ex, "Failed to save settings");
                 }
                 catch (Exception ex)
@@ -923,7 +932,10 @@ public class SettingsManagerService : IDisposable
 
     private async Task WriteSnapshotAsync(SettingsManagerService snapshot)
     {
-        if (snapshot.UseUnifiedDatabase)
+        // The unified database is skipped when the native SQLite library cannot be loaded
+        // (bugs 71022-71040): fall through to the legacy settings.xml path so this session's
+        // settings still persist instead of being lost on every save.
+        if (snapshot.UseUnifiedDatabase && UnifiedSettingsDatabase.IsNativeLibraryAvailable())
         {
             if (_databaseUnavailable)
             {
@@ -935,8 +947,18 @@ public class SettingsManagerService : IDisposable
                 return;
             }
 
-            await Task.Run(() => snapshot.SaveToDatabase());
-            return;
+            try
+            {
+                await Task.Run(() => snapshot.SaveToDatabase());
+                return;
+            }
+            catch (Exception ex) when (UnifiedSettingsDatabase.IsNativeLibraryUnavailable(ex))
+            {
+                // The native provider failed after the probe: log once at Information and
+                // fall through to settings.xml so the settings are not lost.
+                _logger.Information(ex,
+                    "The native SQLite library is unavailable; saving the settings to settings.xml instead");
+            }
         }
 
         var tempPath = _fileLocation.TempFilePath;

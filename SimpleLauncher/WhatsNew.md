@@ -1,3 +1,28 @@
+# Release 5.9.7
+*2026-12-09*
+---
+
+## Reliability
+- **A blocked native SQLite library no longer breaks saving** - when the bundled `e_sqlite3`
+  library cannot be loaded (an application-control policy or antivirus blocked it, or the native
+  asset is missing), the app detects it once, disables the unified database for the session and
+  falls back to the legacy `settings.xml`, `system.xml`, `favorites.dat` and `playhistory.dat`, so
+  settings, systems, favorites and play history are still saved and survive a restart
+  (bugs 71022-71040).
+- **Expected condition, not a bug report** - the settings save, legacy migration, favorites,
+  play-history and system writers log the blocked library at Information level and leave the
+  database and legacy files untouched for the next launch, instead of reporting "Failed to save
+  settings" on every save. A managed static-initializer defect is still reported as a real bug.
+
+## Dependencies
+- Meziantou.Analyzer 3.0.346, Microsoft.NET.Test.Sdk 18.13.0, CHDSharp 1.7.4 and
+  Microsoft.Extensions.Http.Resilience 11.1.0.
+
+## Tests
+- **3,077 fast tests and 11 slow tests** - new coverage for the blocked-native-library fallback
+  (settings XML, system XML and the legacy migrator), the wrapped-exception classifier and the
+  static-initializer-defect negative case.
+
 # Release 5.9.6
 *2026-12-08*
 ---

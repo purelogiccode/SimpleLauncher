@@ -58,6 +58,14 @@ See [12 — Data Formats](12-data-formats.md#unified-database-settingsdat) for t
 migration and merge behavior. The legacy files below are still read (first-launch migration)
 and can be exported, but the database is the live store.
 
+When the bundled native SQLite library (`e_sqlite3`) cannot be loaded - for example an
+application-control policy or antivirus blocks it, or the native asset is missing - the app detects
+the condition once (Information level, never a bug report), disables `settings.dat` for the session
+and falls back to the legacy files (`settings.xml`, `system.xml`, `favorites.dat`,
+`playhistory.dat`), so preferences, systems, favorites and play history keep saving. The migration
+leaves the legacy files untouched and the next launch retries; once the library loads again the
+database is used as before.
+
 ## settings.xml (`SettingsManagerService`) — legacy
 
 `SimpleLauncher.Core\Services\SettingsManager\SettingsManagerService.cs`

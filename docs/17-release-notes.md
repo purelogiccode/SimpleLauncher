@@ -2,6 +2,12 @@
 
 > Condensed changelog. The canonical, fully detailed file is `SimpleLauncher\WhatsNew.md` (shown in-app via **Help → Update History**).
 
+## 5.9.7 - 2026-12-09
+
+- **Settings database resilience**: a bundled SQLite library (`e_sqlite3`) blocked by an application-control policy or antivirus (or missing from the install) is detected once and logged at Information instead of reported as a bug (bugs 71022-71040). The unified database is skipped for the session and settings, systems, favorites and play history fall back to the legacy `settings.xml`/`system.xml`/`.dat` files, so nothing is lost while the policy blocks the library; the migration leaves the legacy files untouched for the next launch.
+- **Dependencies**: Meziantou.Analyzer 3.0.346, Microsoft.NET.Test.Sdk 18.13.0, CHDSharp 1.7.4, Microsoft.Extensions.Http.Resilience 11.1.0.
+- **Tests**: 3,077 fast tests and 11 slow tests, including the blocked-native-library fallback and the wrapped-exception classifier.
+
 ## 5.9.6 - 2026-12-08
 
 - **ES-DE import**: the real flat `es_settings.xml` layout is parsed (custom ROM/media folders and `ShowHiddenGames`), name-less gamelist entries derive their title from the ROM stem, `0`/`19700101T000000` count as never played, hidden games follow the setting, the ROM-root and legacy per-system gamelist layouts work, `custom_systems\es_systems.xml` contributes ROM paths/extensions, a missing `<image>` falls back to `<thumbnail>`, duplicates are merged and short system ids (`gb`, `gba`, `gc`, `megadrive`, `sfc`, ...) map to canonical systems.

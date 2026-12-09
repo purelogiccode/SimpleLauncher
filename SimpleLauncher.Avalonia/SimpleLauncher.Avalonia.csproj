@@ -21,9 +21,9 @@
         <AssemblyName>SimpleLauncher.Avalonia</AssemblyName>
         <RootNamespace>SimpleLauncher.Avalonia</RootNamespace>
         <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
-        <AssemblyVersion>5.9.6</AssemblyVersion>
-        <FileVersion>5.9.6</FileVersion>
-        <Version>5.9.6</Version>
+        <AssemblyVersion>5.9.7</AssemblyVersion>
+        <FileVersion>5.9.7</FileVersion>
+        <Version>5.9.7</Version>
         <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
         <ApplicationIcon>icon\icon.ico</ApplicationIcon>
         <PackageIcon>icon\icon2.png</PackageIcon>

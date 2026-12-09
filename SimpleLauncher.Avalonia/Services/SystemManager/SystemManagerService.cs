@@ -112,7 +112,17 @@ internal class SystemManagerService
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Error loading systems from the unified database; trying the legacy file");
+                // A blocked/missing native SQLite library (bugs 71022-71040) is an expected
+                // environment condition: Information keeps it out of the bug-report API.
+                if (UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(ex))
+                {
+                    Log.Information(ex,
+                        "Could not load systems from the unified database; using the legacy file");
+                }
+                else
+                {
+                    Log.Error(ex, "Error loading systems from the unified database; trying the legacy file");
+                }
             }
         }
 
@@ -539,7 +549,17 @@ internal class SystemManagerService
             }
             catch (Exception ex)
             {
-                logErrors?.Error(ex, "Error saving system configuration to the unified database");
+                // A blocked/missing native SQLite library (bugs 71022-71040) is an expected
+                // environment condition: Information keeps it out of the bug-report API.
+                if (UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(ex))
+                {
+                    logErrors?.Information(ex,
+                        "Could not save the system configuration to the unified database; keeping the in-memory state");
+                }
+                else
+                {
+                    logErrors?.Error(ex, "Error saving system configuration to the unified database");
+                }
             }
 
             return;
