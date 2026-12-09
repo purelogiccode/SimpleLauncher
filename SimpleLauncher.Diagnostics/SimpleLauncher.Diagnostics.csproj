@@ -25,7 +25,7 @@
 
     <ItemGroup>
         <PackageReference Include="Serilog" Version="4.4.2" />
-        <PackageReference Include="Meziantou.Analyzer" Version="3.0.344">
+        <PackageReference Include="Meziantou.Analyzer" Version="3.0.346">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
