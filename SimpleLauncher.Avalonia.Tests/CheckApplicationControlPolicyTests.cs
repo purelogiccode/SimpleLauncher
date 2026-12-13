@@ -251,6 +251,50 @@ public class CheckApplicationControlPolicyTests
         Assert.False(CheckApplicationControlPolicyService.IsInvalidExecutableFormat(ex));
     }
 
+    // IsBlockedByAntivirus tests
+
+    /// <summary>
+    ///     Verifies that Win32 error code 225 (ERROR_VIRUS_INFECTED) marks the launch as
+    ///     blocked by antivirus software (bug 71047).
+    /// </summary>
+    [Fact]
+    public void IsBlockedByAntivirusWithWin32Exception225ReturnsTrue()
+    {
+        var ex = new Win32Exception(225);
+        Assert.True(CheckApplicationControlPolicyService.IsBlockedByAntivirus(ex));
+    }
+
+    /// <summary>
+    ///     Verifies that Win32 error code 226 (ERROR_VIRUS_DELETED) also marks the launch as
+    ///     blocked by antivirus software.
+    /// </summary>
+    [Fact]
+    public void IsBlockedByAntivirusWithWin32Exception226ReturnsTrue()
+    {
+        var ex = new Win32Exception(226);
+        Assert.True(CheckApplicationControlPolicyService.IsBlockedByAntivirus(ex));
+    }
+
+    /// <summary>
+    ///     Verifies that unrelated Win32 error codes do not mark the launch as antivirus-blocked.
+    /// </summary>
+    [Fact]
+    public void IsBlockedByAntivirusWithOtherWin32CodeReturnsFalse()
+    {
+        var ex = new Win32Exception(5);
+        Assert.False(CheckApplicationControlPolicyService.IsBlockedByAntivirus(ex));
+    }
+
+    /// <summary>
+    ///     Verifies that a non-Win32 exception does not mark the launch as antivirus-blocked.
+    /// </summary>
+    [Fact]
+    public void IsBlockedByAntivirusWithInvalidOperationExceptionReturnsFalse()
+    {
+        var ex = new InvalidOperationException();
+        Assert.False(CheckApplicationControlPolicyService.IsBlockedByAntivirus(ex));
+    }
+
     // Edge case tests
 
     /// <summary>
@@ -294,6 +338,7 @@ public class CheckApplicationControlPolicyTests
         Assert.False(CheckApplicationControlPolicyService.IsElevationRequired(ex));
         Assert.False(CheckApplicationControlPolicyService.IsOperationCanceledByUser(ex));
         Assert.False(CheckApplicationControlPolicyService.IsInvalidExecutableFormat(ex));
+        Assert.False(CheckApplicationControlPolicyService.IsBlockedByAntivirus(ex));
     }
 
     /// <summary>
@@ -307,6 +352,7 @@ public class CheckApplicationControlPolicyTests
         Assert.False(CheckApplicationControlPolicyService.IsElevationRequired(ex));
         Assert.False(CheckApplicationControlPolicyService.IsOperationCanceledByUser(ex));
         Assert.False(CheckApplicationControlPolicyService.IsInvalidExecutableFormat(ex));
+        Assert.False(CheckApplicationControlPolicyService.IsBlockedByAntivirus(ex));
     }
 
     /// <summary>

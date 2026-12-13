@@ -35,6 +35,25 @@ public static class CheckApplicationControlPolicyService
     }
 
     /// <summary>
+    ///     Checks if the given exception is a Win32Exception indicating that antivirus or potentially
+    ///     unwanted software protection blocked the file (for example Windows Defender blocking an
+    ///     emulator's launcher). This is an expected user-environment condition, not a bug.
+    /// </summary>
+    /// <param name="ex">The exception to check.</param>
+    /// <returns>True if the executable was blocked by antivirus software, false otherwise.</returns>
+    public static bool IsBlockedByAntivirus(Exception ex)
+    {
+        if (ex is not Win32Exception win32Ex) return false;
+
+        // Win32 error code 225 (ERROR_VIRUS_INFECTED): "Operation did not complete
+        // successfully because the file contains a virus or potentially unwanted software."
+        // Win32 error code 226 (ERROR_VIRUS_DELETED): the file was quarantined/deleted.
+        // Both are locale-independent (bug 71047: French Windows reported 225 with
+        // "le fichier contient un virus ou un logiciel potentiellement indésirable").
+        return win32Ex.NativeErrorCode is 225 or 226;
+    }
+
+    /// <summary>
     ///     Checks if the given exception is a Win32Exception indicating that elevation is required.
     /// </summary>
     /// <param name="ex">The exception to check.</param>

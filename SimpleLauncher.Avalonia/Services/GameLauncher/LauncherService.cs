@@ -647,6 +647,16 @@ internal class LauncherService : ILauncherService
                         Log.Information(win32Ex, "Application control policy blocked launching emulator");
                         return;
                     }
+                    else if (CheckApplicationControlPolicyService.IsBlockedByAntivirus(win32Ex))
+                    {
+                        // Expected user-environment condition (antivirus/potentially unwanted
+                        // software protection blocks the emulator, bug 71047): not a bug. The
+                        // security dialog explains that the OS blocked the file, and the AI
+                        // parameter fix cannot help with an OS-level block.
+                        await _messageBox.ApplicationControlPolicyBlockedMessageBoxAsync();
+                        Log.Information(win32Ex, "Antivirus software blocked launching emulator");
+                        return;
+                    }
                     else if (CheckApplicationControlPolicyService.IsElevationRequired(win32Ex))
                     {
                         await _messageBox.ElevationRequiredMessageBoxAsync();

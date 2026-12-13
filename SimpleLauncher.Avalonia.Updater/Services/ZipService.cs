@@ -219,9 +219,16 @@ internal class ZipService
                         // bug API twice per file (including for malicious zips).
                         // A locked staging file is an expected user-environment condition
                         // (bugs #67442-67445) — Information level, never a bug report.
+                        // Disk-full, ACL and path-length failures are equally expected when
+                        // updating a live installation (bug 71049) and stay at Information;
+                        // only genuine defects (for example a malicious archive) are errors.
                         if (ex is FileLockedException)
                         {
                             Log.Information(ex, "File locked while extracting: {EntryKey}", entryKey);
+                        }
+                        else if (ex is IOException or UnauthorizedAccessException)
+                        {
+                            Log.Information(ex, "Error extracting file: {EntryKey}", entryKey);
                         }
                         else
                         {

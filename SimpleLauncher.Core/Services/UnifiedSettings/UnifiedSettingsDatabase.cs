@@ -781,7 +781,10 @@ public static class UnifiedSettingsDatabase
             if (File.Exists(path))
                 throw new IOException($"The corrupt database '{path}' could not be moved (still locked).");
 
-            Log.Warning("[UnifiedSettings] Quarantined corrupt database '{Path}' to '{Backup}'", path, backup);
+            // A corrupt user database is an expected user-data condition, not an app defect:
+            // the recovery (moving it aside) succeeds and a fresh database is created, so this
+            // stays at Information and never reaches the bug-report API (bug 71090).
+            Log.Information("[UnifiedSettings] Quarantined corrupt database '{Path}' to '{Backup}'", path, backup);
         }
         catch (Exception ex)
         {
