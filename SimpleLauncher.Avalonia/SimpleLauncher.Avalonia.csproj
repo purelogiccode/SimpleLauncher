@@ -92,7 +92,7 @@
 
     <ItemGroup>
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-        <PackageReference Include="Meziantou.Analyzer" Version="3.0.354">
+        <PackageReference Include="Meziantou.Analyzer" Version="3.0.355">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
@@ -101,7 +101,7 @@
         <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="11.0.1" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
         <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.1" />
-        <PackageReference Include="Roslynator.Analyzers" Version="5.0.1">
+        <PackageReference Include="Roslynator.Analyzers" Version="5.1.0">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>

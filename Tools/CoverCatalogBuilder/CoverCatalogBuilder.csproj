@@ -23,11 +23,11 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\SimpleLauncher.Core\SimpleLauncher.Core.csproj" />
-        <PackageReference Include="Meziantou.Analyzer" Version="3.0.354">
+        <PackageReference Include="Meziantou.Analyzer" Version="3.0.355">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="Roslynator.Analyzers" Version="5.0.1">
+        <PackageReference Include="Roslynator.Analyzers" Version="5.1.0">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>

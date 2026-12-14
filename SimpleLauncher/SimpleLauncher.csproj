@@ -740,39 +740,39 @@
         <PackageReference Include="InputSimulatorCore" Version="1.0.5" />
         <PackageReference Include="MahApps.Metro" Version="2.4.11" />
         <PackageReference Include="MdXaml" Version="1.27.0" />
-        <PackageReference Include="Meziantou.Analyzer" Version="3.0.343">
+        <PackageReference Include="Meziantou.Analyzer" Version="3.0.355">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
         <PackageReference Include="MessagePack" Version="3.1.12" />
-        <PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.100">
+        <PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.101">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
-        <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="11.0.0" />
-        <PackageReference Include="Microsoft.Extensions.Configuration" Version="11.0.0" />
-        <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="11.0.0" />
-        <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="11.0.0" />
-        <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
-        <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.0" />
-        <PackageReference Include="Microsoft.Extensions.Http.Resilience" Version="11.0.1" />
+        <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+        <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="11.0.1" />
+        <PackageReference Include="Microsoft.Extensions.Configuration" Version="11.0.1" />
+        <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="11.0.1" />
+        <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="11.0.1" />
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+        <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.1" />
+        <PackageReference Include="Microsoft.Extensions.Http.Resilience" Version="11.1.0" />
         <PackageReference Include="NAudio.Core" Version="3.3.0" />
         <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
         <PackageReference Include="NAudio.WinMM" Version="3.3.0" />
-        <PackageReference Include="Roslynator.Analyzers" Version="5.0.1">
+        <PackageReference Include="Roslynator.Analyzers" Version="5.1.0">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
         <PackageReference Include="SharpDX.DirectInput" Version="4.2.0" />
         <PackageReference Include="SharpCompress" Version="0.50.12" />
-        <PackageReference Include="SourceGear.sqlite3" Version="3.53.4" />
-        <PackageReference Include="Tomlyn" Version="2.11.1" />
-        <PackageReference Include="Serilog" Version="4.4.1" />
-        <PackageReference Include="Serilog.Sinks.Async" Version="2.1.0" />
-        <PackageReference Include="Serilog.Sinks.Debug" Version="3.0.0" />
+        <PackageReference Include="SourceGear.sqlite3" Version="3.55.0" />
+        <PackageReference Include="Tomlyn" Version="2.11.2" />
+        <PackageReference Include="Serilog" Version="4.4.2" />
+        <PackageReference Include="Serilog.Sinks.Async" Version="2.2.0" />
+        <PackageReference Include="Serilog.Sinks.Debug" Version="3.0.1" />
         <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
-        <PackageReference Include="YamlDotNet" Version="18.1.0" />
+        <PackageReference Include="YamlDotNet" Version="18.1.1" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="SharpDX" Version="4.2.0" />
