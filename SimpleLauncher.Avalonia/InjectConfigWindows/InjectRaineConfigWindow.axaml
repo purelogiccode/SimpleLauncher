@@ -54,7 +54,7 @@
 
                         <TextBlock Text="{ext:Translate RaineConfig_SampleRate}" Classes="form-label" Margin="0,5,0,0" />
                         <ComboBox ItemsSource="{Binding SampleRateOptions}"
-                                  SelectedValue="{Binding RaineSampleRate}"
+                                  SelectedItem="{Binding RaineSampleRate}"
                                   AutomationProperties.Name="{ext:Translate RaineConfig_SampleRate_Tooltip}"
                                   ToolTip.Tip="{ext:Translate RaineConfig_SampleRate_Tooltip}" />
                     </StackPanel>
@@ -67,7 +67,7 @@
                                   Margin="0,5" ToolTip.Tip="{ext:Translate RaineConfig_ShowFps_Tooltip}" />
                         <TextBlock Text="{ext:Translate RaineConfig_Frame_Skip}" Classes="form-label" />
                         <ComboBox ItemsSource="{Binding FrameSkipOptions}"
-                                  SelectedValue="{Binding RaineFrameSkip}"
+                                  SelectedItem="{Binding RaineFrameSkip}"
                                   AutomationProperties.Name="{ext:Translate RaineConfig_FrameSkip_Tooltip}"
                                   ToolTip.Tip="{ext:Translate RaineConfig_FrameSkip_Tooltip}" />
                     </StackPanel>

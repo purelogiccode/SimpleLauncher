@@ -190,10 +190,14 @@ public partial class MainWindow : Window
 
             // New releases pass the target application as the second argument; older WPF
             // releases passed only the PID, so the application is detected from the process
-            // name as a fallback (defaulting to the WPF app, the only legacy caller).
+            // name as a fallback. On Linux/macOS the fallback must be the Avalonia process
+            // name, not the Windows "SimpleLauncher" executable.
+            var defaultAppProcessName = OperatingSystem.IsWindows()
+                ? ProcessService.WindowsAppProcessName
+                : ProcessService.AvaloniaAppProcessName;
             var targetAppProcessName =
                 ProcessService.TryResolveAppProcessName(_args.Length > 1 ? _args[1] : null, parsedPid)
-                ?? ProcessService.WindowsAppProcessName;
+                ?? defaultAppProcessName;
 
             int? processId = null;
             if (parsedPid.HasValue)

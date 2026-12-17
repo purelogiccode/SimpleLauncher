@@ -10,6 +10,7 @@ namespace SimpleLauncher.Core.Services.RetroAchievements;
 /// </summary>
 public class RetroAchievementsEmulatorConfiguratorService : IRetroAchievementsEmulatorConfiguratorService
 {
+    private readonly ILogger _logErrors;
     private readonly ILogger _logger;
 
     /// <summary>
@@ -17,8 +18,8 @@ public class RetroAchievementsEmulatorConfiguratorService : IRetroAchievementsEm
     /// </summary>
     public RetroAchievementsEmulatorConfiguratorService(ILogger logErrors, ILogger logger)
     {
-        _logger = logErrors;
-        _logger = logger;
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _logErrors = logErrors ?? throw new ArgumentNullException(nameof(logErrors));
     }
 
     /// <summary>
@@ -87,10 +88,13 @@ public class RetroAchievementsEmulatorConfiguratorService : IRetroAchievementsEm
     {
         var exeDir = Path.GetDirectoryName(exePath);
         var isPortable = exeDir != null && File.Exists(Path.Combine(exeDir, "portable.txt"));
-        var configDir = isPortable
+        var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        // On stripped/redirected profiles MyDocuments can be empty; Path.Combine would
+        // yield the relative "DuckStation" folder. Fall back to the emulator directory.
+        var configDir = isPortable || string.IsNullOrWhiteSpace(documents)
             ? exeDir
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "DuckStation");
-        if (configDir != null)
+            : Path.Combine(documents, "DuckStation");
+        if (!string.IsNullOrEmpty(configDir))
         {
             var configPath = Path.Combine(configDir, "settings.ini");
 
@@ -108,7 +112,8 @@ public class RetroAchievementsEmulatorConfiguratorService : IRetroAchievementsEm
             // Validate encryption succeeded
             if (string.IsNullOrEmpty(encryptedToken))
             {
-                _logger.Warning("Failed to encrypt DuckStation token - cannot configure emulator");
+                // Expected user-input condition (missing username/token): not a bug report.
+                _logger.Information("Failed to encrypt DuckStation token - cannot configure emulator");
                 return false;
             }
 
@@ -176,7 +181,7 @@ public class RetroAchievementsEmulatorConfiguratorService : IRetroAchievementsEm
             }
             catch (Exception ex)
             {
-                _logger.Error(ex, $"Failed to create PPSSPP session file at {configDir}");
+                _logErrors.Error(ex, $"Failed to create PPSSPP session file at {configDir}");
                 return false;
             }
         }
@@ -219,7 +224,7 @@ public class RetroAchievementsEmulatorConfiguratorService : IRetroAchievementsEm
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, $"Failed to prepare Dolphin config path at {configDir}");
+            _logErrors.Error(ex, $"Failed to prepare Dolphin config path at {configDir}");
             return false;
         }
 
@@ -320,7 +325,7 @@ public class RetroAchievementsEmulatorConfiguratorService : IRetroAchievementsEm
             }
             catch (Exception ex)
             {
-                _logger.Error(ex, $"Failed to configure BizHawk at {configPath}");
+                _logErrors.Error(ex, $"Failed to configure BizHawk at {configPath}");
                 return false;
             }
         }
@@ -368,7 +373,7 @@ public class RetroAchievementsEmulatorConfiguratorService : IRetroAchievementsEm
         }
         catch (Exception ex)
         {
-            _logger.Error(ex,
+            _logErrors.Error(ex,
                 $"Failed to restore {emulatorFolderName} config from sample: {samplePath} -> {targetConfigPath}");
             return false;
         }
@@ -428,7 +433,7 @@ public class RetroAchievementsEmulatorConfiguratorService : IRetroAchievementsEm
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, $"Failed to update simple INI file: {filePath}");
+            _logErrors.Error(ex, $"Failed to update simple INI file: {filePath}");
             return false;
         }
 
@@ -519,7 +524,7 @@ public class RetroAchievementsEmulatorConfiguratorService : IRetroAchievementsEm
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, $"Failed to update INI file: {filePath}");
+            _logErrors.Error(ex, $"Failed to update INI file: {filePath}");
             return false;
         }
     }

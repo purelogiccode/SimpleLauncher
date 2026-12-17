@@ -135,6 +135,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
             default:
             {
                 string? tempDir = null;
+                string? tempConfPath = null;
 
                 try
                 {
@@ -197,9 +198,16 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                         _logger.Debug($"[DosBoxLaunchStrategy] User selected file: {selectedFile}");
                     }
 
-                    var confPath = Path.GetExtension(selectedFile).Equals(".conf", StringComparison.OrdinalIgnoreCase)
-                        ? selectedFile
-                        : GenerateTempConf(workingDir, selectedFile);
+                    string confPath;
+                    if (Path.GetExtension(selectedFile).Equals(".conf", StringComparison.OrdinalIgnoreCase))
+                    {
+                        confPath = selectedFile;
+                    }
+                    else
+                    {
+                        confPath = GenerateTempConf(workingDir, selectedFile);
+                        tempConfPath = confPath;
+                    }
 
                     var launchParameters = BuildLaunchParameters(context.Parameters);
 
@@ -221,6 +229,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                 }
                 finally
                 {
+                    if (tempConfPath != null) TryDeleteConfFile(tempConfPath);
                     if (tempDir != null) await CleanTempFolder.CleanupTempDirectoryAsync(tempDir);
                 }
 
@@ -307,7 +316,12 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
     {
         var executableName = Path.GetFileName(executablePath);
         var executableDir = Path.GetDirectoryName(executablePath);
-        var confPath = Path.Combine(gameDir, "_simplelauncher_dosbox.conf");
+        // Never write the generated conf into the game folder itself: that folder may be the
+        // user's real ROM directory (Group By Folder), and the fixed name could collide or
+        // leave generated files behind. Use a unique single-use file under %TEMP%.
+        var tempDir = Path.Combine(Path.GetTempPath(), "SimpleLauncher");
+        Directory.CreateDirectory(tempDir);
+        var confPath = Path.Combine(tempDir, $"{Guid.NewGuid():N}_dosbox.conf");
 
         string confContent;
         if (!string.IsNullOrEmpty(executableDir) &&

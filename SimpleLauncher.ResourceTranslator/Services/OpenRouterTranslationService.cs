@@ -41,36 +41,31 @@ public class OpenRouterTranslationService
             {
                 Id = "z-ai/glm-5.3-flash",
                 Name = "z-ai/glm-5.3-flash",
-                Description = "GLM-5.3-Flash. $0.07 Input. $0.25 Output. 1.3M Context",
-                ContextLength = 1310720
+                Description = "GLM-5.3-Flash. $0.07 Input. $0.25 Output. 1.3M Context"
             },
             new OpenRouterModelInfo
             {
                 Id = "deepseek/deepseek-v4-flash",
                 Name = "deepseek/deepseek-v4-flash",
-                Description = "DeepSeek-V4-Flash. $0.09 Input. $0.18 Output. 1M Context",
-                ContextLength = 1048576
+                Description = "DeepSeek-V4-Flash. $0.09 Input. $0.18 Output. 1M Context"
             },
             new OpenRouterModelInfo
             {
                 Id = "qwen/qwen3.7-flash",
                 Name = "qwen/qwen3.7-flash",
-                Description = "Qwen3.7-Flash. $0.03 Input. $0.13 Output. 1M Context",
-                ContextLength = 1000000
+                Description = "Qwen3.7-Flash. $0.03 Input. $0.13 Output. 1M Context"
             },
             new OpenRouterModelInfo
             {
                 Id = "qwen/qwen3.8-flash",
                 Name = "qwen/qwen3.8-flash",
-                Description = "Qwen3.8-Flash. $0.15 Input. $0.47 Output. 1M Context",
-                ContextLength = 1000000
+                Description = "Qwen3.8-Flash. $0.15 Input. $0.47 Output. 1M Context"
             },
             new OpenRouterModelInfo
             {
                 Id = "deepseek/deepseek-v4-pro-0813",
                 Name = "deepseek/deepseek-v4-pro-0813",
-                Description = "DeepSeek-V4-Pro. $0.66 Input. $1.98 Output. 1M Context",
-                ContextLength = 1048576
+                Description = "DeepSeek-V4-Pro. $0.66 Input. $1.98 Output. 1M Context"
             }
         ];
     }
@@ -102,12 +97,10 @@ public class OpenRouterTranslationService
             sb.AppendLine("English strings:");
             foreach (var entry in entries)
             {
-                // Escape newlines (as literal \n markers) and pipes so every entry
-                // stays on a single prompt line; ParseTranslations reverses both.
-                var escapedValue = entry.Value
-                    .Replace("\r\n", "\\n")
-                    .Replace("\n", "\\n")
-                    .Replace("|", "\\|");
+                // Escape backslashes first (so a literal "\n" path is not decoded into a
+                // newline), then newlines and pipes so every entry stays on one prompt line;
+                // ParseTranslations reverses the encoding with a single-pass decoder.
+                var escapedValue = EscapePromptValue(entry.Value);
                 sb.AppendLine(CultureInfo.InvariantCulture, $"{entry.Key}|{escapedValue}");
             }
 
@@ -150,9 +143,64 @@ public class OpenRouterTranslationService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Log.Error(ex, "Translation batch failed for {TargetLanguage}", targetLanguageName);
+            // The caller classifies and logs the failed batch once.
+            Log.Debug(ex, "Translation batch failed for {TargetLanguage}", targetLanguageName);
             throw;
         }
+    }
+
+    /// <summary>
+    ///     Encodes a resource value for the single-line <c>Key|Value</c> prompt protocol.
+    /// </summary>
+    internal static string EscapePromptValue(string value)
+    {
+        return value
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("\r\n", "\\n", StringComparison.Ordinal)
+            .Replace("\r", "\\r", StringComparison.Ordinal)
+            .Replace("\n", "\\n", StringComparison.Ordinal)
+            .Replace("|", "\\|", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Reverses <see cref="EscapePromptValue" /> in a single pass so literal backslash
+    ///     sequences such as Windows paths are preserved instead of being decoded twice.
+    /// </summary>
+    internal static string UnescapePromptValue(string value)
+    {
+        var builder = new StringBuilder(value.Length);
+        for (var i = 0; i < value.Length; i++)
+        {
+            var current = value[i];
+            if (current != '\\' || i + 1 >= value.Length)
+            {
+                builder.Append(current);
+                continue;
+            }
+
+            var next = value[++i];
+            switch (next)
+            {
+                case 'n':
+                    builder.Append('\n');
+                    break;
+                case 'r':
+                    builder.Append('\r');
+                    break;
+                case '|':
+                    builder.Append('|');
+                    break;
+                case '\\':
+                    builder.Append('\\');
+                    break;
+                default:
+                    // Unknown/raw escape from the model: keep both characters unchanged.
+                    builder.Append('\\').Append(next);
+                    break;
+            }
+        }
+
+        return builder.ToString();
     }
 
     private static string ExtractTextFromResponse(string responseJson)
@@ -210,8 +258,7 @@ public class OpenRouterTranslationService
             var key = line[..pipeIndex].Trim();
             var value = line[(pipeIndex + 1)..];
 
-            // Unescape pipes and newline markers
-            value = value.Replace("\\|", "|").Replace("\\n", "\n");
+            value = UnescapePromptValue(value);
 
             if (remainingKeys.Contains(key) && !string.IsNullOrEmpty(value))
             {

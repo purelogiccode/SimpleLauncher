@@ -56,6 +56,13 @@ internal sealed partial class AvaloniaActiveWindowScreenshotService
 
             WindowScreenshotModel.Rectangle rectangle;
 
+            if (WindowScreenshot.IsMinimized(hWnd))
+            {
+                _logger.Debug(
+                    "[AvaloniaActiveWindowScreenshot] Cannot take a screenshot of a minimized window.");
+                return Task.CompletedTask;
+            }
+
             if (!WindowScreenshot.GetClientAreaRect(hWnd, out var clientRect))
             {
                 if (!WindowScreenshot.GetWindowRect(hWnd, out rectangle))

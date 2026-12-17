@@ -80,8 +80,7 @@ internal partial class SupportViewModel : ObservableObject
             return;
         }
 
-        _logger.Debug(
-            $"[Support] Validation passed. Name='{Name}', Email='{Email}', MessageLength={SupportRequest.Length}");
+        _logger.Debug($"[Support] Validation passed. MessageLength={SupportRequest.Length}");
         IsLoading = true;
 
         try
@@ -121,8 +120,8 @@ internal partial class SupportViewModel : ObservableObject
         var supportEmailTo = _configuration.GetValue<string>("SupportEmailTo") ?? "contact@purelogiccode.com";
 
         _logger.Debug($"[Support] EmailApiBaseUrl from config: '{apiBaseUrl}'");
-        _logger.Debug(
-            $"[Support] ApiKey: '{apiKey.Substring(0, Math.Min(10, apiKey.Length))}...' (length={apiKey.Length})");
+        // Never log the API key (or any prefix of it): debug logs are shown in the UI.
+        _logger.Debug($"[Support] API key loaded (length={apiKey.Length})");
         _logger.Debug($"[Support] SupportEmailTo from config: '{supportEmailTo}'");
         _logger.Debug($"[Support] Message body length: {fullMessage.Length} chars");
 
@@ -194,23 +193,23 @@ internal partial class SupportViewModel : ObservableObject
 
                     var contextMessage =
                         $"An error occurred while sending the Support Request. Status: {response.StatusCode}, Details: {responseContent}";
-                    _logger.Warning(contextMessage);
+                    // Expected external condition (server error/rate limit); the user already
+                    // sees the error dialog, so log at Information to stay out of bug reports.
+                    _logger.Information(contextMessage);
 
                     await _messageBox.SupportRequestSendErrorMessageBoxAsync();
                 }
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException ex)
         {
-            _logger.Debug("[Support] TIMEOUT: Request timed out after 20 seconds");
-            _logger.Warning(
-                "The support request timed out after 20 seconds. Please check your internet connection and try again");
+            // Expected network condition; the user already sees the error dialog.
+            _logger.Information(ex, "The support request timed out after 20 seconds");
 
             await _messageBox.SupportRequestSendErrorMessageBoxAsync();
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "[Support] EXCEPTION: Error sending the Support Request");
             _logger.Error(ex, "Error sending the Support Request");
 
             await _messageBox.SupportRequestSendErrorMessageBoxAsync();

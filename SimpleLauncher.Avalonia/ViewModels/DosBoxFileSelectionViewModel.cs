@@ -90,14 +90,30 @@ internal partial class DosBoxFileSelectionViewModel : ObservableObject
 
     private static string GetRelativePath(string fullPath, string baseDirectory)
     {
+        if (string.IsNullOrEmpty(fullPath) || string.IsNullOrEmpty(baseDirectory)) return "";
+
         var dir = Path.GetDirectoryName(fullPath);
-        if (string.IsNullOrEmpty(dir) || dir.Equals(baseDirectory, StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrEmpty(dir)) return "";
+
+        try
+        {
+            // Normalize both paths (separators, drive casing, trailing slash) before
+            // computing the relative directory: on Windows GetDirectoryName returns
+            // backslash paths while baseDirectory may be "d:/".
+            var normalizedDir = Path.GetFullPath(dir);
+            var normalizedBase = Path.GetFullPath(baseDirectory);
+
+            if (string.Equals(Path.TrimEndingDirectorySeparator(normalizedDir),
+                    Path.TrimEndingDirectorySeparator(normalizedBase), StringComparison.OrdinalIgnoreCase))
+                return "";
+
+            var relative = Path.GetRelativePath(normalizedBase, normalizedDir);
+            return string.Equals(relative, ".", StringComparison.Ordinal) ? "" : relative;
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException
+                                       or UnauthorizedAccessException)
+        {
             return "";
-
-        var relative = dir.Length > baseDirectory.Length
-            ? dir[(baseDirectory.Length + 1)..]
-            : dir;
-
-        return relative;
+        }
     }
 }

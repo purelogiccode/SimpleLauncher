@@ -68,10 +68,13 @@ public class MameDataService : IMameDataService
         var machines = MameManagerService.LoadFromDat(_logErrors, datPath, _messageBox,
             notifyUser: false, out var failure);
 
-        var machineList = machines.ToList();
+        var machineList = machines
+            .Where(static m => m is not null && !string.IsNullOrWhiteSpace(m.MachineName))
+            .ToList();
         var lookup = machineList
             .GroupBy(static m => m.MachineName, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(static g => g.Key, static g => g.First().Description, StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(static g => g.Key, static g => g.First().Description ?? "",
+                StringComparer.OrdinalIgnoreCase);
 
         return new MameDataSnapshot(machineList, lookup, failure);
     }

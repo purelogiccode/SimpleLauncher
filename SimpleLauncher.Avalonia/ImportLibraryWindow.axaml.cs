@@ -182,6 +182,9 @@ internal partial class ImportLibraryWindow : Window
                         string.Join("\n", result.Warnings.Take(8));
 
             await _messageBox.CustomInfoMessageBoxAsync(L("Import.Complete", "Import Complete"), body);
+            // Clear the busy guard before closing: Closing cancels programmatic Close(true)
+            // while _busy is true, which previously left the dialog open after a successful import.
+            SetBusy(false);
             Close(true);
         }
         catch (Exception ex)

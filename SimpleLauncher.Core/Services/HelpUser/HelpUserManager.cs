@@ -113,6 +113,72 @@ public partial class HelpUserManager
     }
 
     /// <summary>
+    ///     Synchronously loads and parses 'parameters.md'. Used by services whose callers need
+    ///     the systems to be available immediately after construction (e.g. Avalonia help).
+    ///     User notifications for error conditions are dispatched without blocking.
+    /// </summary>
+    public void LoadSynchronously()
+    {
+        try
+        {
+            if (!File.Exists(FilePath))
+            {
+                const string contextMessage = "The file 'parameters.md' is missing.";
+                _logger.Warning(contextMessage);
+                Observe(_messageBoxLibrary.FileParametersMdIsMissingMessageBoxAsync());
+                return;
+            }
+
+            string markdownContent;
+            try
+            {
+                markdownContent = File.ReadAllText(FilePath);
+            }
+            catch (Exception ex)
+            {
+                const string contextMessage = "Unable to load 'parameters.md'. The file may be corrupted or in use.";
+                _logger.Error(ex, contextMessage);
+                Observe(_messageBoxLibrary.FailedToLoadParametersMdMessageBoxAsync());
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(markdownContent))
+            {
+                const string contextMessage = "The file 'parameters.md' is empty.";
+                _logger.Warning(contextMessage);
+                Observe(_messageBoxLibrary.FileParametersMdIsEmptyMessageBoxAsync());
+                return;
+            }
+
+            var parsedSystems = ParseMarkdown(markdownContent);
+            if (parsedSystems.Count == 0)
+            {
+                const string contextMessage = "No valid systems found in 'parameters.md' after processing.";
+                _logger.Warning(contextMessage);
+                Observe(_messageBoxLibrary.NoSystemInParametersMdMessageBoxAsync());
+                return;
+            }
+
+            Systems = parsedSystems;
+        }
+        catch (Exception ex)
+        {
+            const string contextMessage = "Unexpected error while loading 'parameters.md'.";
+            _logger.Error(ex, contextMessage);
+            Observe(_messageBoxLibrary.ErrorWhileLoadingParametersMdMessageBoxAsync());
+        }
+
+        void Observe(Task task)
+        {
+            _ = task.ContinueWith(completed => _logger.Error(completed.Exception,
+                    "Failed to show the parameters.md notification dialog."),
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+        }
+    }
+
+    /// <summary>
     ///     Parses the Markdown content and extracts system information.
     /// </summary>
     /// <param name="markdownContent">The raw Markdown content.</param>

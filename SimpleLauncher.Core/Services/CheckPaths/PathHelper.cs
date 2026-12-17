@@ -302,14 +302,16 @@ public static partial class PathHelper
 
             if (isQuotedToken)
             {
-                if (originalToken.StartsWith('"'))
-                    return $"\"{finalTokenValue}\"";
+                if (originalToken.StartsWith('"') || finalTokenValue.Contains('\''))
+                    return $"\"{finalTokenValue.Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
 
                 return $"'{finalTokenValue}'";
             }
 
-            if (finalTokenValue.Contains(' ') && !isQuotedToken && !finalTokenValue.Contains('"') &&
-                !finalTokenValue.Contains('\''))
+            // Quote any value containing whitespace. The old guard also skipped values
+            // containing an apostrophe (e.g. "Bob's game"), which left the argument
+            // unquoted and split it at the spaces on the command line.
+            if (finalTokenValue.Contains(' ') && !finalTokenValue.Contains('"'))
             {
                 return $"\"{finalTokenValue}\"";
             }
@@ -519,6 +521,71 @@ public static partial class PathHelper
     public static string GetFileName(string path)
     {
         return Path.GetFileName(path);
+    }
+
+    /// <summary>
+    ///     Resolves the drive/mount that actually contains <paramref name="path" />. On Unix,
+    ///     <see cref="Path.GetPathRoot(string)" /> always returns "/"; using that root would
+    ///     report free space for the root filesystem instead of the actual target mount
+    ///     (e.g. a separate /home or /tmp tmpfs). Windows UNC roots return <c>null</c> because
+    ///     <see cref="DriveInfo" /> cannot represent them.
+    /// </summary>
+    /// <param name="path">The file or folder path to inspect.</param>
+    /// <returns>The matching drive, or <c>null</c> when it cannot be determined (or is UNC).</returns>
+    public static DriveInfo? GetDriveInfoForPath(string path)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(path)) return null;
+
+            var fullPath = Path.GetFullPath(path);
+
+            if (!OperatingSystem.IsWindows())
+            {
+                DriveInfo? best = null;
+                var bestRootLength = -1;
+
+                foreach (var drive in DriveInfo.GetDrives())
+                {
+                    string root;
+                    try
+                    {
+                        if (!drive.IsReady) continue;
+                        root = Path.TrimEndingDirectorySeparator(drive.RootDirectory.FullName);
+                        if (string.IsNullOrEmpty(root)) root = Path.DirectorySeparatorChar.ToString();
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        continue;
+                    }
+
+                    var isFilesystemRoot = string.Equals(root, Path.DirectorySeparatorChar.ToString(),
+                        StringComparison.Ordinal);
+                    var matches = string.Equals(fullPath, root, StringComparison.Ordinal) ||
+                                  (isFilesystemRoot
+                                      ? fullPath.StartsWith(root, StringComparison.Ordinal)
+                                      : fullPath.StartsWith(root + Path.DirectorySeparatorChar,
+                                          StringComparison.Ordinal));
+                    if (!matches || root.Length <= bestRootLength) continue;
+
+                    best = drive;
+                    bestRootLength = root.Length;
+                }
+
+                return best;
+            }
+
+            var windowsRoot = Path.GetPathRoot(fullPath);
+            if (string.IsNullOrEmpty(windowsRoot) || windowsRoot.StartsWith(@"\\", StringComparison.Ordinal))
+                return null;
+
+            return new DriveInfo(windowsRoot);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException
+                                       or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

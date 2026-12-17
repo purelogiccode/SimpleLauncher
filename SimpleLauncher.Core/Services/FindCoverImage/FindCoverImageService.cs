@@ -225,10 +225,10 @@ public class FindCoverImageService : IFindCoverImageService
     public static string ResolveImageFolder(string systemName, string systemImageFolder)
     {
         if (string.IsNullOrEmpty(systemImageFolder))
-            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "images", systemName ?? "");
+            return Path.Combine(PathHelper.BaseFolder, "images", systemName ?? "");
 
         return PathHelper.ResolveRelativeToAppDirectory(systemImageFolder) ??
-               Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "images", systemName ?? "");
+               Path.Combine(PathHelper.BaseFolder, "images", systemName ?? "");
     }
 
     private CoverFolderIndex GetFolderIndex(string folder)

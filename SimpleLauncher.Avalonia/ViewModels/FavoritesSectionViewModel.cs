@@ -170,7 +170,7 @@ internal partial class FavoritesSectionViewModel : ObservableObject
                         // path). Legacy full-path entries are kept as-is.
                         var resolvedPath = system is null
                             ? null
-                            : PathHelper.FindFileInSystemFolders(system.SystemFolders, storedName);
+                            : ResolveFavoriteFullPath(system, storedName);
                         var filePath = resolvedPath ?? storedName;
 
                         rows.Add(new FavoriteRowViewModel
@@ -231,7 +231,46 @@ internal partial class FavoritesSectionViewModel : ObservableObject
         var system = _systemManager.GetSystem(row.SystemName);
         if (system is null) return null;
 
-        return PathHelper.FindFileInSystemFolders(system.SystemFolders, row.StoredFileName) ?? row.FilePath;
+        return ResolveFavoriteFullPath(system, row.StoredFileName) ?? row.FilePath;
+    }
+
+    /// <summary>
+    ///     Resolves a stored favorite file name against the system folders. GroupByFolder
+    ///     favorites store a bare directory name, so directories are searched as well as files.
+    /// </summary>
+    private string? ResolveFavoriteFullPath(SystemManagerConfig system, string storedName)
+    {
+        if (string.IsNullOrWhiteSpace(storedName)) return null;
+
+        var filePath = PathHelper.FindFileInSystemFolders(system.SystemFolders, storedName);
+        if (filePath is not null) return filePath;
+
+        // Legacy full-path favorites (file or directory) are kept as-is when they exist.
+        if (File.Exists(storedName) || Directory.Exists(storedName)) return storedName;
+
+        if (!system.GroupByFolder || Path.IsPathRooted(storedName)) return null;
+
+        foreach (var folder in system.SystemFolders)
+        {
+            var resolvedFolder = PathHelper.ResolveRelativeToAppDirectory(folder);
+            if (resolvedFolder is null || !Directory.Exists(resolvedFolder)) continue;
+
+            try
+            {
+                var match = Directory.EnumerateDirectories(resolvedFolder, storedName,
+                        SearchOption.AllDirectories)
+                    .FirstOrDefault(d => string.Equals(Path.GetFileName(d), storedName,
+                        StringComparison.OrdinalIgnoreCase));
+                if (match is not null) return match;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                _logErrors.Debug(ex, "[Favorites] Could not search folder '{Folder}' for '{Name}'",
+                    resolvedFolder, storedName);
+            }
+        }
+
+        return null;
     }
 
     private string GetLogFilePath()
@@ -318,7 +357,8 @@ internal partial class FavoritesSectionViewModel : ObservableObject
             }
 
             var filePath = ResolveFavoritePath(favorite);
-            if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath))
+            // Group-by-folder favorites resolve to a directory.
+            if (string.IsNullOrEmpty(filePath) || (!File.Exists(filePath) && !Directory.Exists(filePath)))
             {
                 var result =
                     await _messageBox.FavoriteFileDoesNotExistAskToDeleteMessageBoxAsync(filePath ??

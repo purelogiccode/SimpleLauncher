@@ -151,7 +151,7 @@ public class MountZipFiles : IMountZipFiles
             var errorMessage =
                 $"The compressed file is corrupted or in an unsupported format and cannot be mounted: {resolvedZipFilePath}";
             _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
-            logErrors.Error(ex, errorMessage);
+            logErrors.Information(ex, errorMessage);
             await messageBox.CouldNotLaunchGameMessageBoxAsync(logPath);
             return;
         }
@@ -483,7 +483,7 @@ public class MountZipFiles : IMountZipFiles
             var errorMessage =
                 $"The compressed file is corrupted or in an unsupported format and cannot be mounted: {resolvedZipFilePath}";
             _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
-            logErrors.Error(ex, errorMessage);
+            logErrors.Information(ex, errorMessage);
             await messageBox.CouldNotLaunchGameMessageBoxAsync(logPath);
             return;
         }
@@ -759,7 +759,8 @@ public class MountZipFiles : IMountZipFiles
         string selectedEmulatorParameters,
         string? logPath,
         ILogger logErrors,
-        IMessageBoxLibraryService messageBox)
+        IMessageBoxLibraryService messageBox,
+        ILauncherService? gameLauncher = null)
     {
         _logger.Debug($"[MountZipFiles] Starting to mount ZIP for ScummVM: {resolvedZipFilePath}");
         _logger.Debug($"[MountZipFiles] System: {selectedSystemName}, Emulator: {selectedEmulatorName}");
@@ -773,7 +774,7 @@ public class MountZipFiles : IMountZipFiles
             var errorMessage =
                 $"The compressed file is corrupted or in an unsupported format and cannot be mounted: {resolvedZipFilePath}";
             _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
-            logErrors.Error(ex, errorMessage);
+            logErrors.Information(ex, errorMessage);
             await messageBox.CouldNotLaunchGameMessageBoxAsync(logPath);
             return;
         }
@@ -786,14 +787,14 @@ public class MountZipFiles : IMountZipFiles
         {
             if (await TryMountZipWithFuseAndLaunchAsync(resolvedZipFilePath, ZipMountMode.ScummVm,
                     selectedEmulatorName, selectedSystemManager, selectedEmulatorManager,
-                    selectedEmulatorParameters, null, null, logErrors, messageBox))
+                    selectedEmulatorParameters, null, gameLauncher, logErrors, messageBox))
             {
                 return;
             }
 
             await LaunchScummVmFromExtractedArchiveAsync(resolvedZipFilePath, selectedEmulatorName,
                 selectedSystemManager, selectedEmulatorManager, selectedEmulatorParameters, logPath, logErrors,
-                messageBox);
+                messageBox, gameLauncher);
             return;
         }
 
@@ -931,7 +932,7 @@ public class MountZipFiles : IMountZipFiles
                 : gamePath;
 
             await LaunchScummVmWithGameRootAsync(scummVmPath, resolvedZipFilePath, selectedEmulatorName,
-                selectedSystemManager, selectedEmulatorManager, selectedEmulatorParameters, logErrors);
+                selectedSystemManager, selectedEmulatorManager, selectedEmulatorParameters, logErrors, gameLauncher);
 
             _logger.Debug($"[MountZipFiles] Emulator for {mountDriveRootForChecks} has exited.");
         }
@@ -1128,8 +1129,9 @@ public class MountZipFiles : IMountZipFiles
                 if (string.IsNullOrEmpty(entryName))
                     continue;
 
-                // Check for common path traversal indicators
-                if (entryName.Contains("..", StringComparison.Ordinal) ||
+                // Check for common path traversal indicators. Match an exact ".." path
+                // segment so legitimate names like "game..iso" are not rejected.
+                if (HasDotDotSegment(entryName) ||
                     Path.IsPathRooted(entryName) ||
                     entryName.StartsWith('/') ||
                     entryName.StartsWith('\\'))
@@ -1380,7 +1382,8 @@ public class MountZipFiles : IMountZipFiles
                         : gamePath;
 
                     await LaunchScummVmWithGameRootAsync(scummVmPath, resolvedZipFilePath, selectedEmulatorName,
-                        selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters, logErrors);
+                        selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters, logErrors,
+                        gameLauncher);
                     break;
                 }
             }
@@ -1546,7 +1549,7 @@ public class MountZipFiles : IMountZipFiles
     private async Task LaunchScummVmFromExtractedArchiveAsync(string resolvedZipFilePath,
         string selectedEmulatorName, ISystemManager selectedSystemManager, Emulator selectedEmulatorManager,
         string selectedEmulatorParameters, string? logPath, ILogger logErrors,
-        IMessageBoxLibraryService messageBox)
+        IMessageBoxLibraryService messageBox, ILauncherService? gameLauncher = null)
     {
         string? extractedDirectory;
         try
@@ -1569,7 +1572,8 @@ public class MountZipFiles : IMountZipFiles
             _logger.Debug($"[MountZipFiles] Launching ScummVM against extracted folder: {gamePath}");
 
             await LaunchScummVmWithGameRootAsync(gamePath, resolvedZipFilePath, selectedEmulatorName,
-                selectedSystemManager, selectedEmulatorManager, selectedEmulatorParameters, logErrors);
+                selectedSystemManager, selectedEmulatorManager, selectedEmulatorParameters, logErrors,
+                gameLauncher);
         }
         catch (Exception ex)
         {
@@ -1590,7 +1594,7 @@ public class MountZipFiles : IMountZipFiles
     private async Task LaunchScummVmWithGameRootAsync(string scummVmPath, string resolvedZipFilePath,
         string selectedEmulatorName, ISystemManager selectedSystemManager, Emulator selectedEmulatorManager,
         // ReSharper disable once UnusedParameter.Local
-        string selectedEmulatorParameters, ILogger logErrors)
+        string selectedEmulatorParameters, ILogger logErrors, ILauncherService? gameLauncher = null)
     {
         // 1. Resolve Emulator Path
         if (string.IsNullOrWhiteSpace(selectedEmulatorManager.EmulatorLocation))
@@ -1662,6 +1666,9 @@ public class MountZipFiles : IMountZipFiles
         };
 
         emulatorProcess.Start();
+        // ScummVM is launched directly (not through LaunchRegularEmulatorAsync), so tell the
+        // launcher pipeline a process really started: play history/stats depend on it.
+        gameLauncher?.ReportGameLaunchStarted();
         emulatorProcess.BeginOutputReadLine();
         emulatorProcess.BeginErrorReadLine();
         await emulatorProcess.WaitForExitAsync();
@@ -1743,6 +1750,16 @@ public class MountZipFiles : IMountZipFiles
     ///     Containment test used by the traversal validation and the extraction fallback.
     ///     Case sensitivity follows the platform: file systems are case-sensitive on Unix.
     /// </summary>
+    private static bool HasDotDotSegment(string entryName)
+    {
+        foreach (var segment in entryName.Split(['/', '\\']))
+        {
+            if (string.Equals(segment, "..", StringComparison.Ordinal)) return true;
+        }
+
+        return false;
+    }
+
     private static bool IsPathContainedIn(string candidatePath, string rootPath)
     {
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;

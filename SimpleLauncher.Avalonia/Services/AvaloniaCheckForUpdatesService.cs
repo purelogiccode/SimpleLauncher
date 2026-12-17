@@ -352,7 +352,14 @@ internal partial class AvaloniaCheckForUpdatesService
         await LaunchUpdaterAndShutdownAsync(updaterZipAssetUrl);
     }
 
-    private async Task LaunchUpdaterAndShutdownAsync(string? updaterZipAssetUrl, Window? ownerToHide = null)
+    /// <summary>
+    ///     Downloads/launches the updater and shuts the application down on success.
+    /// </summary>
+    /// <returns>
+    ///     <c>true</c> when the updater started and application shutdown was initiated;
+    ///     <c>false</c> when the update failed and the caller should keep running.
+    /// </returns>
+    private async Task<bool> LaunchUpdaterAndShutdownAsync(string? updaterZipAssetUrl, Window? ownerToHide = null)
     {
         var updaterPath = Path.Combine(_updaterDirectory, UpdaterExecutableName);
 
@@ -374,7 +381,7 @@ internal partial class AvaloniaCheckForUpdatesService
                 // notified via the message box below — not a bug report.
                 _logger.Information("Could not obtain the updater package; guiding the user to a manual update");
                 await _messageBoxLibrary.InstallUpdateManuallyMessageBoxAsync();
-                return;
+                return false;
             }
 
             try
@@ -395,7 +402,7 @@ internal partial class AvaloniaCheckForUpdatesService
                     // existing-instance handler); do not hide/shutdown for a failed start.
                     _logger.Information("The updater process did not start from {UpdaterPath}", updaterPath);
                     await _messageBoxLibrary.UpdaterLaunchFailedMessageBoxAsync();
-                    return;
+                    return false;
                 }
 
                 // Hide the owner only now that the updater really started: hiding it
@@ -406,7 +413,10 @@ internal partial class AvaloniaCheckForUpdatesService
 
                 _logger.Information("Updater launched (PID {ProcessId}); shutting down for the update",
                     Environment.ProcessId);
+                // Avalonia's desktop lifetime Shutdown() is synchronous: the main window is
+                // closed/disposed before this call returns, so the caller must not touch it.
                 _applicationLifetime.Shutdown();
+                return true;
             }
             catch (Exception ex)
             {
@@ -414,12 +424,14 @@ internal partial class AvaloniaCheckForUpdatesService
                 // already notified via the message box below — not a bug report.
                 _logger.Information(ex, "Failed to launch the updater at {UpdaterPath}", updaterPath);
                 await _messageBoxLibrary.UpdaterLaunchFailedMessageBoxAsync();
+                return false;
             }
         }
         catch (Exception ex)
         {
             _logger.Error(ex, "Failed to prepare the updater");
             await _messageBoxLibrary.InstallUpdateManuallyMessageBoxAsync();
+            return false;
         }
     }
 
@@ -432,6 +444,7 @@ internal partial class AvaloniaCheckForUpdatesService
     private async Task ShowUpdateWindowAsync(string? releasePackageUrl, string? updaterZipAssetUrl, Window? owner)
     {
         UpdateLogWindow? logWindow = null;
+        var shuttingDown = false;
 
         try
         {
@@ -454,10 +467,12 @@ internal partial class AvaloniaCheckForUpdatesService
 
             // The owner is hidden inside LaunchUpdaterAndShutdownAsync, only after the
             // updater process has started — failure dialogs need a visible owner (AV-26).
-            await LaunchUpdaterAndShutdownAsync(updaterZipAssetUrl, owner);
+            // A successful launch shuts the application down synchronously, disposing the
+            // owner/log windows before this call returns: do not touch them afterwards.
+            shuttingDown = await LaunchUpdaterAndShutdownAsync(updaterZipAssetUrl, owner);
+            if (shuttingDown) return;
 
-            // If we reach here, LaunchUpdaterAndShutdownAsync returned without shutting the
-            // application down (the update failed — an error was already shown to the user).
+            // The update failed — an error was already shown to the user.
             if (logWindow is not null)
             {
                 await logWindow.LogAsync("Updater launch failed.");
@@ -483,9 +498,13 @@ internal partial class AvaloniaCheckForUpdatesService
         }
         finally
         {
-            // Failure paths only — a successful launch shuts the process down before this runs.
-            if (logWindow is not null) await RunOnUiThreadAsync(logWindow.Close);
-            if (owner is not null) await RunOnUiThreadAsync(owner.Show);
+            // Failure paths only — a successful launch shuts the process down and disposes
+            // the windows synchronously, so re-showing the owner would throw.
+            if (!shuttingDown)
+            {
+                if (logWindow is not null) await RunOnUiThreadAsync(logWindow.Close);
+                if (owner is not null) await RunOnUiThreadAsync(owner.Show);
+            }
         }
     }
 

@@ -455,7 +455,7 @@ internal class SystemManagerService
     ///     Adds or updates a system configuration from an EasyMode preset.
     ///     Mirrors the original SimpleLauncher's <c>AddOrUpdateSystemFromEasyModeAsync</c>.
     /// </summary>
-    public static Task AddOrUpdateSystemFromEasyModeAsync(
+    public static Task<bool> AddOrUpdateSystemFromEasyModeAsync(
         EasyModeSystemConfig selectedSystem,
         string systemFolder,
         IConfiguration configuration,
@@ -482,7 +482,8 @@ internal class SystemManagerService
     ///     Persists a system configuration to system.xml (legacy format with nested child elements),
     ///     creating or updating the entry with retry logic and atomic writes.
     /// </summary>
-    internal static async Task SaveSystemConfigurationAsync(
+    /// <returns><c>true</c> when the configuration was persisted; <c>false</c> when saving failed.</returns>
+    internal static async Task<bool> SaveSystemConfigurationAsync(
         string systemName,
         IEnumerable<string> systemFolders,
         string systemImageFolder,
@@ -546,6 +547,7 @@ internal class SystemManagerService
                     }
                 });
                 cacheOwner?.InvalidateCache();
+                return true;
             }
             catch (Exception ex)
             {
@@ -560,9 +562,9 @@ internal class SystemManagerService
                 {
                     logErrors?.Error(ex, "Error saving system configuration to the unified database");
                 }
-            }
 
-            return;
+                return false;
+            }
         }
 
         try
@@ -749,10 +751,12 @@ internal class SystemManagerService
                 }
             });
             cacheOwner?.InvalidateCache();
+            return true;
         }
         catch (Exception ex)
         {
             logErrors?.Error(ex, "Error saving system configuration");
+            return false;
         }
     }
 

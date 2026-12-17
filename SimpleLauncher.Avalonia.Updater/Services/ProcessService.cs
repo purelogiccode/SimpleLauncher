@@ -109,7 +109,8 @@ internal class ProcessService
             if (!string.Equals(process.ProcessName, expectedProcessName,
                     StringComparison.OrdinalIgnoreCase))
             {
-                Log.Warning(
+                // Expected condition (stale/reused PID argument): Information, not a bug report.
+                Log.Information(
                     "Ignoring process ID argument {Pid}: process name is '{Actual}' (expected '{Expected}')",
                     pid, process.ProcessName, expectedProcessName);
                 return null;
@@ -126,7 +127,7 @@ internal class ProcessService
         catch (Exception ex)
         {
             // E.g. access denied reading an elevated process — never trust it.
-            Log.Warning(ex, "Ignoring process ID argument {Pid}: could not verify the process", pid);
+            Log.Information(ex, "Ignoring process ID argument {Pid}: could not verify the process", pid);
             return null;
         }
     }

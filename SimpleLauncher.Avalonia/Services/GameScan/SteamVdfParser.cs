@@ -1,6 +1,4 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Text;
-using System.Text.RegularExpressions;
 using SimpleLauncher.Core.Interfaces;
 
 namespace SimpleLauncher.Avalonia.Services.GameScan;
@@ -8,13 +6,12 @@ namespace SimpleLauncher.Avalonia.Services.GameScan;
 /// <summary>
 ///     A simple parser for Valve's KeyValue (VDF) file format.
 /// </summary>
-internal partial class SteamVdfParser : ISteamVdfParser
+internal class SteamVdfParser : ISteamVdfParser
 {
-    // Improved regex to handle escaped quotes within strings: "some \"value\" here"
-    private static readonly Regex TokenRegex = MyRegex();
-
     /// <summary>
     ///     Parses a Valve KeyValue (VDF) file into a nested dictionary of key/value pairs.
+    ///     Supports quoted and unquoted keys/values (Source <c>gameinfo.txt</c> files mix both),
+    ///     escaped characters, and inline or line-separated braces.
     /// </summary>
     /// <param name="filePath">The path to the VDF file to parse.</param>
     /// <param name="logErrors">The error logger used when parsing fails.</param>
@@ -27,52 +24,54 @@ internal partial class SteamVdfParser : ISteamVdfParser
             if (!File.Exists(filePath))
                 return new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
 
-            var lines = File.ReadAllLines(filePath, Encoding.UTF8);
-            if (lines.Length == 0) return new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            var content = File.ReadAllText(filePath, Encoding.UTF8);
+            if (string.IsNullOrWhiteSpace(content))
+                return new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
 
             var result = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
             var stack = new Stack<Dictionary<string, object>>();
             stack.Push(result);
 
-            foreach (var line in lines)
+            var tokens = Tokenize(content);
+            for (var i = 0; i < tokens.Count;)
             {
-                var trimmedLine = line.Trim();
+                var token = tokens[i];
 
-                if (trimmedLine.StartsWith("//", StringComparison.Ordinal) || string.IsNullOrEmpty(trimmedLine))
-                    continue;
-
-                if (trimmedLine.StartsWith('{'))
-                    continue;
-
-                if (trimmedLine.StartsWith('}'))
+                if (token.Kind == VdfTokenKind.CloseBrace)
                 {
                     if (stack.Count > 1)
                         stack.Pop();
+                    i++;
                     continue;
                 }
 
-                // Use manual unescaping instead of Regex.Unescape to avoid RegexParseException on file paths
-                var tokens = TokenRegex.Matches(trimmedLine)
-                    .Select(static m => UnescapeVdfValue(m.Groups[1].Value))
-                    .ToList();
-
-                if (tokens.Count == 0)
+                if (token.Kind == VdfTokenKind.OpenBrace)
+                {
+                    // Stray opening brace without a preceding key.
+                    i++;
                     continue;
+                }
 
+                var key = token.Text;
                 var currentDict = stack.Peek();
 
-                if (tokens.Count > 1)
+                if (i + 1 < tokens.Count && tokens[i + 1].Kind == VdfTokenKind.OpenBrace)
                 {
-                    var key = tokens[0];
-                    var value = tokens[1];
-                    currentDict[key] = value;
-                }
-                else
-                {
-                    var key = tokens[0];
                     var newDict = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
                     currentDict[key] = newDict;
                     stack.Push(newDict);
+                    i += 2;
+                }
+                else if (i + 1 < tokens.Count && tokens[i + 1].Kind == VdfTokenKind.Value)
+                {
+                    currentDict[key] = tokens[i + 1].Text;
+                    i += 2;
+                }
+                else
+                {
+                    // A lone key (line-oriented block opener with the brace on the next
+                    // line is already handled via the token stream; this is malformed input).
+                    i++;
                 }
             }
 
@@ -101,25 +100,127 @@ internal partial class SteamVdfParser : ISteamVdfParser
     }
 
     /// <summary>
-    ///     Manually unescapes VDF specific sequences.
-    ///     This avoids crashing on standard Windows paths like "resource\DearEsther".
+    ///     Splits VDF text into tokens: quoted strings (unescaped in a single pass), unquoted
+    ///     tokens (Source gameinfo.txt uses e.g. <c>game "My Mod"</c> and <c>SteamAppId 243730</c>),
+    ///     and braces. Comments starting with <c>//</c> outside quotes are skipped.
     /// </summary>
-    private static string UnescapeVdfValue(string value)
+    private static List<VdfToken> Tokenize(string content)
     {
-        if (string.IsNullOrEmpty(value)) return value;
+        var tokens = new List<VdfToken>();
+        var i = 0;
+        var length = content.Length;
 
-        // VDF primarily uses backslashes to escape double quotes and other backslashes.
-        // We handle the most common ones. If a backslash is followed by an unrecognized
-        // character (like \D in a path), we treat the backslash as a literal.
-        return value
-            .Replace("\\\"", "\"")
-            .Replace(@"\\", "\\")
-            .Replace("\\n", "\n")
-            .Replace("\\t", "\t");
+        while (i < length)
+        {
+            var c = content[i];
+
+            if (char.IsWhiteSpace(c))
+            {
+                i++;
+                continue;
+            }
+
+            if (c == '/' && i + 1 < length && content[i + 1] == '/')
+            {
+                i += 2;
+                while (i < length && content[i] != '\n') i++;
+                continue;
+            }
+
+            if (c == '{')
+            {
+                tokens.Add(new VdfToken("", VdfTokenKind.OpenBrace));
+                i++;
+                continue;
+            }
+
+            if (c == '}')
+            {
+                tokens.Add(new VdfToken("", VdfTokenKind.CloseBrace));
+                i++;
+                continue;
+            }
+
+            if (c == '"')
+            {
+                i++;
+                var sb = new StringBuilder();
+                while (i < length)
+                {
+                    var ch = content[i];
+                    if (ch == '"')
+                    {
+                        i++;
+                        break;
+                    }
+
+                    if (ch == '\\' && i + 1 < length)
+                    {
+                        // Single-pass unescape: a literal backslash in a Windows path is
+                        // written as \\, so \\n means "\n" (backslash + n), not a newline.
+                        var next = content[i + 1];
+                        switch (next)
+                        {
+                            case '"':
+                                sb.Append('"');
+                                i += 2;
+                                break;
+                            case '\\':
+                                sb.Append('\\');
+                                i += 2;
+                                break;
+                            case 'n':
+                                sb.Append('\n');
+                                i += 2;
+                                break;
+                            case 't':
+                                sb.Append('\t');
+                                i += 2;
+                                break;
+                            default:
+                                // Unrecognized escape (e.g. \D): keep both characters.
+                                sb.Append('\\');
+                                sb.Append(next);
+                                i += 2;
+                                break;
+                        }
+
+                        continue;
+                    }
+
+                    sb.Append(ch);
+                    i++;
+                }
+
+                tokens.Add(new VdfToken(sb.ToString(), VdfTokenKind.Value));
+                continue;
+            }
+
+            // Unquoted token: runs until whitespace, brace, quote, or a // comment.
+            var start = i;
+            while (i < length)
+            {
+                var ch = content[i];
+                if (char.IsWhiteSpace(ch) || ch == '{' || ch == '}' || ch == '"') break;
+                if (ch == '/' && i + 1 < length && content[i + 1] == '/') break;
+                i++;
+            }
+
+            if (i > start)
+                tokens.Add(new VdfToken(content[start..i], VdfTokenKind.Value));
+            else
+                i++; // Defensive: never stall on an unexpected character.
+        }
+
+        return tokens;
     }
 
-    [SuppressMessage("Meziantou.Analyzer", "MA0023:UseRegexOptionsExplicitCapture",
-        Justification = "Capturing group is needed to extract the VDF value")]
-    [GeneratedRegex("\"((?:\\\\.|[^\\\\\"])*)\"", RegexOptions.Compiled, 1000)]
-    private static partial Regex MyRegex();
+    private enum VdfTokenKind
+    {
+        Value,
+        OpenBrace,
+        CloseBrace
+    }
+
+    private readonly record struct VdfToken(string Text, VdfTokenKind Kind);
 }

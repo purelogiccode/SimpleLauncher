@@ -76,12 +76,12 @@ internal partial class InjectRaineConfigViewModel : ObservableObject
     /// <summary>
     ///     Available audio sample rate options for Raine.
     /// </summary>
-    public IList<string> SampleRateOptions { get; } = ["22050", "44100", "48000"];
+    public IList<int> SampleRateOptions { get; } = [22050, 44100, 48000];
 
     /// <summary>
     ///     Available frame skip options for Raine.
     /// </summary>
-    public IList<string> FrameSkipOptions { get; } = ["0", "1", "2", "3", "4", "5"];
+    public IList<int> FrameSkipOptions { get; } = [0, 1, 2, 3, 4, 5];
 
     /// <summary>
     ///     Gets whether the configuration is being injected from launcher mode.

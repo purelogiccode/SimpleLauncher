@@ -19,9 +19,4 @@ public class OpenRouterModelInfo
     ///     Gets or sets the description of the model.
     /// </summary>
     public string Description { get; set; } = "";
-
-    /// <summary>
-    ///     Gets or sets the maximum context length in tokens.
-    /// </summary>
-    public int ContextLength { get; set; }
 }

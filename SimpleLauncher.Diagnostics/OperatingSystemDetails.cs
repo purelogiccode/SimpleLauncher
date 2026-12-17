@@ -52,6 +52,15 @@ public static class OperatingSystemDetails
 
             if (string.IsNullOrWhiteSpace(productName)) return fallback;
 
+            // Windows 11 keeps the registry ProductName value "Windows 10 ..." for
+            // compatibility; Windows 11 starts at build 22000.
+            if (int.TryParse(build, NumberStyles.Integer, CultureInfo.InvariantCulture, out var buildNumber) &&
+                buildNumber >= 22000 &&
+                productName.StartsWith("Windows 10", StringComparison.OrdinalIgnoreCase))
+            {
+                productName = "Windows 11" + productName["Windows 10".Length..];
+            }
+
             var result = string.IsNullOrWhiteSpace(displayVersion)
                 ? productName
                 : $"{productName} {displayVersion}";

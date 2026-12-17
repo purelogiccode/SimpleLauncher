@@ -423,8 +423,17 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
                 LoadingMessage = DownloadStatus;
                 DownloadProgress = 0;
 
-                await SystemManagerService.AddOrUpdateSystemFromEasyModeAsync(
+                var saved = await SystemManagerService.AddOrUpdateSystemFromEasyModeAsync(
                     selectedSystem, systemFolder, _configuration, _logger, _systemManager);
+
+                if (!saved)
+                {
+                    DownloadStatus =
+                        _localization.GetString("ErrorFailedtoaddsystem", "Error: Failed to add system.");
+                    ErrorMessage = DownloadStatus;
+                    await _messageBox.AddSystemFailedMessageBoxAsync();
+                    return;
+                }
 
                 DownloadStatus = _localization.GetString("Creatingsystemfolders", "Creating system folders...");
                 LoadingMessage = DownloadStatus;
@@ -654,6 +663,7 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
                             "The download could not be completed because the temporary file is locked by another process (e.g., antivirus software).");
                         await _messageBox.ShowDownloadFileLockedMessageBoxAsync(_downloadManager.TempFolder);
                         EndOperation();
+                        SetDownloadState(type, DownloadButtonState.Failed);
                     }
                     else if (_downloadManager.IsDownloadCompleted)
                     {

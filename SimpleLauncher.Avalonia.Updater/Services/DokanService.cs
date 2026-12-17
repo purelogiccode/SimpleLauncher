@@ -26,25 +26,12 @@ internal class DokanService
     public DokanService(DownloadService downloadService)
     {
         _downloadService = downloadService;
-
-        // UPD-15: subscribe once per instance (paired lifetimes — both services are
-        // created together per MainWindow). Subscribing inside
-        // DownloadAndInstallDokanAsync re-added the handlers on every call,
-        // duplicating progress/log output and rooting this instance via the
-        // longer-lived DownloadService.
-        _downloadService.LogMessage += (_, e) => LogMessage?.Invoke(this, e);
-        _downloadService.ProgressChanged += (_, e) => ProgressChanged?.Invoke(this, e);
     }
 
     /// <summary>
     ///     Event raised when a log message needs to be displayed.
     /// </summary>
     public event EventHandler<EventArgs<string>>? LogMessage;
-
-    /// <summary>
-    ///     Event raised when download progress changes.
-    /// </summary>
-    public event EventHandler<EventArgs<DownloadProgressInfo>>? ProgressChanged;
 
     /// <summary>
     ///     Checks whether the Dokan library is installed on this system.
@@ -114,11 +101,14 @@ internal class DokanService
                 await _downloadService.DownloadToMemoryAsync(downloadUrl, cancellationToken);
 
             // Temp-drive free-space guard (UPD-06): the MSI must fit where we stage it.
-            var tempDrive = new DriveInfo(Path.GetPathRoot(Path.GetTempPath())!);
-            if (tempDrive.AvailableFreeSpace < memoryStream.Length + (64L * 1024 * 1024))
+            // DriveInfo does not accept UNC roots and throws ArgumentException for a
+            // redirected TEMP on a network share; skip the advisory probe when unprobeable.
+            const long reserveBytes = 64L * 1024 * 1024;
+            if (TryGetAvailableFreeSpace(Path.GetTempPath(), out var availableFreeSpace, out var volumeName) &&
+                availableFreeSpace < memoryStream.Length + reserveBytes)
             {
                 throw new IOException(
-                    $"Insufficient disk space to stage the Dokan installer on {tempDrive.Name}.");
+                    $"Insufficient disk space to stage the Dokan installer on {volumeName}.");
             }
 
             // Save to disk
@@ -187,7 +177,7 @@ internal class DokanService
                 }
             }
 
-            Log.Warning("Failed to clean up Dokan installer promptly: {MsiPath}", msiPath);
+            Log.Information("Failed to clean up Dokan installer promptly: {MsiPath}", msiPath);
             LogMessage?.Invoke(this,
                 new EventArgs<string>(
                     $"Could not remove the staged installer ({msiPath}) — it is in the temp folder and safe to delete."));
@@ -197,7 +187,7 @@ internal class DokanService
             // UPD-19: user cancellation is not an error — propagate without a bug report.
             throw;
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException)
+        catch (Exception ex) when (ex is HttpRequestException or IOException or OutOfMemoryException)
         {
             // Offline/transport failures and local disk conditions (e.g. no space to stage
             // the MSI) are expected user errors — Information level, never a bug report.
@@ -225,7 +215,48 @@ internal class DokanService
         }
         catch (Exception ex)
         {
-            Log.Warning(ex, "Failed to clean up Dokan installer: {MsiPath}", msiPath);
+            Log.Information(ex, "Failed to clean up Dokan installer: {MsiPath}", msiPath);
+        }
+    }
+
+    /// <summary>
+    ///     Returns the available free space of the volume holding <paramref name="directory" />.
+    ///     Returns false when the path or volume cannot be probed (for example a UNC share root,
+    ///     which DriveInfo rejects with ArgumentException); the write itself then remains
+    ///     authoritative.
+    /// </summary>
+    private static bool TryGetAvailableFreeSpace(string directory, out long availableFreeSpace,
+        out string volumeName)
+    {
+        availableFreeSpace = 0;
+        volumeName = string.Empty;
+
+        string? root;
+        try
+        {
+            root = Path.GetPathRoot(Path.GetFullPath(directory));
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException
+                                       or UnauthorizedAccessException)
+        {
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(root) || root.StartsWith(@"\\", StringComparison.Ordinal))
+            return false;
+
+        try
+        {
+            var drive = new DriveInfo(root);
+            if (!drive.IsReady) return false;
+
+            availableFreeSpace = drive.AvailableFreeSpace;
+            volumeName = string.IsNullOrEmpty(drive.Name) ? root : drive.Name;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
         }
     }
 

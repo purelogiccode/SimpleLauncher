@@ -199,6 +199,16 @@ public sealed class CoverCatalogDownloadService
             {
                 try
                 {
+                    if (!IsSafeCatalogSegment(item.Entry.File))
+                    {
+                        Interlocked.Increment(ref failed);
+                        _logger.Information("Ignoring cover catalog entry with unsafe file name: {File}",
+                            item.Entry.File);
+                        var rejectedDone = Interlocked.Increment(ref completedCounter);
+                        progress?.Report(new CoverDownloadProgress(games.Count, rejectedDone, item.Game));
+                        return;
+                    }
+
                     var extension = Path.GetExtension(item.Entry.File);
                     if (string.IsNullOrEmpty(extension) || !_imageExtensions.Contains(extension))
                         extension = ".png";
@@ -263,13 +273,47 @@ public sealed class CoverCatalogDownloadService
 
     private async Task<CoverCatalogIndex> LoadIndexAsync(CoverCatalogSystem system, CancellationToken cancellationToken)
     {
+        // Catalog data drives cache file paths and URLs: reject unsafe slugs/relative paths
+        // so a compromised or custom catalog cannot traverse outside the cache directory.
+        if (!IsSafeCatalogSegment(system.Slug))
+        {
+            _logger.Information("Ignoring cover catalog system with unsafe slug: {Slug}", system.Slug);
+            return new CoverCatalogIndex();
+        }
+
         var relative = string.IsNullOrWhiteSpace(system.IndexFile)
             ? $"{system.Slug}/index.json"
             : system.IndexFile;
+        if (!IsSafeCatalogRelativePath(relative))
+        {
+            _logger.Information("Ignoring cover catalog system with unsafe index path: {IndexFile}",
+                system.IndexFile);
+            return new CoverCatalogIndex();
+        }
+
         return await LoadCachedOrFetchAsync<CoverCatalogIndex>(
             $"{_catalogBaseUrl}/{relative}",
             Path.Combine(_cacheDirectory, $"{system.Slug}.{CacheFormatVersion}.index.json"),
             IndexCacheTtl, cancellationToken);
+    }
+
+    private static bool IsSafeCatalogSegment(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return false;
+        if (value is "." or "..") return false;
+        return value.IndexOfAny(['/', '\\']) < 0 &&
+               string.Equals(value, Path.GetFileName(value), StringComparison.Ordinal);
+    }
+
+    private static bool IsSafeCatalogRelativePath(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || Path.IsPathRooted(value)) return false;
+        foreach (var segment in value.Split(['/', '\\']))
+        {
+            if (segment is ".." or "." || string.IsNullOrEmpty(segment)) return false;
+        }
+
+        return true;
     }
 
     private async Task<T> LoadCachedOrFetchAsync<T>(string url, string cachePath, TimeSpan ttl,

@@ -31,4 +31,7 @@ internal sealed record SystemBuildResult(
 
     /// <summary>Gets the number of stale derivatives removed from the output folder.</summary>
     public int RemovedStale { get; init; }
+
+    /// <summary>Gets non-fatal per-image encoding errors, or null when every group succeeded.</summary>
+    public string? ImageErrors { get; init; }
 }

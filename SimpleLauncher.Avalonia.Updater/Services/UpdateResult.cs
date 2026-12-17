@@ -11,11 +11,6 @@ internal class UpdateResult
     public bool Success { get; set; }
 
     /// <summary>
-    ///     Gets or sets the version string of the successfully installed update.
-    /// </summary>
-    public string? Version { get; set; }
-
-    /// <summary>
     ///     Gets or sets the error message if the update operation failed.
     /// </summary>
     public string? ErrorMessage { get; set; }

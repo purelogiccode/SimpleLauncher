@@ -39,6 +39,7 @@ internal partial class GitHubService
         {
             var arch = RuntimeInformation.ProcessArchitecture;
             if (OperatingSystem.IsWindows()) return arch == Architecture.Arm64 ? "win-arm64" : "win-x64";
+            if (OperatingSystem.IsMacOS()) return arch == Architecture.Arm64 ? "osx-arm64" : "osx-x64";
 
             return arch == Architecture.Arm64 ? "linux-arm64" : "linux-x64";
         }
@@ -262,26 +263,10 @@ internal partial class GitHubService
     /// <returns>The extracted version string, or null if extraction failed.</returns>
     private static string? ExtractVersionFromTag(string tag)
     {
-        // Try to match version pattern (digits separated by dots)
+        // VersionRegex is unanchored and already searches the entire tag, so stripping a
+        // "release"/"v" prefix cannot reveal a match the first search missed.
         var match = VersionRegex().Match(tag);
-        if (match.Success) return match.Value;
-
-        // Fallback: if tag starts with "release" or "v", try to extract after that
-        var normalizedTag = tag.Trim().ToLowerInvariant();
-        if (normalizedTag.StartsWith("release", StringComparison.Ordinal))
-        {
-            var versionPart = tag[7..]; // Remove "release" prefix
-            match = VersionRegex().Match(versionPart);
-            if (match.Success) return match.Value;
-        }
-        else if (normalizedTag.StartsWith('v'))
-        {
-            var versionPart = tag[1..]; // Remove "v" prefix
-            match = VersionRegex().Match(versionPart);
-            if (match.Success) return match.Value;
-        }
-
-        return null;
+        return match.Success ? match.Value : null;
     }
 
     /// <summary>

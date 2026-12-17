@@ -719,6 +719,13 @@ internal class AvaloniaContextMenuFunctions(
 
         var hWnd = dialog.SelectedWindowHandle;
 
+        if (AvaloniaWindowScreenshot.IsMinimized(hWnd))
+        {
+            await _messageBox.CannotScreenshotMinimizedWindowMessageBoxAsync();
+            _logErrors.Debug("Cannot take a screenshot of a minimized window");
+            return;
+        }
+
         // Try to get the client area dimensions; fall back to the full window dimensions
         if (!AvaloniaWindowScreenshot.GetClientAreaRect(hWnd, out var rectangle)
             && !AvaloniaWindowScreenshot.GetWindowRect(hWnd, out rectangle))
@@ -739,8 +746,12 @@ internal class AvaloniaContextMenuFunctions(
         var screenshotPath = Path.Combine(systemImageFolder, $"{fileNameWithoutExtension}.png");
 
         // Capture the window into a bitmap and save it
-        AvaloniaWindowCapture.CaptureRectangleToPng(rectangle.Left, rectangle.Top, width, height, screenshotPath,
-            _logErrors);
+        if (!AvaloniaWindowCapture.CaptureRectangleToPng(rectangle.Left, rectangle.Top, width, height, screenshotPath,
+                _logErrors))
+        {
+            await _messageBox.CouldNotSaveScreenshotMessageBoxAsync();
+            return;
+        }
 
         _playSoundEffects.PlayShutterSound();
 
@@ -828,16 +839,20 @@ internal class AvaloniaContextMenuFunctions(
         {
             _playSoundEffects.PlayTrashSound();
 
-            if (string.Equals(Path.GetFileNameWithoutExtension(coverPath), context.FileNameWithoutExtension,
-                    StringComparison.Ordinal)
-                && !string.Equals(Path.GetFileNameWithoutExtension(coverPath), "default", StringComparison.Ordinal))
+            var coverName = Path.GetFileNameWithoutExtension(coverPath);
+            var isGameCover = string.Equals(coverName, context.FileNameWithoutExtension,
+                                   StringComparison.OrdinalIgnoreCase)
+                               && !string.Equals(coverName, "default", StringComparison.OrdinalIgnoreCase);
+            var existedBefore = File.Exists(coverPath);
+
+            if (isGameCover && existedBefore)
             {
                 await DeleteFiles.TryDeleteFileAsync(coverPath);
             }
 
             await Task.Delay(400);
 
-            if (!File.Exists(coverPath))
+            if (existedBefore && !File.Exists(coverPath))
             {
                 await _messageBox.FileSuccessfullyDeletedMessageBoxAsync(coverPath);
 
@@ -849,6 +864,10 @@ internal class AvaloniaContextMenuFunctions(
 
                 // Invalidate the cards' cached covers and reload the current Game List
                 await RefreshCurrentGameListAsync(context);
+            }
+            else if (existedBefore && isGameCover)
+            {
+                await _messageBox.FileCouldNotBeDeletedMessageBoxAsync(coverPath);
             }
         }
         catch (Exception ex)
@@ -986,19 +1005,16 @@ internal class AvaloniaContextMenuFunctions(
     {
         try
         {
-            var favoriteToRemove = context.FavoritesManager.FavoriteList.FirstOrDefault(f =>
-                f.FileName.Equals(context.FileNameWithExtension, StringComparison.OrdinalIgnoreCase)
-                && f.SystemName.Equals(context.SelectedSystemName, StringComparison.OrdinalIgnoreCase));
+            var removed = await context.FavoritesManager.RemoveFavoriteAsync(
+                context.FileNameWithExtension, context.SelectedSystemName);
 
-            if (favoriteToRemove == null)
+            if (!removed)
             {
                 _logErrors.Debug("[ContextMenu] No favorite entry found to remove for deleted game '{File}'",
                     context.FileNameWithExtension);
                 return;
             }
 
-            context.FavoritesManager.FavoriteList.Remove(favoriteToRemove);
-            await context.FavoritesManager.SaveFavoritesAsync();
             context.OnFavoriteRemoved?.Invoke();
             context.MainViewModel.RefreshFavoritesAndHistory();
 
@@ -1014,33 +1030,25 @@ internal class AvaloniaContextMenuFunctions(
     /// <summary>
     ///     Reloads the currently displayed game list (WPF LoadGameFilesAsync parity).
     /// </summary>
-    private Task RefreshCurrentGameListAsync(AvaloniaRightClickContext context)
+    private async Task RefreshCurrentGameListAsync(AvaloniaRightClickContext context)
     {
         try
         {
-            try
-            {
-                var mainViewModel = context.MainViewModel;
-                if (!string.IsNullOrEmpty(mainViewModel.SelectedSystem))
-                {
-                    // The context menu can add/replace/delete cover files
-                    // (screenshot, delete cover) — drop both the folder index and the
-                    // decoded-bitmap cache so a same-named replacement is re-read.
-                    mainViewModel.InvalidateCoverCache();
-                    mainViewModel.NavigateToSystemCommand.Execute(mainViewModel.SelectedSystem);
-                    _logErrors.Debug("[ContextMenu] Reloaded the current game list");
-                }
-            }
-            catch (Exception ex)
-            {
-                _logErrors.Error(ex, "[ContextMenu] There was a problem reloading the Game List");
-            }
+            var mainViewModel = context.MainViewModel;
 
-            return Task.CompletedTask;
+            // The context menu can add/replace/delete cover files (screenshot, delete
+            // cover) - drop both the folder index and the decoded-bitmap cache so a
+            // same-named replacement is re-read.
+            mainViewModel.InvalidateCoverCache();
+
+            // RefreshCurrentViewAsync handles every view (search, RA, favorites, a selected
+            // system, and the all-games view where SelectedSystem is empty).
+            await mainViewModel.RefreshCurrentViewAsync();
+            _logErrors.Debug("[ContextMenu] Reloaded the current game list");
         }
-        catch (Exception exception)
+        catch (Exception ex)
         {
-            return Task.FromException(exception);
+            _logErrors.Error(ex, "[ContextMenu] There was a problem reloading the Game List");
         }
     }
 }

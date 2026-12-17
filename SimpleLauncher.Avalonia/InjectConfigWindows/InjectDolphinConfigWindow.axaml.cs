@@ -61,6 +61,7 @@ internal partial class InjectDolphinConfigWindow : Window
     public void Initialize(string? emulatorPath = null, bool isLauncherMode = true)
     {
         _viewModel.Initialize(emulatorPath, isLauncherMode);
+        if (!isLauncherMode) BtnSave.IsDefault = true;
     }
 
     private async Task<string?> OnRequestEmulatorPathAsync()

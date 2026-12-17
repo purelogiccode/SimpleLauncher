@@ -104,8 +104,21 @@ internal sealed class BuilderOptions
         if (!Directory.Exists(options.SourceDirectory))
             throw new ArgumentException($"Source folder does not exist: {options.SourceDirectory}", nameof(args));
 
-        if (string.Equals(options.SourceDirectory, options.OutputDirectory, StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("The output folder must be different from the source folder.", nameof(args));
+        // Reject the output folder being the source folder or nested inside it (either direction):
+        // a nested output would be enumerated as a system on the next run and its generated PNGs
+        // would be scanned as source covers, creating bogus nested catalog entries.
+        var pathComparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        var sourceWithSeparator = EnsureTrailingSeparator(options.SourceDirectory);
+        var outputWithSeparator = EnsureTrailingSeparator(options.OutputDirectory);
+        if (string.Equals(options.SourceDirectory, options.OutputDirectory, pathComparison) ||
+            outputWithSeparator.StartsWith(sourceWithSeparator, pathComparison) ||
+            sourceWithSeparator.StartsWith(outputWithSeparator, pathComparison))
+        {
+            throw new ArgumentException(
+                "The output folder must be different from and not nested inside the source folder.", nameof(args));
+        }
 
         var wantsWindows = options.Systems.Any(static name =>
             string.Equals(name, "Microsoft Windows", StringComparison.OrdinalIgnoreCase));
@@ -147,6 +160,12 @@ internal sealed class BuilderOptions
                             <output>/<system-slug>/index.json
                             <output>/<system-slug>/<canonical-name>.png
                           """);
+    }
+
+    private static string EnsureTrailingSeparator(string path)
+    {
+        var trimmed = Path.TrimEndingDirectorySeparator(path);
+        return trimmed + Path.DirectorySeparatorChar;
     }
 
     private static string RequireValue(string[] args, ref int index)

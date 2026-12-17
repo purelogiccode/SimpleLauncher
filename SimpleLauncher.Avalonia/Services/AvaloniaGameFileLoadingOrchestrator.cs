@@ -181,10 +181,12 @@ internal class AvaloniaGameFileLoadingOrchestrator
         if (!visitedDirectories.Add(PathHelper.GetDirectoryIdentity(directory)))
             yield break;
 
-        IEnumerable<string> files;
+        // Materialize inside the try: Directory.EnumerateFiles/Directories throw lazily
+        // during MoveNext, which would otherwise escape the catch and abort the whole scan.
+        string[] files;
         try
         {
-            files = Directory.EnumerateFiles(directory);
+            files = Directory.GetFiles(directory);
         }
         catch (Exception ex)
         {
@@ -197,10 +199,10 @@ internal class AvaloniaGameFileLoadingOrchestrator
 
         if (!recurse) yield break;
 
-        IEnumerable<string> subDirectories;
+        string[] subDirectories;
         try
         {
-            subDirectories = Directory.EnumerateDirectories(directory);
+            subDirectories = Directory.GetDirectories(directory);
         }
         catch (Exception ex)
         {

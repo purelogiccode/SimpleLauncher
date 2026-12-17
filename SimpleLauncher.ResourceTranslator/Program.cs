@@ -96,13 +96,15 @@ public static class Program
             var overallStopwatch = Stopwatch.StartNew();
             var totalTranslated = 0;
             var totalDuplicatesRemoved = 0;
+            var totalFailedBatches = 0;
+            var missingResources = false;
 
             // Process the shared localization packs (used by both the WPF and Avalonia apps)
             var localizationResourcesPath = FindLocalizationResourcesPath();
             if (localizationResourcesPath != null)
             {
                 Log.Information("--- Shared Localization Packs (SimpleLauncher.Core\\Localization) ---");
-                var (translated, duplicates) = await ProcessProjectAsync(
+                var (translated, duplicates, failedBatches) = await ProcessProjectAsync(
                     localizationResourcesPath,
                     "strings.en.json",
                     JsonResourceAnalyzer.ReadEnglishKeys,
@@ -112,16 +114,30 @@ public static class Program
 
                 totalTranslated += translated;
                 totalDuplicatesRemoved += duplicates;
+                totalFailedBatches += failedBatches;
             }
             else
             {
-                Log.Warning(
+                missingResources = true;
+                // Expected developer-environment condition: Information, not a bug report.
+                Log.Information(
                     "Could not locate SimpleLauncher.Core/Localization directory. Nothing to translate");
             }
 
             overallStopwatch.Stop();
             Log.Information("===================================");
-            Log.Information("Translation complete!");
+            if (missingResources || totalFailedBatches > 0)
+            {
+                Log.Information(
+                    "Translation finished with {FailedBatches} failed batch(es){Missing}; rerun to retry missing keys",
+                    totalFailedBatches, missingResources ? " (localization directory not found)" : "");
+                Environment.ExitCode = 1;
+            }
+            else
+            {
+                Log.Information("Translation complete!");
+            }
+
             Log.Information("Total time: {Minutes:D2}:{Seconds:D2}", overallStopwatch.Elapsed.Minutes,
                 overallStopwatch.Elapsed.Seconds);
             Log.Information("Total keys translated: {TotalTranslated}", totalTranslated);
@@ -139,7 +155,7 @@ public static class Program
         }
     }
 
-    private static async Task<(int translated, int duplicatesRemoved)> ProcessProjectAsync(
+    private static async Task<(int translated, int duplicatesRemoved, int failedBatches)> ProcessProjectAsync(
         string resourcesPath,
         string englishFileName,
         Func<string, IDictionary<string, string>> readEnglishKeys,
@@ -150,8 +166,9 @@ public static class Program
         var englishFile = Path.Combine(resourcesPath, englishFileName);
         if (!File.Exists(englishFile))
         {
-            Log.Error("English resource file not found: {FilePath}", englishFile);
-            return (0, 0);
+            // Expected configuration condition: Information, not a bug report.
+            Log.Information("English resource file not found: {FilePath}", englishFile);
+            return (0, 0, 1);
         }
 
         var englishKeys = readEnglishKeys(englishFile);
@@ -163,7 +180,7 @@ public static class Program
         {
             Console.WriteLine();
             Log.Information("All language files are fully synchronized with English. No action needed");
-            return (0, 0);
+            return (0, 0, 0);
         }
 
         var totalMissing = batches.Sum(static b => b.MissingKeys.Count);
@@ -186,11 +203,12 @@ public static class Program
 
         Console.WriteLine();
         Console.WriteLine("Press any key to proceed with translation, or Ctrl+C to cancel...");
-        Console.ReadKey(true);
+        if (!Console.IsInputRedirected) Console.ReadKey(true);
         Console.WriteLine();
 
         var totalTranslated = 0;
         var totalDuplicatesRemoved = 0;
+        var totalFailedBatches = 0;
 
         foreach (var batch in batches)
         {
@@ -221,8 +239,21 @@ public static class Program
                 }
                 catch (Exception ex)
                 {
-                    Log.Warning(ex, "Batch {BatchNumber} failed for {LanguageName}", batchNumber,
-                        batch.LanguageName);
+                    totalFailedBatches++;
+                    if (ex is HttpRequestException or IOException or InvalidOperationException
+                        or OperationCanceledException)
+                    {
+                        // Remote API/rate-limit/transport/response failures are expected external
+                        // conditions; the failed keys stay missing and the next run retries them.
+                        Log.Information(ex, "Batch {BatchNumber} failed for {LanguageName}", batchNumber,
+                            batch.LanguageName);
+                    }
+                    else
+                    {
+                        Log.Error(ex, "Batch {BatchNumber} failed for {LanguageName}", batchNumber,
+                            batch.LanguageName);
+                    }
+
                     Console.WriteLine($"FAILED: {ex.Message}");
                     Console.WriteLine("  This batch was skipped and will not be written to the resource file.");
                 }
@@ -243,14 +274,13 @@ public static class Program
             totalDuplicatesRemoved += batch.DuplicateKeysRemoved.Count;
         }
 
-        return (totalTranslated, totalDuplicatesRemoved);
+        return (totalTranslated, totalDuplicatesRemoved, totalFailedBatches);
     }
 
     /// <summary>
     ///     Synchronous entry point that invokes the asynchronous main method.
     /// </summary>
-    /// <param name="args">Command-line arguments.</param>
-    public static void Main(string[] args)
+    public static void Main()
     {
         MainAsync().GetAwaiter().GetResult();
     }

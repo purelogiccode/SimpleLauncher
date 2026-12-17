@@ -63,11 +63,11 @@ internal class MameConfigHandler : IEmulatorConfigHandler
                         });
                     }
                 }
-                else
+                else if (!string.IsNullOrEmpty(resolvedExe) && File.Exists(resolvedExe))
                 {
                     try
                     {
-                        MameConfigurationService.InjectSettings(resolvedExe!, context.Settings!, _logger,
+                        MameConfigurationService.InjectSettings(resolvedExe, context.Settings!, _logger,
                             resolvedSystemFolder, listOfSecondarySystemFolders);
                     }
                     catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)

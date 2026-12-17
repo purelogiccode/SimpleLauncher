@@ -36,9 +36,10 @@ public static class JsonResourceAnalyzer
     /// <returns>A dictionary of translation keys and their English values.</returns>
     public static IDictionary<string, string> ReadEnglishKeys(string englishFilePath)
     {
-        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        // Match LocalizationService's case-insensitive key lookup (and the writer).
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var json = File.ReadAllText(englishFilePath);
-        var doc = JsonDocument.Parse(json);
+        using var doc = JsonDocument.Parse(json);
 
         foreach (var property in doc.RootElement.EnumerateObject())
         {
@@ -79,11 +80,11 @@ public static class JsonResourceAnalyzer
             var langCode = NormalizeLanguageCode(rawLangCode);
             var langName = LanguageNames.GetValueOrDefault(langCode, langCode);
 
-            var existingKeys = new Dictionary<string, string>(StringComparer.Ordinal);
+            var existingKeys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var duplicateKeys = new List<string>();
 
             var json = File.ReadAllText(file);
-            var doc = JsonDocument.Parse(json);
+            using var doc = JsonDocument.Parse(json);
 
             foreach (var property in doc.RootElement.EnumerateObject())
             {
@@ -108,7 +109,7 @@ public static class JsonResourceAnalyzer
                     LanguageCode = langCode,
                     LanguageName = langName,
                     MissingKeys = missing,
-                    DuplicateKeysRemoved = duplicateKeys.Distinct(StringComparer.Ordinal).ToList()
+                    DuplicateKeysRemoved = duplicateKeys.Distinct(StringComparer.OrdinalIgnoreCase).ToList()
                 });
             }
         }

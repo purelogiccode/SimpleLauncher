@@ -18,27 +18,6 @@ internal class ChdMountStrategy : ILaunchStrategy
     private readonly IMessageBoxLibraryService _messageBox;
     private readonly IMountChdFiles _mountChdFiles;
     private readonly IMountXisoFiles _mountXisoFiles;
-    private bool _cDiEmu;
-
-    private bool _is4Do;
-    private bool _isBlastem;
-    private bool _isCxbxReloaded;
-    private bool _isFinalBurnAlpha;
-    private bool _isFinalBurnNeo;
-    private bool _isGenesisPlusGx;
-    private bool _isGens;
-    private bool _isKegaFusion;
-    private bool _isMednafen;
-    private bool _isMesen;
-    private bool _isNebula;
-    private bool _isPcsxRedux;
-    private bool _isPicoDrive;
-    private bool _isRaine;
-    private bool _isRpcs3;
-    private bool _isTsugaru;
-    private bool _isXemu;
-    private bool _isXenia;
-    private bool _isYabause;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="ChdMountStrategy" /> class with the specified dependencies.
@@ -83,33 +62,14 @@ internal class ChdMountStrategy : ILaunchStrategy
         if (DosBoxLaunchStrategy.IsDosBoxEmulator(context))
             return false; // let DosBoxLaunchStrategy handle CHD for DOSBox
 
-        ResolveEmulatorFlags(context);
-        return _isGenesisPlusGx ||
-               _is4Do ||
-               _isBlastem ||
-               _cDiEmu ||
-               _isCxbxReloaded ||
-               _isFinalBurnAlpha ||
-               _isFinalBurnNeo ||
-               _isGens ||
-               _isKegaFusion ||
-               _isMednafen ||
-               _isMesen ||
-               _isNebula ||
-               _isPcsxRedux ||
-               _isPicoDrive ||
-               _isRaine ||
-               _isRpcs3 ||
-               _isTsugaru ||
-               _isXemu ||
-               _isXenia ||
-               _isYabause;
+        var flags = ResolveEmulatorFlags(context);
+        return flags.IsAny;
     }
 
     /// <inheritdoc />
     public async Task ExecuteAsync(LaunchContext context, ILauncherService launcher)
     {
-        ResolveEmulatorFlags(context);
+        var flags = ResolveEmulatorFlags(context);
 
         var logPath = PathHelper.ResolveLogFilePath(_configuration);
 
@@ -118,9 +78,9 @@ internal class ChdMountStrategy : ILaunchStrategy
         // Linux: xemu gets the virtual image.iso, Cxbx-Reloaded the mounted default.xbe.
         // When the platform mount backend is unavailable or the mount fails, the
         // CHDMounter/conversion paths below take over.
-        if ((_isXemu || _isCxbxReloaded) && _mountXisoFiles.IsMountBackendAvailable)
+        if ((flags.IsXemu || flags.IsCxbxReloaded) && _mountXisoFiles.IsMountBackendAvailable)
         {
-            await using var mountedXiso = _isXemu
+            await using var mountedXiso = flags.IsXemu
                 ? await _mountXisoFiles.MountImageIsoAsync(context.ResolvedFilePath, _logger, _messageBox)
                 : await _mountXisoFiles.MountAsync(context.ResolvedFilePath, _logger, _messageBox);
 
@@ -147,7 +107,7 @@ internal class ChdMountStrategy : ILaunchStrategy
 
         if (mountedDrive.IsMounted)
         {
-            var gameFilePath = FindGameFileForEmulator(mountedDrive.MountedPath);
+            var gameFilePath = FindGameFileForEmulator(mountedDrive.MountedPath, flags);
 
             if (string.IsNullOrEmpty(gameFilePath))
             {
@@ -182,47 +142,48 @@ internal class ChdMountStrategy : ILaunchStrategy
 
         // Linux/macOS: no CHDMounter/FUSE mount available - convert the image with the managed
         // CHDSharp decoder and launch the emulator on the converted file.
-        await ExecuteWithChdmanConversionAsync(context, launcher);
+        await ExecuteWithChdmanConversionAsync(context, launcher, flags);
     }
 
     /// <summary>
     ///     Finds the emulator-specific launch file inside a mounted CHD (EBOOT.BIN, default.xex,
     ///     image.iso, default.xbe, a .bin or a .cue file).
     /// </summary>
-    private string? FindGameFileForEmulator(string mountedPath)
+    private string? FindGameFileForEmulator(string mountedPath, EmulatorFlags flags)
     {
-        if (_isRpcs3)
+        if (flags.IsRpcs3)
         {
             // RPCS3 needs the path to EBOOT.BIN
             return FindEbootBin.FindEbootBinRecursive(mountedPath, _logger, _logger);
         }
 
-        if (_isXenia)
+        if (flags.IsXenia)
         {
             // Xenia needs the path to default.xex
             return FindDefaultXex.Find(mountedPath, _logger);
         }
 
-        if (_isXemu)
+        if (flags.IsXemu)
         {
             // Xemu needs the path to image.iso
             return FindImageIso.Find(mountedPath, _logger);
         }
 
-        if (_isCxbxReloaded)
+        if (flags.IsCxbxReloaded)
         {
             // Cxbx-Reloaded needs the path to default.xbe
             return FindDefaultXbe.Find(mountedPath, _logger);
         }
 
-        if (_isGens || _cDiEmu || _isKegaFusion)
+        if (flags.IsGens || flags.IsCdiEmu || flags.IsKegaFusion)
         {
             // Path to a .bin file
             return FindBinFile.Find(mountedPath, _logger);
         }
 
-        if (_isGenesisPlusGx || _is4Do || _isBlastem || _isFinalBurnAlpha || _isFinalBurnNeo || _isMednafen ||
-            _isMesen || _isNebula || _isPcsxRedux || _isPicoDrive || _isRaine || _isTsugaru || _isYabause)
+        if (flags.IsGenesisPlusGx || flags.Is4Do || flags.IsBlastem || flags.IsFinalBurnAlpha ||
+            flags.IsFinalBurnNeo || flags.IsMednafen || flags.IsMesen || flags.IsNebula || flags.IsPcsxRedux ||
+            flags.IsPicoDrive || flags.IsRaine || flags.IsTsugaru || flags.IsYabause)
         {
             // Path to a .cue file
             return FindCueFile.Find(mountedPath, _logger);
@@ -236,13 +197,12 @@ internal class ChdMountStrategy : ILaunchStrategy
     ///     disc-based emulators, ISO for the emulators that expect a single image), launches
     ///     the emulator on the converted file, and deletes the temporary files afterwards.
     /// </summary>
-    private async Task ExecuteWithChdmanConversionAsync(LaunchContext context, ILauncherService launcher)
+    private async Task ExecuteWithChdmanConversionAsync(LaunchContext context, ILauncherService launcher,
+        EmulatorFlags flags)
     {
-        ResolveEmulatorFlags(context);
-
         // RPCS3 and the Xbox emulators want the disc contents/image rather than a CUE sheet;
         // chdman's extractdvd produces the ISO they can open directly.
-        var needsIso = _isRpcs3 || _isXenia || _isXemu || _isCxbxReloaded;
+        var needsIso = flags.IsRpcs3 || flags.IsXenia || flags.IsXemu || flags.IsCxbxReloaded;
         var convertingMsg = needsIso ? "Converting CHD to ISO..." : "Converting CHD...";
 
         context.LoadingState?.SetLoadingState(true, convertingMsg);
@@ -317,104 +277,106 @@ internal class ChdMountStrategy : ILaunchStrategy
         }
     }
 
-    private void ResolveEmulatorFlags(LaunchContext context)
+    /// <summary>
+    ///     Computes the emulator classification for one launch as an immutable value. Keeping the
+    ///     flags local (instead of mutable instance fields) prevents concurrent launches on the
+    ///     shared strategy instance from overwriting each other's emulator detection.
+    /// </summary>
+    private static EmulatorFlags ResolveEmulatorFlags(LaunchContext context)
     {
-        _is4Do = context.EmulatorName.Contains("4do", StringComparison.OrdinalIgnoreCase) ||
-                 (context.EmulatorManager?.EmulatorLocation?.Contains("4do.exe", StringComparison.OrdinalIgnoreCase) ??
-                  false);
+        var location = context.EmulatorManager?.EmulatorLocation;
+        var name = context.EmulatorName;
 
-        _isBlastem = context.EmulatorName.Contains("blastem", StringComparison.OrdinalIgnoreCase) ||
-                     (context.EmulatorManager?.EmulatorLocation?.Contains("blastem.exe",
-                         StringComparison.OrdinalIgnoreCase) ?? false);
+        var is4Do = name.Contains("4do", StringComparison.OrdinalIgnoreCase) ||
+                    (location?.Contains("4do.exe", StringComparison.OrdinalIgnoreCase) ?? false);
 
-        _cDiEmu = context.EmulatorName.Contains("CDiEmu", StringComparison.OrdinalIgnoreCase) ||
-                  context.EmulatorName.Contains("CDi Emu", StringComparison.OrdinalIgnoreCase) ||
-                  context.EmulatorName.Contains("CDi-Emu", StringComparison.OrdinalIgnoreCase) ||
-                  context.EmulatorName.Contains("CDiEmulator", StringComparison.OrdinalIgnoreCase) ||
-                  context.EmulatorName.Contains("CDi Emulator", StringComparison.OrdinalIgnoreCase) ||
-                  context.EmulatorName.Contains("CDi-Emulator", StringComparison.OrdinalIgnoreCase) ||
-                  (context.EmulatorManager?.EmulatorLocation?.Contains("wcdiemu-v053b9.exe",
-                      StringComparison.OrdinalIgnoreCase) ?? false) ||
-                  (context.EmulatorManager?.EmulatorLocation?.Contains("wcdiemu", StringComparison.OrdinalIgnoreCase) ??
-                   false);
+        var isBlastem = name.Contains("blastem", StringComparison.OrdinalIgnoreCase) ||
+                        (location?.Contains("blastem.exe", StringComparison.OrdinalIgnoreCase) ?? false);
 
-        _isCxbxReloaded = context.EmulatorName.Contains("Cxbx", StringComparison.OrdinalIgnoreCase) ||
-                          (context.EmulatorManager?.EmulatorLocation?.Contains("cxbx",
-                              StringComparison.OrdinalIgnoreCase) ?? false);
+        var isCdiEmu = name.Contains("CDiEmu", StringComparison.OrdinalIgnoreCase) ||
+                       name.Contains("CDi Emu", StringComparison.OrdinalIgnoreCase) ||
+                       name.Contains("CDi-Emu", StringComparison.OrdinalIgnoreCase) ||
+                       name.Contains("CDiEmulator", StringComparison.OrdinalIgnoreCase) ||
+                       name.Contains("CDi Emulator", StringComparison.OrdinalIgnoreCase) ||
+                       name.Contains("CDi-Emulator", StringComparison.OrdinalIgnoreCase) ||
+                       (location?.Contains("wcdiemu", StringComparison.OrdinalIgnoreCase) ?? false);
 
-        _isFinalBurnAlpha = context.EmulatorName.Contains("FBAlpha", StringComparison.OrdinalIgnoreCase) ||
-                            context.EmulatorName.Contains("FB Alpha", StringComparison.OrdinalIgnoreCase) ||
-                            context.EmulatorName.Contains("FinalBurnAlpha", StringComparison.OrdinalIgnoreCase) ||
-                            context.EmulatorName.Contains("Final Burn Alpha", StringComparison.OrdinalIgnoreCase) ||
-                            context.EmulatorName.Contains("FinalBurn Alpha", StringComparison.OrdinalIgnoreCase) ||
-                            (context.EmulatorManager?.EmulatorLocation?.Contains("fba64.exe",
-                                StringComparison.OrdinalIgnoreCase) ?? false);
+        var isCxbxReloaded = name.Contains("Cxbx", StringComparison.OrdinalIgnoreCase) ||
+                             (location?.Contains("cxbx", StringComparison.OrdinalIgnoreCase) ?? false);
 
-        _isFinalBurnNeo = context.EmulatorName.Contains("FBNeo", StringComparison.OrdinalIgnoreCase) ||
-                          context.EmulatorName.Contains("FB Neo", StringComparison.OrdinalIgnoreCase) ||
-                          context.EmulatorName.Contains("FinalBurnNeo", StringComparison.OrdinalIgnoreCase) ||
-                          context.EmulatorName.Contains("Final Burn Neo", StringComparison.OrdinalIgnoreCase) ||
-                          context.EmulatorName.Contains("FinalBurn Neo", StringComparison.OrdinalIgnoreCase) ||
-                          (context.EmulatorManager?.EmulatorLocation?.Contains("fbneo64.exe",
-                              StringComparison.OrdinalIgnoreCase) ?? false);
+        var isFinalBurnAlpha = name.Contains("FBAlpha", StringComparison.OrdinalIgnoreCase) ||
+                               name.Contains("FB Alpha", StringComparison.OrdinalIgnoreCase) ||
+                               name.Contains("FinalBurnAlpha", StringComparison.OrdinalIgnoreCase) ||
+                               name.Contains("Final Burn Alpha", StringComparison.OrdinalIgnoreCase) ||
+                               name.Contains("FinalBurn Alpha", StringComparison.OrdinalIgnoreCase) ||
+                               (location?.Contains("fba64.exe", StringComparison.OrdinalIgnoreCase) ?? false);
 
-        _isGenesisPlusGx = context.EmulatorName.Contains("genesis plus gx", StringComparison.OrdinalIgnoreCase) ||
-                           (context.EmulatorManager?.EmulatorLocation?.Contains("gen_sdl.exe",
-                               StringComparison.OrdinalIgnoreCase) ?? false);
+        var isFinalBurnNeo = name.Contains("FBNeo", StringComparison.OrdinalIgnoreCase) ||
+                             name.Contains("FB Neo", StringComparison.OrdinalIgnoreCase) ||
+                             name.Contains("FinalBurnNeo", StringComparison.OrdinalIgnoreCase) ||
+                             name.Contains("Final Burn Neo", StringComparison.OrdinalIgnoreCase) ||
+                             name.Contains("FinalBurn Neo", StringComparison.OrdinalIgnoreCase) ||
+                             (location?.Contains("fbneo64.exe", StringComparison.OrdinalIgnoreCase) ?? false);
 
-        _isGens = context.EmulatorName.Contains("Gens", StringComparison.OrdinalIgnoreCase) ||
-                  (context.EmulatorManager?.EmulatorLocation?.Contains("gens.exe",
-                      StringComparison.OrdinalIgnoreCase) ?? false);
+        var isGenesisPlusGx = name.Contains("genesis plus gx", StringComparison.OrdinalIgnoreCase) ||
+                              (location?.Contains("gen_sdl.exe", StringComparison.OrdinalIgnoreCase) ?? false);
 
-        _isKegaFusion = context.EmulatorName.Contains("Kega Fusion", StringComparison.OrdinalIgnoreCase) ||
-                        context.EmulatorName.Contains("Fusion", StringComparison.OrdinalIgnoreCase) ||
-                        (context.EmulatorManager?.EmulatorLocation?.Contains("fusion.exe",
-                            StringComparison.OrdinalIgnoreCase) ?? false);
+        var isGens = name.Contains("Gens", StringComparison.OrdinalIgnoreCase) ||
+                     (location?.Contains("gens.exe", StringComparison.OrdinalIgnoreCase) ?? false);
 
-        _isMednafen = context.EmulatorName.Contains("Mednafen", StringComparison.OrdinalIgnoreCase) ||
-                      (context.EmulatorManager?.EmulatorLocation?.Contains("mednafen",
-                          StringComparison.OrdinalIgnoreCase) ?? false);
+        var isKegaFusion = name.Contains("Kega Fusion", StringComparison.OrdinalIgnoreCase) ||
+                           name.Contains("Fusion", StringComparison.OrdinalIgnoreCase) ||
+                           (location?.Contains("fusion.exe", StringComparison.OrdinalIgnoreCase) ?? false);
 
-        _isMesen = context.EmulatorName.Contains("Mesen", StringComparison.OrdinalIgnoreCase) ||
-                   (context.EmulatorManager?.EmulatorLocation?.Contains("Mesen.exe",
-                       StringComparison.OrdinalIgnoreCase) ?? false);
+        var isMednafen = name.Contains("Mednafen", StringComparison.OrdinalIgnoreCase) ||
+                         (location?.Contains("mednafen", StringComparison.OrdinalIgnoreCase) ?? false);
 
-        _isNebula = context.EmulatorName.Contains("Nebula", StringComparison.OrdinalIgnoreCase) ||
-                    (context.EmulatorManager?.EmulatorLocation?.Contains("nebula.exe",
-                        StringComparison.OrdinalIgnoreCase) ?? false);
+        var isMesen = name.Contains("Mesen", StringComparison.OrdinalIgnoreCase) ||
+                      (location?.Contains("Mesen.exe", StringComparison.OrdinalIgnoreCase) ?? false);
 
-        _isPcsxRedux = context.EmulatorName.Contains("PCSX-Redux", StringComparison.OrdinalIgnoreCase) ||
-                       context.EmulatorName.Contains("PCSX Redux", StringComparison.OrdinalIgnoreCase) ||
-                       (context.EmulatorManager?.EmulatorLocation?.Contains("pcsx-redux",
-                           StringComparison.OrdinalIgnoreCase) ?? false);
+        var isNebula = name.Contains("Nebula", StringComparison.OrdinalIgnoreCase) ||
+                       (location?.Contains("nebula.exe", StringComparison.OrdinalIgnoreCase) ?? false);
 
-        _isPicoDrive = context.EmulatorName.Contains("PicoDrive", StringComparison.OrdinalIgnoreCase) ||
-                       context.EmulatorName.Contains("Pico Drive", StringComparison.OrdinalIgnoreCase) ||
-                       (context.EmulatorManager?.EmulatorLocation?.Contains("PicoDrive.exe",
-                           StringComparison.OrdinalIgnoreCase) ?? false);
+        var isPcsxRedux = name.Contains("PCSX-Redux", StringComparison.OrdinalIgnoreCase) ||
+                          name.Contains("PCSX Redux", StringComparison.OrdinalIgnoreCase) ||
+                          (location?.Contains("pcsx-redux", StringComparison.OrdinalIgnoreCase) ?? false);
 
-        _isRaine = context.EmulatorName.Contains("raine", StringComparison.OrdinalIgnoreCase) ||
-                   (context.EmulatorManager?.EmulatorLocation?.Contains("raine.exe",
-                       StringComparison.OrdinalIgnoreCase) ?? false);
+        var isPicoDrive = name.Contains("PicoDrive", StringComparison.OrdinalIgnoreCase) ||
+                          name.Contains("Pico Drive", StringComparison.OrdinalIgnoreCase) ||
+                          (location?.Contains("PicoDrive.exe", StringComparison.OrdinalIgnoreCase) ?? false);
 
-        _isRpcs3 = context.EmulatorName.Contains("RPCS3", StringComparison.OrdinalIgnoreCase) ||
-                   (context.EmulatorManager?.EmulatorLocation?.Contains("rpcs3", StringComparison.OrdinalIgnoreCase) ??
-                    false);
+        var isRaine = name.Contains("raine", StringComparison.OrdinalIgnoreCase) ||
+                      (location?.Contains("raine.exe", StringComparison.OrdinalIgnoreCase) ?? false);
 
-        _isTsugaru = context.EmulatorName.Contains("Tsugaru", StringComparison.OrdinalIgnoreCase) ||
-                     (context.EmulatorManager?.EmulatorLocation?.Contains("Tsugaru_CUI.exe",
-                         StringComparison.OrdinalIgnoreCase) ?? false);
+        var isRpcs3 = name.Contains("RPCS3", StringComparison.OrdinalIgnoreCase) ||
+                      (location?.Contains("rpcs3", StringComparison.OrdinalIgnoreCase) ?? false);
 
-        _isXemu = context.EmulatorName.Contains("Xemu", StringComparison.OrdinalIgnoreCase) ||
-                  (context.EmulatorManager?.EmulatorLocation?.Contains("xemu", StringComparison.OrdinalIgnoreCase) ??
-                   false);
+        var isTsugaru = name.Contains("Tsugaru", StringComparison.OrdinalIgnoreCase) ||
+                        (location?.Contains("Tsugaru_CUI.exe", StringComparison.OrdinalIgnoreCase) ?? false);
 
-        _isXenia = context.EmulatorName.Contains("Xenia", StringComparison.OrdinalIgnoreCase) ||
-                   (context.EmulatorManager?.EmulatorLocation?.Contains("xenia", StringComparison.OrdinalIgnoreCase) ??
-                    false);
+        var isXemu = name.Contains("Xemu", StringComparison.OrdinalIgnoreCase) ||
+                     (location?.Contains("xemu", StringComparison.OrdinalIgnoreCase) ?? false);
 
-        _isYabause = context.EmulatorName.Contains("Yabause", StringComparison.OrdinalIgnoreCase) ||
-                     (context.EmulatorManager?.EmulatorLocation?.Contains("yabause.exe",
-                         StringComparison.OrdinalIgnoreCase) ?? false);
+        var isXenia = name.Contains("Xenia", StringComparison.OrdinalIgnoreCase) ||
+                      (location?.Contains("xenia", StringComparison.OrdinalIgnoreCase) ?? false);
+
+        var isYabause = name.Contains("Yabause", StringComparison.OrdinalIgnoreCase) ||
+                        (location?.Contains("yabause.exe", StringComparison.OrdinalIgnoreCase) ?? false);
+
+        return new EmulatorFlags(is4Do, isBlastem, isCdiEmu, isCxbxReloaded, isFinalBurnAlpha,
+            isFinalBurnNeo, isGenesisPlusGx, isGens, isKegaFusion, isMednafen, isMesen, isNebula, isPcsxRedux,
+            isPicoDrive, isRaine, isRpcs3, isTsugaru, isXemu, isXenia, isYabause);
+    }
+
+    private readonly record struct EmulatorFlags(
+        bool Is4Do, bool IsBlastem, bool IsCdiEmu, bool IsCxbxReloaded, bool IsFinalBurnAlpha,
+        bool IsFinalBurnNeo, bool IsGenesisPlusGx, bool IsGens, bool IsKegaFusion, bool IsMednafen,
+        bool IsMesen, bool IsNebula, bool IsPcsxRedux, bool IsPicoDrive, bool IsRaine, bool IsRpcs3,
+        bool IsTsugaru, bool IsXemu, bool IsXenia, bool IsYabause)
+    {
+        public bool IsAny =>
+            IsGenesisPlusGx || Is4Do || IsBlastem || IsCdiEmu || IsCxbxReloaded || IsFinalBurnAlpha ||
+            IsFinalBurnNeo || IsGens || IsKegaFusion || IsMednafen || IsMesen || IsNebula || IsPcsxRedux ||
+            IsPicoDrive || IsRaine || IsRpcs3 || IsTsugaru || IsXemu || IsXenia || IsYabause;
     }
 }

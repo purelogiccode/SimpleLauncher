@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -88,6 +89,19 @@ internal partial class InjectDuckStationConfigViewModel : ObservableObject
         new("7", "7x (5K)"),
         new("8", "8x (8K)")
     ];
+
+    /// <summary>
+    ///     String bridge for the tag-based resolution-scale ComboBox (Tag is a string).
+    /// </summary>
+    public string DuckStationResolutionScaleText
+    {
+        get => DuckStationResolutionScale.ToString(CultureInfo.InvariantCulture);
+        set
+        {
+            if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+                DuckStationResolutionScale = parsed;
+        }
+    }
 
     /// <summary>
     ///     Available texture filter options for DuckStation.

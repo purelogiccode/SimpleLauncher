@@ -109,7 +109,11 @@ public class MountChdFiles : IMountChdFiles
 
             if (!mountSuccessful || detectedDrive == null)
             {
-                if (!mountProcess.HasExited) mountProcess.Kill(true);
+                if (!mountProcess.HasExited)
+                {
+                    mountProcess.Kill(true);
+                    mountProcess.WaitForExit(5000);
+                }
 
                 mountProcess.Dispose();
                 await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync(exitCode);
@@ -255,7 +259,11 @@ public class MountChdFiles : IMountChdFiles
 
             if (!mountSuccessful || drive == null)
             {
-                if (!mountProcess.HasExited) mountProcess.Kill(true);
+                if (!mountProcess.HasExited)
+                {
+                    mountProcess.Kill(true);
+                    mountProcess.WaitForExit(5000);
+                }
 
                 mountProcess.Dispose();
                 await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync(exitCode);
@@ -480,7 +488,11 @@ public class MountChdFiles : IMountChdFiles
 
             if (!mountSuccessful || drive == null)
             {
-                if (!mountProcess.HasExited) mountProcess.Kill(true);
+                if (!mountProcess.HasExited)
+                {
+                    mountProcess.Kill(true);
+                    mountProcess.WaitForExit(5000);
+                }
 
                 mountProcess.Dispose();
                 await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync(exitCode);
@@ -706,6 +718,15 @@ public class MountChdFiles : IMountChdFiles
             return "cuebin2352";
         }
 
+        // PSP must be checked before the PS1 family: "PlayStation Portable" contains
+        // "PlayStation" and would otherwise match the PS1 cue/bin alias.
+        if (systemName.Contains("PSP", StringComparison.OrdinalIgnoreCase) ||
+            systemName.Contains("PLAYSTATION PORTABLE", StringComparison.OrdinalIgnoreCase) ||
+            systemName.Contains("SONY PSP", StringComparison.OrdinalIgnoreCase))
+        {
+            return "isoraw2352";
+        }
+
         if ((systemName.Contains("PS1", StringComparison.OrdinalIgnoreCase) ||
              systemName.Contains("PSX1", StringComparison.OrdinalIgnoreCase) ||
              systemName.Contains("PSX 1", StringComparison.OrdinalIgnoreCase) ||
@@ -713,7 +734,8 @@ public class MountChdFiles : IMountChdFiles
              systemName.Contains("PLAYSTATION 1", StringComparison.OrdinalIgnoreCase) ||
              systemName.Contains("PLAYSTATION", StringComparison.OrdinalIgnoreCase)) &&
             !systemName.Contains('2') &&
-            !systemName.Contains('3'))
+            !systemName.Contains('3') &&
+            !systemName.Contains("PORTABLE", StringComparison.OrdinalIgnoreCase))
         {
             return "cuebin2352";
         }
@@ -734,13 +756,6 @@ public class MountChdFiles : IMountChdFiles
             systemName.Contains("PLAYSTATION 3", StringComparison.OrdinalIgnoreCase))
         {
             return "ps3";
-        }
-
-        if (systemName.Contains("PSP", StringComparison.OrdinalIgnoreCase) ||
-            systemName.Contains("PLAYSTATION PORTABLE", StringComparison.OrdinalIgnoreCase) ||
-            systemName.Contains("SONY PSP", StringComparison.OrdinalIgnoreCase))
-        {
-            return "isoraw2352";
         }
 
         if (systemName.Contains("SATURN", StringComparison.OrdinalIgnoreCase) ||
@@ -1002,7 +1017,11 @@ public class MountChdFiles : IMountChdFiles
 
             if (!mountSuccessful)
             {
-                if (!mountProcess.HasExited) mountProcess.Kill(true);
+                if (!mountProcess.HasExited)
+                {
+                    mountProcess.Kill(true);
+                    mountProcess.WaitForExit(5000);
+                }
                 mountProcess.Dispose();
                 FuseValidation.TryUnmount(mountPoint, _logger);
                 await TryDeleteMountPointDirectoryAsync(mountPoint);
@@ -1019,7 +1038,11 @@ public class MountChdFiles : IMountChdFiles
 
             try
             {
-                if (!mountProcess.HasExited) mountProcess.Kill(true);
+                if (!mountProcess.HasExited)
+                {
+                    mountProcess.Kill(true);
+                    mountProcess.WaitForExit(5000);
+                }
             }
             catch (InvalidOperationException)
             {

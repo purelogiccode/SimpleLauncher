@@ -675,10 +675,6 @@ public class GamePadController : IDisposable
                     _directInput?.Dispose();
 
                     _directInput = new DirectInput();
-
-                    // Notify developer
-                    ErrorLogger?.Invoke(null,
-                        "Recreated DirectInput object during reconnection."); // Log successful recreation
                 }
                 catch (Exception diEx)
                 {
@@ -777,8 +773,7 @@ public class GamePadController : IDisposable
                 _directInputController = null;
                 _playStationControllerGuid = Guid.Empty;
 
-                // Notify developer
-                ErrorLogger?.Invoke(null, "DirectInput controller disconnected."); // Log disconnection
+                // Expected hardware event (controller unplugged): not an error/bug report.
             }
         }
         catch (Exception ex)
@@ -899,18 +894,13 @@ public class GamePadController : IDisposable
         }
         else
         {
-            // Notify developer
-            // Log a warning or handle controllers with fewer buttons if necessary
-            ErrorLogger?.Invoke(null,
-                $"DirectInput controller has fewer than {Math.Max(crossButtonIndex, circleButtonIndex) + 1} buttons.");
+            // Expected hardware variation (controller has fewer buttons): not an error.
         }
     }
 
     private void HandleDirectInputMovement(JoystickState state)
     {
         // Normalize DirectInput values from [0, 65535] to [-32767, 32768]
-        if (state.X == int.MinValue || state.Y == int.MinValue) return;
-
         // Use int to prevent overflow when state.X/Y is 65535
         var thumbX = state.X - 32767;
         var thumbY = state.Y - 32767;
@@ -927,8 +917,8 @@ public class GamePadController : IDisposable
 
     private void HandleDirectInputScroll(JoystickState state)
     {
-        // Use int to prevent overflow
-        var thumbX = state.RotationZ - 32767;
+        // DirectInput right stick: X-style axis is Z, vertical axis is RotationZ.
+        var thumbX = state.Z - 32767;
         var thumbY = -(state.RotationZ - 32767);
 
         var (x, y) = ProcessRightThumbStickDirectInput(thumbX, thumbY, DeadZoneX, DeadZoneY);

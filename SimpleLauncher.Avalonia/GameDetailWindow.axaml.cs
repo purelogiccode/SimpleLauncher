@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -168,7 +169,12 @@ internal partial class GameDetailWindow : Window
 
     private void UpdateFavoriteButton()
     {
-        FavoriteButton.Content = _game.IsFavorite ? "♥ Favorited" : "♡ Favorite";
+        var favoriteLabel = _localization is not null
+            ? _localization.GetString("GameDetailWindow_Favorite", "Favorite")
+            : "Favorite";
+        var text = _game.IsFavorite ? $"♥ {favoriteLabel}" : $"♡ {favoriteLabel}";
+        FavoriteButton.Content = text;
+        AutomationProperties.SetName(FavoriteButton, text);
         FavoriteButton.Classes.Set("primary", _game.IsFavorite);
         FavoriteButton.Classes.Set("secondary", !_game.IsFavorite);
     }

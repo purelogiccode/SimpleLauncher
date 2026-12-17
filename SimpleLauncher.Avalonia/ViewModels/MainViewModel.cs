@@ -1959,12 +1959,14 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     {
         if (game is null) return;
 
+        _currentBaseGames.Remove(game);
         _currentAllGames.Remove(game);
         Games.Remove(game);
         Log.Debug("Removed game from the current list: {Game}", game.FilePath);
         StatusText = string.Format(
             _localization.GetString("Removedfromview", "Removed from view: {0}"), game.DisplayTitle);
         UpdateGameCount();
+        OnPropertyChanged(nameof(IsEmpty));
     }
 
     /// <summary>
@@ -2002,8 +2004,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
             // cache and must not be hit concurrently from the parallel card build.
             var isRaSupported = _raSystemMatcher?.IsSystemSupportedForHashing(system.SystemName)
                                 ?? GameCardViewModel.IsSystemRaSupported(system.SystemName);
-            var showRaOverlay = _settings.OverlayRetroAchievementButton &&
-                                GameCardViewModel.IsSystemRaSupported(system.SystemName);
+            var showRaOverlay = _settings.OverlayRetroAchievementButton && isRaSupported;
 
             // Cover lookup and card construction are independent per file. On systems with
             // tens of thousands of entries (MAME/Arcade) fuzzy matching dominated the scan;

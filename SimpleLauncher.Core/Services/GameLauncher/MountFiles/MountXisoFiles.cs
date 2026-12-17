@@ -170,7 +170,11 @@ public class MountXisoFiles : IMountXisoFiles
 
             if (!mountResult.MountSuccessful)
             {
-                if (!mountProcess.HasExited) mountProcess.Kill(true);
+                if (!mountProcess.HasExited)
+                {
+                    mountProcess.Kill(true);
+                    mountProcess.WaitForExit(5000);
+                }
 
                 mountProcess.Dispose();
                 await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync(mountResult.ExitCode);

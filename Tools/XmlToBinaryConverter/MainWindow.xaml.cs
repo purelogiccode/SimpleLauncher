@@ -152,7 +152,18 @@ public partial class MainWindow
             {
                 StatusMessageTextBlock.Text = "Error occurred during conversion";
 
-                Log.Error(ex, "XML/binary conversion failed");
+                // Invalid/malformed input files and file-system conditions are expected user
+                // conditions; log each failure once, reserving Error for genuine defects.
+                if (ex is InvalidOperationException or IOException or UnauthorizedAccessException
+                    or ArgumentException or MessagePack.MessagePackSerializationException
+                    or System.Xml.XmlException)
+                {
+                    Log.Information(ex, "Conversion failed due to invalid input or filesystem condition");
+                }
+                else
+                {
+                    Log.Error(ex, "XML/binary conversion failed");
+                }
 
                 // Ask user if they want to see the exception details.
                 var result = MessageBox.Show(

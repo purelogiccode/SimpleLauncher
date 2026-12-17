@@ -57,7 +57,10 @@ internal class SegaModel2ConfigHandler : IEmulatorConfigHandler
             else
             {
                 shouldRun = true;
-                SegaModel2ConfigurationService.InjectSettings(resolvedExe!, context.Settings!, _logger);
+                if (!string.IsNullOrEmpty(resolvedExe) && File.Exists(resolvedExe))
+                {
+                    SegaModel2ConfigurationService.InjectSettings(resolvedExe, context.Settings!, _logger);
+                }
             }
 
             return shouldRun;

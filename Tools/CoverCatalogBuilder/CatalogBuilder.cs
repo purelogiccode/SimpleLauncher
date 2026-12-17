@@ -74,7 +74,7 @@ internal sealed class CatalogBuilder
             WriteCatalog(results);
             WriteReport(results);
             PrintSummary(results);
-            return results.Any(static result => result.FatalError != null) ? 1 : 0;
+            return results.Any(static result => result.FatalError != null || result.ImageErrors != null) ? 1 : 0;
         }
         catch (Exception ex)
         {
@@ -231,7 +231,10 @@ internal sealed class CatalogBuilder
         WriteJson(Path.Combine(outputDirectory, IndexFileName), index, JsonCompact);
 
         var staleRemoved = 0;
-        if (_options.Clean)
+        // Never clean when a group failed (its existing derivative is still valid but absent
+        // from the partial index) or during a --limit diagnostic run (which intentionally
+        // processes only the first N groups and would delete every derivative beyond it).
+        if (_options.Clean && errors.IsEmpty && _options.Limit <= 0)
         {
             var expected = new HashSet<string>(
                 index.Images.Select(static entry => entry.File), StringComparer.OrdinalIgnoreCase);
@@ -255,11 +258,12 @@ internal sealed class CatalogBuilder
             unsupported,
             unreadable,
             stopwatch.Elapsed,
-            errors.IsEmpty ? null : string.Join("; ", errors.Take(5)))
+            null)
         {
             Skipped = skipped,
             BytesWritten = bytesWritten,
-            RemovedStale = staleRemoved
+            RemovedStale = staleRemoved,
+            ImageErrors = errors.IsEmpty ? null : string.Join("; ", errors.Take(5))
         };
     }
 
@@ -271,13 +275,15 @@ internal sealed class CatalogBuilder
             BaseUrl = _options.BaseUrl.TrimEnd('/'),
             GeneratedUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
             Systems = results
-                .Where(static result => result.FatalError == null && result.Groups > 0)
+                .Where(static result => result.FatalError == null && result.Written + result.Skipped > 0)
                 .OrderBy(static result => result.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(static result => new CoverCatalogSystem
                 {
                     Name = result.Name,
                     Slug = result.Slug,
-                    Count = result.Groups,
+                    // Actual surviving entries in index.json (not the planned group count):
+                    // failed groups have no derived image.
+                    Count = result.Written + result.Skipped,
                     IndexFile = $"{result.Slug}/{IndexFileName}"
                 })
                 .ToList()
@@ -306,7 +312,7 @@ internal sealed class CatalogBuilder
         var written = results.Sum(static result => result.Written);
         var skipped = results.Sum(static result => result.Skipped);
         var stale = results.Sum(static result => result.RemovedStale);
-        var errors = results.Count(static result => result.FatalError != null);
+        var errors = results.Count(static result => result.FatalError != null || result.ImageErrors != null);
         var bytes = results.Sum(static result => result.BytesWritten);
 
         builder.AppendLine("## Summary");
@@ -338,6 +344,8 @@ internal sealed class CatalogBuilder
                 $"| {result.Name} | {result.Slug} | {result.SourceFiles:N0} | {result.Groups:N0} | {result.Merged:N0} | {result.Written:N0} | {result.Skipped:N0} | {result.RemovedStale:N0} | {result.Unsupported} | {result.Unreadable} | {result.BytesWritten / (1024d * 1024d):N1} |");
             if (!string.IsNullOrEmpty(result.FatalError))
                 builder.AppendLine(CultureInfo.InvariantCulture, $"| ↳ error | {result.FatalError} | | | | | | | | | |");
+            if (!string.IsNullOrEmpty(result.ImageErrors))
+                builder.AppendLine(CultureInfo.InvariantCulture, $"| ↳ image error | {result.ImageErrors} | | | | | | | | | |");
         }
 
         builder.AppendLine();
@@ -357,17 +365,19 @@ internal sealed class CatalogBuilder
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"Systems: {results.Count}, covers: {groups:N0}, written: {written:N0}, size: {bytes / (1024d * 1024d * 1024d):N2} GiB"));
         Console.WriteLine($"Public base: {_options.BaseUrl.TrimEnd('/')}");
-        if (results.Any(static result => result.FatalError != null))
+        if (results.Any(static result => result.FatalError != null || result.ImageErrors != null))
             Console.WriteLine("Some systems had errors; see report.md.");
     }
 
     private static void PrintSystemResult(SystemBuildResult result)
     {
-        var status = result.FatalError == null ? "ok" : "error";
+        var status = result.FatalError != null ? "error" : result.ImageErrors != null ? "warn" : "ok";
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"[{status}] {result.Name}: {result.SourceFiles:N0} images -> {result.Groups:N0} covers ({result.Merged:N0} merged), {result.Written:N0} written, {result.Skipped:N0} skipped, {result.Duration.TotalSeconds:N1}s"));
         if (result.FatalError != null)
             Console.WriteLine($"  {result.FatalError}");
+        if (result.ImageErrors != null)
+            Console.WriteLine($"  {result.ImageErrors}");
     }
 
     private static string CreateOutputFileName(string baseName, ConcurrentDictionary<string, byte> usedFileNames)

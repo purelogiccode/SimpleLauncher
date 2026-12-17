@@ -185,7 +185,12 @@ internal class GameScannerService
             {
                 if (shortcutsAfter.Count > 0)
                 {
-                    await SavePlatformSystemAsync();
+                    if (!await SavePlatformSystemAsync())
+                    {
+                        WasNewSystemCreated = false;
+                        _logger.Information(
+                            "[GameScannerService] Could not persist the platform system configuration after the store scan");
+                    }
                 }
                 else
                 {
@@ -357,10 +362,10 @@ internal class GameScannerService
     ///     when the scan produced at least one shortcut, so an empty first run stays empty and
     ///     can be handled by the first-run wizard.
     /// </summary>
-    private async Task SavePlatformSystemAsync()
+    private async Task<bool> SavePlatformSystemAsync()
     {
         var systemName = GetPlatformSystemName();
-        await SystemManagerService.SaveSystemConfigurationAsync(
+        var saved = await SystemManagerService.SaveSystemConfigurationAsync(
             systemName,
             [$@"%BASEFOLDER%\roms\{systemName}"],
             $@"%BASEFOLDER%\images\{systemName}",
@@ -379,9 +384,10 @@ internal class GameScannerService
             _logger,
             _systemManager);
 
-        // The SystemManagerService cache is stale now — subsequent scans must see
+        // The SystemManagerService cache is stale now - subsequent scans must see
         // the entry as existing instead of re-creating it.
-        _systemManager.InvalidateCache();
+        if (saved) _systemManager.InvalidateCache();
+        return saved;
     }
 
     /// <summary>

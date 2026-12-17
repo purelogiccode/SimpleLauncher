@@ -58,7 +58,7 @@
                                        Classes="form-label" />
                             <ComboBox Grid.Column="1"
                                       ItemsSource="{Binding ResolutionScaleOptions}"
-                                      SelectedValue="{Binding DuckStationResolutionScale}"
+                                      SelectedValue="{Binding DuckStationResolutionScaleText}"
                                       SelectedValueBinding="{Binding Tag}"
                                       AutomationProperties.Name="{ext:Translate DuckStationConfig_ResolutionScale_Tooltip}"
                                       ToolTip.Tip="{ext:Translate DuckStationConfig_ResolutionScale_Tooltip}">

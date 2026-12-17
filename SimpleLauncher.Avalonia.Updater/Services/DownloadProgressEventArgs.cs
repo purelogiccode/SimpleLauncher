@@ -11,16 +11,6 @@ internal class DownloadProgressEventArgs : EventArgs
     public double Percentage { get; set; }
 
     /// <summary>
-    ///     Gets or sets the number of bytes downloaded so far.
-    /// </summary>
-    public long BytesRead { get; set; }
-
-    /// <summary>
-    ///     Gets or sets the total number of bytes to download, or 0 if unknown.
-    /// </summary>
-    public long TotalBytes { get; set; }
-
-    /// <summary>
     ///     Gets or sets the human-readable status text describing the download progress.
     /// </summary>
     public string StatusText { get; set; } = "";

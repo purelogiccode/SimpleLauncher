@@ -33,25 +33,53 @@ public static class FuseValidation
     {
         var candidates = new[]
         {
-            ("fusermount3", $"-u \"{mountPoint}\""),
-            ("umount", $"\"{mountPoint}\"")
+            ("fusermount3", "-u"),
+            ("umount", null)
         };
 
-        foreach (var (command, arguments) in candidates)
+        foreach (var (command, flag) in candidates)
         {
             try
             {
-                using var unmount = Process.Start(new ProcessStartInfo
+                using var unmount = new Process();
+                unmount.StartInfo = new ProcessStartInfo
                 {
                     FileName = command,
-                    Arguments = arguments,
                     UseShellExecute = false,
                     CreateNoWindow = true,
                     RedirectStandardError = true,
                     RedirectStandardOutput = true
-                });
-                unmount?.WaitForExit(5000);
-                if (unmount is { ExitCode: 0 })
+                };
+                if (flag is not null) unmount.StartInfo.ArgumentList.Add(flag);
+                unmount.StartInfo.ArgumentList.Add(mountPoint);
+
+                if (!unmount.Start()) continue;
+
+                // Drain both redirected streams asynchronously: a chatty unmount tool must
+                // not block on a full pipe, and abandoned reads after a timeout/kill must be
+                // observed so they cannot surface as unobserved task exceptions.
+                var stdoutTask = unmount.StandardOutput.ReadToEndAsync();
+                var stderrTask = unmount.StandardError.ReadToEndAsync();
+                ObserveReadTask(stdoutTask);
+                ObserveReadTask(stderrTask);
+
+                if (!unmount.WaitForExit(5000))
+                {
+                    try
+                    {
+                        unmount.Kill(true);
+                        unmount.WaitForExit(2000);
+                    }
+                    catch (InvalidOperationException ex)
+                    {
+                        logger.Debug($"[FuseValidation] Could not kill {command}: {ex.Message}");
+                    }
+
+                    logger.Debug($"[FuseValidation] {command} timed out unmounting '{mountPoint}'.");
+                    continue;
+                }
+
+                if (unmount.ExitCode == 0)
                 {
                     logger.Debug($"[FuseValidation] Unmounted '{mountPoint}' with {command}.");
                     return;
@@ -62,5 +90,18 @@ public static class FuseValidation
                 logger.Debug($"[FuseValidation] {command} could not unmount '{mountPoint}': {ex.Message}");
             }
         }
+    }
+
+    /// <summary>
+    ///     Observes a redirected-stream read task so killing/disposing a timed-out process
+    ///     cannot surface a faulted read as an unobserved task exception.
+    /// </summary>
+    private static void ObserveReadTask(Task<string>? task)
+    {
+        if (task is null) return;
+
+        _ = task.ContinueWith(static completed => _ = completed.Exception, CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
     }
 }

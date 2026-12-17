@@ -37,7 +37,9 @@ public class WpfLogger
     /// <param name="message">The message to log.</param>
     public void Warning(string message)
     {
-        Log.Warning(message);
+        // User-input / validation conditions keep the [WARN] UI prefix but are logged at
+        // Information so the bug-report sink never files them as application defects.
+        Log.Information(message);
         AppendLog($"[WARN] {message}");
     }
 

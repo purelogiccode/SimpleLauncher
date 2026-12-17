@@ -357,7 +357,6 @@ internal class AvaloniaHelpUserService
     private static readonly ConditionalWeakTable<SelectableTextBlock, LinkState> LinkStates = new();
 
     private readonly LocalizationService? _localization;
-    private readonly ILogger _logger;
     private readonly HelpUserManager _manager;
 
     /// <summary>
@@ -375,18 +374,12 @@ internal class AvaloniaHelpUserService
         IMessageBoxLibraryService messageBoxLibrary,
         LocalizationService? localization = null)
     {
-        _logger = logger;
         _localization = localization;
         _manager = new HelpUserManager(logger, messageBoxLibrary);
-        try
-        {
-            _ = _manager.LoadAsync(); // Load parameters.md
-        }
-        catch (Exception ex)
-        {
-            // Notify developer
-            _logger.Error(ex, "Failed to load parameters.md");
-        }
+        // Load synchronously so GetHelpText/HasSystemDetails see the systems immediately;
+        // the previous fire-and-forget LoadAsync raced callers and its failures were never
+        // observed by the surrounding try/catch.
+        _manager.LoadSynchronously();
     }
 
     /// <summary>

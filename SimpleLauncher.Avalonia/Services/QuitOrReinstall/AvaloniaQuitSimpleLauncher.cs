@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Globalization;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services;
 
@@ -87,41 +86,4 @@ internal class AvaloniaQuitSimpleLauncher
         _applicationLifetime.Shutdown();
     }
 
-    /// <summary>
-    ///     Launches a fresh updater and forcefully shuts down the application for an update.
-    /// </summary>
-    public async Task ShutdownForUpdateAsync(string updaterPath, IMessageBoxLibraryService messageBox)
-    {
-        var appDirectory = Path.GetDirectoryName(updaterPath) ?? AppDomain.CurrentDomain.BaseDirectory;
-
-        if (!File.Exists(updaterPath))
-        {
-            _logger.Information("[AvaloniaQuitSimpleLauncher] Updater not found at '{UpdaterPath}'", updaterPath);
-            await messageBox.UpdaterLaunchFailedMessageBoxAsync();
-            return;
-        }
-
-        // Launch Updater.exe and shut down
-        try
-        {
-            var startInfo = new ProcessStartInfo(updaterPath)
-            {
-                Arguments =
-                    $"{Environment.ProcessId.ToString(CultureInfo.InvariantCulture)} {AvaloniaCheckForUpdatesService.AppExecutableName}",
-                UseShellExecute = true,
-                WorkingDirectory = appDirectory
-            };
-            _logger.Debug("[AvaloniaQuitSimpleLauncher] Launching updater '{UpdaterPath}' and shutting down",
-                updaterPath);
-            Process.Start(startInfo);
-
-            _applicationLifetime.Shutdown();
-        }
-        catch (Exception ex)
-        {
-            _logger.Error(ex, "Failed to start updater and shut down");
-
-            await messageBox.UpdaterLaunchFailedMessageBoxAsync();
-        }
-    }
 }

@@ -58,6 +58,7 @@ file static class Program
         catch (Exception ex)
         {
             Log.Fatal(ex, "An unhandled error occurred");
+            Environment.ExitCode = 1;
         }
         finally
         {
@@ -92,11 +93,19 @@ file static class Program
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Conversion failed");
+            if (ex is IOException or UnauthorizedAccessException or JsonException
+                or MessagePackSerializationException or ArgumentException or InvalidOperationException)
+            {
+                // Malformed user JSON / missing or unreadable input file: expected input condition.
+                Log.Information(ex, "Conversion failed due to invalid input or filesystem condition");
+            }
+            else
+            {
+                Log.Error(ex, "Conversion failed");
+            }
         }
 
-        Console.WriteLine("\nPress any key to exit...");
-        Console.ReadKey();
+        WaitForKeyIfInteractive();
         return succeeded;
     }
 
@@ -119,7 +128,7 @@ file static class Program
 
             if (consoles.Count == 0)
             {
-                Log.Error("No consoles found. Aborting");
+                Log.Information("No consoles found. Aborting");
                 // Flush before the process exits: Environment.Exit bypasses Main's finally,
                 // which is exactly when the buffered logs are needed most.
                 Log.CloseAndFlush();
@@ -144,8 +153,8 @@ file static class Program
             if (failedConsoles > 0)
             {
                 // Writing now would silently replace a complete database with a partial one.
-                Log.Error(
-                    "Fetch failed for {FailedCount} console(s); the existing FA data files were left untouched. " +
+                Log.Information(
+                    "Fetch failed for {FailedCount} console(s); the existing RA data files were left untouched. " +
                     "Run the fetcher again.", failedConsoles);
                 Environment.ExitCode = 1;
             }
@@ -155,42 +164,50 @@ file static class Program
             }
             else
             {
-                Log.Error("No games were found to save");
+                Log.Information("No games were found to save");
                 Environment.ExitCode = 1;
             }
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Critical error during fetch");
-            Log.Error("Process incomplete");
+            // Network/HTTP/JSON response/IO/settings conditions are expected external
+            // conditions; reserve Error for genuine defects. Log once here.
+            if (ex is HttpRequestException or IOException or UnauthorizedAccessException or JsonException
+                or InvalidOperationException or OperationCanceledException or XmlException)
+            {
+                Log.Information(ex, "Fetch failed due to a network, input or filesystem condition");
+            }
+            else
+            {
+                Log.Error(ex, "Critical error during fetch");
+            }
+
             Log.CloseAndFlush();
             Environment.Exit(1);
         }
 
+        WaitForKeyIfInteractive();
+    }
+
+    private static void WaitForKeyIfInteractive()
+    {
+        if (Console.IsInputRedirected) return;
         Console.WriteLine("\nPress any key to exit...");
         Console.ReadKey();
     }
 
     private static async Task<List<ConsoleInfo>> FetchConsolesAsync(HttpClient client, RaSettings settings)
     {
-        try
-        {
-            var auth = $"u={settings.Username}&y={settings.WebApiKey}";
-            var url = $"{BaseApiUrl}/API_GetConsoleIDs.php?{auth}";
+        var auth = $"u={settings.Username}&y={settings.WebApiKey}";
+        var url = $"{BaseApiUrl}/API_GetConsoleIDs.php?{auth}";
 
-            using var response = await client.GetAsync(url);
-            response.EnsureSuccessStatusCode();
+        using var response = await client.GetAsync(url);
+        response.EnsureSuccessStatusCode();
 
-            var json = await response.Content.ReadAsStringAsync();
-            var consoles = JsonSerializer.Deserialize<List<ConsoleInfo>>(json);
+        var json = await response.Content.ReadAsStringAsync();
+        var consoles = JsonSerializer.Deserialize<List<ConsoleInfo>>(json);
 
-            return consoles ?? new List<ConsoleInfo>();
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Failed to fetch consoles from RetroAchievements API");
-            throw;
-        }
+        return consoles ?? new List<ConsoleInfo>();
     }
 
     private static async Task<(int TotalGames, int FailedConsoles)> FetchGamesForAllConsolesAsync(
@@ -217,8 +234,9 @@ file static class Program
                 if (!response.IsSuccessStatusCode)
                 {
                     failedConsoles++;
-                    Log.Warning("Failed to fetch games for console {ConsoleName}: HTTP {StatusCode}", console.Name,
-                        response.StatusCode);
+                    // Remote HTTP/rate-limit failures are expected external conditions.
+                    Log.Information("Failed to fetch games for console {ConsoleName}: HTTP {StatusCode}",
+                        console.Name, response.StatusCode);
                     await Task.Delay(500); // Rate limiting also on failures
                     continue;
                 }
@@ -242,7 +260,8 @@ file static class Program
             catch (Exception ex)
             {
                 failedConsoles++;
-                Log.Warning(ex, "Error fetching games for console {ConsoleName}", console.Name);
+                // Per-console network/transport failures are expected external conditions.
+                Log.Information(ex, "Error fetching games for console {ConsoleName}", console.Name);
                 await Task.Delay(500);
             }
         }
@@ -252,23 +271,15 @@ file static class Program
 
     private static async Task SaveGameDataAsync(List<GameInfo> games, JsonSerializerOptions options)
     {
-        try
-        {
-            Log.Information("Saving {GameCount:N0} games to '{FileName}'...", games.Count, OutputFileNameJson);
-            var json = JsonSerializer.Serialize(games, options);
-            await File.WriteAllTextAsync(OutputFileNameJson, json);
-            Log.Information("JSON file saved successfully");
+        Log.Information("Saving {GameCount:N0} games to '{FileName}'...", games.Count, OutputFileNameJson);
+        var json = JsonSerializer.Serialize(games, options);
+        await File.WriteAllTextAsync(OutputFileNameJson, json);
+        Log.Information("JSON file saved successfully");
 
-            Log.Information("Saving {GameCount:N0} games to '{FileName}'...", games.Count, OutputFileNameMsgPack);
-            var msgPack = MessagePackSerializer.Serialize(games);
-            await File.WriteAllBytesAsync(OutputFileNameMsgPack, msgPack);
-            Log.Information("MessagePack file saved successfully");
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Failed to save game data");
-            throw;
-        }
+        Log.Information("Saving {GameCount:N0} games to '{FileName}'...", games.Count, OutputFileNameMsgPack);
+        var msgPack = MessagePackSerializer.Serialize(games);
+        await File.WriteAllBytesAsync(OutputFileNameMsgPack, msgPack);
+        Log.Information("MessagePack file saved successfully");
     }
 
     private static async Task<RaSettings> LoadOrPromptSettingsAsync()
@@ -292,7 +303,8 @@ file static class Program
             }
             catch (Exception ex)
             {
-                Log.Warning(ex, "Failed to load settings");
+                // Unreadable/corrupt settings file is an expected input condition.
+                Log.Information(ex, "Failed to load settings");
                 settings = new RaSettings();
             }
         }
@@ -355,7 +367,7 @@ file static class Program
         }
         catch (Exception ex)
         {
-            Log.Warning(ex, "Could not save settings");
+            Log.Information(ex, "Could not save settings");
         }
 
         return await Task.FromResult(settings);
@@ -372,7 +384,7 @@ file static class Program
         }
         catch (Exception ex)
         {
-            Log.Warning(ex, "Could not save console list");
+            Log.Information(ex, "Could not save console list");
         }
     }
 }

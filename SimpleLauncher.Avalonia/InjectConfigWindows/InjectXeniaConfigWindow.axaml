@@ -41,13 +41,13 @@
                         <Grid ColumnDefinitions="*,Auto,*">
                             <ComboBox Grid.Column="0"
                                       ItemsSource="{Binding ResScaleOptions}"
-                                      Text="{Binding XeniaResScaleX}"
+                                      SelectedItem="{Binding XeniaResScaleX}"
                                       AutomationProperties.Name="{ext:Translate XeniaConfig_ResolutionScaleX_Tooltip}"
                                       ToolTip.Tip="{ext:Translate XeniaConfig_ResolutionScaleX_Tooltip}" />
                             <TextBlock Text="x" Grid.Column="1" VerticalAlignment="Center" Margin="10,0" />
                             <ComboBox Grid.Column="2"
                                       ItemsSource="{Binding ResScaleOptions}"
-                                      Text="{Binding XeniaResScaleY}"
+                                      SelectedItem="{Binding XeniaResScaleY}"
                                       AutomationProperties.Name="{ext:Translate XeniaConfig_ResolutionScaleY_Tooltip}"
                                       ToolTip.Tip="{ext:Translate XeniaConfig_ResolutionScaleY_Tooltip}" />
                         </Grid>
@@ -138,7 +138,7 @@
                                        VerticalAlignment="Center" />
                             <ComboBox Grid.Column="1"
                                       ItemsSource="{Binding LangOptions}"
-                                      SelectedValue="{Binding XeniaUserLanguage}"
+                                      SelectedValue="{Binding XeniaUserLanguageText}"
                                       SelectedValueBinding="{Binding Tag}"
                                       AutomationProperties.Name="{ext:Translate XeniaConfig_UserLanguage_Tooltip}"
                                       ToolTip.Tip="{ext:Translate XeniaConfig_UserLanguage_Tooltip}">

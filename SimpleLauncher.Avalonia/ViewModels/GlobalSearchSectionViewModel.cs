@@ -208,21 +208,13 @@ internal partial class GlobalSearchSectionViewModel : ObservableObject
             }
             finally
             {
-                // Only clear the spinner when THIS search was not superseded/cancelled;
-                // reading the shared field could clear a newer search's loading state.
-                // The source may already be disposed by a superseding search — treat
-                // that as cancelled (a newer search owns the spinner now).
-                bool cancelled;
-                try
-                {
-                    cancelled = cts.IsCancellationRequested;
-                }
-                catch (ObjectDisposedException)
-                {
-                    cancelled = true;
-                }
+                // Only clear the spinner when THIS search is still the current one; a
+                // superseding search has replaced the field and owns the spinner. A user
+                // CancelSearch() leaves this source current, so the spinner does clear.
+                if (ReferenceEquals(_cancellationTokenSource, cts))
+                    IsLoading = false;
 
-                if (!cancelled) IsLoading = false;
+                cts.Dispose();
             }
         }
         catch (Exception ex)

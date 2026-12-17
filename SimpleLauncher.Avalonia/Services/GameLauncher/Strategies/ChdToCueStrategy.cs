@@ -87,18 +87,45 @@ internal class ChdToCueStrategy : ILaunchStrategy
         }
         finally
         {
-            // CLEANUP: Delete the temporary .cue and .bin files
-            try
+            CleanupConvertedFiles(cuePath);
+        }
+    }
+
+    /// <summary>
+    ///     Deletes the temporary files produced by a CHD conversion. Multi-track and
+    ///     GD-ROM conversions produce per-track .bin files besides the CUE/BIN pair, so
+    ///     everything sharing the conversion's unique base name is removed.
+    /// </summary>
+    internal void CleanupConvertedFiles(string convertedPath)
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(convertedPath);
+            if (string.IsNullOrEmpty(directory))
             {
-                var binPath = Path.ChangeExtension(cuePath, ".bin");
-                if (File.Exists(cuePath)) File.Delete(cuePath);
-                if (File.Exists(binPath)) File.Delete(binPath);
-                _logger.Debug($"Cleaned up temporary CHD conversion files: {cuePath}");
+                if (File.Exists(convertedPath)) File.Delete(convertedPath);
+                _logger.Debug($"Cleaned up temporary CHD conversion files: {convertedPath}");
+                return;
             }
-            catch (Exception ex)
+
+            var baseName = Path.GetFileNameWithoutExtension(convertedPath);
+            foreach (var file in Directory.EnumerateFiles(directory, baseName + "*"))
             {
-                _logger.Debug($"Failed to cleanup CHD temp files: {ex.Message}");
+                try
+                {
+                    File.Delete(file);
+                }
+                catch (Exception ex)
+                {
+                    _logger.Debug($"Failed to delete temporary CHD file '{file}': {ex.Message}");
+                }
             }
+
+            _logger.Debug($"Cleaned up temporary CHD conversion files: {convertedPath}");
+        }
+        catch (Exception ex)
+        {
+            _logger.Debug($"Failed to cleanup CHD temp files: {ex.Message}");
         }
     }
 }

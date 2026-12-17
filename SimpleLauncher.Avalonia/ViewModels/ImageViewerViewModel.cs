@@ -37,15 +37,6 @@ internal class ImageViewerViewModel : ObservableObject
     }
 
     /// <summary>
-    ///     Gets or sets an error message if image loading failed.
-    /// </summary>
-    public string ErrorMessage
-    {
-        get;
-        private set => SetProperty(ref field, value);
-    } = "";
-
-    /// <summary>
     ///     Loads an image from a file path.
     /// </summary>
     /// <param name="imagePath">The path to the image file.</param>
@@ -66,7 +57,6 @@ internal class ImageViewerViewModel : ObservableObject
             var bitmap = Bitmap.DecodeToWidth(fs, 1200);
 
             ReplaceImageSource(bitmap);
-            ErrorMessage = "";
         }
         catch (Exception ex)
         {
@@ -100,7 +90,6 @@ internal class ImageViewerViewModel : ObservableObject
             var imageData = await HttpClient.GetByteArrayAsync(imageUri);
             await using var ms = new MemoryStream(imageData);
             ReplaceImageSource(Bitmap.DecodeToWidth(ms, 1200));
-            ErrorMessage = "";
         }
         catch (Exception ex)
         {

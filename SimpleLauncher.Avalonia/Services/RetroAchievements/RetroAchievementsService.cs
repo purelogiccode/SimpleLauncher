@@ -64,8 +64,8 @@ internal class RetroAchievementsService
                 { "p", password }
             };
 
-            var content = new FormUrlEncodedContent(values);
-            var response = await _httpClient.PostAsync(_requestBaseUrl, content);
+            using var content = new FormUrlEncodedContent(values);
+            using var response = await _httpClient.PostAsync(_requestBaseUrl, content);
 
             if (!response.IsSuccessStatusCode) return null;
 
@@ -85,6 +85,18 @@ internal class RetroAchievementsService
             // Expected external condition (malformed/non-JSON API payload): not a bug.
             _logger.Information(ex,
                 "[RA Service] Invalid JSON response in GetSessionTokenAsync; the API may be temporarily unavailable.");
+            return null;
+        }
+        catch (HttpRequestException ex)
+        {
+            // Expected condition (offline, DNS/connection/SSL failure): not a bug.
+            _logger.Information(ex, "[RA Service] Network error in GetSessionTokenAsync.");
+            return null;
+        }
+        catch (OperationCanceledException ex)
+        {
+            // Expected condition (request timed out): not a bug.
+            _logger.Information(ex, "[RA Service] Timeout in GetSessionTokenAsync.");
             return null;
         }
         catch (Exception ex)
@@ -189,6 +201,20 @@ internal class RetroAchievementsService
         {
             throw;
         }
+        catch (HttpRequestException ex)
+        {
+            // Expected condition (offline/DNS/connection/SSL failure): not a bug.
+            _logger.Information(ex,
+                $"[RA Service] Network error in GetGameInfoAndUserProgressAsync for gameId {gameId}.");
+            return (null, null);
+        }
+        catch (OperationCanceledException ex)
+        {
+            // Expected condition (request timed out): not a bug.
+            _logger.Information(ex,
+                $"[RA Service] Timeout in GetGameInfoAndUserProgressAsync for gameId {gameId}.");
+            return (null, null);
+        }
         catch (Exception ex)
         {
             _logger.Error(ex, $"[RA Service] Unexpected error in GetGameInfoAndUserProgressAsync for gameId {gameId}.");
@@ -223,6 +249,16 @@ internal class RetroAchievementsService
         {
             throw;
         }
+        catch (HttpRequestException ex)
+        {
+            _logger.Information(ex, $"[RA Service] Network error in GetGameExtendedAsync for gameId {gameId}.");
+            return null;
+        }
+        catch (OperationCanceledException ex)
+        {
+            _logger.Information(ex, $"[RA Service] Timeout in GetGameExtendedAsync for gameId {gameId}.");
+            return null;
+        }
         catch (Exception ex)
         {
             _logger.Error(ex, $"[RA Service] Error in GetGameExtendedAsync for gameId {gameId}.");
@@ -256,6 +292,17 @@ internal class RetroAchievementsService
         catch (RaUnauthorizedException)
         {
             throw;
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.Information(ex,
+                $"[RA Service] Network error in GetUserGameRankAndScoreAsync for gameId {gameId}.");
+            return null;
+        }
+        catch (OperationCanceledException ex)
+        {
+            _logger.Information(ex, $"[RA Service] Timeout in GetUserGameRankAndScoreAsync for gameId {gameId}.");
+            return null;
         }
         catch (Exception ex)
         {
@@ -292,6 +339,16 @@ internal class RetroAchievementsService
         catch (RaUnauthorizedException)
         {
             throw;
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.Information(ex, $"[RA Service] Network error in GetGameRankAndScoreAsync for gameId {gameId}.");
+            return null;
+        }
+        catch (OperationCanceledException ex)
+        {
+            _logger.Information(ex, $"[RA Service] Timeout in GetGameRankAndScoreAsync for gameId {gameId}.");
+            return null;
         }
         catch (Exception ex)
         {
@@ -375,6 +432,18 @@ internal class RetroAchievementsService
         {
             throw;
         }
+        catch (HttpRequestException ex)
+        {
+            _logger.Information(ex,
+                $"[RA Service] Network error in GetUserRecentlyPlayedGamesAsync for user {username}.");
+            return null;
+        }
+        catch (OperationCanceledException ex)
+        {
+            _logger.Information(ex,
+                $"[RA Service] Timeout in GetUserRecentlyPlayedGamesAsync for user {username}.");
+            return null;
+        }
         catch (Exception ex)
         {
             _logger.Error(ex, $"[RA Service] Error in GetUserRecentlyPlayedGamesAsync for user {username}.");
@@ -412,6 +481,18 @@ internal class RetroAchievementsService
         catch (RaUnauthorizedException)
         {
             throw;
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.Information(ex,
+                $"[RA Service] Network error in GetAchievementsEarnedBetweenAsync for user {username}.");
+            return null;
+        }
+        catch (OperationCanceledException ex)
+        {
+            _logger.Information(ex,
+                $"[RA Service] Timeout in GetAchievementsEarnedBetweenAsync for user {username}.");
+            return null;
         }
         catch (Exception ex)
         {
@@ -461,6 +542,18 @@ internal class RetroAchievementsService
         catch (RaUnauthorizedException)
         {
             throw;
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.Information(ex,
+                $"[RA Service] Network error in GetUserCompletionProgressAsync for user {username}.");
+            return null;
+        }
+        catch (OperationCanceledException ex)
+        {
+            _logger.Information(ex,
+                $"[RA Service] Timeout in GetUserCompletionProgressAsync for user {username}.");
+            return null;
         }
         catch (Exception ex)
         {

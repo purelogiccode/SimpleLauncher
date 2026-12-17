@@ -79,7 +79,9 @@ public class MameManagerService
             // Deserialize the binary data to a list of MameManagerService objects.
             // A nil root payload (0xC0) deserializes to null, not an exception — return an
             // empty list so the DI-constructed MameDataService cannot NRE at startup.
-            return MessagePackSerializer.Deserialize<List<MameManagerService>>(binaryData) ?? [];
+            return MessagePackSerializer.Deserialize<List<MameManagerService>>(binaryData)?
+                       .Where(static m => m is not null)
+                       .ToList() ?? [];
         }
         catch (Exception ex)
         {

@@ -61,7 +61,9 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
         ToolTip.SetTip(EmergencyReturnButton,
             localization.GetString("ClickHereIfTheLoadingScreenIsStuckToReturnToTheMainMenu"));
 
-        Opened += AchievementsWindow_Opened;
+        // Loaded (not Opened): IsCurrentLoad requires IsLoaded, and Avalonia raises Opened
+        // before Loaded, so fast/cached loads could leave the loading overlay stuck on.
+        Loaded += AchievementsWindow_Loaded;
         Closed += (_, _) =>
         {
             _isClosed = true;
@@ -99,7 +101,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
         _gameTitleForDisplay = gameTitleForDisplay;
     }
 
-    private void AchievementsWindow_Opened(object? sender, EventArgs e)
+    private void AchievementsWindow_Loaded(object? sender, EventArgs e)
     {
         try
         {
@@ -444,6 +446,9 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
                 ConsoleNameTextBlock.Text = string.IsNullOrWhiteSpace(progress.ConsoleName)
                     ? L("RaFallbackUnknownConsole", "Unknown Console")
                     : progress.ConsoleName;
+                // The Achievements tab has its own summary header controls (previously blank).
+                GameProgressTitle.Text = GameTitleTextBlock.Text;
+                GameProgressConsole.Text = ConsoleNameTextBlock.Text;
 
                 if (!string.IsNullOrEmpty(progress.GameIconUrl)) GameCoverImage.Url = progress.GameIconUrl;
 

@@ -53,6 +53,9 @@ internal static class CoverImageLoader
     {
         if (string.IsNullOrWhiteSpace(path)) return null;
 
+        // Weak-cache lookup/promotion happens inside LruLock so ClearCache (which clears
+        // both tiers under the same lock) cannot interleave and let an old-generation
+        // bitmap re-enter the strong cache after a cover was replaced.
         lock (LruLock)
         {
             if (LruIndex.TryGetValue(path, out var node))
@@ -63,19 +66,14 @@ internal static class CoverImageLoader
                 LruList.AddFirst(node);
                 return node.Value.Bitmap;
             }
+
+            if (!WeakCache.TryGetValue(path, out var weak) || !weak.TryGetTarget(out var bitmap))
+                return null;
+
+            // Still alive (a live view holds it): promote it back into the bounded strong cache.
+            AddToLruLocked(path, bitmap, EstimateBytes(bitmap));
+            return bitmap;
         }
-
-        var generation = Interlocked.Read(ref _cacheGeneration);
-        if (!WeakCache.TryGetValue(path, out var weak) || !weak.TryGetTarget(out var bitmap))
-            return null;
-
-        // The cache may have been cleared while the weak target was being read (cover
-        // replaced): never promote a previous-generation bitmap back into the strong tier.
-        if (Interlocked.Read(ref _cacheGeneration) != generation) return null;
-
-        // Still alive (a live view holds it): promote it back into the bounded strong cache.
-        AddToLru(path, bitmap);
-        return bitmap;
     }
 
     /// <summary>
@@ -150,12 +148,14 @@ internal static class CoverImageLoader
             LruList.Clear();
             LruIndex.Clear();
             _cachedBytes = 0;
+            // Clear the weak tier under the same lock: GetCached promotes from it inside
+            // this lock, so a stale bitmap can never be re-inserted after the clear.
+            WeakCache.Clear();
         }
 
         // Forget in-flight decodes too: they belong to the old generation and must not be
         // handed to controls that are about to bind the replaced cover.
         InFlight.Clear();
-        WeakCache.Clear();
     }
 
     private static async Task<Bitmap?> DecodeAsync(string path, long generation)
@@ -172,11 +172,12 @@ internal static class CoverImageLoader
 
             var bitmap = Bitmap.DecodeToWidth(stream, DecodeWidth, BitmapInterpolationMode.MediumQuality);
 
-            // The cover may have been replaced while this decode was running. Returning null
-            // keeps the stale bitmap out of both the cache and the refreshed view.
+            // The cover may have been replaced while this decode was running. The generation
+            // check is repeated inside AddToLru under the cache lock; returning null keeps
+            // the stale bitmap out of both the cache and the refreshed view.
             if (Interlocked.Read(ref _cacheGeneration) != generation) return null;
+            if (!AddToLru(path, bitmap, generation)) return null;
 
-            AddToLru(path, bitmap);
             return bitmap;
         }
         catch (Exception ex)
@@ -191,33 +192,43 @@ internal static class CoverImageLoader
         }
     }
 
-    private static void AddToLru(string path, Bitmap bitmap)
+    private static bool AddToLru(string path, Bitmap bitmap, long generation)
     {
         var bytes = EstimateBytes(bitmap);
         lock (LruLock)
         {
-            if (LruIndex.TryGetValue(path, out var existing))
-            {
-                if (ReferenceEquals(existing.Value.Bitmap, bitmap))
-                {
-                    LruList.Remove(existing);
-                    LruList.AddFirst(existing);
-                    return;
-                }
+            // Validate the generation inside the lock so a concurrent ClearCache cannot
+            // interleave between the check and the insert.
+            if (Interlocked.Read(ref _cacheGeneration) != generation) return false;
 
-                RemoveNodeLocked(existing);
-            }
-
-            var node = LruList.AddFirst(new CacheEntry(path, bitmap, bytes));
-            LruIndex[path] = node;
-            _cachedBytes += bytes;
-
-            while ((_cachedBytes > MaxCacheBytes || LruList.Count > MaxCacheEntries) && LruList.Count > 0)
-                RemoveNodeLocked(LruList.Last!);
+            AddToLruLocked(path, bitmap, bytes);
+            WeakCache[path] = new WeakReference<Bitmap>(bitmap);
         }
 
-        WeakCache[path] = new WeakReference<Bitmap>(bitmap);
         PruneWeakCacheIfNeeded();
+        return true;
+    }
+
+    private static void AddToLruLocked(string path, Bitmap bitmap, long bytes)
+    {
+        if (LruIndex.TryGetValue(path, out var existing))
+        {
+            if (ReferenceEquals(existing.Value.Bitmap, bitmap))
+            {
+                LruList.Remove(existing);
+                LruList.AddFirst(existing);
+                return;
+            }
+
+            RemoveNodeLocked(existing);
+        }
+
+        var node = LruList.AddFirst(new CacheEntry(path, bitmap, bytes));
+        LruIndex[path] = node;
+        _cachedBytes += bytes;
+
+        while ((_cachedBytes > MaxCacheBytes || LruList.Count > MaxCacheEntries) && LruList.Count > 0)
+            RemoveNodeLocked(LruList.Last!);
     }
 
     private static void RemoveNodeLocked(LinkedListNode<CacheEntry> node)

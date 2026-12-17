@@ -387,8 +387,11 @@ public class DownloadManager : IDisposable
                         return null;
                     }
 
-                    // Check for file lock specifically
-                    if (ex.Message.Contains("being used by another process", StringComparison.OrdinalIgnoreCase))
+                    // Check for file lock specifically (by HResult first: the Windows
+                    // exception message is localized and the English text check fails on
+                    // non-English systems).
+                    if (IsFileLockedError(ex) ||
+                        ex.Message.Contains("being used by another process", StringComparison.OrdinalIgnoreCase))
                     {
                         IsFileLockedDuringDownload = true;
                         await DeleteFiles.TryDeleteFileAsync(downloadFilePath);
@@ -878,17 +881,17 @@ public class DownloadManager : IDisposable
         try
         {
             folderPath = Path.GetFullPath(folderPath);
-            var root = Path.GetPathRoot(folderPath) ??
-                       throw new InvalidOperationException("Could not get the drive info");
 
             // DriveInfo rejects UNC roots ("Drive name must be a root directory"), which
             // turned every download into "Cannot check disk space" when %TEMP% is
             // redirected to a file share (VDI/roaming profiles). The check is advisory,
             // so treat an unavailable free-space figure as "enough" and let the download
-            // proceed instead of failing it.
-            if (root.StartsWith('\\')) return true;
+            // proceed instead of failing it. On Unix the real mount containing the path is
+            // resolved (Path.GetPathRoot would always return "/").
+            if (Path.GetPathRoot(folderPath)?.StartsWith('\\') == true) return true;
 
-            var driveInfo = new DriveInfo(root);
+            var driveInfo = PathHelper.GetDriveInfoForPath(folderPath);
+            if (driveInfo is null || !driveInfo.IsReady) return true;
             return driveInfo.AvailableFreeSpace > requiredSpace;
         }
         catch
@@ -897,6 +900,15 @@ public class DownloadManager : IDisposable
             // return null to indicate inability to check rather than insufficient space.
             return null;
         }
+    }
+
+    private static bool IsFileLockedError(Exception ex)
+    {
+        return ex is UnauthorizedAccessException ||
+               ex is IOException
+               {
+                   HResult: unchecked((int)0x80070020) or unchecked((int)0x80070021)
+               };
     }
 
     /// <summary>

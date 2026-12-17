@@ -247,7 +247,11 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
                             _logger?.Information(ex,
                                 $"Could not delete system '{systemName}' from the unified database.");
                         else
-                            _logger?.Error(ex, $"Error deleting system '{systemName}' from the unified database.");
+                            _logger?.Error(ex,
+                                $"Error deleting system '{systemName}' from the unified database.");
+
+                        // Do not report success to the caller when the row is still present.
+                        throw;
                     }
                 }
             });
@@ -276,8 +280,8 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
                     }
                     catch (Exception ex)
                     {
-                        _logger?.Error(ex, $"Error loading system.xml for deleting system '{systemName}'.");
-                        return;
+                        throw new InvalidOperationException(
+                            $"Error loading system.xml for deleting system '{systemName}'.", ex);
                     }
 
                     // OrdinalIgnoreCase to match SystemExists, so Delete("nes") removes "NES" (CORE-26).
@@ -324,6 +328,7 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
         catch (Exception ex)
         {
             _logger?.Error(ex, $"Error deleting system '{systemName}'.");
+            throw;
         }
     }
 

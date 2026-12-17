@@ -224,6 +224,10 @@ internal static class AvaloniaThemeService
             // never be enforced.
             var outputTask = process.StandardOutput.ReadToEndAsync();
             var errorTask = process.StandardError.ReadToEndAsync();
+            // Observe abandoned reads so a timed-out/killed process cannot later surface as an
+            // unobserved task exception when the streams fault on dispose.
+            ObserveReadTask(outputTask);
+            ObserveReadTask(errorTask);
 
             if (!process.WaitForExit(2000))
             {
@@ -259,6 +263,19 @@ internal static class AvaloniaThemeService
         {
             return null;
         }
+    }
+
+    /// <summary>
+    ///     Observes a redirected-stream read task so killing/disposing a timed-out process
+    ///     cannot surface a faulted read as an unobserved task exception.
+    /// </summary>
+    private static void ObserveReadTask(Task<string>? task)
+    {
+        if (task is null) return;
+
+        _ = task.ContinueWith(static completed => _ = completed.Exception, CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
     }
 
     /// <summary>

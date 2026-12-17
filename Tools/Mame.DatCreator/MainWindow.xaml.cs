@@ -109,7 +109,7 @@ public partial class MainWindow
             // Verify files exist
             if (!File.Exists(FullXmlPathTextBox.Text))
             {
-                _logger.Error("The selected MAME full driver XML file does not exist.");
+                _logger.Warning("The selected MAME full driver XML file does not exist.");
                 MessageBox.Show("The selected MAME full driver XML file does not exist.", "File Not Found",
                     MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
@@ -117,7 +117,7 @@ public partial class MainWindow
 
             if (!Directory.Exists(HashFolderPathTextBox.Text))
             {
-                _logger.Error("The selected hash folder does not exist.");
+                _logger.Warning("The selected hash folder does not exist.");
                 MessageBox.Show("The selected hash folder does not exist.", "Folder Not Found",
                     MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
@@ -135,7 +135,7 @@ public partial class MainWindow
                 _logger.Info("========================================\n");
 
                 var logic = new DatCreatorLogic(_logger);
-                await logic.CreateMergedDatAsync(
+                var datOutputPath = await logic.CreateMergedDatAsync(
                     FullXmlPathTextBox.Text,
                     HashFolderPathTextBox.Text,
                     OutputPathTextBox.Text);
@@ -145,14 +145,25 @@ public partial class MainWindow
                 _logger.Info("========================================\n");
 
                 MessageBox.Show(
-                    $"DAT files created successfully!\n\nXML: {OutputPathTextBox.Text}\nDAT: {Path.ChangeExtension(OutputPathTextBox.Text, ".dat")}",
+                    $"DAT files created successfully!\n\nXML: {OutputPathTextBox.Text}\nDAT: {datOutputPath}",
                     "Success",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                _logger.Error("A critical error occurred during the process.", ex);
+                // Invalid paths/XML/IO are expected user conditions; only unexpected failures
+                // are logged as errors, and each failure is logged exactly once here.
+                if (ex is IOException or UnauthorizedAccessException or InvalidOperationException
+                    or ArgumentException or System.Xml.XmlException or System.Security.SecurityException)
+                {
+                    _logger.Warning($"Processing failed: {ex.Message}");
+                }
+                else
+                {
+                    _logger.Error("A critical error occurred during the process.", ex);
+                }
+
                 MessageBox.Show(
                     $"An error occurred during processing:\n\n{ex.Message}",
                     "Error",

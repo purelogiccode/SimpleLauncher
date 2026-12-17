@@ -71,7 +71,7 @@ public sealed class DataFileLocation
         // AppImage is a read-only squashfs mount, but APPIMAGE_EXTRACT_AND_RUN/--appimage-
         // extract-and-run unpacks to a writable temporary folder; without this guard the
         // app would write settings there and lose them when the process exits.
-        if (PackagingEnvironment.IsAppImage || PackagingEnvironment.IsFlatpak)
+        if (PackagingEnvironment.HasReadOnlyInstall)
         {
             EnsureDirectoryExists(appDataFolder);
             FilePath = localAppDataPath;

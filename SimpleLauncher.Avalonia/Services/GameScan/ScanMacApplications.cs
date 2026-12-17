@@ -89,9 +89,19 @@ internal sealed class ScanMacApplications : IGamePlatformScanner
             process.Start();
             var stdoutTask = process.StandardOutput.ReadToEndAsync();
             var stderrTask = process.StandardError.ReadToEndAsync();
+            ObserveReadTask(stdoutTask);
+            ObserveReadTask(stderrTask);
             if (!process.WaitForExit(5000))
             {
-                process.Kill(true);
+                try
+                {
+                    process.Kill(true);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    logErrors.Debug(ex, $"Could not terminate plutil for {plistPath}");
+                }
+
                 return null;
             }
 
@@ -135,6 +145,19 @@ internal sealed class ScanMacApplications : IGamePlatformScanner
         return element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()
             : null;
+    }
+
+    /// <summary>
+    ///     Observes a redirected-stream read task so killing/disposing a timed-out process
+    ///     cannot surface a faulted read as an unobserved task exception.
+    /// </summary>
+    private static void ObserveReadTask(Task<string>? task)
+    {
+        if (task is null) return;
+
+        _ = task.ContinueWith(static completed => _ = completed.Exception, CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
     }
 }
 

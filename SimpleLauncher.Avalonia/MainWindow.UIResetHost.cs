@@ -67,9 +67,9 @@ internal partial class MainWindow : IUiResetHost
     Task IUiResetHost.DisplaySystemSelectionScreenAsync(CancellationToken cancellationToken)
     {
         // WPF parity: restart / home / emergency release always returns to
-        // the system selection screen (DisplaySystemSelectionScreenAsync).
-        _ = ShowSystemSelectionScreenAsync();
-        return Task.CompletedTask;
+        // the system selection screen (DisplaySystemSelectionScreenAsync). Return the task
+        // so ResetUiAsync awaits and observes failures instead of discarding it.
+        return ShowSystemSelectionScreenAsync();
     }
 
     void IUiResetHost.SetLoadingOverlayVisible(bool isVisible)

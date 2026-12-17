@@ -32,7 +32,9 @@ internal class UpdateService
         _dokanService = dokanService;
         _appDirectory = appDirectory;
 
-        // Wire up service events
+        // Wire up service events. _downloadService is subscribed once here; DokanService no
+        // longer forwards the same DownloadService events (that delivered every message and
+        // progress update twice, once directly and once through DokanService).
         _gitHubService.LogMessage += (_, e) => LogMessage?.Invoke(this, e);
         _downloadService.LogMessage += (_, e) => LogMessage?.Invoke(this, e);
         _downloadService.ProgressChanged += OnDownloadProgressChanged;
@@ -40,7 +42,6 @@ internal class UpdateService
         _zipService.ProgressChanged += OnExtractionProgressChanged;
         _processService.LogMessage += (_, e) => LogMessage?.Invoke(this, e);
         _dokanService.LogMessage += (_, e) => LogMessage?.Invoke(this, e);
-        _dokanService.ProgressChanged += OnDownloadProgressChanged;
     }
 
     /// <summary>
@@ -134,72 +135,19 @@ internal class UpdateService
 
         try
         {
-            // Wait for the main application to exit
-            try
-            {
-                await _processService.WaitForProcessExitAsync(processId, targetAppProcessName, cancellationToken);
-            }
-            catch (TimeoutException ex)
-            {
-                // Expected condition: the app did not exit in time. The caller turns this
-                // into a manual-update result; it is not a bug and must not be reported.
-                Log.Information(ex, "Timed out waiting for the main application to exit");
-                throw;
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                Log.Error(ex, "Error waiting for main application to exit");
-                throw;
-            }
+            // Wait for the main application to exit. Individual steps intentionally do not
+            // log Warning+ themselves: the outer catch below classifies every failure exactly
+            // once, so one failed update cannot file duplicate bug reports from several layers.
+            await _processService.WaitForProcessExitAsync(processId, targetAppProcessName, cancellationToken);
 
             // Fetch the latest release from GitHub (with secondary-server fallback)
-            string assetUrl;
-            string latestVersion;
-            string? fallbackAssetUrl;
-            try
-            {
-                (latestVersion, assetUrl, fallbackAssetUrl) =
-                    await _gitHubService.GetLatestReleaseAssetUrlAsync(cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // HTTP/transport failures while fetching the release are expected network
-                // conditions (the secondary-server fallback already failed) — log at
-                // Information, not as a bug.
-                if (ex is HttpRequestException or IOException)
-                {
-                    Log.Information(ex, "Error fetching latest release from GitHub");
-                }
-                else
-                {
-                    Log.Error(ex, "Error fetching latest release from GitHub");
-                }
-
-                throw;
-            }
+            var (_, assetUrl, fallbackAssetUrl) =
+                await _gitHubService.GetLatestReleaseAssetUrlAsync(cancellationToken);
 
             // Download the update file to memory (retrying from the secondary server if the primary download fails)
-            MemoryStream updateFileStream;
-            try
-            {
-                DownloadProgressReset?.Invoke(this, EventArgs.Empty);
-                updateFileStream = await DownloadWithFallbackAsync(assetUrl, fallbackAssetUrl, cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // HTTP/transport failures are expected user conditions (both the primary and
-                // the secondary source already failed) — log at Information, not as a bug.
-                if (ex is HttpRequestException or IOException)
-                {
-                    Log.Information(ex, "Error downloading update file from: {AssetUrl}", assetUrl);
-                }
-                else
-                {
-                    Log.Error(ex, "Error downloading update file from: {AssetUrl}", assetUrl);
-                }
-
-                throw;
-            }
+            DownloadProgressReset?.Invoke(this, EventArgs.Empty);
+            var updateFileStream =
+                await DownloadWithFallbackAsync(assetUrl, fallbackAssetUrl, cancellationToken);
 
             // Configure ignored files for ZIP extraction
             _zipService.IgnoredFiles = ignoredFiles;
@@ -211,35 +159,6 @@ internal class UpdateService
                 await _zipService.ExtractFromStreamAsync(updateFileStream, cancellationToken);
                 ExtractionCompleted?.Invoke(this, EventArgs.Empty);
             }
-            // A file that stays locked by another process (the application not fully exited,
-            // an antivirus scan, a second instance) is an expected user-environment condition
-            // (bugs #67442-67445): log at Information so the bug-report sink never sees it.
-            catch (FileLockedException ex)
-            {
-                Log.Information(ex, "Update files are locked by another process");
-                throw;
-            }
-            // InvalidOperationException is excluded here because it typically indicates the UI (Dispatcher)
-            // has been shut down (e.g., window closed), which is a normal application lifecycle event
-            // during update and not a bug that needs reporting.
-            // Permission/IPC/environment problems while swapping files (access denied, a lock that
-            // did not clear, a full/temporarily unavailable volume) are expected conditions of
-            // updating a live installation (bugs #67442-#67445, #68287/#68288) and stay at
-            // Information level so they are never reported as bugs. Other exceptions during
-            // extraction are genuine errors that should be reported.
-            catch (Exception ex) when (ex is not InvalidOperationException and not OperationCanceledException)
-            {
-                if (ex is IOException or UnauthorizedAccessException)
-                {
-                    Log.Information(ex, "Error extracting ZIP archive");
-                }
-                else
-                {
-                    Log.Error(ex, "Error extracting ZIP archive");
-                }
-
-                throw;
-            }
             finally
             {
                 await updateFileStream.DisposeAsync();
@@ -249,8 +168,7 @@ internal class UpdateService
 
             return new UpdateResult
             {
-                Success = true,
-                Version = latestVersion
+                Success = true
             };
         }
         catch (OperationCanceledException)
@@ -278,10 +196,12 @@ internal class UpdateService
                 };
             }
 
-            // Network/transport failures (both sources already retried) and the
-            // app-did-not-exit timeout are expected user conditions — log at
-            // Information, not as a bug. Only unexpected exceptions are errors.
-            if (ex is HttpRequestException or IOException or TimeoutException)
+            // Network/transport failures (both sources already retried), a locked/denied
+            // destination, an oversize payload and the app-did-not-exit timeout are expected
+            // user conditions — log at Information, not as a bug. Only unexpected exceptions
+            // are errors, and this is the single Error log for the whole update attempt.
+            if (ex is HttpRequestException or IOException or TimeoutException or UnauthorizedAccessException
+                or OutOfMemoryException)
                 Log.Information(ex, "Automatic update failed");
             else
                 Log.Error(ex, "Automatic update failed");
@@ -446,8 +366,6 @@ internal class UpdateService
         DownloadProgressChanged?.Invoke(this, new DownloadProgressEventArgs
         {
             Percentage = info.Percentage,
-            BytesRead = info.BytesRead,
-            TotalBytes = info.TotalBytes,
             StatusText = statusText
         });
     }
@@ -461,8 +379,6 @@ internal class UpdateService
 
         ExtractionProgressChanged?.Invoke(this, new ExtractionProgressEventArgs
         {
-            CurrentFile = info.CurrentFile,
-            ExtractedCount = info.ExtractedCount,
             StatusText = statusText
         });
     }

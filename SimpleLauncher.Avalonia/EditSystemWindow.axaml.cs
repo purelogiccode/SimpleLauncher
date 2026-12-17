@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Avalonia.Services.Favorites;
@@ -46,6 +47,7 @@ internal partial class EditSystemWindow : Window
     private readonly SettingsManagerService _settings;
     private readonly ISystemConfigurationWriterService _writer;
     private string? _originalSystemName;
+    private Bitmap? _systemImagePreviewBitmap;
 
     private List<SystemManagerConfig> _systems = [];
 
@@ -85,6 +87,7 @@ internal partial class EditSystemWindow : Window
 
         SaveSystemButton.IsEnabled = false;
         DeleteSystemButton.IsEnabled = false;
+        Closed += (_, _) => ClearSystemImagePreview();
 
         // Localize the emergency return button (WPF DynamicResource ReturnButton parity)
         EmergencyButton.Content = _localization.GetString("ReturnButton");
@@ -237,6 +240,7 @@ internal partial class EditSystemWindow : Window
             if (selectedSystem != null)
             {
                 SystemNameTextBox.Text = selectedSystem.SystemName;
+                SystemNameTextBox.ClearValue(ForegroundProperty);
                 StatusTextBlock.Text = $"{_localization.GetString("Editing", "Editing: ")}{selectedSystem.SystemName}";
 
                 SystemFolderTextBox.Text = selectedSystem.PrimarySystemFolder ?? "";
@@ -572,6 +576,7 @@ internal partial class EditSystemWindow : Window
     private void ClearFields()
     {
         SystemNameTextBox.Text = "";
+        SystemNameTextBox.ClearValue(ForegroundProperty);
         SystemFolderTextBox.Text = "";
         AdditionalFoldersListBox.Items.Clear();
         SystemImageFolderTextBox.Text = "";
@@ -791,7 +796,7 @@ internal partial class EditSystemWindow : Window
                     return;
                 }
 
-                SystemImagePreview.Source = null; // Release any file lock before overwriting
+                ClearSystemImagePreview(); // Release any file lock before overwriting
 
                 const int maxRetries = 3;
                 const int retryDelayMs = 500;
@@ -870,8 +875,11 @@ internal partial class EditSystemWindow : Window
         var defaultImagePath = Path.Combine(imagesSystemsDir, "default.png");
         imagePath ??= defaultImagePath;
 
-        SystemImagePreview.Source = null; // Release any file lock before swapping
-        if (!File.Exists(imagePath)) return;
+        if (!File.Exists(imagePath))
+        {
+            ClearSystemImagePreview();
+            return;
+        }
 
         var preview = SystemImagePreviewLoader.TryLoad(imagePath, _logger);
         if (preview is null && !string.Equals(imagePath, defaultImagePath, StringComparison.OrdinalIgnoreCase) &&
@@ -881,7 +889,21 @@ internal partial class EditSystemWindow : Window
             preview = SystemImagePreviewLoader.TryLoad(defaultImagePath, _logger);
         }
 
+        // Dispose the previously decoded preview bitmap; Source = null alone leaked native memory
+        // on every system selection/change.
         SystemImagePreview.Source = preview;
+        _systemImagePreviewBitmap?.Dispose();
+        _systemImagePreviewBitmap = preview;
+    }
+
+    /// <summary>
+    ///     Clears the preview and disposes its native bitmap.
+    /// </summary>
+    private void ClearSystemImagePreview()
+    {
+        SystemImagePreview.Source = null;
+        _systemImagePreviewBitmap?.Dispose();
+        _systemImagePreviewBitmap = null;
     }
 
     // ── Help link (ported from EditSystemWindow.HelpLink_ClickAsync) ─────────
@@ -1375,11 +1397,15 @@ internal partial class EditSystemWindow : Window
                 });
             }
 
-            var isUpdate = !string.IsNullOrEmpty(_originalSystemName)
+            // Capture the old name before saving: LoadSystemsAsync/SelectedItem below raise
+            // SelectionChanged, which overwrites _originalSystemName with the new name — so the
+            // rename-migration check used to always see old == new and skip favorites/history.
+            var originalSystemNameBeforeSave = _originalSystemName;
+            var isUpdate = !string.IsNullOrEmpty(originalSystemNameBeforeSave)
                            && SystemNameDropdown.SelectedItem != null
-                           && _originalSystemName.Equals(SystemNameDropdown.SelectedItem.ToString(),
+                           && originalSystemNameBeforeSave.Equals(SystemNameDropdown.SelectedItem.ToString(),
                                StringComparison.OrdinalIgnoreCase);
-            var originalSystemNameToUse = isUpdate ? _originalSystemName : systemNameText;
+            var originalSystemNameToUse = isUpdate ? originalSystemNameBeforeSave : systemNameText;
 
             var systemToSave = new SystemManagerConfig
             {
@@ -1412,9 +1438,10 @@ internal partial class EditSystemWindow : Window
                 // Keep favorites and play history in sync when the system was renamed:
                 // both store the system name as a plain string, so without this migration
                 // favorites would point at a system that no longer exists.
-                if (isUpdate && !string.Equals(_originalSystemName, systemNameText, StringComparison.OrdinalIgnoreCase))
+                if (isUpdate && !string.Equals(originalSystemNameBeforeSave, systemNameText,
+                        StringComparison.OrdinalIgnoreCase))
                 {
-                    var oldSystemName = _originalSystemName!;
+                    var oldSystemName = originalSystemNameBeforeSave!;
                     try
                     {
                         await _favoritesManager.RenameSystemAsync(oldSystemName, systemNameText);

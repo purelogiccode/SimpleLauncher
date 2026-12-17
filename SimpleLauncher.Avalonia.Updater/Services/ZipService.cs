@@ -232,7 +232,9 @@ internal class ZipService
                         }
                         else
                         {
-                            Log.Error(ex, "Error extracting file: {EntryKey}", entryKey);
+                            // Report genuine defects once at the UpdateService level; log the
+                            // entry context at Debug here so one failure cannot file multiple bugs.
+                            Log.Debug(ex, "Error extracting file: {EntryKey}", entryKey);
                         }
 
                         throw;
@@ -271,18 +273,17 @@ internal class ZipService
         List<(string RelativePath, string StagedPath, UnixFileMode? ArchiveMode)> stagedFiles,
         string appDirectoryFullPath, CancellationToken cancellationToken)
     {
-        // UPD-06 (disk-full): verify the staged payload plus a safety reserve fits on the
-        // install drive before touching a single live file.
-        long stagedBytes = 0;
-        foreach (var (_, stagedPath, _) in stagedFiles) stagedBytes += new FileInfo(stagedPath).Length;
-
+        // UPD-06 (disk-full): the staged payload is already on the install volume and the
+        // swap only renames files, so do not charge stagedBytes again — Phase 1 checked the
+        // payload plus this safety reserve before every write. Just verify the reserve is
+        // still available before touching a single live file.
         const long reserveBytes = 64L * 1024 * 1024;
         if (TryGetAvailableFreeSpace(appDirectoryFullPath, out var availableFreeSpace, out var volumeName) &&
-            availableFreeSpace < stagedBytes + reserveBytes)
+            availableFreeSpace < reserveBytes)
         {
             throw new IOException(
-                $"Insufficient disk space for update: need {DownloadService.FormatBytes(stagedBytes + reserveBytes)}, " +
-                $"only {DownloadService.FormatBytes(availableFreeSpace)} free on {volumeName}.");
+                $"Insufficient free disk space to finish the update on {volumeName}: keep at least " +
+                $"{DownloadService.FormatBytes(reserveBytes)} free, only {DownloadService.FormatBytes(availableFreeSpace)} available.");
         }
 
         // Recover .updbak files left by a previously interrupted swap for exactly the
@@ -651,7 +652,11 @@ internal class ZipService
                 case ".":
                     continue;
                 case "..":
-                    if (normalized.Count > 0)
+                    // Pop an ordinary segment, but preserve ALL leading ".." segments: the
+                    // previous condition popped the first preserved ".." on the second one,
+                    // turning "../../evil" into an in-root "evil" instead of rejecting it.
+                    if (normalized.Count > 0 &&
+                        !string.Equals(normalized[^1], "..", StringComparison.Ordinal))
                         normalized.RemoveAt(normalized.Count - 1);
                     else
                         normalized.Add(segment);

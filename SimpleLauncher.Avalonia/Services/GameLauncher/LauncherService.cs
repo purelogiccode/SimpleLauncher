@@ -106,9 +106,30 @@ internal class LauncherService : ILauncherService
     /// </summary>
     public TimeSpan LastPlayTime { get; private set; }
 
-    // WPF parity: set by every launch path that actually starts a process; the launch
-    // pipeline records play history/stats when the process ran for more than 5 seconds.
-    private bool _gameLaunchStarted;
+    // Per-launch state flows through the async context so concurrent launches cannot
+    // overwrite each other's "started" flag/timestamp. Every launch path that actually
+    // starts a process calls MarkGameLaunchStarted(); the launch pipeline records play
+    // history/stats when the process ran for more than 5 seconds.
+    private readonly AsyncLocal<LaunchState?> _currentLaunch = new();
+
+    private sealed class LaunchState
+    {
+        public bool Started { get; set; }
+        public DateTime? StartedAt { get; set; }
+    }
+
+    private void MarkGameLaunchStarted()
+    {
+        var state = _currentLaunch.Value;
+        if (state is null)
+        {
+            state = new LaunchState();
+            _currentLaunch.Value = state;
+        }
+
+        state.Started = true;
+        state.StartedAt = DateTime.Now;
+    }
 
     public async Task LaunchRegularEmulatorAsync(
         string resolvedFilePath,
@@ -204,7 +225,7 @@ internal class LauncherService : ILauncherService
                                 await _mountZipFiles.MountZipFileAndLoadWithScummVmAsync(
                                     resolvedFilePath, selectedSystemManager.SystemName, emulatorName,
                                     selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters,
-                                    logPath, Log.Logger, _messageBox);
+                                    logPath, Log.Logger, _messageBox, this);
                             }
                             else
                             {
@@ -238,10 +259,12 @@ internal class LauncherService : ILauncherService
                             var (gameFilePath, tempDirectoryPath) =
                                 await _extractionService.ExtractToTempAndGetLaunchFileAsync(
                                     resolvedFilePath, selectedSystemManager.FileFormatsToLaunch);
+                            // Always track the temp directory so the finally block removes it
+                            // even when extraction yields no launchable file (early return).
+                            if (!string.IsNullOrEmpty(tempDirectoryPath)) cleanupPath = tempDirectoryPath;
                             if (gameFilePath is not null)
                             {
                                 actualFilePath = gameFilePath;
-                                cleanupPath = tempDirectoryPath;
                             }
                             else
                             {
@@ -541,12 +564,12 @@ internal class LauncherService : ILauncherService
                 {
                     // MAME/Raine: stripped path call — launch by ROM name
                     Log.Debug("Stripped path call detected. Launching: {RomName}", romName);
-                    arguments = $"{trimmedParameters}{space}\"{romName}\"";
+                    arguments = $"{trimmedParameters}{space}{QuoteArgument(romName)}";
                 }
                 else
                 {
-                    // General call — provide the full file path
-                    arguments = $"{trimmedParameters}{space}\"{actualFilePath}\"";
+                    // General call - provide the full file path
+                    arguments = $"{trimmedParameters}{space}{QuoteArgument(actualFilePath)}";
                 }
             }
 
@@ -606,7 +629,7 @@ internal class LauncherService : ILauncherService
                     }
 
                     process.Start();
-                    _gameLaunchStarted = true;
+                    MarkGameLaunchStarted();
 
                     if (!isBatchFile)
                     {
@@ -780,8 +803,8 @@ internal class LauncherService : ILauncherService
         ILoadingState? loadingStateProvider)
     {
         // 1. Create Context
-        var launchStartedAt = DateTime.Now;
-        _gameLaunchStarted = false;
+        var launchState = new LaunchState();
+        _currentLaunch.Value = launchState;
 
         var context = new LaunchContext
         {
@@ -874,8 +897,10 @@ internal class LauncherService : ILauncherService
             // emulator, batch, executable, Commander Genius) once the process has run for
             // more than 5 seconds. The original game path is recorded, not a mounted or
             // extracted temporary path.
-            var playTime = DateTime.Now - launchStartedAt;
-            if (_gameLaunchStarted && playTime.TotalSeconds > 5)
+            var playTime = launchState.Started && launchState.StartedAt is { } startedAt
+                ? DateTime.Now - startedAt
+                : TimeSpan.Zero;
+            if (launchState.Started && playTime.TotalSeconds > 5)
             {
                 await UpdateStatsAndPlayCountAsync(playTime, context.FilePath, context.SystemName,
                     context.EmulatorName, loadingStateProvider);
@@ -1043,7 +1068,7 @@ internal class LauncherService : ILauncherService
                     useShellExecute: false);
                 process.StartInfo.ArgumentList.Add(scriptPath);
                 process.Start();
-                _gameLaunchStarted = true;
+                MarkGameLaunchStarted();
             });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
@@ -1137,7 +1162,7 @@ internal class LauncherService : ILauncherService
                     WorkingDirectory = Path.GetDirectoryName(resolvedFilePath) ?? ""
                 };
                 process.Start();
-                _gameLaunchStarted = true;
+                MarkGameLaunchStarted();
 
                 // 5-minute timeout (matches the original launcher), then kill
                 if (!process.WaitForExit(300_000))
@@ -1193,10 +1218,23 @@ internal class LauncherService : ILauncherService
                         return;
                     }
 
+                    if (CheckApplicationControlPolicyService.IsBlockedByAntivirus(win32Ex))
+                    {
+                        Log.Information(win32Ex, "Antivirus software blocked launching batch file");
+                        error = ex;
+                        return;
+                    }
+
                     if (CheckApplicationControlPolicyService.IsElevationRequired(win32Ex))
                     {
                         Log.Information(win32Ex, "Elevation required to launch batch file");
                         error = ex;
+                        return;
+                    }
+
+                    if (CheckApplicationControlPolicyService.IsOperationCanceledByUser(win32Ex))
+                    {
+                        Log.Information(win32Ex, "User cancelled launching batch file (UAC prompt)");
                         return;
                     }
 
@@ -1363,7 +1401,7 @@ internal class LauncherService : ILauncherService
                 }
 
                 process.Start();
-                _gameLaunchStarted = true;
+                MarkGameLaunchStarted();
             }
             catch (Exception ex)
             {
@@ -1378,10 +1416,23 @@ internal class LauncherService : ILauncherService
                         return;
                     }
 
+                    if (CheckApplicationControlPolicyService.IsBlockedByAntivirus(win32Ex))
+                    {
+                        Log.Information(win32Ex, "Antivirus software blocked launching shortcut file");
+                        error = ex;
+                        return;
+                    }
+
                     if (CheckApplicationControlPolicyService.IsElevationRequired(win32Ex))
                     {
                         Log.Information(win32Ex, "Elevation required to launch shortcut file");
                         error = ex;
+                        return;
+                    }
+
+                    if (CheckApplicationControlPolicyService.IsOperationCanceledByUser(win32Ex))
+                    {
+                        Log.Information(win32Ex, "User cancelled launching shortcut file (UAC prompt)");
                         return;
                     }
 
@@ -1424,7 +1475,7 @@ internal class LauncherService : ILauncherService
                     WorkingDirectory = Path.GetDirectoryName(resolvedFilePath) ?? ""
                 };
                 process.Start();
-                _gameLaunchStarted = true;
+                MarkGameLaunchStarted();
                 process.WaitForExit();
 
                 if (process.ExitCode != 0 && !IsInEmulatorsToSkipList(selectedEmulatorManager.EmulatorName))
@@ -1446,10 +1497,23 @@ internal class LauncherService : ILauncherService
                         return;
                     }
 
+                    if (CheckApplicationControlPolicyService.IsBlockedByAntivirus(win32Ex))
+                    {
+                        Log.Information(win32Ex, "Antivirus software blocked launching executable");
+                        error = ex;
+                        return;
+                    }
+
                     if (CheckApplicationControlPolicyService.IsElevationRequired(win32Ex))
                     {
                         Log.Information(win32Ex, "Elevation required to launch executable");
                         error = ex;
+                        return;
+                    }
+
+                    if (CheckApplicationControlPolicyService.IsOperationCanceledByUser(win32Ex))
+                    {
+                        Log.Information(win32Ex, "User cancelled launching executable (UAC prompt)");
                         return;
                     }
 
@@ -1525,7 +1589,7 @@ internal class LauncherService : ILauncherService
     {
         // Strategies that start the process themselves (e.g. Commander Genius) call this
         // so the launch pipeline records play history/stats after the process exits.
-        _gameLaunchStarted = true;
+        MarkGameLaunchStarted();
     }
 
     /// <summary>
@@ -1537,6 +1601,11 @@ internal class LauncherService : ILauncherService
         return keywords.Any(keyword =>
             emulatorName.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
             emulatorLocation.Contains(keyword, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string QuoteArgument(string value)
+    {
+        return $"\"{value.Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
     }
 
     /// <summary>

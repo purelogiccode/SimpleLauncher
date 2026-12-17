@@ -57,7 +57,8 @@
 
         <!-- Action Buttons -->
         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-            <Button Content="{ext:Translate DolphinConfig_Save_Button}"
+            <Button x:Name="BtnSave"
+                    Content="{ext:Translate DolphinConfig_Save_Button}"
                     Classes="secondary"
                     Command="{Binding SaveCommand}"
                     AutomationProperties.Name="{ext:Translate DolphinConfig_Save_Tooltip}"

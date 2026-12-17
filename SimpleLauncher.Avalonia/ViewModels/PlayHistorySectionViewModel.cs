@@ -204,7 +204,8 @@ internal partial class PlayHistorySectionViewModel : ObservableObject
 
         _playSoundEffects.PlayNotificationSound();
 
-        if (!File.Exists(item.FileName))
+        // Group-by-folder history entries point at a directory, not a file.
+        if (!File.Exists(item.FileName) && !Directory.Exists(item.FileName))
         {
             // Expected condition (history points to a missing file) — keep out of the bug report service.
             _logErrors.Information("History file does not exist: {Path}", item.FileName);

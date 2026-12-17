@@ -23,6 +23,13 @@ public class RaSystemHashes
     public int FileCount { get; set; }
 
     /// <summary>
+    ///     Gets or sets a fingerprint of the scanned input files (paths, sizes, last-write
+    ///     times). Used together with <see cref="FileCount" /> so replacing or renaming a ROM
+    ///     without changing the file count still triggers a rescan.
+    /// </summary>
+    public string InputFingerprint { get; set; } = "";
+
+    /// <summary>
     ///     Gets or sets the version of the hash calculation logic used for this scan.
     ///     Bumped whenever the hashing behavior changes (e.g. extraction rules), so that
     ///     scans produced by older logic are recalculated automatically.

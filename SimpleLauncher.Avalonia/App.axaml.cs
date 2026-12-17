@@ -1158,6 +1158,10 @@ public class App : Application, IDisposable
             {
                 if (lifetime.MainWindow is { } window)
                 {
+                    // A tray-hidden window was hidden with Hide() and removed from the taskbar;
+                    // restore both before activating it.
+                    window.ShowInTaskbar = true;
+                    if (!window.IsVisible) window.Show();
                     if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
 
                     window.Activate();

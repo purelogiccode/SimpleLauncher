@@ -64,10 +64,12 @@ public interface IMountZipFiles
     /// <param name="logPath">The full path to the log file, if available.</param>
     /// <param name="logErrors">The error logger.</param>
     /// <param name="messageBox">The message box service for user notifications.</param>
+    /// <param name="gameLauncher">Optional launcher notified when the ScummVM process starts.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task MountZipFileAndLoadWithScummVmAsync(string resolvedZipFilePath, string selectedSystemName,
         string selectedEmulatorName, ISystemManager selectedSystemManager, Emulator selectedEmulatorManager,
-        string selectedEmulatorParameters, string? logPath, ILogger logErrors, IMessageBoxLibraryService messageBox);
+        string selectedEmulatorParameters, string? logPath, ILogger logErrors, IMessageBoxLibraryService messageBox,
+        ILauncherService? gameLauncher = null);
 
     /// <summary>
     ///     Terminates all running SimpleZipDrive processes to ensure clean unmounting.

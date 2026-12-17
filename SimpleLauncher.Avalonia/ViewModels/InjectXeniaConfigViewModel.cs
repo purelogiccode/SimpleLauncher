@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -79,7 +80,20 @@ internal partial class InjectXeniaConfigViewModel : ObservableObject
     /// <summary>
     ///     Available resolution scale options for Xenia.
     /// </summary>
-    public IList<string> ResScaleOptions { get; } = ["1", "2", "3"];
+    public IList<int> ResScaleOptions { get; } = [1, 2, 3];
+
+    /// <summary>
+    ///     String bridge for the tag-based language ComboBox.
+    /// </summary>
+    public string XeniaUserLanguageText
+    {
+        get => XeniaUserLanguage.ToString(CultureInfo.InvariantCulture);
+        set
+        {
+            if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+                XeniaUserLanguage = parsed;
+        }
+    }
 
     /// <summary>
     ///     Available anti-aliasing options for Xenia.

@@ -10,9 +10,5 @@
         <Image Source="{Binding ImageSource}" Stretch="Uniform"
                HorizontalAlignment="Center" VerticalAlignment="Center"
                ToolTip.Tip="{ext:Translate TooltipImageViewer}" />
-        <TextBlock Text="{Binding ErrorMessage}"
-                   IsVisible="{Binding ErrorMessage, Converter={StaticResource BoolToVisibility}}"
-                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                   Foreground="{DynamicResource TextSecondaryBrush}" />
     </Grid>
 </Window>

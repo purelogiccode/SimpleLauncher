@@ -163,7 +163,7 @@ internal class ScanEaGames : IGamePlatformScanner
             using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
 
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            var response = await client.PostAsync("api/GameIdentification/IsAGame", content, cts.Token);
+            using var response = await client.PostAsync("api/GameIdentification/IsAGame", content, cts.Token);
 
             if (!response.IsSuccessStatusCode)
             {

@@ -50,38 +50,6 @@ internal static class AppConstants
     /// </summary>
     internal const string GridView = "GridView";
 
-    // Filename display modes
-    /// <summary>
-    ///     Filename display mode that shows the original filename.
-    /// </summary>
-    internal const string FilenameOriginal = "Original";
-
-    /// <summary>
-    ///     Filename display mode that shows a cleaned-up filename.
-    /// </summary>
-    internal const string FilenameCleanUp = "CleanUp";
-
-    /// <summary>
-    ///     Filename display mode that hides the filename.
-    /// </summary>
-    internal const string FilenameNoFilename = "NoFilename";
-
-    // Font sizes
-    /// <summary>
-    ///     Small font size setting.
-    /// </summary>
-    internal const string FontSizeSmall = "Small";
-
-    /// <summary>
-    ///     Normal font size setting.
-    /// </summary>
-    internal const string FontSizeNormal = "Normal";
-
-    /// <summary>
-    ///     Big font size setting.
-    /// </summary>
-    internal const string FontSizeBig = "Big";
-
     // Aspect ratios
     /// <summary>
     ///     Square aspect ratio for button thumbnails.

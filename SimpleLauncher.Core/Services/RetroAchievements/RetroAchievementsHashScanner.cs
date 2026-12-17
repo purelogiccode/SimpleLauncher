@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
@@ -303,12 +306,14 @@ public class RetroAchievementsHashScanner : IRetroAchievementsHashScanner
             foreach (var file in filesInFolder) uniqueFiles.TryAdd(file, file);
         }
 
-        // Only recalculate hashes when the number of games in the ROM path has changed
-        // or the stored scan was produced by older hash logic; there is no need to
-        // hash again if nothing changed. The explicit rescan command forces the re-hash.
+        // Only recalculate hashes when the input files (paths, sizes, timestamps) changed
+        // or the stored scan was produced by older hash logic; there is no need to hash
+        // again if nothing changed. A count-only check missed replaced/renamed ROMs.
+        var inputFingerprint = ComputeInputFingerprint(uniqueFiles.Keys);
         var existing = _hashStore.LoadSystemHashes(target.SystemName);
         if (!force && existing != null && existing.FileCount == uniqueFiles.Count &&
-            existing.HashVersion == CurrentHashVersion)
+            existing.HashVersion == CurrentHashVersion &&
+            string.Equals(existing.InputFingerprint, inputFingerprint, StringComparison.Ordinal))
         {
             _logger.Information(
                 $"[RA Hash Scanner] Hash scan is up to date for '{target.SystemName}' ({uniqueFiles.Count} files). Skipping re-hashing.");
@@ -361,6 +366,7 @@ public class RetroAchievementsHashScanner : IRetroAchievementsHashScanner
             ScannedAtUtc = DateTime.UtcNow,
             FileCount = uniqueFiles.Count,
             HashVersion = CurrentHashVersion,
+            InputFingerprint = inputFingerprint,
             Hashes = hashes
         };
 
@@ -375,6 +381,34 @@ public class RetroAchievementsHashScanner : IRetroAchievementsHashScanner
             $"[RA Hash Scanner] Completed hash scan for '{target.SystemName}': {hashes.Count}/{uniqueFiles.Count} files hashed.");
 
         return HashScanResult.Completed;
+    }
+
+    /// <summary>
+    ///     Builds a deterministic fingerprint of the scanned input files (sorted path, size
+    ///     and last-write UTC ticks) so replacing or renaming a ROM triggers a rescan even
+    ///     when the total file count is unchanged.
+    /// </summary>
+    private static string ComputeInputFingerprint(IEnumerable<string> filePaths)
+    {
+        var sb = new StringBuilder();
+        foreach (var path in filePaths.OrderBy(static p => p, StringComparer.OrdinalIgnoreCase))
+        {
+            sb.Append(path);
+            try
+            {
+                var info = new FileInfo(path);
+                sb.Append('|').Append(info.Length.ToString(CultureInfo.InvariantCulture))
+                    .Append('|').Append(info.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                sb.Append("|?");
+            }
+
+            sb.Append('\n');
+        }
+
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
     }
 
     /// <summary>

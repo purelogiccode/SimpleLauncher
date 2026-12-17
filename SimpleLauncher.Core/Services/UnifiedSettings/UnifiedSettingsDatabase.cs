@@ -63,20 +63,6 @@ public static class UnifiedSettingsDatabase
     internal static string? DatabasePathOverride { get; set; }
 
     /// <summary>
-    ///     Whether the native SQLite library (the bundled <c>e_sqlite3</c>) could not be loaded
-    ///     in this process — an application-control policy or antivirus blocked the file, or the
-    ///     native asset is missing from the installation. Once true the unified database is
-    ///     disabled for the rest of the session: every later attempt would fail the same way, so
-    ///     callers keep using the legacy files and the in-memory state instead.
-    /// </summary>
-    /// <remarks>
-    ///     A blocked/missing native library is an expected environment condition, not an app
-    ///     defect (bugs 71022-71040): it is reported at Information level and never reaches the
-    ///     bug-report API.
-    /// </remarks>
-    public static bool NativeLibraryUnavailable => !IsNativeLibraryAvailable();
-
-    /// <summary>
     ///     Probes, once per process, whether the native SQLite provider can be loaded by opening
     ///     an in-memory database. When the library is blocked or missing the unified database is
     ///     unusable for this session and the caller must fall back to the legacy files.
@@ -575,7 +561,7 @@ public static class UnifiedSettingsDatabase
 
     /// <summary>
     ///     Creates a SQLite connection and, when the native provider itself cannot be loaded,
-    ///     latches <see cref="NativeLibraryUnavailable" /> so the rest of the session skips the
+    ///     latches the unavailable-library state so the rest of the session skips the
     ///     database instead of throwing on every save (bugs 71022-71040).
     /// </summary>
     private static SqliteConnection CreateSqliteConnection(string connectionString)

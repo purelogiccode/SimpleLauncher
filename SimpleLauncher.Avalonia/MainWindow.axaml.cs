@@ -85,8 +85,10 @@ internal partial class MainWindow : Window, IPaginationHost
     private readonly System.ComponentModel.PropertyChangedEventHandler _viewModelPropertyChangedHandler;
     private readonly UiResetService _uiResetService;
     private readonly MainViewModel _viewModel;
+    private bool _openedInitialized;
     private bool _systemCountsStarted;
     private bool _wasControllerRunningBeforeDeactivation;
+    private RetroAchievementsWindow? _retroAchievementsWindow;
 
     public MainWindow(
         MainViewModel viewModel,
@@ -293,6 +295,8 @@ internal partial class MainWindow : Window, IPaginationHost
 
                 if (App.ServiceProvider?.GetService<IMountChdFiles>() is { } mountChdFiles)
                     mountChdFiles.KillAllChdMounterProcesses(Log.Logger);
+                if (App.ServiceProvider?.GetService<IMountZipFiles>() is { } mountZipFiles)
+                    mountZipFiles.KillAllSimpleZipDriveProcesses(Log.Logger);
             }
             catch (Exception ex)
             {
@@ -437,6 +441,12 @@ internal partial class MainWindow : Window, IPaginationHost
     /// </summary>
     private async void Window_Opened(object? sender, EventArgs e)
     {
+        // Avalonia raises Opened again every time a hidden-to-tray window is re-shown.
+        // Startup initialization and the system-selection reset must run only once or
+        // restoring from the tray would throw away the user's current view.
+        if (_openedInitialized) return;
+        _openedInitialized = true;
+
         try
         {
             Log.Debug("Main window opened; initializing the game library");
@@ -1018,8 +1028,8 @@ internal partial class MainWindow : Window, IPaginationHost
                 ? collection.OrderBy(g => g.PlayCount)
                 : collection.OrderByDescending(g => g.PlayCount),
             "PlayTime" or "Play Time" => _sortAscending
-                ? collection.OrderBy(g => g.PlayTime, StringComparer.OrdinalIgnoreCase)
-                : collection.OrderByDescending(g => g.PlayTime, StringComparer.OrdinalIgnoreCase),
+                ? collection.OrderBy(g => ParsePlayTimeSeconds(g.PlayTime))
+                : collection.OrderByDescending(g => ParsePlayTimeSeconds(g.PlayTime)),
             "Name" => _sortAscending
                 ? collection.OrderBy(g => g.DisplayTitle, StringComparer.OrdinalIgnoreCase)
                 : collection.OrderByDescending(g => g.DisplayTitle, StringComparer.OrdinalIgnoreCase),
@@ -1033,6 +1043,34 @@ internal partial class MainWindow : Window, IPaginationHost
         };
 
         _viewModel.ApplySortedCurrentView(sorted.ToList());
+    }
+
+    /// <summary>
+    ///     Parses the display play-time format ("1h 2m 3s" / "4m 5s") into seconds so the
+    ///     Play Time list column sorts numerically instead of lexicographically.
+    /// </summary>
+    private static double ParsePlayTimeSeconds(string? playTime)
+    {
+        if (string.IsNullOrWhiteSpace(playTime)) return 0;
+
+        double seconds = 0;
+        foreach (var part in playTime.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (part.Length < 2) continue;
+            var unit = char.ToLowerInvariant(part[^1]);
+            if (!double.TryParse(part[..^1], NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+                continue;
+
+            seconds += unit switch
+            {
+                'h' => value * 3600,
+                'm' => value * 60,
+                's' => value,
+                _ => 0
+            };
+        }
+
+        return seconds;
     }
 
     private void GameDataGrid_DoubleTapped(object? sender, TappedEventArgs e)
@@ -2186,13 +2224,21 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         Log.Information("Opening RetroAchievements window");
 
-        var raWindow = App.ServiceProvider.GetRequiredService<RetroAchievementsWindow>();
-        if (raWindow.IsVisible)
+        // Track the opened modeless instance: RetroAchievementsWindow is registered transient,
+        // so resolving a new instance on every click always returned an invisible window and
+        // duplicated the profile windows.
+        if (_retroAchievementsWindow is { IsVisible: true } existing)
         {
-            raWindow.Activate();
+            existing.Activate();
             return;
         }
 
+        var raWindow = App.ServiceProvider.GetRequiredService<RetroAchievementsWindow>();
+        _retroAchievementsWindow = raWindow;
+        raWindow.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_retroAchievementsWindow, raWindow)) _retroAchievementsWindow = null;
+        };
         raWindow.Show(this);
     }
 
@@ -2417,6 +2463,17 @@ internal partial class MainWindow : Window, IPaginationHost
                 !int.TryParse(tag, CultureInfo.InvariantCulture, out var page))
             {
                 return;
+            }
+
+            if (page is 1000 or 10000 or 1000000)
+            {
+                var messageBox = App.ServiceProvider.GetRequiredService<IMessageBoxLibraryService>();
+                var confirmation = await messageBox.WarnUserAboutMemoryConsumptionMessageBoxAsync();
+                if (confirmation != MessageBoxResult.Yes)
+                {
+                    UpdateGamesPerPageCheckMarks(_settings.GamesPerPage);
+                    return;
+                }
             }
 
             _settings.GamesPerPage = page;

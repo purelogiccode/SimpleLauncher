@@ -22,6 +22,8 @@ public static class ConverterService
     /// <param name="progress">Progress reporter for status updates.</param>
     public static async Task ConvertXmlToBinaryAsync(string inputPath, string outputPath, IProgress<string> progress)
     {
+        EnsureDistinctPaths(inputPath, outputPath);
+
         try
         {
             progress.Report("Reading and parsing XML file...");
@@ -67,9 +69,8 @@ public static class ConverterService
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error during XML to binary conversion from {InputPath}", inputPath);
             progress.Report($"Error during conversion: {ex.Message}");
-            // Rethrow the exception so the caller (ViewModel) can handle it further (e.g., logging)
+            // Rethrow so the caller classifies/logs the failure exactly once.
             throw;
         }
     }
@@ -83,6 +84,8 @@ public static class ConverterService
     /// <param name="progress">Progress reporter for status updates.</param>
     public static async Task ConvertBinaryToXmlAsync(string inputPath, string outputPath, IProgress<string> progress)
     {
+        EnsureDistinctPaths(inputPath, outputPath);
+
         try
         {
             progress.Report("Reading binary file...");
@@ -125,10 +128,35 @@ public static class ConverterService
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error during binary to XML conversion from {InputPath}", inputPath);
             progress.Report($"Error during conversion: {ex.Message}");
-            // Rethrow the exception so the caller (ViewModel) can handle it further (e.g., logging)
+            // Rethrow so the caller classifies/logs the failure exactly once.
             throw;
+        }
+    }
+
+    /// <summary>
+    ///     Rejects identical input/output paths: converting a file onto itself would overwrite
+    ///     the source after reading it and destroy the user's input.
+    /// </summary>
+    private static void EnsureDistinctPaths(string inputPath, string outputPath)
+    {
+        if (PathsEqual(inputPath, outputPath))
+        {
+            throw new InvalidOperationException(
+                "The output path must be different from the input path: converting onto the source file would overwrite it.");
+        }
+    }
+
+    private static bool PathsEqual(string first, string second)
+    {
+        try
+        {
+            return string.Equals(Path.GetFullPath(first), Path.GetFullPath(second),
+                StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return string.Equals(first, second, StringComparison.OrdinalIgnoreCase);
         }
     }
 }

@@ -52,8 +52,7 @@ public class BugReportApiSink : ILogEventSink, IDisposable
     });
 
     private readonly CancellationTokenSource _cts = new();
-    private readonly Lock _disposeLock = new();
-    private bool _disposed;
+    private int _disposed;
     private BugReportSinkOptions? _options;
     private HttpClient? _ownedHttpClient;
     private Task? _processTask;
@@ -106,24 +105,27 @@ public class BugReportApiSink : ILogEventSink, IDisposable
     /// </summary>
     public void Dispose()
     {
-        lock (_disposeLock)
-        {
-            if (_disposed) return;
-
-            _disposed = true;
-        }
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
 
         // Stop accepting new events and let the consumer drain what is already
         // queued, then exit its read loop cleanly (CORE-14).
         _channel.Writer.TryComplete();
 
+        var consumerCompleted = true;
         try
         {
             // Wait for the consumer - including in-flight uploads, each bounded by
             // their own 30s timeout - so reports are not orphaned mid-upload.
             // The wait is bounded so shutdown can never hang forever.
             // (_processTask is null when Initialize was never called.)
-            _processTask?.Wait(TimeSpan.FromSeconds(35));
+            var processTask = _processTask;
+            if (processTask is not null && !processTask.Wait(TimeSpan.FromSeconds(35)))
+            {
+                // Task.Wait(TimeSpan) returns false on timeout instead of throwing: cancel
+                // the linked token so the consumer stops promptly, then wait briefly.
+                _cts.Cancel();
+                consumerCompleted = processTask.Wait(TimeSpan.FromSeconds(5));
+            }
         }
         catch (AggregateException ex) when (ex.InnerExceptions.All(static e => e is OperationCanceledException))
         {
@@ -138,7 +140,14 @@ public class BugReportApiSink : ILogEventSink, IDisposable
             Log.Debug(ex, "Bug report sink shutdown did not complete cleanly");
         }
 
-        _cts.Cancel();
+        if (!consumerCompleted)
+        {
+            // Still running after cancellation: leave the CTS/HttpClient undisposed so the
+            // background consumer cannot observe ObjectDisposedException during process exit.
+            Log.Debug("Bug report sink shutdown timed out; leaving in-flight resources for process exit");
+            return;
+        }
+
         _cts.Dispose();
         _ownedHttpClient?.Dispose();
     }
@@ -149,7 +158,7 @@ public class BugReportApiSink : ILogEventSink, IDisposable
     /// <param name="logEvent">The log event to emit.</param>
     public void Emit(LogEvent logEvent)
     {
-        if (_disposed) return;
+        if (Interlocked.CompareExchange(ref _disposed, 0, 0) != 0) return;
 
         if (logEvent.Level < LogEventLevel.Warning) return;
 
@@ -166,7 +175,9 @@ public class BugReportApiSink : ILogEventSink, IDisposable
 
         lock (InitLock)
         {
-            if (_options != null) return;
+            // A sink disposed before initialization must stay inert; starting the consumer on
+            // a disposed CancellationTokenSource used to fault the background task.
+            if (Interlocked.CompareExchange(ref _disposed, 0, 0) != 0 || _options != null) return;
 
             _options = options;
 
@@ -189,7 +200,11 @@ public class BugReportApiSink : ILogEventSink, IDisposable
                 {
                     try
                     {
-                        await SendReportAsync(logEvent);
+                        await SendReportAsync(logEvent, cancellationToken);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        return;
                     }
                     catch
                     {
@@ -204,7 +219,7 @@ public class BugReportApiSink : ILogEventSink, IDisposable
         }
     }
 
-    private async Task SendReportAsync(LogEvent logEvent)
+    private async Task SendReportAsync(LogEvent logEvent, CancellationToken cancellationToken)
     {
         if (BugReportsDisabled) return;
 
@@ -256,7 +271,8 @@ public class BugReportApiSink : ILogEventSink, IDisposable
                 new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
             request.Content = jsonContent;
 
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            cts.CancelAfter(TimeSpan.FromSeconds(30));
             var httpClient = ResolveHttpClient(options);
             using var response = await httpClient.SendAsync(request, cts.Token);
 
@@ -274,6 +290,11 @@ public class BugReportApiSink : ILogEventSink, IDisposable
                     Log.Debug(ex, "Could not delete the submitted error log {ErrorLogPath}", errorLogPath);
                 }
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Sink shutdown: stop draining without treating the cancellation as a report failure.
+            throw;
         }
         catch (Exception ex)
         {
@@ -389,28 +410,55 @@ public class BugReportApiSink : ILogEventSink, IDisposable
 
     private static void AppendExceptionChain(StringBuilder message, Exception exception)
     {
-        var current = exception;
-        var depth = 0;
-        const int maxDepth = 10;
+        var (exceptions, truncated) = CollectExceptionChain(exception, 10);
 
-        while (current is not null && depth < maxDepth)
+        for (var index = 0; index < exceptions.Count; index++)
         {
-            if (depth > 0)
+            if (index > 0)
             {
                 message.AppendLine();
                 message.AppendLine("--- Inner Exception ---");
             }
 
-            AppendException(message, current);
-            current = current.InnerException;
-            depth++;
+            AppendException(message, exceptions[index]);
         }
 
-        if (current is not null)
+        if (truncated)
         {
             message.AppendLine();
             message.AppendLine("--- Additional inner exceptions truncated ---");
         }
+    }
+
+    /// <summary>
+    ///     Flattens the exception chain (including every inner exception of an
+    ///     <see cref="AggregateException" /> — <c>InnerException</c> alone silently dropped all
+    ///     but the first) up to <paramref name="maxDepth" /> entries.
+    /// </summary>
+    private static (List<Exception> Exceptions, bool Truncated) CollectExceptionChain(
+        Exception exception, int maxDepth)
+    {
+        var exceptions = new List<Exception>();
+        var pending = new Queue<Exception>();
+        pending.Enqueue(exception);
+
+        while (pending.Count > 0 && exceptions.Count < maxDepth)
+        {
+            var current = pending.Dequeue();
+            exceptions.Add(current);
+
+            if (current is AggregateException aggregate)
+            {
+                foreach (var inner in aggregate.Flatten().InnerExceptions)
+                    pending.Enqueue(inner);
+            }
+            else if (current.InnerException is { } innerException)
+            {
+                pending.Enqueue(innerException);
+            }
+        }
+
+        return (exceptions, pending.Count > 0);
     }
 
     private static void AppendException(StringBuilder message, Exception exception)
@@ -431,9 +479,14 @@ public class BugReportApiSink : ILogEventSink, IDisposable
     internal static string? TruncateForApi(string? value, int maxLength)
     {
         if (string.IsNullOrEmpty(value) || value.Length <= maxLength) return value;
+        if (maxLength <= 0) return string.Empty;
 
-        var keep = Math.Max(0, maxLength - TruncationSuffix.Length);
-        return value[..keep] + TruncationSuffix;
+        // When the limit is smaller than the marker itself, emit a plain prefix instead of
+        // returning a marker longer than maxLength (guaranteeing the field-limit contract).
+        if (maxLength <= TruncationSuffix.Length) return value[..maxLength];
+
+        var keep = maxLength - TruncationSuffix.Length;
+        return string.Concat(value.AsSpan(0, keep), TruncationSuffix);
     }
 
     private static string? BuildStackTrace(LogEvent logEvent)
@@ -441,13 +494,12 @@ public class BugReportApiSink : ILogEventSink, IDisposable
         if (logEvent.Exception == null) return null;
 
         var sb = new StringBuilder();
-        var currentEx = logEvent.Exception;
-        var depth = 0;
-        const int maxDepth = 10;
+        var (exceptions, truncated) = CollectExceptionChain(logEvent.Exception, 10);
 
-        while (currentEx != null && depth < maxDepth)
+        for (var index = 0; index < exceptions.Count; index++)
         {
-            if (depth > 0)
+            var currentEx = exceptions[index];
+            if (index > 0)
             {
                 sb.AppendLine();
                 sb.AppendLine("--- INNER EXCEPTION ---");
@@ -457,12 +509,9 @@ public class BugReportApiSink : ILogEventSink, IDisposable
             sb.AppendLine(CultureInfo.InvariantCulture, $"Message: {currentEx.Message}");
             sb.AppendLine(CultureInfo.InvariantCulture, $"Source: {currentEx.Source}");
             sb.AppendLine(CultureInfo.InvariantCulture, $"StackTrace: {currentEx.StackTrace}");
-
-            currentEx = currentEx.InnerException;
-            depth++;
         }
 
-        if (currentEx != null)
+        if (truncated)
         {
             sb.AppendLine();
             sb.AppendLine("--- ADDITIONAL INNER EXCEPTIONS TRUNCATED ---");

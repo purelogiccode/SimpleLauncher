@@ -66,7 +66,8 @@ public class RetroAchievementsFileHasher : IRetroAchievementsFileHasher
         var toolPath = GetToolExecutablePath();
         if (toolPath == null)
         {
-            _logger.Warning(
+            // Expected condition (e.g. macOS has no CLI payload): Information, not a bug.
+            _logger.Information(
                 $"[RA File Hasher] The RetroAchievementsSharp CLI tool could not be found. Skipping hashing of {filePath}.");
             return null;
         }
@@ -182,7 +183,8 @@ public class RetroAchievementsFileHasher : IRetroAchievementsFileHasher
         var toolPath = GetToolExecutablePath();
         if (toolPath == null)
         {
-            _logger.Warning(
+            // Expected condition (e.g. macOS has no CLI payload): Information, not a bug.
+            _logger.Information(
                 $"[RA File Hasher] The RetroAchievementsSharp CLI tool could not be found. Skipping hashing of {filePaths.Count} file(s).");
             return result;
         }

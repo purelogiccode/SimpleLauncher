@@ -155,6 +155,10 @@ public class ExtractionService : IExtractionService
         // aborts the run: the 7za fallback performs no such check, so it must not
         // run after a guard failure and bypass the guard (CORE-13).
         var guardFailure = false;
+        // Set when a guard already logged at Information and showed its own dialog:
+        // the outer catch must not log it as Error or show a second generic dialog.
+        var expectedEnvironmentFailure = false;
+        var failureDialogShown = false;
 
         try
         {
@@ -210,7 +214,21 @@ public class ExtractionService : IExtractionService
 
             // Create a tracking file in the resolved destination folder
             var extractionTrackingFile = Path.Combine(resolvedDestinationFolder, ".extraction_in_progress");
-            await File.WriteAllTextAsync(extractionTrackingFile, DateTime.Now.ToString(CultureInfo.InvariantCulture));
+            try
+            {
+                await File.WriteAllTextAsync(extractionTrackingFile,
+                    DateTime.Now.ToString(CultureInfo.InvariantCulture));
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or SecurityException)
+            {
+                // Expected environment condition (protected/read-only destination): do not
+                // let the outer catch misclassify this permission error as a file lock.
+                _logger.Information(ex,
+                    "Cannot write the extraction tracking file in '{DestinationFolder}': the folder is not writable.",
+                    resolvedDestinationFolder);
+                await _messageBoxLibrary.ExtractionFailedMessageBoxAsync();
+                return false;
+            }
 
             await Task.Run(async () =>
             {
@@ -233,8 +251,8 @@ public class ExtractionService : IExtractionService
                 {
                     try
                     {
-                        var drive = new DriveInfo(rootPath);
-                        if (drive.IsReady && drive.AvailableFreeSpace < estimatedSize)
+                        var drive = PathHelper.GetDriveInfoForPath(resolvedDestinationFolder);
+                        if (drive is { IsReady: true } && drive.AvailableFreeSpace < estimatedSize)
                         {
                             // Notify developer
                             var contextMessage =
@@ -246,19 +264,23 @@ public class ExtractionService : IExtractionService
                             await _messageBoxLibrary.DiskSpaceErrorMessageBoxAsync();
 
                             guardFailure = true;
+                            expectedEnvironmentFailure = true;
+                            failureDialogShown = true;
                             throw new IOException("Insufficient disk space.");
                         }
                     }
                     catch (ArgumentException ex)
                     {
                         // Notify developer
-                        _logger.Error(ex,
+                        _logger.Information(ex,
                             $"Unable to check disk space for path {resolvedDestinationFolder}: {ex.Message}");
 
                         // Notify user
                         await _messageBoxLibrary.CouldNotCheckForDiskSpaceMessageBoxAsync();
 
                         guardFailure = true;
+                        expectedEnvironmentFailure = true;
+                        failureDialogShown = true;
                         throw new IOException($"Unable to check disk space for path {resolvedDestinationFolder}", ex);
                     }
                 }
@@ -410,6 +432,13 @@ public class ExtractionService : IExtractionService
 
             // Notify developer
             var exceptionDetails = GetDetailedExceptionInfo(ex);
+            if (expectedEnvironmentFailure)
+            {
+                // Guard already logged at Information and showed its own dialog.
+                _logger.Information(ex, "Extraction stopped by an environment guard: {Message}", ex.Message);
+                return false;
+            }
+
             if (IsFileLockedError(ex))
             {
                 // Expected user-environment condition (an emulator/game is still running and
@@ -424,7 +453,8 @@ public class ExtractionService : IExtractionService
             }
 
             // Notify user
-            await _messageBoxLibrary.ExtractionFailedMessageBoxAsync();
+            if (!failureDialogShown)
+                await _messageBoxLibrary.ExtractionFailedMessageBoxAsync();
 
             return false;
         }

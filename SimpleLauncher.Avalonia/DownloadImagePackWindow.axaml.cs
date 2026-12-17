@@ -60,21 +60,23 @@ internal partial class DownloadImagePackWindow : Window, IDisposable
 
     // Set once the pre-close routine has run: the re-entrant Close() below then proceeds.
     private bool _closeConfirmed;
+    private bool _closing;
 
     private async void CloseWindowRoutineAsync(object? sender, WindowClosingEventArgs e)
     {
         try
         {
-            if (_closeConfirmed)
-            {
-                Dispose();
-                return;
-            }
+            if (_closeConfirmed) return;
 
             // No deferral on this event: cancel the close, await the in-flight save/cancel
             // routine first, then re-close. Closing immediately would dispose the
             // DownloadManager/scope while the routine still uses them (AV-08).
             e.Cancel = true;
+
+            // Guard re-entrant Closing events while the asynchronous close routine runs
+            // (clicking Close twice used to run it concurrently and call Close() twice).
+            if (_closing) return;
+            _closing = true;
 
             try
             {
@@ -87,9 +89,9 @@ internal partial class DownloadImagePackWindow : Window, IDisposable
             finally
             {
                 Dispose();
+                _closeConfirmed = true;
             }
 
-            _closeConfirmed = true;
             Close();
         }
         catch (Exception ex)

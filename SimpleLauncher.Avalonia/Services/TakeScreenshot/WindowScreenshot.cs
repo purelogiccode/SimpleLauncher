@@ -41,6 +41,14 @@ internal static partial class WindowScreenshot
     private static partial bool IsIconic(IntPtr hWnd);
 
     /// <summary>
+    ///     Returns whether the window is minimized (iconic). Minimized windows report an
+    ///     off-screen/zero rectangle and cannot be captured.
+    /// </summary>
+    /// <param name="hWnd">Handle to the window.</param>
+    /// <returns>True when the window is minimized.</returns>
+    public static bool IsMinimized(IntPtr hWnd) => IsIconic(hWnd);
+
+    /// <summary>
     ///     Gets the rectangle of the client area (excluding borders and menu).
     /// </summary>
     /// <param name="hWnd">Handle to the window.</param>

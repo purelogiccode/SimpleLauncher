@@ -210,7 +210,7 @@ public class SteamVdfParserTests : IDisposable
     public void ParseNewlineEscapesInValuesUnescapesCorrectly()
     {
         var filePath = CreateVdfFile("""
-                                     "key"		"line1\\nline2"
+                                     "key"		"line1\nline2"
                                      """);
 
         var result = _parser.Parse(filePath);
@@ -225,12 +225,71 @@ public class SteamVdfParserTests : IDisposable
     public void ParseTabEscapesInValuesUnescapesCorrectly()
     {
         var filePath = CreateVdfFile("""
-                                     "key"		"col1\\tcol2"
+                                     "key"		"col1\tcol2"
                                      """);
 
         var result = _parser.Parse(filePath);
 
         Assert.Equal("col1\tcol2", result["key"].ToString());
+    }
+
+    /// <summary>
+    ///     Verifies that Windows paths containing backslash-n/t-like segments survive escaping
+    ///     (the old sequential Replace pass turned \new into a newline).
+    /// </summary>
+    [Fact]
+    public void ParseWindowsPathWithNewAndTabSegmentsPreservesLiteralBackslashes()
+    {
+        var filePath = CreateVdfFile("""
+                                     "installdir"		"D:\\new\\tools\\table"
+                                     """);
+
+        var result = _parser.Parse(filePath);
+
+        Assert.Equal(@"D:\new\tools\table", result["installdir"].ToString());
+    }
+
+    /// <summary>
+    ///     Verifies that unquoted keys and values (Source gameinfo.txt style) are parsed.
+    /// </summary>
+    [Fact]
+    public void ParseUnquotedKeysAndValues()
+    {
+        var filePath = CreateVdfFile("""
+                                     "GameInfo"
+                                     {
+                                         game "My Mod"
+                                         FileSystem
+                                         {
+                                             SteamAppId 243730
+                                         }
+                                     }
+                                     """);
+
+        var result = _parser.Parse(filePath);
+
+        var gameInfo = (Dictionary<string, object>)result["GameInfo"];
+        Assert.Equal("My Mod", gameInfo["game"]);
+        var fileSystem = (Dictionary<string, object>)gameInfo["FileSystem"];
+        Assert.Equal("243730", fileSystem["SteamAppId"]);
+    }
+
+    /// <summary>
+    ///     Verifies that inline braces/values on a single line are parsed.
+    /// </summary>
+    [Fact]
+    public void ParseInlineBracesAndValues()
+    {
+        var filePath = CreateVdfFile("""
+                                     "root" { "key" "value" nested { "a" "b" } }
+                                     """);
+
+        var result = _parser.Parse(filePath);
+
+        var root = (Dictionary<string, object>)result["root"];
+        Assert.Equal("value", root["key"]);
+        var nested = (Dictionary<string, object>)root["nested"];
+        Assert.Equal("b", nested["a"]);
     }
 
     private string CreateVdfFile(string content)

@@ -28,7 +28,7 @@ public static class JsonResourceWriter
         IDictionary<string, string> newTranslations)
     {
         var json = File.ReadAllText(filePath);
-        var doc = JsonDocument.Parse(json);
+        using var doc = JsonDocument.Parse(json);
 
         var existingEntries = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -45,8 +45,13 @@ public static class JsonResourceWriter
         // older run can be retried instead of permanently overwriting a good translation.
         foreach (var kvp in newTranslations)
         {
-            if (!string.IsNullOrEmpty(kvp.Value))
-                existingEntries[kvp.Key] = kvp.Value;
+            if (string.IsNullOrEmpty(kvp.Value)) continue;
+
+            // Replace an entry that differs only by case so the English pack's canonical key
+            // casing wins instead of leaving a differently-cased key forever.
+            if (existingEntries.TryGetValue(kvp.Key, out _))
+                existingEntries.Remove(kvp.Key);
+            existingEntries[kvp.Key] = kvp.Value;
         }
 
         // Write back as UTF-8 without BOM, matching the committed resource files.

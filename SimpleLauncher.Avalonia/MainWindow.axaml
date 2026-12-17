@@ -1093,14 +1093,19 @@
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
                                         <DataGridTextColumn Header="{ext:Translate FileNameColumnHeader}"
+                                                            SortMemberPath="FileName"
                                                             Binding="{Binding FileName}" Width="*" />
                                         <DataGridTextColumn Header="{ext:Translate MachineDescriptionColumnHeader}"
+                                                            SortMemberPath="MachineDescription"
                                                             Binding="{Binding MachineDescription}" Width="*" />
                                         <DataGridTextColumn Header="{ext:Translate FolderPathColumnHeader}"
+                                                            SortMemberPath="FolderPath"
                                                             Binding="{Binding FolderPath}" Width="*" />
                                         <DataGridTextColumn Header="{ext:Translate TimesPlayedColumnHeader}"
+                                                            SortMemberPath="TimesPlayed"
                                                             Binding="{Binding TimesPlayed}" Width="Auto" />
                                         <DataGridTextColumn Header="{ext:Translate PlayTimeColumnHeader}"
+                                                            SortMemberPath="PlayTime"
                                                             Binding="{Binding PlayTime}" Width="Auto" />
                                     </DataGrid.Columns>
                                 </DataGrid>

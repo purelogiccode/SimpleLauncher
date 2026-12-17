@@ -67,9 +67,9 @@ internal class DownloadService
         }
         catch (Exception ex)
         {
-            // Expected condition: the update flow retries from the secondary server, so a
-            // primary-source HTTP/network failure is not a bug — log at Information level only.
-            Log.Information(ex, "HTTP request failed for URL: {Url}", url);
+            // The caller classifies and logs the final failure once; keep per-attempt
+            // diagnostics at Debug so retries and unexpected errors are not double-reported.
+            Log.Debug(ex, "HTTP request failed for URL: {Url}", url);
             throw;
         }
 
@@ -142,9 +142,7 @@ internal class DownloadService
                     }
                     catch (Exception ex)
                     {
-                        // Transport failures/timeouts mid-download are expected network conditions;
-                        // report genuine bugs in the outer catch instead.
-                        Log.Information(ex, "Error reading from download stream or writing to memory stream");
+                        Log.Debug(ex, "Error reading from download stream or writing to memory stream");
                         throw;
                     }
                 }
@@ -157,20 +155,8 @@ internal class DownloadService
             catch (Exception ex)
             {
                 await memoryStream.DisposeAsync();
-                // HTTP failures, transport aborts and timeouts (including user cancellation)
-                // are expected network conditions — they are retried from the fallback source
-                // and must not be reported as bugs. Oversize-payload rejections (IOException)
-                // and allocation failures (OutOfMemoryException, UPD-06) are likewise
-                // environmental, not bugs. Only unexpected exceptions are reported.
-                if (ex is HttpRequestException or IOException or OperationCanceledException or OutOfMemoryException)
-                {
-                    Log.Information(ex, "Error downloading update file");
-                }
-                else
-                {
-                    Log.Error(ex, "Error downloading update file");
-                }
-
+                // The update/Dokan callers classify and log the final failure exactly once.
+                Log.Debug(ex, "Error downloading update file");
                 throw;
             }
         }
