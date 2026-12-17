@@ -92,7 +92,7 @@
 
     <ItemGroup>
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-        <PackageReference Include="Meziantou.Analyzer" Version="3.0.354">
+        <PackageReference Include="Meziantou.Analyzer" Version="3.0.357">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
@@ -101,7 +101,7 @@
         <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="11.0.1" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
         <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.1" />
-        <PackageReference Include="Roslynator.Analyzers" Version="5.0.1">
+        <PackageReference Include="Roslynator.Analyzers" Version="5.1.0">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
@@ -110,9 +110,9 @@
         <PackageReference Include="Serilog.Sinks.Debug" Version="3.0.1" />
         <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
         <!-- Avalonia 12.1.2; the References/Avalonia-12.1.1 tree is an older source snapshot -->
-        <PackageReference Include="Avalonia" Version="12.2.1" />
-        <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
-        <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+        <PackageReference Include="Avalonia" Version="12.2.2" />
+        <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+        <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
         <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
         <!-- Official Avalonia virtualization panels (MIT). VirtualizingWrapPanel keeps the
              game-grid ListBox virtualization while preserving list-item accessibility. -->
