@@ -351,10 +351,13 @@ public class ExtractionService : IExtractionService
             // For .7z files, try fallback extraction with 7za executable.
             // Never fall back after one of our own guards fired: 7za performs neither the
             // path traversal check nor the disk space check, so it would bypass them (CORE-13).
+            // A locked destination file is also not a decompressor failure; retrying with 7za
+            // cannot unlock it and would only print a second failure.
             if (string.Equals(extension, ".7z", StringComparison.Ordinal) &&
                 !string.IsNullOrEmpty(resolvedDestinationFolder) &&
                 ex is not SecurityException &&
-                !guardFailure)
+                !guardFailure &&
+                !IsFileLockedError(ex))
             {
                 _logger.Debug(
                     $"[ExtractionService] SharpCompress failed for .7z file, trying 7za fallback: {archivePath}");
@@ -407,13 +410,36 @@ public class ExtractionService : IExtractionService
 
             // Notify developer
             var exceptionDetails = GetDetailedExceptionInfo(ex);
-            _logger.Error(ex, $"Error extracting the file: {archivePath}\n{exceptionDetails}");
+            if (IsFileLockedError(ex))
+            {
+                // Expected user-environment condition (an emulator/game is still running and
+                // holds a destination DLL/executable open): never a bug report (bug 71156).
+                _logger.Information(ex,
+                    "Could not extract the archive because a destination file is in use. Close the program using it and try again.\nArchive: {ArchivePath}\n{ExceptionDetails}",
+                    archivePath, exceptionDetails);
+            }
+            else
+            {
+                _logger.Error(ex, $"Error extracting the file: {archivePath}\n{exceptionDetails}");
+            }
 
             // Notify user
             await _messageBoxLibrary.ExtractionFailedMessageBoxAsync();
 
             return false;
         }
+    }
+
+    /// <summary>
+    ///     True for transient file-locking failures caused by another process holding a
+    ///     destination file open: Win32 ERROR_SHARING_VIOLATION / ERROR_LOCK_VIOLATION as
+    ///     IOException HResults, or a denied open/replace. These are expected user-environment
+    ///     conditions, not application defects.
+    /// </summary>
+    private static bool IsFileLockedError(Exception ex)
+    {
+        return ex is UnauthorizedAccessException ||
+               ex is IOException { HResult: unchecked((int)0x80070020) or unchecked((int)0x80070021) };
     }
 
     /// <summary>

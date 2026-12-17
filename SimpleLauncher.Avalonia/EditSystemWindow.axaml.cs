@@ -2,7 +2,6 @@ using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Avalonia.Services.Favorites;
@@ -868,21 +867,21 @@ internal partial class EditSystemWindow : Window
             }
         }
 
-        imagePath ??= Path.Combine(imagesSystemsDir, "default.png");
+        var defaultImagePath = Path.Combine(imagesSystemsDir, "default.png");
+        imagePath ??= defaultImagePath;
 
         SystemImagePreview.Source = null; // Release any file lock before swapping
         if (!File.Exists(imagePath)) return;
 
-        try
+        var preview = SystemImagePreviewLoader.TryLoad(imagePath, _logger);
+        if (preview is null && !string.Equals(imagePath, defaultImagePath, StringComparison.OrdinalIgnoreCase) &&
+            File.Exists(defaultImagePath))
         {
-            using var stream = File.OpenRead(imagePath);
-            SystemImagePreview.Source = Bitmap.DecodeToWidth(stream, 300);
+            // Invalid/corrupt user image: show the bundled default instead of an empty preview.
+            preview = SystemImagePreviewLoader.TryLoad(defaultImagePath, _logger);
         }
-        catch (Exception ex)
-        {
-            _logger.Error(ex, "Error loading system image preview: {Path}", imagePath);
-            SystemImagePreview.Source = null;
-        }
+
+        SystemImagePreview.Source = preview;
     }
 
     // ── Help link (ported from EditSystemWindow.HelpLink_ClickAsync) ─────────

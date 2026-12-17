@@ -93,7 +93,10 @@ internal sealed partial class AvaloniaGlobalHotkeyService : IDisposable
     [LibraryImport("user32.dll", SetLastError = true, EntryPoint = "SetWindowLongW")]
     private static partial IntPtr SetWindowLong32(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
 
-    [LibraryImport("user32.dll")]
+    // user32.dll exports only the A/W-suffixed variants; without the explicit EntryPoint
+    // the import looks for an unsuffixed 'DefWindowProc' and throws EntryPointNotFoundException
+    // on the first non-hotkey message dispatched to the window (bugs 71161-71165).
+    [LibraryImport("user32.dll", EntryPoint = "DefWindowProcW")]
     private static partial IntPtr DefWindowProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
     /// <summary>

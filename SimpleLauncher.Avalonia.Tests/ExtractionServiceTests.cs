@@ -99,6 +99,56 @@ public class ExtractionServiceTests
         }
     }
 
+    /// <summary>
+    ///     Bug 71156: extracting an update over a destination file held open by another
+    ///     process (for example emulators/ares/ares-v148/SDL3.dll while ares is running)
+    ///     must be logged at Information, never Error, so the bug-report API does not receive it.
+    /// </summary>
+    [Fact]
+    public async Task ExtractToFolderAsync_LockedDestinationFile_LogsInformationNotError()
+    {
+        var folder = Directory.CreateTempSubdirectory("sl-extract-locked-");
+        try
+        {
+            var archivePath = Path.Combine(folder.FullName, "ares-windows-x64.zip");
+            await using (var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create))
+            await using (var stream = archive.CreateEntry("SDL3.dll").Open())
+            await using (var writer = new StreamWriter(stream))
+            {
+                writer.Write("new dll contents");
+            }
+
+            var destination = Path.Combine(folder.FullName, "ares", "ares-v148");
+            Directory.CreateDirectory(destination);
+            var lockedPath = Path.Combine(destination, "SDL3.dll");
+            await File.WriteAllTextAsync(lockedPath, "old dll contents");
+
+            // Hold the destination file open without sharing, matching a running emulator.
+            await using var lockStream = new FileStream(lockedPath, FileMode.Open, FileAccess.Read, FileShare.None);
+
+            var sink = new CollectingSink();
+            using var logger = new LoggerConfiguration()
+                .MinimumLevel.Verbose()
+                .WriteTo.Sink(sink)
+                .CreateLogger();
+            var messageBox = TestDependencies.MessageBox();
+            messageBox.Setup(m => m.ExtractionFailedMessageBoxAsync()).Returns(Task.CompletedTask);
+
+            var service = new ExtractionService(messageBox.Object, logger);
+            var success = await service.ExtractToFolderAsync(archivePath, destination);
+
+            Assert.False(success);
+            Assert.DoesNotContain(sink.Events, e => e.Level >= LogEventLevel.Error);
+            Assert.Contains(sink.Events, e =>
+                e.Level == LogEventLevel.Information && e.Exception is IOException or UnauthorizedAccessException);
+            messageBox.Verify(m => m.ExtractionFailedMessageBoxAsync(), Times.Once);
+        }
+        finally
+        {
+            Directory.Delete(folder.FullName, true);
+        }
+    }
+
     [Fact]
     public async Task ExtractToFolderAsync_FailedExtraction_DoesNotDeletePreexistingOverwrittenFile()
     {
