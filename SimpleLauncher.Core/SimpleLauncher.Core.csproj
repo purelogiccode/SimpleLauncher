@@ -72,7 +72,7 @@
         <PackageReference Include="Serilog.Sinks.Async" Version="2.2.0" />
         <PackageReference Include="Serilog.Sinks.Debug" Version="3.0.1" />
         <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
-        <PackageReference Include="YamlDotNet" Version="18.1.1" />
+        <PackageReference Include="YamlDotNet" Version="18.1.2" />
     </ItemGroup>
 
     <ItemGroup>
