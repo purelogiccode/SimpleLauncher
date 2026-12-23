@@ -1,6 +1,4 @@
 using System.IO.Compression;
-using System.Reflection;
-using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core.Services.GameLauncher.MountFiles;
 
 namespace SimpleLauncher.Avalonia.Tests;
@@ -14,18 +12,8 @@ public class MountZipFilesTests
 
     private static void InvokeValidateZipForPathTraversal(string zipPath)
     {
-        var method = typeof(MountZipFiles).GetMethod("ValidateZipForPathTraversal",
-            BindingFlags.NonPublic | BindingFlags.Instance);
-        Assert.NotNull(method);
-        var instance = CreateMountZipFilesInstance();
-        method.Invoke(instance, [zipPath]);
-    }
-
-    private static MountZipFiles CreateMountZipFilesInstance()
-    {
-        var configuration = new ConfigurationBuilder().Build();
-        var constructor = typeof(MountZipFiles).GetConstructors(BindingFlags.Instance | BindingFlags.Public).First();
-        return (MountZipFiles)constructor.Invoke([configuration, Logger]);
+        var inspector = new ZipArchiveInspector(Logger);
+        inspector.ValidateZipForPathTraversal(zipPath);
     }
 
     private static string CreateTestZip(string[] entryNames)
@@ -70,7 +58,7 @@ public class MountZipFilesTests
         var zipPath = CreateTestZip(["roms/../evil.exe"]);
         try
         {
-            Assert.Throws<TargetInvocationException>(() => InvokeValidateZipForPathTraversal(zipPath));
+            Assert.Throws<InvalidOperationException>(() => InvokeValidateZipForPathTraversal(zipPath));
         }
         finally
         {
@@ -87,7 +75,7 @@ public class MountZipFilesTests
         var zipPath = CreateTestZip(["/Windows/System32/evil.exe"]);
         try
         {
-            Assert.Throws<TargetInvocationException>(() => InvokeValidateZipForPathTraversal(zipPath));
+            Assert.Throws<InvalidOperationException>(() => InvokeValidateZipForPathTraversal(zipPath));
         }
         finally
         {
@@ -104,7 +92,7 @@ public class MountZipFilesTests
         var zipPath = CreateTestZip(["/evil.exe"]);
         try
         {
-            Assert.Throws<TargetInvocationException>(() => InvokeValidateZipForPathTraversal(zipPath));
+            Assert.Throws<InvalidOperationException>(() => InvokeValidateZipForPathTraversal(zipPath));
         }
         finally
         {
@@ -121,7 +109,7 @@ public class MountZipFilesTests
         var zipPath = CreateTestZip(["\\evil.exe"]);
         try
         {
-            Assert.Throws<TargetInvocationException>(() => InvokeValidateZipForPathTraversal(zipPath));
+            Assert.Throws<InvalidOperationException>(() => InvokeValidateZipForPathTraversal(zipPath));
         }
         finally
         {
@@ -136,7 +124,7 @@ public class MountZipFilesTests
     public void ValidateZipForPathTraversalNonExistentFileThrowsFileNotFoundException()
     {
         var fakePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.zip");
-        Assert.Throws<TargetInvocationException>(() => InvokeValidateZipForPathTraversal(fakePath));
+        Assert.Throws<FileNotFoundException>(() => InvokeValidateZipForPathTraversal(fakePath));
     }
 
     /// <summary>
@@ -190,7 +178,7 @@ public class MountZipFilesTests
         {
             Directory.CreateDirectory(Path.GetDirectoryName(iso)!);
             File.WriteAllText(iso, "iso");
-            Assert.Equal(iso, MountZipFiles.FindIsoInMountedTree(root));
+            Assert.Equal(iso, ZipArchiveInspector.FindIsoInMountedTree(root));
         }
         finally
         {

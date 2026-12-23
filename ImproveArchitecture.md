@@ -56,7 +56,7 @@ Status markers:
 - [ ] Reduce `MainWindow.axaml.cs` (~3,350 lines) by moving user flows and UI orchestration into feature coordinators/ViewModels; keep the view focused on layout, bindings, and window lifecycle. *(Progress: extracted atomic window-bounds persistence into `WindowBoundsStore` and Theme menu behavior into `ThemeMenuCoordinator`, both with tests and DI wiring.)*
 - [ ] Reduce `MainViewModel` (~2,000 lines) by splitting feature-specific state and commands.
 - [ ] Split `LauncherService` (~2,100 lines) into launch preparation, process launch, post-launch handling, and error/dialog coordination. *(Progress: extracted post-exit classification, dialog/AI-fix coordination, and emulator skip-list policy into `EmulatorExitAnalyzer`; `LauncherService` dropped to ~1,740 lines and the analyzer tests call it directly instead of via reflection.)*
-- [ ] Split `MountZipFiles` (~1,600 lines) into archive inspection, extracted/mounted path resolution, process orchestration, and cleanup.
+- [ ] Split `MountZipFiles` (~1,600 lines) into archive inspection, extracted/mounted path resolution, process orchestration, and cleanup. *(Progress: archive traversal validation, extraction, nested/ScummVM path resolution, mounted-tree ISO lookup, and temp cleanup moved into `ZipArchiveInspector`; `MountZipFiles` dropped to ~1,150 lines.)*
 - [ ] Split `SettingsManagerService` (~1,400 lines) around settings access, migration/fallback, and persistence concerns.
 - [ ] Split large UI files such as `EditSystemWindow.axaml.cs` and `AvaloniaCheckForUpdatesService` by responsibility.
 - [ ] Replace the huge per-message `IMessageBoxLibraryService` contract (~1,600 lines) with a smaller localization/dialog abstraction using message keys/templates and arguments.

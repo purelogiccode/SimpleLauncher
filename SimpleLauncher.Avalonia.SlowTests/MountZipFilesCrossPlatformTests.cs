@@ -21,6 +21,11 @@ public class MountZipFilesCrossPlatformTests
         return new MountZipFiles(new ConfigurationBuilder().Build(), Log.Logger);
     }
 
+    private static ZipArchiveInspector CreateInspector()
+    {
+        return new ZipArchiveInspector(Log.Logger);
+    }
+
     private static string CreateTestZip(params string[] entryNames)
     {
         var tempFile = Path.Combine(Path.GetTempPath(), $"sl-mountzip-{Guid.NewGuid():N}.zip");
@@ -44,7 +49,7 @@ public class MountZipFilesCrossPlatformTests
         var zipPath = CreateTestZip(@"PS3_GAME\USRDIR\EBOOT.BIN", @"PS3_GAME\PARAM.SFO");
         try
         {
-            var exception = Record.Exception(() => CreateMountZipFiles().ValidateZipForPathTraversal(zipPath));
+            var exception = Record.Exception(() => CreateInspector().ValidateZipForPathTraversal(zipPath));
             Assert.Null(exception);
         }
         finally
@@ -59,7 +64,7 @@ public class MountZipFilesCrossPlatformTests
         var zipPath = CreateTestZip("roms/game.bin", @"roms\game.cue", "readme.txt");
         try
         {
-            var exception = Record.Exception(() => CreateMountZipFiles().ValidateZipForPathTraversal(zipPath));
+            var exception = Record.Exception(() => CreateInspector().ValidateZipForPathTraversal(zipPath));
             Assert.Null(exception);
         }
         finally
@@ -78,7 +83,7 @@ public class MountZipFilesCrossPlatformTests
         var zipPath = CreateTestZip(entryName);
         try
         {
-            Assert.Throws<InvalidOperationException>(() => CreateMountZipFiles().ValidateZipForPathTraversal(zipPath));
+            Assert.Throws<InvalidOperationException>(() => CreateInspector().ValidateZipForPathTraversal(zipPath));
         }
         finally
         {
@@ -90,11 +95,11 @@ public class MountZipFilesCrossPlatformTests
     public void ExtractArchiveToTempDirectory_BackslashEntries_KeepDirectoryStructure()
     {
         var zipPath = CreateTestZip(@"DIR\FILE.BIN", "sub/other.txt");
-        var mountZipFiles = CreateMountZipFiles();
+        var inspector = CreateInspector();
         var extractedDirectory = "";
         try
         {
-            extractedDirectory = mountZipFiles.ExtractArchiveToTempDirectory(zipPath);
+            extractedDirectory = inspector.ExtractArchiveToTempDirectory(zipPath);
 
             var nestedBackslashFile = Path.Combine(extractedDirectory, "DIR", "FILE.BIN");
             var nestedSlashFile = Path.Combine(extractedDirectory, "sub", "other.txt");
@@ -112,7 +117,7 @@ public class MountZipFilesCrossPlatformTests
         finally
         {
             File.Delete(zipPath);
-            mountZipFiles.TryDeleteDirectory(extractedDirectory);
+            inspector.TryDeleteDirectory(extractedDirectory);
         }
     }
 

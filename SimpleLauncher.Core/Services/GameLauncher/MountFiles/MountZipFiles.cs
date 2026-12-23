@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Configuration;
-using SharpCompress.Archives;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.BundledTools;
@@ -16,18 +15,11 @@ namespace SimpleLauncher.Core.Services.GameLauncher.MountFiles;
 /// </summary>
 public class MountZipFiles : IMountZipFiles
 {
+    private readonly ZipArchiveInspector _archiveInspector;
     private readonly ILogger _logger;
     private readonly string _preferredMountDriveLetterOnly;
     private readonly string? _zipMountExecutableName;
     private readonly string? _zipMountExecutableRelativePath;
-
-    /// <summary>
-    ///     Platform-neutral root used by the path-traversal simulation. A Windows-only root
-    ///     (e.g. "D:\MOCKROOT") is a relative path on Unix, where Path.GetFullPath prefixes the
-    ///     current directory instead, making every archive entry look like an escape (LB-01).
-    /// </summary>
-    private static readonly string SimulatedExtractionRoot =
-        Path.Combine(Path.GetTempPath(), "SimpleLauncher", "SimulatedExtractionRoot");
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="MountZipFiles" /> class.
@@ -37,6 +29,7 @@ public class MountZipFiles : IMountZipFiles
     public MountZipFiles(IConfiguration configuration, ILogger logger)
     {
         _logger = logger;
+        _archiveInspector = new ZipArchiveInspector(logger);
 
         var mountPathFromConfig = configuration.GetValue("ZipMountOptions:MountDriveLetter", "Z:");
 
@@ -145,7 +138,7 @@ public class MountZipFiles : IMountZipFiles
 
         try
         {
-            ValidateZipForPathTraversal(resolvedZipFilePath);
+            _archiveInspector.ValidateZipForPathTraversal(resolvedZipFilePath);
         }
         catch (Exception ex)
         {
@@ -272,7 +265,7 @@ public class MountZipFiles : IMountZipFiles
             {
                 // PS3 disc games are sometimes stored as an ISO inside the .7z rather than as
                 // a PS3_GAME folder. RPCS3 reads the ISO directly from the mounted drive.
-                var isoPath = FindIsoInMountedTree(mountDriveRootForChecks);
+                var isoPath = ZipArchiveInspector.FindIsoInMountedTree(mountDriveRootForChecks);
                 if (!string.IsNullOrEmpty(isoPath))
                 {
                     _logger.Debug(
@@ -340,7 +333,7 @@ public class MountZipFiles : IMountZipFiles
 
         try
         {
-            ValidateZipForPathTraversal(resolvedZipFilePath);
+            _archiveInspector.ValidateZipForPathTraversal(resolvedZipFilePath);
         }
         catch (Exception ex)
         {
@@ -452,7 +445,7 @@ public class MountZipFiles : IMountZipFiles
             await WaitForMountedDriveAsync(mountProcess, mountProcessId, mountDriveRootForChecks);
 
             _logger.Debug($"[MountZipFiles] Drive {mountDriveRootForChecks} detected. Searching for nested file...");
-            var fileToLoad = FindNestedFile(mountDriveRootForChecks, logErrors);
+            var fileToLoad = _archiveInspector.FindNestedFile(mountDriveRootForChecks, logErrors);
 
             if (string.IsNullOrEmpty(fileToLoad))
             {
@@ -514,7 +507,7 @@ public class MountZipFiles : IMountZipFiles
 
         try
         {
-            ValidateZipForPathTraversal(resolvedZipFilePath);
+            _archiveInspector.ValidateZipForPathTraversal(resolvedZipFilePath);
         }
         catch (Exception ex)
         {
@@ -629,7 +622,7 @@ public class MountZipFiles : IMountZipFiles
                 $"[MountZipFiles] Drive {mountDriveRootForChecks} detected. Proceeding to launch with {selectedEmulatorName}.");
 
             // Navigate into nested single-folder directories to find the actual game files location
-            var gamePath = FindScummVmGamePath(mountDriveRootForChecks, logErrors);
+            var gamePath = _archiveInspector.FindScummVmGamePath(mountDriveRootForChecks, logErrors);
             // ScummVM -p expects just the drive letter (e.g. "Y:") for root paths, not "Y:\"
             var scummVmPath = string.Equals(gamePath, mountDriveRootForChecks, StringComparison.Ordinal)
                 ? mountDriveRootForChecks.TrimEnd('\\')
@@ -736,167 +729,6 @@ public class MountZipFiles : IMountZipFiles
         }
     }
 
-    internal void ValidateZipForPathTraversal(string archivePath)
-    {
-        if (!File.Exists(archivePath))
-        {
-            _logger.Debug($"[MountZipFiles] Compressed file not found: {archivePath}");
-            throw new FileNotFoundException($"Compressed file not found: {archivePath}", archivePath);
-        }
-
-        try
-        {
-            using var archive = ArchiveFactory.Open(archivePath);
-
-            foreach (var entry in archive.Entries)
-            {
-                // Skip directory entries
-                if (entry.IsDirectory)
-                    continue;
-
-                var entryName = entry.Key;
-
-                if (string.IsNullOrEmpty(entryName))
-                    continue;
-
-                // Check for common path traversal indicators. Match an exact ".." path
-                // segment so legitimate names like "game..iso" are not rejected.
-                if (HasDotDotSegment(entryName) ||
-                    Path.IsPathRooted(entryName) ||
-                    entryName.StartsWith('/') ||
-                    entryName.StartsWith('\\'))
-                {
-                    _logger.Debug($"[MountZipFiles] Archive contains path traversal entry: '{entryName}'");
-                    throw new InvalidOperationException($"Archive contains path traversal entry: '{entryName}'");
-                }
-
-                // Additional thorough check: simulate extraction path normalization under a
-                // platform-neutral root. Backslashes are normalized first so Windows-authored
-                // entries (DIR\FILE.BIN) get directory semantics on Unix as well.
-                var normalizedEntryName = entryName
-                    .Replace('\\', Path.DirectorySeparatorChar)
-                    .Replace('/', Path.DirectorySeparatorChar);
-                var simulatedFullPath = Path.GetFullPath(Path.Combine(SimulatedExtractionRoot, normalizedEntryName));
-                if (!IsPathContainedIn(simulatedFullPath, SimulatedExtractionRoot))
-                {
-                    _logger.Debug(
-                        $"[MountZipFiles] Archive entry escapes simulated root: '{entryName}' -> '{simulatedFullPath}'");
-                    throw new InvalidOperationException($"Archive entry escapes root: '{entryName}'");
-                }
-            }
-        }
-        catch (Exception ex) when (ex is not (FileNotFoundException or InvalidOperationException))
-        {
-            // Archive is corrupted or in an unsupported format — skip validation.
-            // SharpCompress cannot open the archive, so there are no entries to check
-            // for path traversal. The caller should notify the user that the file is corrupt.
-            _logger.Debug(
-                $"[MountZipFiles] Skipping path traversal validation — unable to open archive: {archivePath}. Error: {ex.Message}");
-            throw new InvalidOperationException($"Archive is corrupted or unsupported: {archivePath}", ex);
-        }
-    }
-
-    private string? FindNestedFile(string directoryPath, ILogger logErrors)
-    {
-        const string targetFolderName = "000D0000";
-        try
-        {
-            _logger.Debug($"[FindNestedFile] Searching for directory '{targetFolderName}' in {directoryPath}...");
-            var targetDirs = Directory.GetDirectories(directoryPath, targetFolderName, SearchOption.AllDirectories);
-
-            if (targetDirs.Length > 0)
-            {
-                var nestedDirPath = targetDirs[0];
-                _logger.Debug(
-                    $"[FindNestedFile] Found directory at: {nestedDirPath}. Searching for first file inside...");
-
-                var filesInNestedDir = Directory.GetFiles(nestedDirPath, "*", SearchOption.TopDirectoryOnly);
-                if (filesInNestedDir.Length > 0)
-                {
-                    var fileToLaunch = filesInNestedDir[0];
-                    _logger.Debug($"[FindNestedFile] Found file to launch in nested directory: {fileToLaunch}");
-                    return fileToLaunch;
-                }
-
-                _logger.Debug(
-                    $"[FindNestedFile] Directory '{nestedDirPath}' was found but is empty. Will check other folders.");
-            }
-            else
-            {
-                _logger.Debug(
-                    $"[FindNestedFile] Directory '{targetFolderName}' not found in {directoryPath}. Will check other folders.");
-            }
-
-            // Check other folders if the nested folder doesn't exist or is empty
-            var filesInRootDir = Directory.GetFiles(directoryPath, "*", SearchOption.AllDirectories);
-            if (filesInRootDir.Length > 0)
-            {
-                var fileToLaunch = filesInRootDir[0];
-                _logger.Debug($"[FindNestedFile] Found file to launch: {fileToLaunch}");
-                return fileToLaunch;
-            }
-
-            _logger.Debug(
-                $"[FindNestedFile] No files found in nested directory '{targetFolderName}' or inside other folders.");
-            return null;
-        }
-        catch (Exception ex)
-        {
-            _logger.Debug($"[FindNestedFile] Error searching for nested file in {directoryPath}: {ex.Message}");
-
-            // Notify developer
-            logErrors.Error(ex, $"Error in FindNestedFile searching {directoryPath}");
-
-            return null;
-        }
-    }
-
-    private string FindScummVmGamePath(string mountDriveRootForChecks, ILogger logErrors)
-    {
-        try
-        {
-            _logger.Debug($"[FindScummVmGamePath] Searching for game files in {mountDriveRootForChecks}...");
-
-            var currentPath = mountDriveRootForChecks;
-
-            while (true)
-            {
-                var directories = Directory.GetDirectories(currentPath);
-                var files = Directory.GetFiles(currentPath);
-
-                if (files.Length > 0)
-                {
-                    _logger.Debug($"[FindScummVmGamePath] Found files in: {currentPath}");
-                    return currentPath;
-                }
-
-                switch (directories.Length)
-                {
-                    case 1:
-                        _logger.Debug($"[FindScummVmGamePath] Single folder found, navigating into: {directories[0]}");
-                        currentPath = directories[0];
-                        continue;
-                    case > 1:
-                        _logger.Debug(
-                            $"[FindScummVmGamePath] Multiple folders found, using current path: {currentPath}");
-                        return currentPath;
-                    default:
-                        _logger.Debug($"[FindScummVmGamePath] Empty directory, returning current path: {currentPath}");
-                        return currentPath;
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.Debug($"[FindScummVmGamePath] Error: {ex.Message}");
-
-            // Notify developer
-            logErrors.Error(ex, "Error in FindScummVmGamePath");
-
-            return mountDriveRootForChecks;
-        }
-    }
-
     /// <summary>
     ///     Which downstream launch flow a Linux FUSE ZIP mount should run once the archive is
     ///     mounted (mirrors the three Windows Dokan-mounted flows).
@@ -974,7 +806,7 @@ public class MountZipFiles : IMountZipFiles
                     var ebootBinPath = await WaitForEbootBinAsync(mountPoint, mountProcess, logErrors);
                     if (string.IsNullOrEmpty(ebootBinPath))
                     {
-                        var isoPath = FindIsoInMountedTree(mountPoint);
+                        var isoPath = ZipArchiveInspector.FindIsoInMountedTree(mountPoint);
                         if (!string.IsNullOrEmpty(isoPath))
                         {
                             _logger.Debug(
@@ -996,7 +828,7 @@ public class MountZipFiles : IMountZipFiles
                 }
                 case ZipMountMode.NestedFile:
                 {
-                    var fileToLoad = FindNestedFile(mountPoint, logErrors);
+                    var fileToLoad = _archiveInspector.FindNestedFile(mountPoint, logErrors);
                     if (string.IsNullOrEmpty(fileToLoad))
                     {
                         throw new FileNotFoundException(
@@ -1010,7 +842,7 @@ public class MountZipFiles : IMountZipFiles
                 }
                 case ZipMountMode.ScummVm:
                 {
-                    var gamePath = FindScummVmGamePath(mountPoint, logErrors);
+                    var gamePath = _archiveInspector.FindScummVmGamePath(mountPoint, logErrors);
                     var scummVmPath = string.Equals(gamePath, mountPoint, StringComparison.Ordinal)
                         ? gamePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
                         : gamePath;
@@ -1222,7 +1054,7 @@ public class MountZipFiles : IMountZipFiles
         string? extractedDirectory;
         try
         {
-            extractedDirectory = ExtractArchiveToTempDirectory(resolvedZipFilePath);
+            extractedDirectory = _archiveInspector.ExtractArchiveToTempDirectory(resolvedZipFilePath);
         }
         catch (Exception ex)
         {
@@ -1234,7 +1066,7 @@ public class MountZipFiles : IMountZipFiles
         }
 
         await using var session = new LaunchSession(_logger);
-        session.AddResource("ZIP extraction", () => TryDeleteDirectory(extractedDirectory));
+        session.AddResource("ZIP extraction", () => _archiveInspector.TryDeleteDirectory(extractedDirectory));
 
         try
         {
@@ -1278,7 +1110,7 @@ public class MountZipFiles : IMountZipFiles
         string? extractedDirectory;
         try
         {
-            extractedDirectory = ExtractArchiveToTempDirectory(resolvedZipFilePath);
+            extractedDirectory = _archiveInspector.ExtractArchiveToTempDirectory(resolvedZipFilePath);
         }
         catch (Exception ex)
         {
@@ -1290,12 +1122,12 @@ public class MountZipFiles : IMountZipFiles
         }
 
         await using var session = new LaunchSession(_logger);
-        session.AddResource("ZIP extraction", () => TryDeleteDirectory(extractedDirectory));
+        session.AddResource("ZIP extraction", () => _archiveInspector.TryDeleteDirectory(extractedDirectory));
 
         try
         {
             _logger.Debug($"[MountZipFiles] Archive extracted to {extractedDirectory}. Searching for nested file...");
-            var fileToLoad = FindNestedFile(extractedDirectory, logErrors);
+            var fileToLoad = _archiveInspector.FindNestedFile(extractedDirectory, logErrors);
 
             if (string.IsNullOrEmpty(fileToLoad))
             {
@@ -1335,7 +1167,7 @@ public class MountZipFiles : IMountZipFiles
         string? extractedDirectory;
         try
         {
-            extractedDirectory = ExtractArchiveToTempDirectory(resolvedZipFilePath);
+            extractedDirectory = _archiveInspector.ExtractArchiveToTempDirectory(resolvedZipFilePath);
         }
         catch (Exception ex)
         {
@@ -1347,12 +1179,12 @@ public class MountZipFiles : IMountZipFiles
         }
 
         await using var session = new LaunchSession(_logger);
-        session.AddResource("ZIP extraction", () => TryDeleteDirectory(extractedDirectory));
+        session.AddResource("ZIP extraction", () => _archiveInspector.TryDeleteDirectory(extractedDirectory));
 
         try
         {
             // Navigate into nested single-folder directories to find the actual game files location
-            var gamePath = FindScummVmGamePath(extractedDirectory, logErrors);
+            var gamePath = _archiveInspector.FindScummVmGamePath(extractedDirectory, logErrors);
             _logger.Debug($"[MountZipFiles] Launching ScummVM against extracted folder: {gamePath}");
 
             await LaunchScummVmWithGameRootAsync(gamePath, resolvedZipFilePath, selectedEmulatorName,
@@ -1460,149 +1292,6 @@ public class MountZipFiles : IMountZipFiles
         }
     }
 
-    /// <summary>
-    ///     Extracts an archive into a fresh directory under the system temp folder. Entry
-    ///     separators are normalized so Windows-authored archives (DIR\FILE.BIN) keep their
-    ///     directory structure on Unix, and every destination is containment-checked.
-    /// </summary>
-    internal string ExtractArchiveToTempDirectory(string archivePath)
-    {
-        var tempDirectory = Path.Combine(Path.GetTempPath(), "SimpleLauncher", "ZipLaunch",
-            Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(tempDirectory);
-
-        try
-        {
-            using var archive = ArchiveFactory.Open(archivePath);
-
-            foreach (var entry in archive.Entries)
-            {
-                if (entry.IsDirectory) continue;
-
-                var entryName = entry.Key;
-                if (string.IsNullOrEmpty(entryName)) continue;
-
-                var normalizedEntryName = entryName
-                    .Replace('\\', Path.DirectorySeparatorChar)
-                    .Replace('/', Path.DirectorySeparatorChar);
-                var destinationPath = Path.GetFullPath(Path.Combine(tempDirectory, normalizedEntryName));
-
-                if (!IsPathContainedIn(destinationPath, tempDirectory))
-                    throw new InvalidOperationException(
-                        $"Archive entry '{entryName}' escapes the extraction root.");
-
-                var destinationDirectory = Path.GetDirectoryName(destinationPath);
-                if (!string.IsNullOrEmpty(destinationDirectory)) Directory.CreateDirectory(destinationDirectory);
-
-                using var entryStream = entry.OpenEntryStream();
-                using var outputStream = File.Create(destinationPath);
-                entryStream.CopyTo(outputStream);
-            }
-
-            return tempDirectory;
-        }
-        catch
-        {
-            TryDeleteDirectory(tempDirectory);
-            throw;
-        }
-    }
-
-    /// <summary>
-    ///     Deletes a temporary extraction directory (best effort); called after the emulator
-    ///     exits and when extraction fails.
-    /// </summary>
-    internal void TryDeleteDirectory(string? directoryPath)
-    {
-        if (string.IsNullOrEmpty(directoryPath)) return;
-
-        try
-        {
-            if (Directory.Exists(directoryPath)) Directory.Delete(directoryPath, true);
-        }
-        catch (Exception ex)
-        {
-            _logger.Debug($"[MountZipFiles] Could not delete temp directory {directoryPath}: {ex.Message}");
-        }
-    }
-
-    /// <summary>
-    ///     Containment test used by the traversal validation and the extraction fallback.
-    ///     Case sensitivity follows the platform: file systems are case-sensitive on Unix.
-    /// </summary>
-    private static bool HasDotDotSegment(string entryName)
-    {
-        foreach (var segment in entryName.Split(['/', '\\']))
-        {
-            if (string.Equals(segment, "..", StringComparison.Ordinal)) return true;
-        }
-
-        return false;
-    }
-
-    private static bool IsPathContainedIn(string candidatePath, string rootPath)
-    {
-        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-
-        var normalizedRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootPath));
-        var normalizedCandidate = Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidatePath));
-
-        if (string.Equals(normalizedCandidate, normalizedRoot, comparison)) return true;
-
-        if (!normalizedRoot.EndsWith(Path.DirectorySeparatorChar))
-            normalizedRoot += Path.DirectorySeparatorChar;
-
-        return normalizedCandidate.StartsWith(normalizedRoot, comparison);
-    }
-
-    /// <summary>
-    ///     Returns the mount process exit code when the process actually started and has
-    ///     exited; otherwise null. <see cref="Process.HasExited" /> throws
-    ///     InvalidOperationException when Start() itself failed (no process
-    ///     associated), which used to replace the original error and skip the user-facing dialog.
-    /// </summary>
-    /// <summary>
-    ///     Finds the first ISO in a mounted archive tree. PS3 disc games are often stored as
-    ///     a single ISO inside a .7z instead of a PS3_GAME folder.
-    /// </summary>
-    /// <param name="root">The mounted volume root.</param>
-    /// <returns>The ISO path, or null when none is present.</returns>
-    internal static string? FindIsoInMountedTree(string root)
-    {
-        if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)) return null;
-
-        var comparer = OperatingSystem.IsWindows()
-            ? StringComparer.OrdinalIgnoreCase
-            : StringComparer.Ordinal;
-        var visited = new HashSet<string>(comparer);
-        var pending = new Queue<(string Path, int Depth)>();
-        pending.Enqueue((root, 0));
-
-        while (pending.Count > 0 && visited.Count < 20_000)
-        {
-            var (directory, depth) = pending.Dequeue();
-            if (!visited.Add(directory)) continue;
-
-            try
-            {
-                foreach (var file in Directory.EnumerateFiles(directory))
-                {
-                    if (string.Equals(Path.GetExtension(file), ".iso", StringComparison.OrdinalIgnoreCase))
-                        return file;
-                }
-
-                if (depth >= 10) continue;
-                foreach (var child in Directory.EnumerateDirectories(directory))
-                    pending.Enqueue((child, depth + 1));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // An unreadable folder must not abort the search for the playable ISO.
-            }
-        }
-
-        return null;
-    }
 
     private static int? GetMountProcessExitCodeOrNull(Process? mountProcess)
     {
