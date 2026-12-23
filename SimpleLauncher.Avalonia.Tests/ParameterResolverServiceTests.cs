@@ -43,13 +43,14 @@ public class ParameterResolverServiceTests
 
         var result = await service.ResolveParametersAsync(CreateRequest());
 
-        Assert.NotNull(result);
-        Assert.Equal("-fullscreen", result.SuggestedParameter);
-        Assert.Equal("Fullscreen is recommended", result.Explanation);
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.Value);
+        Assert.Equal("-fullscreen", result.Value.SuggestedParameter);
+        Assert.Equal("Fullscreen is recommended", result.Value.Explanation);
     }
 
     [Fact]
-    public async Task ResolveParametersAsync_NonSuccessStatus_ReturnsNull()
+    public async Task ResolveParametersAsync_NonSuccessStatus_ReturnsExternalServiceFailure()
     {
         var handler = new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError)
         {
@@ -59,11 +60,28 @@ public class ParameterResolverServiceTests
 
         var result = await service.ResolveParametersAsync(CreateRequest());
 
-        Assert.Null(result);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(OperationOutcome.ExternalServiceFailure, result.Outcome);
+        Assert.Null(result.Value);
     }
 
     [Fact]
-    public async Task ResolveParametersAsync_MalformedJson_ReturnsNull()
+    public async Task ResolveParametersAsync_ClientErrorStatus_ReturnsUserError()
+    {
+        var handler = new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.BadRequest)
+        {
+            Content = new StringContent("invalid request")
+        });
+        var service = CreateService(handler);
+
+        var result = await service.ResolveParametersAsync(CreateRequest());
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(OperationOutcome.UserError, result.Outcome);
+    }
+
+    [Fact]
+    public async Task ResolveParametersAsync_MalformedJson_ReturnsExternalServiceFailure()
     {
         var handler = new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {
@@ -73,7 +91,9 @@ public class ParameterResolverServiceTests
 
         var result = await service.ResolveParametersAsync(CreateRequest());
 
-        Assert.Null(result);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(OperationOutcome.ExternalServiceFailure, result.Outcome);
+        Assert.Null(result.Value);
     }
 
     [Fact]
@@ -93,8 +113,9 @@ public class ParameterResolverServiceTests
         });
         var service = CreateService(handler);
 
-        await service.ResolveParametersAsync(CreateRequest());
+        var result = await service.ResolveParametersAsync(CreateRequest());
 
+        Assert.True(result.IsSuccess);
         Assert.NotNull(capturedRequest);
         Assert.Equal(HttpMethod.Post, capturedRequest!.Method);
         Assert.Equal("/api/ParameterResolver/resolve", capturedRequest.RequestUri!.AbsolutePath);
@@ -108,25 +129,29 @@ public class ParameterResolverServiceTests
     }
 
     [Fact]
-    public async Task ResolveParametersAsync_HttpRequestException_ReturnsNull()
+    public async Task ResolveParametersAsync_HttpRequestException_ReturnsEnvironmentUnavailable()
     {
         var handler = new FakeHttpMessageHandler(_ => throw new HttpRequestException("connection refused"));
         var service = CreateService(handler);
 
         var result = await service.ResolveParametersAsync(CreateRequest());
 
-        Assert.Null(result);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(OperationOutcome.EnvironmentUnavailable, result.Outcome);
+        Assert.Null(result.Value);
     }
 
     [Fact]
-    public async Task ResolveParametersAsync_Timeout_ReturnsNull()
+    public async Task ResolveParametersAsync_Timeout_ReturnsExternalServiceFailure()
     {
         var handler = new FakeHttpMessageHandler(_ => throw new TaskCanceledException("request timed out"));
         var service = CreateService(handler);
 
         var result = await service.ResolveParametersAsync(CreateRequest());
 
-        Assert.Null(result);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(OperationOutcome.ExternalServiceFailure, result.Outcome);
+        Assert.Null(result.Value);
     }
 
     [Fact]
@@ -141,7 +166,8 @@ public class ParameterResolverServiceTests
 
         var result = await service.ResolveParametersAsync(CreateRequest());
 
-        Assert.NotNull(result);
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.Value);
     }
 
     private sealed class FakeHttpMessageHandler : HttpMessageHandler

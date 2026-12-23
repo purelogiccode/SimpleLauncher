@@ -3,6 +3,9 @@ using System.Text.Json;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 
+// ReSharper disable once RedundantUsingDirective
+using SimpleLauncher.Core.Services;
+
 namespace SimpleLauncher.Core.Services.ParameterResolver;
 
 /// <summary>
@@ -35,8 +38,9 @@ public class ParameterResolverService : IParameterResolverService
     ///     Sends a parameter resolution request to the remote API and returns the resolved parameters.
     /// </summary>
     /// <param name="request">The request containing system name, emulator name, and ROM file information.</param>
-    /// <returns>The resolved parameters, or null if the API call fails.</returns>
-    public async Task<ParameterResolverResult?> ResolveParametersAsync(ParameterResolverRequest request)
+    /// <returns>The classified result carrying the resolved parameters on success.</returns>
+    public async Task<OperationResult<ParameterResolverResult>> ResolveParametersAsync(
+        ParameterResolverRequest request)
     {
         var apiKey = AppConstants.GetApiKey();
         var client = _httpClientFactory.CreateClient("ParameterResolverClient");
@@ -60,26 +64,37 @@ public class ParameterResolverService : IParameterResolverService
             success = response.IsSuccessStatusCode;
             statusCode = (int)response.StatusCode;
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        catch (OperationCanceledException ex)
         {
-            // Network/server failure (unreachable host, timeout): an expected external-service
-            // condition, not a bug. Log at Information so it is never reported as a bug.
-            _logger.Information(ex, "ParameterResolver API unreachable or timed out");
-            return null;
+            return LogAndReturn(OperationResult<ParameterResolverResult>.FromFailure(
+                OperationResult.ExternalServiceFailure("ParameterResolver API timed out", ex)));
+        }
+        catch (HttpRequestException ex)
+        {
+            // Network failure (unreachable host): an expected external-service condition, not a bug.
+            return LogAndReturn(OperationResult<ParameterResolverResult>.FromFailure(
+                OperationResult.EnvironmentUnavailable("ParameterResolver API unreachable", ex)));
         }
 
         if (success)
         {
             try
             {
-                return JsonSerializer.Deserialize<ParameterResolverResult>(responseBody, JsonOptions);
+                var parsed = JsonSerializer.Deserialize<ParameterResolverResult>(responseBody, JsonOptions);
+                if (parsed is null)
+                {
+                    return LogAndReturn(OperationResult<ParameterResolverResult>.FromFailure(
+                        OperationResult.ExternalServiceFailure("ParameterResolver API returned an empty response")));
+                }
+
+                return OperationResult<ParameterResolverResult>.Success(parsed);
             }
             catch (JsonException ex)
             {
                 // The API returned a 200 with an unparseable body; an external-service condition,
                 // not a bug. Log at Information so it is never reported as a bug.
-                _logger.Information(ex, "ParameterResolver API returned malformed JSON");
-                return null;
+                return LogAndReturn(OperationResult<ParameterResolverResult>.FromFailure(
+                    OperationResult.ExternalServiceFailure("ParameterResolver API returned malformed JSON", ex)));
             }
         }
 
@@ -87,7 +102,16 @@ public class ParameterResolverService : IParameterResolverService
             new InvalidOperationException($"ParameterResolver API returned {statusCode}: {responseBody}");
         // A non-success response (e.g. 400 validation errors from empty user input) is an expected
         // user-error condition; log at Information so it is never reported as a bug.
-        _logger.Information(apiException, "ParameterResolver API error");
-        return null;
+        var outcome = statusCode is >= 400 and < 500
+            ? OperationResult.UserError("ParameterResolver API error", apiException)
+            : OperationResult.ExternalServiceFailure("ParameterResolver API error", apiException);
+        return LogAndReturn(OperationResult<ParameterResolverResult>.FromFailure(outcome));
+    }
+
+    private OperationResult<ParameterResolverResult> LogAndReturn(
+        OperationResult<ParameterResolverResult> result)
+    {
+        if (_logger is not null) _logger.LogOperationResult(result);
+        return result;
     }
 }

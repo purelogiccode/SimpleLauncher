@@ -90,14 +90,15 @@ internal class AskAiToFixParameters
                 };
 
                 var result = await _parameterResolver.ResolveParametersAsync(request);
-                if (result is null)
+                if (!result.IsSuccess || result.Value is not { } resolved)
                 {
-                    _logger.Debug("[AskAiToFixParameters] ParameterResolver API returned null");
+                    _logger.Debug("[AskAiToFixParameters] ParameterResolver API returned {Outcome}",
+                        result.Outcome);
                     return;
                 }
 
-                var suggestedParam = result.SuggestedParameter ?? "";
-                var explanation = result.Explanation ?? "";
+                var suggestedParam = resolved.SuggestedParameter ?? "";
+                var explanation = resolved.Explanation ?? "";
 
                 // The API may return the explanation inside SuggestedParameter
                 // (e.g. "Explanation: ..."). Split it out for a cleaner dialog.

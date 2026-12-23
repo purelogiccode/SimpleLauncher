@@ -1046,10 +1046,10 @@ internal partial class EditSystemWindow : Window
 
             var result = await _parameterResolver.ResolveParametersAsync(request);
 
-            if (result != null)
+            if (result.IsSuccess && result.Value is { } resolved)
             {
-                var suggestedParam = result.SuggestedParameter;
-                var explanation = result.Explanation;
+                var suggestedParam = resolved.SuggestedParameter;
+                var explanation = resolved.Explanation;
 
                 if (!string.IsNullOrWhiteSpace(suggestedParam) &&
                     suggestedParam.StartsWith("Explanation:", StringComparison.OrdinalIgnoreCase))

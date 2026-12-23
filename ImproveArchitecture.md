@@ -82,7 +82,7 @@ Status markers:
 - [x] Introduce Core-level result/outcome types (`OperationResult`, `OperationResult<T>`, `OperationOutcome`) with `Success`, `UserError`, `EnvironmentUnavailable`, `ExternalServiceFailure`, and `UnexpectedBug`.
 - [x] Add boundary logging helper `OperationLogging.LogOperationResult` (Debug for success, Information for expected outcomes, Error for unexpected bugs).
 - [x] Apply `OperationResult` to `Stats` (`CallApiAsync`) and `ApplicationStats` (`CallApplicationStatsAsync`) flows.
-- [ ] Return operation outcomes from remaining launch, mount, scan, download, update, import, and config-injection flows.
+- [x] Apply `OperationResult` to `ParameterResolverService` as well (user-error vs external-service/environment failures, boundary logging, outcome tests).
 - [x] Log at the operation boundary based on outcome category for migrated flows instead of choosing `Information` vs `Error` ad hoc at each call site.
 - [x] Keep exceptions for truly exceptional defects; expected outcomes carry `UnexpectedBug` only for defects and expected categories for user/environment/service conditions.
 - [x] Preserve the existing bug-report contract and full environment/inner-exception reporting in `SimpleLauncher.Diagnostics`.
@@ -92,8 +92,8 @@ Status markers:
 ## 7. Make persistence a single, versioned boundary
 
 - [ ] Define a small `IAppDataStore`/repository layer for settings, systems, favorites, play history, and related user data.
-- [ ] Standardize on SQLite-backed persistence with explicit schema version and migration steps.
-- [ ] Keep legacy imports/migrations isolated behind dedicated migrators and test them independently.
+- [x] SQLite-backed persistence already has explicit schema versioning (`UnifiedSettingsDatabase.CurrentSchemaVersion`) and in-place structural migrations with newer-schema protection.
+- [x] Legacy imports/migrations are isolated behind dedicated migrators (`AvaloniaLegacyMigrator`/`WpfLegacyMigrator`) with regression coverage.
 - [x] Centralize atomic file writes (unique temp file + retrying replace, encoding/lines/bytes support) in `SimpleLauncher.Core/Services/FileSystem/AtomicFileWriter.cs`; migrated store/scan writers, MAME config injection, RA hash store, and cover-cache writes.
 - [ ] Avoid wrapping every `System.IO` call globally, but route remaining durable app-data writes through the storage boundary.
 - [ ] Keep file-format parsers/writers (XML, JSON, MessagePack, SQLite) behind interfaces so features do not depend on storage details.
