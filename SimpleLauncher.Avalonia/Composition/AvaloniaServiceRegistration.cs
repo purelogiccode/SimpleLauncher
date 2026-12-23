@@ -377,6 +377,7 @@ internal static class AvaloniaServiceRegistration
         services.AddSingleton<IGamePlatformScanner, ScanCrossOverGames>();
         services.AddSingleton<GameScannerService>();
         services.AddSingleton<RetroAchievementsService>();
+        services.AddSingleton<RetroAchievementsGameFilterService>();
         services.AddSingleton<AvaloniaCheckForUpdatesService>();
 
         // ── Quit / reinstall (WPF QuitSimpleLauncher / ReinstallSimpleLauncher parity) ──

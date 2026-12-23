@@ -13,6 +13,7 @@ using SimpleLauncher.Avalonia.Services.GameFilter;
 using SimpleLauncher.Avalonia.Services.GameLauncher;
 using SimpleLauncher.Avalonia.Services.LoadingOverlay;
 using SimpleLauncher.Avalonia.Services.PlayHistory;
+using SimpleLauncher.Avalonia.Services.RetroAchievements;
 using SimpleLauncher.Avalonia.Services.SearchOrchestrator;
 using SimpleLauncher.Avalonia.Services.SystemManager;
 using SimpleLauncher.Core.Interfaces;
@@ -49,8 +50,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     private readonly IPaginationService _pagination;
     private readonly PlayHistoryManager _playHistoryManager;
     private readonly IRetroAchievementsHashScanner _raHashScanner;
-    private readonly IRetroAchievementsHashStore _raHashStore;
-    private readonly RetroAchievementsManager _raManager;
+    private readonly RetroAchievementsGameFilterService _raGameFilter;
     private readonly SettingsManagerService _settings;
     private readonly ISystemImageResolverService? _systemImageResolver;
     private readonly SystemManagerService _systemManager;
@@ -242,7 +242,8 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         ISystemImageResolverService? systemImageResolver = null,
         IRetroAchievementsSystemMatcher? raSystemMatcher = null,
         SystemArtRatioService? artRatioService = null,
-        GameCardLibraryService? gameCardLibrary = null)
+        GameCardLibraryService? gameCardLibrary = null,
+        RetroAchievementsGameFilterService? raGameFilter = null)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _windowContext = windowContext ?? throw new ArgumentNullException(nameof(windowContext));
@@ -257,13 +258,13 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         _pagination = pagination;
         _loadingOrchestrator = loadingOrchestrator;
         _raHashScanner = raHashScanner;
-        _raHashStore = raHashStore;
-        _raManager = raManager;
         _messageBox = messageBox;
         _gameFilter = gameFilter;
         _gameCards = gameCardLibrary ?? new GameCardLibraryService(
             loadingOrchestrator, favoritesManager, playHistoryManager, findCoverImage,
             mameData, raSystemMatcher, settings, gameFilter, _logger);
+        _raGameFilter = raGameFilter ?? new RetroAchievementsGameFilterService(
+            _gameCards, raHashStore, raManager, _logger);
         _loadingOverlay = loadingOverlay;
         _systemImageResolver = systemImageResolver;
         _localization = localization;
@@ -1192,35 +1193,12 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         // mixed-view ratio (matches the virtualizing panel's ItemSize).
         IsMixedView = systems.Count != 1 || string.IsNullOrEmpty(SelectedSystem);
         if (!preservePagination) ClearGameViewBeforeLoad();
-        var (matched, total) = await Task.Run(() =>
-        {
-            var allGames = ScanGames(systems);
-            ApplyFavoritesAndHistory(allGames);
-
-            // Hash-based matching: only games whose file hash exists in the local
-            // RetroAchievements hash scan AND resolves to a known RA game are kept.
-            var systemHashesCache = new Dictionary<string, RaSystemHashes?>(StringComparer.OrdinalIgnoreCase);
-            var matched = allGames.Where(game =>
-            {
-                if (!systemHashesCache.TryGetValue(game.SystemName, out var systemHashes))
-                {
-                    systemHashes = _raHashStore.LoadSystemHashes(game.SystemName);
-                    systemHashesCache[game.SystemName] = systemHashes;
-                }
-
-                if (systemHashes == null || systemHashes.Hashes.Count == 0) return false;
-
-                return systemHashes.Hashes.TryGetValue(game.FilePath, out var hash) &&
-                       !string.IsNullOrEmpty(hash) &&
-                       _raManager.GetGameInfoByHash(hash) != null;
-            }).ToList();
-
-            return (matched, allGames.Count);
-        });
+        var filterResult = await _raGameFilter.FilterGamesAsync(
+            systems, SelectedSystem, IsMixedView, _mameSortOrder);
+        var matched = filterResult.Matched;
+        var total = filterResult.Total;
 
         if (generation != _viewGeneration) return; // superseded by a newer view load
-
-        _logger.Debug("RetroAchievements filter matched {MatchedCount} of {TotalCount} game(s)", matched.Count, total);
 
         IsShowingRetroAchievements = true;
         LetterFilter = "";
