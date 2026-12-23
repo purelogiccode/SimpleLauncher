@@ -67,11 +67,11 @@ Status markers:
 ## 5. Add an explicit launch-session and resource lifecycle
 
 - [x] Introduce an `AsyncResourceScope` abstraction that owns cleanup actions and releases them in reverse order.
-- [ ] Layer a `LaunchSession` abstraction on top of `AsyncResourceScope` so mounts, temporary extraction folders, child processes, and conversions are owned by one launch object.
+- [x] Layer a `LaunchSession` abstraction on top of `AsyncResourceScope` for launch start timing (`TimeProvider`) and temp-directory/mount resource ownership; adopted by `LauncherService` (`LaunchSessionTests`).
 - [x] Register cleanup actions in reverse order and make scope disposal idempotent (`AsyncResourceScopeTests`).
 - [x] Implement `IAsyncDisposable` cleanup with fault isolation in `AsyncResourceScope`.
 - [x] Refactor `LauncherService` cleanup to use `AsyncResourceScope` for temporary extraction directories and mounted drives.
-- [ ] Refactor remaining launch strategies and mount services to use the shared resource scope instead of local `try/finally` cleanup.
+- [ ] Refactor remaining launch strategies and mount services to use the shared resource scope instead of local `try/finally` cleanup (and let `LaunchSession` own child processes/conversions as well).
 - [ ] Ensure mount/launch failures, early process exits, and cancellation always release resources.
 - [ ] Replace ad-hoc polling loops with a shared cancellable wait/poll helper with explicit timeouts.
 - [ ] Add tests for common failure races: mount timeout, missing file in mount, process start failure, early process exit, cancellation during extraction/conversion.
@@ -124,7 +124,8 @@ Status markers:
 - [x] Add tests/guards that Core does not reference UI projects/frameworks or import UI namespaces, and that Diagnostics has no project references (`ArchitectureGuardTests`).
 - [ ] Add tests/guards that production services do not use static `Log.Logger` directly.
 - [x] Add tests/guards limiting `#if WINDOWS` in Core to approved platform adapter files (`ArchitectureGuardTests`).
-- [ ] Add tests/guards for use of injectable time/clock abstractions in timing-sensitive domain seams instead of `DateTime.Now`/`UtcNow`/`Task.Delay`.
+- [x] Use injectable `TimeProvider` in `LaunchSession` for play-time measurement (`LaunchSessionTests` uses a test clock).
+- [ ] Add tests/guards for use of injectable time/clock abstractions in remaining timing-sensitive domain seams instead of `DateTime.Now`/`UtcNow`/`Task.Delay`.
 - [ ] Add contract tests for launch strategies, persistence migrations, file formats, and store/Frontend import readers.
 - [ ] Keep headless Avalonia smoke tests and extend them around dialogs, loading overlays, and shutdown paths.
 - [x] Update architecture docs for the new build metadata, Avalonia composition root, `AsyncResourceScope`, and architecture guards.
@@ -151,7 +152,7 @@ Status markers:
 ### Phase 3 — Reliability core
 
 - [x] Implement `AsyncResourceScope` and adopt it in the main `LauncherService` cleanup.
-- [ ] Layer a `LaunchSession` abstraction on top of `AsyncResourceScope` and adopt it in remaining strategies/mount services.
+- [x] Introduce `LaunchSession` on top of `AsyncResourceScope` (with injectable `TimeProvider`) and adopt it in `LauncherService`; remaining strategies/mount services can be migrated incrementally.
 - [x] Introduce `OperationResult` and boundary-based logging/classification in stats/ApplicationStats; remaining flows can adopt it incrementally.
 - [x] Add tracked background work (`BackgroundTaskTracker`) with shutdown cancellation/drain; retain existing generation scopes and expand cancellation coverage incrementally.
 - [ ] Consolidate persistence and migrations behind `IAppDataStore`.

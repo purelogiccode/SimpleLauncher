@@ -111,25 +111,23 @@ internal class LauncherService : ILauncherService
     // overwrite each other's "started" flag/timestamp. Every launch path that actually
     // starts a process calls MarkGameLaunchStarted(); the launch pipeline records play
     // history/stats when the process ran for more than 5 seconds.
-    private readonly AsyncLocal<LaunchState?> _currentLaunch = new();
+    private readonly AsyncLocal<LaunchSession?> _currentLaunch = new();
 
-    private sealed class LaunchState
+    private LaunchSession GetOrCreateCurrentSession()
     {
-        public bool Started { get; set; }
-        public DateTime? StartedAt { get; set; }
+        var session = _currentLaunch.Value;
+        if (session is null)
+        {
+            session = new LaunchSession(Log.Logger);
+            _currentLaunch.Value = session;
+        }
+
+        return session;
     }
 
     private void MarkGameLaunchStarted()
     {
-        var state = _currentLaunch.Value;
-        if (state is null)
-        {
-            state = new LaunchState();
-            _currentLaunch.Value = state;
-        }
-
-        state.Started = true;
-        state.StartedAt = DateTime.Now;
+        GetOrCreateCurrentSession().MarkStarted();
     }
 
     public async Task LaunchRegularEmulatorAsync(
@@ -160,7 +158,13 @@ internal class LauncherService : ILauncherService
         // Track resources acquired for this launch (temporary extraction directories and
         // mounted drives) and release them in reverse order after the emulator exits or
         // the launch fails/returns early.
-        await using var launchResources = new AsyncResourceScope(Log.Logger);
+        var launchSession = _currentLaunch.Value;
+        var ownsLaunchSession = launchSession is null;
+        if (launchSession is null)
+        {
+            launchSession = new LaunchSession(Log.Logger);
+            _currentLaunch.Value = launchSession;
+        }
 
         // The overlay state is reference-counted: every SetLoadingState(true) below has a
         // matching SetLoadingState(false) in a finally block, so no path (including
@@ -263,7 +267,7 @@ internal class LauncherService : ILauncherService
                             // even when extraction yields no launchable file (early return).
                             if (!string.IsNullOrEmpty(tempDirectoryPath))
                             {
-                                launchResources.Add(
+                                launchSession.AddResource(
                                     $"temporary extraction directory '{tempDirectoryPath}'",
                                     () => Directory.Delete(tempDirectoryPath, true));
                             }
@@ -306,7 +310,7 @@ internal class LauncherService : ILauncherService
                         {
                             var mountedXiso = await _mountXisoFiles.MountAsync(
                                 resolvedFilePath, Log.Logger, _messageBox);
-                            launchResources.Add("XISO mount", mountedXiso);
+                            launchSession.AddResource("XISO mount", mountedXiso);
                             if (mountedXiso.IsMounted)
                             {
                                 actualFilePath = mountedXiso.MountedPath;
@@ -344,7 +348,7 @@ internal class LauncherService : ILauncherService
                                 selectedSystemManager.SystemName, emulatorName, emulatorLocation, Log.Logger);
                             var mountedChd = await _mountChdFiles.MountAsync(
                                 resolvedFilePath, consoleAlias, Log.Logger, _messageBox);
-                            launchResources.Add("CHD mount", mountedChd);
+                            launchSession.AddResource("CHD mount", mountedChd);
 
                             if (!mountedChd.IsMounted)
                             {
@@ -744,8 +748,9 @@ internal class LauncherService : ILauncherService
         {
             // Closes the single reference-counted show taken at the start of this method:
             // every return/exception path above leaves the overlay hidden. The launch
-            // resource scope then unmounts drives and removes temporary directories.
+            // session then unmounts drives and removes temporary directories.
             loadingStateProvider?.SetLoadingState(false);
+            if (ownsLaunchSession) await launchSession.DisposeAsync();
         }
     }
 
@@ -771,8 +776,8 @@ internal class LauncherService : ILauncherService
         ILoadingState? loadingStateProvider)
     {
         // 1. Create Context
-        var launchState = new LaunchState();
-        _currentLaunch.Value = launchState;
+        await using var launchSession = new LaunchSession(Log.Logger);
+        _currentLaunch.Value = launchSession;
 
         var context = new LaunchContext
         {
@@ -865,10 +870,8 @@ internal class LauncherService : ILauncherService
             // emulator, batch, executable, Commander Genius) once the process has run for
             // more than 5 seconds. The original game path is recorded, not a mounted or
             // extracted temporary path.
-            var playTime = launchState.Started && launchState.StartedAt is { } startedAt
-                ? DateTime.Now - startedAt
-                : TimeSpan.Zero;
-            if (launchState.Started && playTime.TotalSeconds > 5)
+            var playTime = launchSession.Elapsed;
+            if (launchSession.Started && playTime.TotalSeconds > 5)
             {
                 await UpdateStatsAndPlayCountAsync(playTime, context.FilePath, context.SystemName,
                     context.EmulatorName, loadingStateProvider);
