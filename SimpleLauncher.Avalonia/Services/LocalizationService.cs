@@ -45,10 +45,16 @@ internal class LocalizationService
     };
 
     private readonly Dictionary<string, string> _enFallback;
+    private readonly ILogger? _logger;
     private readonly string? _resourcesDir;
     private readonly Dictionary<string, string> _strings = new(StringComparer.OrdinalIgnoreCase);
 
-    public LocalizationService() : this(null)
+    public LocalizationService() : this(null, null)
+    {
+    }
+
+    /// <summary>Initializes the localization service with a logger for load diagnostics.</summary>
+    public LocalizationService(ILogger logger) : this(null, logger)
     {
     }
 
@@ -56,9 +62,14 @@ internal class LocalizationService
     ///     Test seam: allows tests to load strings from an isolated directory instead of
     ///     the embedded packs (which mutate nothing and are shared by every test).
     /// </summary>
-    internal LocalizationService(string? resourcesDir)
+    internal LocalizationService(string? resourcesDir) : this(resourcesDir, null)
+    {
+    }
+
+    private LocalizationService(string? resourcesDir, ILogger? logger)
     {
         _resourcesDir = resourcesDir;
+        _logger = logger;
         LoadLanguage("en");
         _enFallback = new Dictionary<string, string>(_strings, StringComparer.OrdinalIgnoreCase);
     }
@@ -95,7 +106,7 @@ internal class LocalizationService
             catch (Exception ex)
             {
                 // Fall through to English
-                Log.Error(ex, "Failed to load language file {Path}", sourceName ?? lang);
+                _logger?.Error(ex, "Failed to load language file {Path}", sourceName ?? lang);
             }
         }
 
@@ -143,7 +154,7 @@ internal class LocalizationService
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Failed to load language file {Path}", path);
+                _logger?.Error(ex, "Failed to load language file {Path}", path);
                 return (fileCode, path, null);
             }
         }
@@ -170,7 +181,7 @@ internal class LocalizationService
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to load language file {Path}", resourceName);
+            _logger?.Error(ex, "Failed to load language file {Path}", resourceName);
             return (canonicalCode, resourceName, null);
         }
     }

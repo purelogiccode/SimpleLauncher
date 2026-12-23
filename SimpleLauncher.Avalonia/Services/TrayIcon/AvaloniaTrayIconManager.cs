@@ -81,7 +81,7 @@ internal class AvaloniaTrayIconManager : IDisposable
         _logger.Debug("AvaloniaTrayIconManager was initialized");
     }
 
-    private static WindowIcon? LoadIcon()
+    private WindowIcon? LoadIcon()
     {
         // Embedded first: always ships inside the single-file exe (Avalonia equivalent
         // of the WPF pack://application URI). The loose icon/icon.ico next to the exe
@@ -92,7 +92,7 @@ internal class AvaloniaTrayIconManager : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "Failed to load the embedded tray icon; trying the loose file");
+            _logger.Debug(ex, "Failed to load the embedded tray icon; trying the loose file");
         }
 
         try
@@ -102,7 +102,7 @@ internal class AvaloniaTrayIconManager : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "Failed to load the tray icon");
+            _logger.Debug(ex, "Failed to load the tray icon");
             return null;
         }
     }

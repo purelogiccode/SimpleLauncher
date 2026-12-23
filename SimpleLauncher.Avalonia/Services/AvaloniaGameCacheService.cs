@@ -13,6 +13,14 @@ namespace SimpleLauncher.Avalonia.Services;
 internal sealed class AvaloniaGameCacheService
 {
     private readonly Dictionary<string, CacheEntry> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ILogger? _logger;
+
+    /// <summary>Initializes a new instance of the <see cref="AvaloniaGameCacheService" /> class.</summary>
+    /// <param name="logger">Optional logger for cache diagnostics.</param>
+    public AvaloniaGameCacheService(ILogger? logger = null)
+    {
+        _logger = logger;
+    }
     private readonly Lock _lock = new();
 
     // Incremented whenever the cache is invalidated/cleared/replaced. A scan that started
@@ -45,12 +53,12 @@ internal sealed class AvaloniaGameCacheService
         {
             if (_cache.TryGetValue(systemName, out var entry))
             {
-                Log.Debug("[AvaloniaGameCacheService] Cache hit for '{System}'. Count: {Count}", systemName,
+                _logger?.Debug("[AvaloniaGameCacheService] Cache hit for '{System}'. Count: {Count}", systemName,
                     entry.Files.Count);
                 return [.. entry.Files];
             }
 
-            Log.Debug("[AvaloniaGameCacheService] No cached files for '{System}'", systemName);
+            _logger?.Debug("[AvaloniaGameCacheService] No cached files for '{System}'", systemName);
             return null;
         }
     }
@@ -70,7 +78,7 @@ internal sealed class AvaloniaGameCacheService
         {
             _cache[systemName] = new CacheEntry(signature, [.. files]);
             _generation++;
-            Log.Debug("[AvaloniaGameCacheService] SetAllGames for '{System}'. Count: {Count}", systemName,
+            _logger?.Debug("[AvaloniaGameCacheService] SetAllGames for '{System}'. Count: {Count}", systemName,
                 files.Count);
         }
     }
@@ -109,7 +117,7 @@ internal sealed class AvaloniaGameCacheService
             if (_cache.TryGetValue(system.SystemName, out var cached) &&
                 string.Equals(cached.Signature, signature, StringComparison.Ordinal))
             {
-                Log.Debug("[AvaloniaGameCacheService] Reusing cached list for '{System}'. Count: {Count}",
+                _logger?.Debug("[AvaloniaGameCacheService] Reusing cached list for '{System}'. Count: {Count}",
                     system.SystemName, cached.Files.Count);
                 return [.. cached.Files];
             }
@@ -130,7 +138,7 @@ internal sealed class AvaloniaGameCacheService
             if (_cache.TryGetValue(system.SystemName, out var cached) &&
                 string.Equals(cached.Signature, signature, StringComparison.Ordinal))
             {
-                Log.Debug("[AvaloniaGameCacheService] Reusing cached list for '{System}'. Count: {Count}",
+                _logger?.Debug("[AvaloniaGameCacheService] Reusing cached list for '{System}'. Count: {Count}",
                     system.SystemName, cached.Files.Count);
                 return [.. cached.Files];
             }
@@ -140,14 +148,14 @@ internal sealed class AvaloniaGameCacheService
             // rescans instead of serving a stale list until the next invalidation.
             if (_generation != generationAtStart)
             {
-                Log.Debug(
+                _logger?.Debug(
                     "[AvaloniaGameCacheService] Cache changed while scanning '{System}'; not caching the stale list",
                     system.SystemName);
                 return files;
             }
 
             _cache[system.SystemName] = new CacheEntry(signature, [.. files]);
-            Log.Debug("[AvaloniaGameCacheService] Populated cache for '{System}'. Count: {Count}",
+            _logger?.Debug("[AvaloniaGameCacheService] Populated cache for '{System}'. Count: {Count}",
                 system.SystemName, files.Count);
             return files;
         }

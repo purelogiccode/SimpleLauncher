@@ -34,13 +34,16 @@ internal class SystemManagerService
             TimeSpan.FromSeconds(1));
 
     private readonly IConfiguration _configuration;
+    private readonly ILogger? _logger;
     private readonly IMessageBoxLibraryService? _messageBox;
     private List<SystemManagerConfig>? _cachedSystems;
 
-    public SystemManagerService(IConfiguration configuration, IMessageBoxLibraryService? messageBox = null)
+    public SystemManagerService(IConfiguration configuration, IMessageBoxLibraryService? messageBox = null,
+        ILogger? logErrors = null)
     {
         _configuration = configuration;
         _messageBox = messageBox;
+        _logger = logErrors;
     }
 
     // ── Read ──────────────────────────────────────────────────────────
@@ -64,13 +67,14 @@ internal class SystemManagerService
     ///     Loads systems from the unified database without touching the cache.
     ///     Test seam: accepts an explicit database path so tests never touch real user data.
     /// </summary>
-    internal static List<SystemManagerConfig> LoadSystemsFromDatabase(string? dbPathOverride)
+    internal static List<SystemManagerConfig> LoadSystemsFromDatabase(string? dbPathOverride,
+        ILogger? logErrors = null)
     {
         var result = new List<SystemManagerConfig>();
 
         foreach (var kvp in UnifiedSettingsDatabase.LoadSystems(dbPathOverride))
         {
-            var dbConfig = SystemConfigStore.Deserialize(kvp.Key, kvp.Value);
+            var dbConfig = SystemConfigStore.Deserialize(kvp.Key, kvp.Value, logErrors);
             if (dbConfig is not null)
                 result.Add(dbConfig);
         }
@@ -108,7 +112,7 @@ internal class SystemManagerService
         {
             try
             {
-                return LoadSystemsFromDatabase(null);
+                return LoadSystemsFromDatabase(null, _logger);
             }
             catch (Exception ex)
             {
@@ -116,12 +120,12 @@ internal class SystemManagerService
                 // environment condition: Information keeps it out of the bug-report API.
                 if (UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(ex))
                 {
-                    Log.Information(ex,
+                    _logger?.Information(ex,
                         "Could not load systems from the unified database; using the legacy file");
                 }
                 else
                 {
-                    Log.Error(ex, "Error loading systems from the unified database; trying the legacy file");
+                    _logger?.Error(ex, "Error loading systems from the unified database; trying the legacy file");
                 }
             }
         }
@@ -164,7 +168,7 @@ internal class SystemManagerService
         }
         catch (XmlException ex)
         {
-            Log.Error(ex, "Structural corruption in 'system.xml'. Attempting partial recovery");
+            _logger?.Error(ex, "Structural corruption in 'system.xml'. Attempting partial recovery");
             recoveredPartial = true;
             dirty = true;
 
@@ -185,14 +189,14 @@ internal class SystemManagerService
                         var sysName = nameMatch.Success ? nameMatch.Groups["name"].Value : "Unknown";
                         invalidErrors.Add(
                             $"The system '{sysName}' was removed due to structural corruption in the XML.");
-                        Log.Error(innerEx, "Failed to validate system configuration during recovery for '{SysName}'",
+                        _logger?.Error(innerEx, "Failed to validate system configuration during recovery for '{SysName}'",
                             sysName);
                     }
                 }
             }
             catch (Exception recoveryEx)
             {
-                Log.Error(recoveryEx, "Failed to perform regex recovery on system.xml");
+                _logger?.Error(recoveryEx, "Failed to perform regex recovery on system.xml");
             }
 
             if (result.Count == 0 && invalidErrors.Count == 0 && explicitPath is null)
@@ -200,12 +204,12 @@ internal class SystemManagerService
         }
         catch (IOException ex)
         {
-            Log.Error(ex, "The file 'system.xml' is locked");
+            _logger?.Error(ex, "The file 'system.xml' is locked");
             _ = _messageBox?.FileSystemXmlIsLockedMessageBoxAsync();
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to parse system.xml at {Path}", path);
+            _logger?.Error(ex, "Failed to parse system.xml at {Path}", path);
             if (explicitPath is null)
                 _ = NotifyCorruptedAndMaybeRestoreAsync(path);
         }
@@ -215,7 +219,7 @@ internal class SystemManagerService
         // during migration there is no message box, so the log is the only trace).
         foreach (var error in invalidErrors)
         {
-            Log.Information("Skipped invalid system configuration: {Error}", error);
+            _logger?.Information("Skipped invalid system configuration: {Error}", error);
             _ = _messageBox?.InvalidSystemConfigurationMessageBoxAsync(error);
         }
 
@@ -229,7 +233,7 @@ internal class SystemManagerService
             }
             catch (Exception saveEx)
             {
-                Log.Error(saveEx, "Error saving cleaned 'system.xml' after loading");
+                _logger?.Error(saveEx, "Error saving cleaned 'system.xml' after loading");
             }
         }
 
@@ -263,17 +267,17 @@ internal class SystemManagerService
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Failed to restore 'system.xml' from backup '{Backup}'", backup);
+                _logger?.Error(ex, "Failed to restore 'system.xml' from backup '{Backup}'", backup);
                 _ = _messageBox.SimpleLauncherWasUnableToRestoreBackupMessageBoxAsync();
             }
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error while handling a corrupted 'system.xml'");
+            _logger?.Error(ex, "Error while handling a corrupted 'system.xml'");
         }
     }
 
-    private static string? FindLatestBackup(string path)
+    private string? FindLatestBackup(string path)
     {
         try
         {
@@ -286,7 +290,7 @@ internal class SystemManagerService
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error searching for system.xml backups");
+            _logger?.Error(ex, "Error searching for system.xml backups");
             return null;
         }
     }
@@ -364,7 +368,7 @@ internal class SystemManagerService
     }
 
     /// <summary>Rewrites system.xml with the supplied (validated) systems, sorted by name.</summary>
-    private static void SaveCleanedSystems(List<SystemManagerConfig> systems, string path)
+    private void SaveCleanedSystems(List<SystemManagerConfig> systems, string path)
     {
         var root = new XElement("SystemConfigs");
         foreach (var config in systems.OrderBy(static c => c.SystemName, StringComparer.OrdinalIgnoreCase))
@@ -426,7 +430,7 @@ internal class SystemManagerService
                 }
                 else
                 {
-                    Log.Error(ex, "Error saving cleaned 'system.xml'");
+                    _logger?.Error(ex, "Error saving cleaned 'system.xml'");
                 }
             }
         }
@@ -720,7 +724,7 @@ internal class SystemManagerService
                                 }
                                 catch (Exception fallbackEx)
                                 {
-                                    Log.Debug(fallbackEx, "Fallback to LocalAppData failed while saving system.xml");
+                                    logErrors?.Debug(fallbackEx, "Fallback to LocalAppData failed while saving system.xml");
                                 }
                             }
 
@@ -732,7 +736,7 @@ internal class SystemManagerService
                                 }
                                 catch (Exception cleanupEx)
                                 {
-                                    Log.Debug(cleanupEx, "Failed to delete stale system.xml temp file {Path}",
+                                    logErrors?.Debug(cleanupEx, "Failed to delete stale system.xml temp file {Path}",
                                         systemXmlPath + ".tmp");
                                 }
 

@@ -14,13 +14,15 @@ namespace SimpleLauncher.Avalonia.Services.LoadingOverlay;
 internal class AvaloniaLoadingOverlayService
 {
     private readonly Lock _loadingStateLock = new();
+    private readonly ILogger? _logger;
     private readonly PlaySoundEffects _playSoundEffects;
     private IAvaloniaLoadingOverlayHost? _host;
     private int _loadingOperationsCount;
 
-    public AvaloniaLoadingOverlayService(PlaySoundEffects playSoundEffects)
+    public AvaloniaLoadingOverlayService(PlaySoundEffects playSoundEffects, ILogger? logger = null)
     {
         _playSoundEffects = playSoundEffects;
+        _logger = logger;
     }
 
     /// <summary>Initializes the service with the specified UI host.</summary>
@@ -55,7 +57,7 @@ internal class AvaloniaLoadingOverlayService
                 }
                 else
                 {
-                    Log.Debug("[SetLoadingState] Warning: Attempted to decrement loading count when already at 0");
+                    _logger?.Debug("[SetLoadingState] Warning: Attempted to decrement loading count when already at 0");
                 }
             }
 
@@ -99,6 +101,6 @@ internal class AvaloniaLoadingOverlayService
         });
 
         _ = host.ResetUiAsync();
-        Log.Debug("[Emergency] User forced overlay dismissal via Return button");
+        _logger?.Debug("[Emergency] User forced overlay dismissal via Return button");
     }
 }

@@ -21,16 +21,18 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
 {
     private readonly IConfiguration _configuration;
     private readonly LocalizationService _localization;
+    private readonly ILogger? _logger;
     private readonly IWindowContext _ctx;
     private readonly IServiceProvider? _serviceProvider;
 
     public MessageBoxLibraryService(IWindowContext c, IConfiguration configuration,
-        LocalizationService localization, IServiceProvider? serviceProvider = null)
+        LocalizationService localization, IServiceProvider? serviceProvider = null, ILogger? logger = null)
     {
         _ctx = c;
         _configuration = configuration;
         _localization = localization;
         _serviceProvider = serviceProvider;
+        _logger = logger;
     }
 
     private T Resolve<T>() where T : notnull
@@ -117,7 +119,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
         catch (Exception ex)
         {
             // Expected condition (no default browser / broken link): not a bug report.
-            Log.Information(ex, "Error opening the emulator download link");
+            _logger?.Information(ex, "Error opening the emulator download link");
             await CouldNotOpenTheDownloadLinkMessageBoxAsync();
         }
     }
@@ -446,7 +448,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
         catch (Exception ex)
         {
             // Expected condition (no default browser / broken link): not a bug report.
-            Log.Information(ex, "Error opening the core download link");
+            _logger?.Information(ex, "Error opening the core download link");
             await CouldNotOpenTheDownloadLinkMessageBoxAsync();
         }
     }
@@ -1063,7 +1065,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     public async Task ThereWasAnErrorMountingTheFileMessageBoxAsync(int? exitCode = null)
     {
         if (O == null) return;
-        Log.Debug("File mounting error. Exit code: {ExitCode}", exitCode);
+        _logger?.Debug("File mounting error. Exit code: {ExitCode}", exitCode);
         var simpleLauncherCouldNotMount = _localization.GetString("SimpleLaunchercouldnotmount",
             "'Simple Launcher' could not mount the selected game.");
         var reasonMessage = exitCode switch
@@ -1097,7 +1099,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
         catch (Exception ex)
         {
             // Expected condition (no default browser / headless session): not a bug report.
-            Log.Information(ex, "Could not open the Dokan website");
+            _logger?.Information(ex, "Could not open the Dokan website");
             await ShowAsync(O,
                 _localization.GetString("Anerroroccurredwhileopeningyourbrowser",
                     "An error occurred while opening your browser."),
@@ -2131,7 +2133,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Could not open browser");
+                _logger?.Error(ex, "Could not open browser");
                 await ShowAsync(O,
                     $"{_localization.GetString("Couldnotopenbrowser", "Could not open browser: ")}{ex.Message}",
                     _localization.GetString("Error", "Error"), MessageButtons.Ok, MessageIcon.Error);
@@ -2865,7 +2867,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
         catch (Exception ex)
         {
             // Expected condition (no default browser / headless session): not a bug report.
-            Log.Information(ex, "Could not open the Dokan website");
+            _logger?.Information(ex, "Could not open the Dokan website");
             await ShowAsync(O,
                 _localization.GetString("Anerroroccurredwhileopeningyourbrowser",
                     "An error occurred while opening your browser."),
@@ -2877,7 +2879,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     public async Task FileIsLockedMessageBoxAsync(string? tempFolderPath)
     {
         if (O == null) return;
-        Log.Debug("File is locked. Temp folder: {TempFolderPath}", tempFolderPath);
+        _logger?.Debug("File is locked. Temp folder: {TempFolderPath}", tempFolderPath);
         var downloadedFileIsLocked =
             _localization.GetString("Downloadedfileislocked", "Downloaded file is locked.");
         var grantAdministrative = _localization.GetString("GrantSimpleLauncheradministrative",
@@ -3062,7 +3064,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     public Task ShowDownloadFileLockedMessageBoxAsync(string tempFolderPath)
     {
         if (O == null) return Task.CompletedTask;
-        Log.Debug("Download file is locked. Temp folder: {TempFolderPath}", tempFolderPath);
+        _logger?.Debug("Download file is locked. Temp folder: {TempFolderPath}", tempFolderPath);
         var downloadFileLockedMessage = _localization.GetString("DownloadFileLockedMessage",
             "The download could not be completed because the temporary file is locked by another process (e.g., antivirus software).");
         var openTempFolderQuestion = _localization.GetString("OpenTempFolderQuestion",
@@ -3145,7 +3147,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Could not open browser");
+                _logger?.Error(ex, "Could not open browser");
             }
         }
     }
@@ -3290,7 +3292,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
         catch (Exception ex)
         {
             // Expected condition (no default browser): not a bug report.
-            Log.Information(ex, "Error in method InstallUpdateManuallyMessageBoxAsync");
+            _logger?.Information(ex, "Error in method InstallUpdateManuallyMessageBoxAsync");
             var anerroroccurredwhileopeningthebrowser = _localization.GetString(
                 "Anerroroccurredwhileopeningthebrowser", "An error occurred while opening the browser.");
             var theerrorwasreportedtothedeveloper = _localization.GetString("Theerrorwasreportedtothedeveloper",
@@ -3500,7 +3502,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Could not open browser");
+                _logger?.Error(ex, "Could not open browser");
             }
         }
     }
@@ -3656,7 +3658,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
         catch (Exception ex)
         {
             // Expected condition (no default browser): not a bug report.
-            Log.Information(ex, "Error in method UpdaterLaunchFailedMessageBoxAsync");
+            _logger?.Information(ex, "Error in method UpdaterLaunchFailedMessageBoxAsync");
             var anerroroccurredwhileopeningthebrowser = _localization.GetString(
                 "Anerroroccurredwhileopeningthebrowser", "An error occurred while opening the browser.");
             var theerrorwasreportedtothedeveloper = _localization.GetString("Theerrorwasreportedtothedeveloper",
@@ -3696,7 +3698,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Could not open browser");
+                _logger?.Error(ex, "Could not open browser");
             }
         }
     }
@@ -3900,7 +3902,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     public Task ShowImagePackDownloadErrorMessageBoxAsync(EasyModeSystemConfig selectedSystem)
     {
         if (O == null) return Task.CompletedTask;
-        Log.Debug("Image pack download error for system '{System}'", selectedSystem?.SystemName);
+        _logger?.Debug("Image pack download error for system '{System}'", selectedSystem?.SystemName);
         var erroropeningthedownloadlink =
             _localization.GetString("Erroropeningthedownloadlink", "Error opening the download link.");
         var theerrorwasreportedtothedeveloper = _localization.GetString("Theerrorwasreportedtothedeveloper",
@@ -4066,7 +4068,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     public Task ShowExtractionFailedMessageBoxAsync(string tempFolderPath)
     {
         if (O == null) return Task.CompletedTask;
-        Log.Debug("Extraction failed. Temp folder: {TempFolderPath}", tempFolderPath);
+        _logger?.Debug("Extraction failed. Temp folder: {TempFolderPath}", tempFolderPath);
         var extractionFailedMessage = _localization.GetString("ExtractionFailedMessage",
             "The file was downloaded successfully, but automatic extraction failed. This can happen if an antivirus program is scanning or locking the file.");
         var openTempFolderQuestion = _localization.GetString("OpenTempFolderQuestion",
@@ -4313,7 +4315,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     ///     plain text editor, and returns false (never throws) so callers can show an accurate message
     ///     instead of reporting a Win32Exception as an application bug (bug 70618).
     /// </remarks>
-    private static bool TryOpenLogFile(string? logPath)
+    private bool TryOpenLogFile(string? logPath)
     {
         string actualPath;
         try
@@ -4322,7 +4324,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
         }
         catch (Exception ex)
         {
-            Log.Information(ex, "Failed to resolve the error log file");
+            _logger?.Information(ex, "Failed to resolve the error log file");
             return false;
         }
 
@@ -4348,7 +4350,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     ///     Starts a process, treating a missing handler or an unavailable desktop session as an
     ///     expected user-environment condition rather than an application bug.
     /// </summary>
-    private static bool TryStartProcess(ProcessStartInfo startInfo)
+    private bool TryStartProcess(ProcessStartInfo startInfo)
     {
         try
         {
@@ -4357,7 +4359,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
         }
         catch (Exception ex)
         {
-            Log.Information(ex, "Failed to open the error log file");
+            _logger?.Information(ex, "Failed to open the error log file");
             return false;
         }
     }
