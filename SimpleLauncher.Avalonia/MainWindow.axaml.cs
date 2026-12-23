@@ -1,17 +1,13 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using SimpleLauncher.Diagnostics;
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -28,6 +24,7 @@ using SimpleLauncher.Avalonia.Services.GameScan;
 using SimpleLauncher.Avalonia.Services.LoadingOverlay;
 using SimpleLauncher.Avalonia.Services.QuitOrReinstall;
 using SimpleLauncher.Avalonia.Services.SystemManager;
+using SimpleLauncher.Avalonia.Services.SystemSelection;
 using SimpleLauncher.Avalonia.Services.SystemSelectionOrchestrator;
 using SimpleLauncher.Avalonia.Services.Theme;
 using SimpleLauncher.Avalonia.Services.UIReset;
@@ -37,7 +34,6 @@ using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.CoverCatalog;
 using SimpleLauncher.Core.Services.GamePad;
-using SimpleLauncher.Core.Services.Localization;
 using SimpleLauncher.Core.Services.PlaySound;
 using SimpleLauncher.Core.Services.SettingsManager;
 
@@ -49,15 +45,6 @@ namespace SimpleLauncher.Avalonia;
 /// </summary>
 internal partial class MainWindow : Window, IPaginationHost
 {
-    // Decoded system icons keyed by path + decode width + last-write time. The system
-    // grid is rebuilt after Edit/Delete and when returning to the selection screen;
-    // re-decoding every icon each time made that rebuild needlessly slow.
-    private static readonly ConcurrentDictionary<string, Bitmap> SystemIconCache =
-        new(StringComparer.OrdinalIgnoreCase);
-
-    private sealed record SystemIconRequest(string Path, int DecodeWidth, double DisplayWidth,
-        double DisplayHeight, Border Holder);
-
     private readonly AvaloniaContextMenuService _contextMenuService;
     private readonly AvaloniaGameFileWatcherService _fileWatcher;
     private readonly EventHandler<EventArgs<string>> _gameFilesChangedHandler;
@@ -75,6 +62,7 @@ internal partial class MainWindow : Window, IPaginationHost
     private readonly SettingsManagerService _settings;
     private readonly AvaloniaStartupInitializationService _startupInitializationService;
     private readonly SystemManagerService _systemManagerService;
+    private readonly SystemSelectionGridBuilder _systemSelectionGridBuilder;
     private readonly AvaloniaSystemSelectionOrchestratorService _systemSelectionOrchestrator;
     private readonly ThemeMenuCoordinator _themeMenuCoordinator;
 
@@ -107,6 +95,7 @@ internal partial class MainWindow : Window, IPaginationHost
         GamepadNavigationService gamepadNavigationService,
         UiResetService uiResetService,
         AvaloniaSystemSelectionOrchestratorService systemSelectionOrchestrator,
+        SystemSelectionGridBuilder systemSelectionGridBuilder,
         AvaloniaContextMenuService contextMenuService,
         AvaloniaLoadingOverlayService loadingOverlay,
         AvaloniaQuitSimpleLauncher quitSimpleLauncher,
@@ -130,6 +119,7 @@ internal partial class MainWindow : Window, IPaginationHost
         _gamepadNavigationService = gamepadNavigationService;
         _uiResetService = uiResetService;
         _systemSelectionOrchestrator = systemSelectionOrchestrator;
+        _systemSelectionGridBuilder = systemSelectionGridBuilder;
         _contextMenuService = contextMenuService;
         _loadingOverlay = loadingOverlay;
         _quitSimpleLauncher = quitSimpleLauncher;
@@ -3157,8 +3147,10 @@ internal partial class MainWindow : Window, IPaginationHost
     /// <summary>
     ///     Populates the system selection grid with clickable system cards
     ///     (icon + name), mirroring WPF PopulateSystemSelectionGridAsync.
+    ///     Card creation and background icon decoding are delegated to
+    ///     <see cref="SystemSelectionGridBuilder" />.
     /// </summary>
-    private async Task PopulateSystemSelectionGridAsync()
+    private Task PopulateSystemSelectionGridAsync()
     {
         SystemSelectionWrapPanel.Children.Clear();
         NoSystemsConfiguredMessage.IsVisible = false;
@@ -3172,7 +3164,7 @@ internal partial class MainWindow : Window, IPaginationHost
         if (systems.Count == 0)
         {
             NoSystemsConfiguredMessage.IsVisible = true;
-            return;
+            return Task.CompletedTask;
         }
 
         // Rebuild sidebar data so icon paths are resolved
@@ -3181,236 +3173,25 @@ internal partial class MainWindow : Window, IPaginationHost
         _viewModel.Sidebar.RefreshCounts(_viewModel.SystemGameCounts);
         _logger.Debug("Sidebar icon paths resolved in {ElapsedMilliseconds} ms",
             populateStopwatch.ElapsedMilliseconds);
-        populateStopwatch.Restart();
 
-        var systemImageSize = _settings.ThumbnailSizeForSystem;
-
-        // Icons are decoded off the UI thread in batches after the cards are on screen:
-        // decoding 80+ system icons synchronously kept the whole grid blank for ~1 s
-        // (and delayed the first frame far more than the WPF app, which caches its
-        // BitmapImages). Each card is still created here so the system names appear
-        // immediately and every icon slot keeps its final size (no layout shift).
-        var iconRequests = new List<SystemIconRequest>();
-
-        foreach (var sidebarItem in _viewModel.Sidebar.Systems)
-        {
-            var systemName = sidebarItem.SystemName;
-            var iconPath = sidebarItem.IconPath;
-
-            var buttonContentPanel = new StackPanel
-            {
-                Orientation = Orientation.Vertical,
-                HorizontalAlignment = HorizontalAlignment.Center
-            };
-
-            buttonContentPanel.Children.Add(CreateSystemIconSlot(iconPath, systemImageSize, iconRequests));
-
-            buttonContentPanel.Children.Add(new TextBlock
-            {
-                Text = systemName,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                TextAlignment = TextAlignment.Center,
-                FontWeight = FontWeight.Bold,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                FontSize = 12,
-                MaxWidth = systemImageSize * 1.3 * 1.6,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 5, 0, 0)
-            });
-            ToolTip.SetTip(buttonContentPanel.Children[^1], systemName);
-
-            var systemButton = new Button
-            {
-                Content = buttonContentPanel,
-                Tag = systemName,
-                Width = (systemImageSize * 1.3 * 1.6) + 20,
-                Height = (systemImageSize * 1.3) + 40 + 20,
-                Margin = new Thickness(5),
-                Padding = new Thickness(5)
-            };
-            // Flat card: the grid creates every system at once, so the game card's
-            // shadow/fade animation is skipped here to keep the first frame fast.
-            systemButton.Classes.Add("system-card");
-            systemButton.Click += SystemCard_Click;
-
-            // Accessibility parity with the WPF system grid: dynamic cards need an
-            // accessible name/help text because their content is a panel, not literal text.
-            AutomationProperties.SetName(systemButton, systemName);
-            var selectHelpTemplate = _localization.GetString("SelectSystemButtonHelpText");
-            if (string.Equals(selectHelpTemplate, "SelectSystemButtonHelpText", StringComparison.Ordinal))
-                selectHelpTemplate = "Select {config.SystemName} system";
-            AutomationProperties.SetHelpText(systemButton,
-                LocalizationTemplate.ReplaceSystemName(selectHelpTemplate, systemName));
-
-            // Right-click context menu (WPF parity: Select / Edit / Delete)
-            var contextMenu = new ContextMenu();
-            var selectItem = new MenuItem { Header = _localization.GetString("SelectSystem", "Select System") };
-            selectItem.Click += (_, _) => SystemComboBox.SelectedItem = systemName;
-            var editItem = new MenuItem { Header = _localization.GetString("EditSystem", "Edit System") };
-            editItem.Click += (_, _) => EditSystemFromGridAsync(systemName);
-            var deleteItem = new MenuItem { Header = _localization.GetString("DeleteSystem", "Delete System") };
-            deleteItem.Click += (_, _) => _ = DeleteSystemFromGridAsync(systemName);
-            contextMenu.Items.Add(selectItem);
-            contextMenu.Items.Add(editItem);
-            contextMenu.Items.Add(deleteItem);
-            systemButton.ContextMenu = contextMenu;
-            // Avalonia Button handles pointer events internally which can prevent the automatic
-            // ContextMenu opening on right-click. Explicitly open on right PointerPressed (WPF
-            // shows the menu automatically via Button.ContextMenu).
-            systemButton.PointerPressed += (_, e) =>
-            {
-                if (e.GetCurrentPoint(systemButton).Properties.IsRightButtonPressed)
-                {
-                    contextMenu.Open(systemButton);
-                    e.Handled = true;
-                }
-            };
-
-            SystemSelectionWrapPanel.Children.Add(systemButton);
-        }
-
-        _logger.Debug("System selection cards built in {ElapsedMilliseconds} ms",
-            populateStopwatch.ElapsedMilliseconds);
-
-        // Decode the missing icons after the card grid is on screen. The fire-and-forget
-        // task observes its own failures; each decoded icon is applied on the UI thread.
-        if (iconRequests.Count > 0) _ = LoadSystemIconsAsync(iconRequests);
-
-        await Task.CompletedTask;
+        _systemSelectionGridBuilder.Populate(
+            SystemSelectionWrapPanel,
+            _viewModel.Sidebar.Systems,
+            _settings.ThumbnailSizeForSystem,
+            SelectSystemCard,
+            systemName => SystemComboBox.SelectedItem = systemName,
+            systemName => EditSystemFromGridAsync(systemName),
+            systemName => _ = DeleteSystemFromGridAsync(systemName));
+        return Task.CompletedTask;
     }
 
     /// <summary>
-    ///     Creates the fixed-size icon slot for a system card. A cached icon is applied
-    ///     immediately; otherwise the fallback glyph is shown and the path is queued for
-    ///     background decoding.
-    /// </summary>
-    private static Border CreateSystemIconSlot(string? iconPath, int systemImageSize,
-        List<SystemIconRequest> requests)
-    {
-        var displayWidth = systemImageSize * 1.3 * 1.6;
-        var displayHeight = systemImageSize * 1.3;
-
-        var holder = new Border
-        {
-            Width = displayWidth,
-            Height = displayHeight,
-            Margin = new Thickness(5),
-            Child = CreateSystemFallbackGlyph()
-        };
-
-        if (string.IsNullOrEmpty(iconPath) || !File.Exists(iconPath)) return holder;
-
-        var decodeWidth = (int)displayWidth;
-        if (SystemIconCache.TryGetValue(GetSystemIconCacheKey(iconPath, decodeWidth), out var cached))
-        {
-            holder.Child = CreateSystemIconImage(cached, displayWidth, displayHeight);
-            return holder;
-        }
-
-        requests.Add(new SystemIconRequest(iconPath, decodeWidth, displayWidth, displayHeight, holder));
-        return holder;
-    }
-
-    private static TextBlock CreateSystemFallbackGlyph()
-    {
-        return new TextBlock
-        {
-            Text = "🎮",
-            FontSize = 36,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-    }
-
-    private static Image CreateSystemIconImage(Bitmap bitmap, double displayWidth, double displayHeight)
-    {
-        return new Image
-        {
-            Source = bitmap,
-            Height = displayHeight,
-            Width = displayWidth,
-            Stretch = Stretch.Uniform
-        };
-    }
-
-    private static string GetSystemIconCacheKey(string path, int decodeWidth)
-    {
-        long lastWriteTicks = 0;
-        try
-        {
-            lastWriteTicks = File.GetLastWriteTimeUtc(path).Ticks;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // The file disappeared between the existence check and here; the caller's
-            // decode attempt will fall back to the glyph.
-        }
-
-        return $"{path}|{decodeWidth}|{lastWriteTicks}";
-    }
-
-    /// <summary>
-    ///     Decodes queued system icons on the thread pool in small batches and applies
-    ///     them to their original slots as they finish, so the grid stays responsive and
-    ///     the first paint never waits for disk image decoding.
-    /// </summary>
-    private async Task LoadSystemIconsAsync(List<SystemIconRequest> requests)
-    {
-        const int batchSize = 8;
-
-        // Give the first frame (and its layout of the 85 cards) a head start before
-        // decoding the icon PNGs on the thread pool. The fallback glyphs are already
-        // visible; decoding immediately only competed with the first paint.
-        await Task.Delay(TimeSpan.FromMilliseconds(150));
-
-        for (var offset = 0; offset < requests.Count; offset += batchSize)
-        {
-            var batch = requests.GetRange(offset, Math.Min(batchSize, requests.Count - offset));
-
-            var decoded = await Task.Run(() =>
-            {
-                var results = new List<(SystemIconRequest Request, Bitmap? Bitmap)>(batch.Count);
-                foreach (var request in batch)
-                {
-                    try
-                    {
-                        using var stream = File.OpenRead(request.Path);
-                        var bitmap = Bitmap.DecodeToWidth(stream, request.DecodeWidth,
-                            BitmapInterpolationMode.LowQuality);
-                        SystemIconCache[GetSystemIconCacheKey(request.Path, request.DecodeWidth)] = bitmap;
-                        results.Add((request, bitmap));
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.Debug(ex, "Failed to decode the system icon '{IconPath}'", request.Path);
-                        results.Add((request, null));
-                    }
-                }
-
-                return results;
-            });
-
-            foreach (var (request, bitmap) in decoded)
-            {
-                // The grid may have been rebuilt (Edit/Delete) while the decode ran;
-                // only apply the icon when its slot is still in the visual tree.
-                if (bitmap is null || request.Holder.Parent is null) continue;
-                request.Holder.Child = CreateSystemIconImage(bitmap, request.DisplayWidth,
-                    request.DisplayHeight);
-            }
-        }
-    }
-
-    /// <summary>
-    ///     System card click — sets the System ComboBox to the clicked system,
+    ///     System card click - sets the System ComboBox to the clicked system,
     ///     which fires the orchestrator pipeline that loads games and returns
     ///     to the game browser.
     /// </summary>
-    private void SystemCard_Click(object? sender, RoutedEventArgs e)
+    private void SelectSystemCard(string systemName)
     {
-        if (sender is not Button btn) return;
-
-        var systemName = btn.Tag as string;
         if (string.IsNullOrEmpty(systemName)) return;
 
         _playSound.PlayNotificationSound();

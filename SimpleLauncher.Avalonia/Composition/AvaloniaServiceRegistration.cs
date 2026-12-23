@@ -30,6 +30,7 @@ using SimpleLauncher.Avalonia.Services.QuitOrReinstall;
 using SimpleLauncher.Avalonia.Services.RetroAchievements;
 using SimpleLauncher.Avalonia.Services.SystemImageResolver;
 using SimpleLauncher.Avalonia.Services.SystemManager;
+using SimpleLauncher.Avalonia.Services.SystemSelection;
 using SimpleLauncher.Avalonia.Services.SystemSelectionOrchestrator;
 using SimpleLauncher.Core.Services.CoverCatalog;
 using SimpleLauncher.Avalonia.Services.TrayIcon;
@@ -281,6 +282,7 @@ internal static class AvaloniaServiceRegistration
         services.AddSingleton<UiResetService>();
         // System selection orchestrator: coordinates System/Emulator combos, sidebar, and watcher (WPF SystemSelectionOrchestratorService parity).
         services.AddSingleton<AvaloniaSystemSelectionOrchestratorService>();
+        services.AddSingleton<SystemSelectionGridBuilder>();
 
         // ── Extracted services (WPF parity — Section 10 of AvaloniaMissingFeatures.md) ──
         // Game filter: letter filter, MAME sort, search query, show-games visibility.

@@ -305,7 +305,9 @@ script renames it to `SimpleLauncher.exe`.
   SQLite probe, legacy settings path, legacy-migration guard) are `AsyncLocal`, so parallel test
   classes stay isolated without serialized test collections. `LauncherService` delegates command
   argument/ROM-placeholder resolution to `EmulatorArgumentBuilder` and emulator format/flag
-  pre-flight checks to `EmulatorPreflightValidator`.
+  pre-flight checks to `EmulatorPreflightValidator`. System-selection cards, context menus,
+  accessibility attributes, and batched background icon decoding live in
+  `Services/SystemSelection/SystemSelectionGridBuilder.cs`.
   Bounded waits use Core's cancellable `PollingHelper` (`PollResult` with timeout/abort outcomes)
   instead of hand-rolled delay loops in the mount services. Remote-service credentials come from
   the immutable `IApiKeyProvider` (`ApiKeyProvider`, registered in DI) decoded from configuration;
