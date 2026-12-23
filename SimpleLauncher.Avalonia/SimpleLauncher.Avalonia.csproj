@@ -441,37 +441,37 @@
         </None>
     </ItemGroup>
 
-    <!-- Files sourced from the original SimpleLauncher project (outside this project dir)
-         must use Include + Link — Update only modifies already-included items. -->
+    <!-- Shared runtime assets live in SharedAssets (outside this project dir) and must use
+         Include + Link - Update only modifies already-included items. -->
     <ItemGroup>
-        <None Include="..\SimpleLauncher\tools\CHDMounter\**\*"
+        <None Include="..\SharedAssets\tools\CHDMounter\**\*"
               Link="tools\CHDMounter\%(RecursiveDir)%(Filename)%(Extension)">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
-        <None Include="..\SimpleLauncher\tools\RetroAchievementsSharp\**\*"
+        <None Include="..\SharedAssets\tools\RetroAchievementsSharp\**\*"
               Link="tools\RetroAchievementsSharp\%(RecursiveDir)%(Filename)%(Extension)">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
-        <None Include="..\SimpleLauncher\audio\*.mp3" Link="audio\%(Filename)%(Extension)">
+        <None Include="..\SharedAssets\audio\*.mp3" Link="audio\%(Filename)%(Extension)">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
     </ItemGroup>
 
-    <!-- Root data/docs files — same files the WPF app ships next to the executable -->
+    <!-- Root data/docs files copied next to the executable -->
     <ItemGroup>
-        <None Include="..\SimpleLauncher\WhatsNew.md" Link="WhatsNew.md">
+        <None Include="..\SharedAssets\WhatsNew.md" Link="WhatsNew.md">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
-        <None Include="..\SimpleLauncher\parameters.md" Link="parameters.md">
+        <None Include="..\SharedAssets\parameters.md" Link="parameters.md">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
-        <None Include="..\SimpleLauncher\mame.dat" Link="mame.dat">
+        <None Include="..\SharedAssets\mame.dat" Link="mame.dat">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
-        <None Include="..\SimpleLauncher\RetroAchievements.dat" Link="RetroAchievements.dat">
+        <None Include="..\SharedAssets\RetroAchievements.dat" Link="RetroAchievements.dat">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
-        <None Include="..\SimpleLauncher\history.dat" Link="history.dat">
+        <None Include="..\SharedAssets\history.dat" Link="history.dat">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
     </ItemGroup>
@@ -491,21 +491,21 @@
 
     <!-- Emulator sample config files (injection + easy mode) -->
     <ItemGroup>
-        <None Include="..\SimpleLauncher\samples\**\*" Link="samples\%(RecursiveDir)%(Filename)%(Extension)">
+        <None Include="..\SharedAssets\samples\**\*" Link="samples\%(RecursiveDir)%(Filename)%(Extension)">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
     </ItemGroup>
 
-    <!-- Batch/utility tools — mirrors the file list shipped by the WPF csproj -->
+    <!-- Batch/utility bundled tool payloads -->
     <ItemGroup>
-        <None Include="..\SimpleLauncher\tools\SevenZip\*" Link="tools\SevenZip\%(Filename)%(Extension)">
+        <None Include="..\SharedAssets\tools\SevenZip\*" Link="tools\SevenZip\%(Filename)%(Extension)">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
-        <None Include="..\SimpleLauncher\tools\SimpleXisoDrive\**\*"
+        <None Include="..\SharedAssets\tools\SimpleXisoDrive\**\*"
               Link="tools\SimpleXisoDrive\%(RecursiveDir)%(Filename)%(Extension)">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
-        <None Include="..\SimpleLauncher\tools\SimpleZipDrive\**\*"
+        <None Include="..\SharedAssets\tools\SimpleZipDrive\**\*"
               Link="tools\SimpleZipDrive\%(RecursiveDir)%(Filename)%(Extension)">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
@@ -515,7 +515,7 @@
          from the publish output even though they are copied to bin\, leaving the released app
          without its bundled tools. -->
     <ItemGroup>
-        <None Update="..\SimpleLauncher\tools\**\*">
+        <None Update="..\SharedAssets\tools\**\*">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
             <CopyToPublishDirectory>Always</CopyToPublishDirectory>
             <ExcludeFromSingleFile>true</ExcludeFromSingleFile>

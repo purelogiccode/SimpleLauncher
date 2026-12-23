@@ -163,7 +163,7 @@ function Copy-BundleDocuments {
     $documents = @(
         @{ Source = (Join-Path $repoDir 'LICENSE.txt'); Name = 'LICENSE.txt' },
         @{ Source = (Join-Path $repoDir 'README.md'); Name = 'README.md' },
-        @{ Source = (Join-Path $repoDir 'SimpleLauncher/WhatsNew.md'); Name = 'WhatsNew.md' }
+        @{ Source = (Join-Path $repoDir 'SharedAssets/WhatsNew.md'); Name = 'WhatsNew.md' }
     )
 
     foreach ($document in $documents) {
@@ -358,7 +358,7 @@ Copy-BundleDocuments -PayloadDir $publishDir
 # Ship the macOS Easy Mode catalog inside the bundle so Easy Mode works on first launch
 # (the API/fallback path is still used by the other platforms, and the same file is
 # mirrored to R2 by publish-fallback-r2.ps1).
-$easyModeCatalog = Join-Path $repoDir 'SimpleLauncher/Services/EasyMode/Samples/easymode_macos_arm64.xml'
+$easyModeCatalog = Join-Path $repoDir 'SharedAssets/EasyMode/Samples/easymode_macos_arm64.xml'
 if (Test-Path -LiteralPath $easyModeCatalog) {
     Copy-Item -LiteralPath $easyModeCatalog -Destination (Join-Path $publishDir 'easymode_macos_arm64.xml') -Force
     Write-Host 'Added easymode_macos_arm64.xml to the payload.'

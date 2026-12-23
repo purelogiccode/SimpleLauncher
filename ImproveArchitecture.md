@@ -20,7 +20,7 @@ Status markers:
 
 ## 1. Centralize build and dependency metadata
 
-- [x] Add `Directory.Packages.props` and enable Central Package Management so each NuGet package has one version for the solution (the frozen WPF reference opts out and keeps its original package set).
+- [x] Add `Directory.Packages.props` and enable Central Package Management so each NuGet package has one version for the solution.
 - [x] Remove duplicate `Version` attributes from individual active `.csproj` files and reference central package versions.
 - [x] Add `Directory.Build.props` for shared build settings: nullable, language version, common properties, documentation generation, neutral language.
 - [ ] Centralize the canonical application version in one imported props file instead of duplicating it across Avalonia, Core, Diagnostics, Updater, and manifests. *(Deferred: `AGENTS.md` designates `SimpleLauncher.Avalonia.csproj` as the canonical source consumed by packaging scripts and `VersionConsistencyTests`; moving it requires coordinated script/test migration.)*
@@ -30,11 +30,12 @@ Status markers:
 
 ## 2. Retire the frozen WPF reference from the active tree
 
-- [ ] Move the frozen `SimpleLauncher/` WPF reference app and `SimpleLauncher.Wpf.Reference.sln` to an archive branch/tag or a separate reference repository.
-- [ ] Stop Dependabot, analysis, and contributor attention from being spent on the frozen WPF project.
-- [ ] Remove duplicated WPF-only infrastructure from the active tree once archived, including the legacy `SimpleLauncher.Tests` / `SimpleLauncher.SlowTests` remnants if still present and unused.
-- [ ] Update architecture and project documentation to describe the Avalonia app as the single shipped application. *(In progress: documented central package/build metadata, Avalonia composition root, and architecture guards in `docs/15-development.md` and `docs/04-architecture.md`.)*
-- [ ] Ensure migration notes clearly record where the frozen WPF reference can be found.
+- [x] Move the frozen `SimpleLauncher/` WPF reference app and `SimpleLauncher.Wpf.Reference.sln` to archive tag `wpf-reference-archive` and remove them from `master`.
+- [x] Move shared non-WPF runtime assets out of `SimpleLauncher/` into `SharedAssets/` and update csproj/scripts/workflows/tests.
+- [x] Stop Dependabot, analysis, and contributor attention from being spent on the frozen WPF project.
+- [x] Remove duplicated WPF-only source infrastructure from the active tree (ignored local `bin`/`obj` folders were left untouched).
+- [x] Update architecture and project documentation to describe the Avalonia app as the single shipped application and record the archive tag.
+- [x] Ensure migration notes clearly record where the frozen WPF reference can be found (`wpf-reference-archive` tag, README/AGENTS/docs).
 
 ## 3. Replace ambient/static dependencies with explicit injection
 
@@ -132,8 +133,8 @@ Status markers:
 
 - [x] Introduce `Directory.Packages.props` and `Directory.Build.props`.
 - [ ] Centralize version metadata. *(Deferred pending packaging-script/test migration; see section 1.)*
-- [ ] Archive/remove the frozen WPF reference from the active tree.
-- [ ] Update architecture and project docs to match the Avalonia-first reality.
+- [x] Archive/remove the frozen WPF reference from the active tree (`wpf-reference-archive` tag; shared assets moved to `SharedAssets/`).
+- [x] Update architecture and project docs to match the Avalonia-first reality.
 - [ ] Make `internal` the default for Core types not needed externally.
 
 ### Phase 2 — Composition and structure
@@ -146,7 +147,8 @@ Status markers:
 
 ### Phase 3 — Reliability core
 
-- [ ] Implement `LaunchSession` / `ResourceScope`.
+- [x] Implement `AsyncResourceScope` and adopt it in the main `LauncherService` cleanup.
+- [ ] Layer a `LaunchSession` abstraction on top of `AsyncResourceScope` and adopt it in remaining strategies/mount services.
 - [ ] Introduce `OperationResult` and boundary-based logging/classification.
 - [ ] Add cancellation, generation scopes, and tracked background work.
 - [ ] Consolidate persistence and migrations behind `IAppDataStore`.

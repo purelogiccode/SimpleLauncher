@@ -20,7 +20,7 @@ on the target machine), so the payload does not carry a runtime. It ships as a s
 executable containing its managed assemblies; the small set of native libraries it needs
 (Skia/HarfBuzz/GLES/SQLite) stays next to the exe. The published
 SimpleLauncher.Avalonia.exe is renamed to SimpleLauncher.exe, the canonical Windows name.
-The WPF project stays in the solution as a source reference but is NOT published or bundled.
+The archived WPF reference is NOT published or bundled.
 
 The updater is additionally published with its Avalonia natives bundled for self-extraction,
 so it is one file that also works from a legacy WPF-only install. It receives the target
@@ -392,7 +392,7 @@ function Copy-BundleDocuments {
     $documents = @(
         @{ Source = (Join-Path $RepoDir 'LICENSE.txt'); Name = 'LICENSE.txt' },
         @{ Source = (Join-Path $RepoDir 'README.md'); Name = 'README.md' },
-        @{ Source = (Join-Path $RepoDir 'SimpleLauncher\WhatsNew.md'); Name = 'WhatsNew.md' }
+        @{ Source = (Join-Path $RepoDir 'SharedAssets\WhatsNew.md'); Name = 'WhatsNew.md' }
     )
 
     foreach ($document in $documents) {

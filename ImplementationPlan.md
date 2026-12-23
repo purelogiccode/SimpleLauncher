@@ -1,7 +1,7 @@
 # SimpleLauncher — Implementation Plan
 
-> **Baseline:** v5.9.7 (2026-12-09). Avalonia is the shipping app; the WPF project is frozen
-> reference code (`SimpleLauncher.Wpf.Reference.sln`) and is not built by CI.
+> **Baseline:** v5.9.7 (2026-12-09). Avalonia is the shipping app; the frozen WPF reference was
+> archived at tag `wpf-reference-archive` and removed from `master`.
 > **Legend:** `[x]` done · `[ ]` open. Completed work from the old 1.x–5.x plan was removed.
 > **Sources of truth:** `docs/manual-tests.md` (verification backlog),
 > `docs/21-release-artifacts.md` (DEB/RPM plan), `docs/17-release-notes.md`,
@@ -71,7 +71,7 @@ Release steps:
 
 - [x] Bump the canonical version in `SimpleLauncher.Avalonia/SimpleLauncher.Avalonia.csproj`
       (and the synchronized files enforced by `VersionConsistencyTests`).
-- [x] Update `SimpleLauncher/WhatsNew.md` / `docs/17-release-notes.md` with the post-5.9.3
+- [x] Update `SharedAssets/WhatsNew.md` / `docs/17-release-notes.md` with the post-5.9.3
       fixes above and the closed bug IDs.
 - [x] Run the fast suites: `SimpleLauncher.Avalonia.Tests` (green at last run: 3077 tests).
       Run slow suites only before deploying or when the admin asks (green: 11 tests).

@@ -11,7 +11,7 @@ namespace SimpleLauncher.Avalonia.Tests;
 public class MacOsEasyModeCatalogTests
 {
     private const string CatalogRelativePath =
-        "SimpleLauncher/Services/EasyMode/Samples/easymode_macos_arm64.xml";
+        "SharedAssets/EasyMode/Samples/easymode_macos_arm64.xml";
 
     [Fact]
     public void MacOsArm64Catalog_UsesAppleSiliconDownloadsAndPaths()

@@ -319,7 +319,7 @@ function Copy-BundleDocuments {
     $documents = @(
         @{ Source = (Join-Path $RepoDir 'LICENSE.txt'); Name = 'LICENSE.txt' },
         @{ Source = (Join-Path $RepoDir 'README.md'); Name = 'README.md' },
-        @{ Source = (Join-Path $RepoDir 'SimpleLauncher/WhatsNew.md'); Name = 'WhatsNew.md' }
+        @{ Source = (Join-Path $RepoDir 'SharedAssets/WhatsNew.md'); Name = 'WhatsNew.md' }
     )
 
     foreach ($document in $documents) {

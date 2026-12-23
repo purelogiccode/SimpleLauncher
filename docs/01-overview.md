@@ -13,7 +13,7 @@ Four application projects implement it:
 |---|---|
 | `SimpleLauncher.Avalonia` (Avalonia UI app) | **The shipped launcher** on Windows, Linux and macOS (x64/ARM64): windows, pages, ViewModels, UI services, launch handlers, game scanners, DI composition root. The Windows release publishes it as `SimpleLauncher.exe` |
 | `SimpleLauncher.Core` (class library) | Platform-independent services, models, interfaces, data persistence, emulator config injection |
-| `SimpleLauncher` (WPF app) | **Reference implementation, not shipped.** Kept in the source tree and the separate `SimpleLauncher.Wpf.Reference.sln` for parity checks while the Avalonia app remains the active target |
+| `SimpleLauncher` (WPF app) | **Archived reference implementation, not shipped.** Removed from `master` and preserved at tag `wpf-reference-archive`; it is not in the source tree, solution or CI |
 | `SimpleLauncher.Avalonia.Updater` (Avalonia app) | The single `Updater.exe` / `Updater`: checks for updates, swaps the payload, relaunches the app and migrates legacy WPF installs to the Avalonia `SimpleLauncher.exe` |
 
 Windows-only features (Dokan mounting, emulator config injection, F8 hotkey) are hidden or replaced by platform equivalents on other systems; on Linux archives and disc images mount through FUSE 3, with temp extraction/conversion as automatic fallbacks; macOS ships an unsigned Apple Silicon DMG with extraction/conversion fallbacks (no FUSE) and no in-app updater. Storefront scanning is available on all three platforms.
@@ -45,13 +45,13 @@ Windows-only features (Dokan mounting, emulator config injection, F8 hotkey) are
 
 ## Localization
 
-18 languages ship as **one shared set of JSON packs**: `SimpleLauncher.Core\Localization\strings.{code}.json` (2671 keys per file, UTF-8 without BOM, key-sorted). The shipped Avalonia app embeds them as manifest resources (`SimpleLauncher.Avalonia.Resources.strings.{code}.json`, loaded by `LocalizationService`); the WPF reference embeds the same packs as pack resources for parity checks. Switching language restarts the app. See [08 — UI Layer](08-ui-layer.md#themes--language).
+18 languages ship as **one shared set of JSON packs**: `SimpleLauncher.Core\Localization\strings.{code}.json` (2671 keys per file, UTF-8 without BOM, key-sorted). The shipped Avalonia app embeds them as manifest resources (`SimpleLauncher.Avalonia.Resources.strings.{code}.json`, loaded by `LocalizationService`); the archived WPF reference embedded the same packs as pack resources. Switching language restarts the app. See [08 — UI Layer](08-ui-layer.md#themes--language).
 
 `SimpleLauncher.ResourceTranslator` (OpenRouter API, default `z-ai/glm-5.3-flash`) propagates missing keys from `strings.en.json` to all other languages; see its [README](../SimpleLauncher.ResourceTranslator/README.md).
 
 ## Version & license
 
-- Current version: **5.9.7** (`SimpleLauncher.Avalonia.csproj` is canonical; `SimpleLauncher.Core.csproj`, the Avalonia `app.manifest` and `SimpleLauncher.Avalonia.Updater.csproj` are kept in sync and covered by `VersionConsistencyTests`). The WPF reference is frozen and excluded from version validation.
+- Current version: **5.9.7** (`SimpleLauncher.Avalonia.csproj` is canonical; `SimpleLauncher.Core.csproj`, the Avalonia `app.manifest` and `SimpleLauncher.Avalonia.Updater.csproj` are kept in sync and covered by `VersionConsistencyTests`). The archived WPF reference is excluded from version validation.
 - The secondary server publishes a `version.txt` (e.g. `release5.9.7`) used by the update-check fallback.
 - Framework: **.NET 11** (`net11.0-windows`), **C# 15**, nullable reference types enabled.
 - License: **GPLv3** (`LICENSE.txt`).
@@ -59,7 +59,7 @@ Windows-only features (Dokan mounting, emulator config injection, F8 hotkey) are
 
 ## Release history
 
-See [17 — Release Notes](17-release-notes.md) for a condensed changelog (5.9.1 → 1.1); the canonical file is `SimpleLauncher\WhatsNew.md`.
+See [17 — Release Notes](17-release-notes.md) for a condensed changelog (5.9.1 → 1.1); the canonical file is `SharedAssets\WhatsNew.md`.
 
 ## Related docs
 

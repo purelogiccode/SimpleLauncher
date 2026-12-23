@@ -369,7 +369,7 @@ else {
 
 # The macOS Easy Mode catalog is not versioned: every release refreshes the same
 # object so the app's macos-arm64 fallback URL always serves the current emulator list.
-$easyModeXml = Join-Path $repoDir 'SimpleLauncher/Services/EasyMode/Samples/easymode_macos_arm64.xml'
+$easyModeXml = Join-Path $repoDir 'SharedAssets/EasyMode/Samples/easymode_macos_arm64.xml'
 if (Test-Path -LiteralPath $easyModeXml -PathType Leaf) {
     $easyModeKey = $prefix + 'easymode_macos_arm64.xml'
     $easyModeLength = (Get-Item -LiteralPath $easyModeXml).Length

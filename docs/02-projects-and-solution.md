@@ -1,13 +1,15 @@
 # 02 — Projects & Solution
 
-> The main `SimpleLauncher.sln`, the WPF reference solution and the two documented projects in depth.
+> The main `SimpleLauncher.sln`, the archived WPF reference and the active projects in depth.
 > Related: [01 — Overview](01-overview.md) · [04 — Architecture](04-architecture.md)
 
 ## Solution layout
 
-The repository ships **two solutions**. `SimpleLauncher.sln` is the Avalonia-first main solution;
-`SimpleLauncher.Wpf.Reference.sln` keeps the WPF implementation and its tests buildable for
-reference/parity work. The WPF solution is **not** built by CI, published or bundled.
+The repository ships `SimpleLauncher.sln` as the Avalonia-first active solution. The frozen WPF
+reference (`SimpleLauncher` app + `SimpleLauncher.Wpf.Reference.sln`) has been removed from
+`master` and archived at tag `wpf-reference-archive`; it is not in the source tree, built by CI,
+published or bundled. Shared runtime assets that formerly lived under `SimpleLauncher/` now live
+under `SharedAssets/` (`tools/`, `samples/`, `audio/`, data files and Easy Mode catalogs).
 
 ### Main solution - `SimpleLauncher.sln` (11 projects)
 
@@ -24,20 +26,18 @@ reference/parity work. The WPF solution is **not** built by CI, published or bun
 | `Tools\RetroAchievements.DataFetcher` | CLI tool | Fetches the RA game database into `RetroAchievements.dat` |
 | `Tools\XmlToBinaryConverter` | WPF tool | Converts `history.xml` ↔ `history.dat` (MessagePack) |
 
-### WPF reference solution - `SimpleLauncher.Wpf.Reference.sln` (4 projects)
+### Archived WPF reference - tag `wpf-reference-archive` (historical)
 
-`SimpleLauncher` (WPF app), `SimpleLauncher.Core`, `SimpleLauncher.ResourceTranslator` and
-`Tools\XmlToBinaryConverter`. The WPF reference is frozen: it is intentionally outside CI and
-is not updated to mirror Avalonia/Core changes. Its test projects were removed; shared-Core
-coverage was ported into `SimpleLauncher.Avalonia.Tests`.
+The frozen WPF app, `SimpleLauncher.Wpf.Reference.sln` and its tests are preserved at tag
+`wpf-reference-archive` and are not part of `master`. Shared-Core coverage was ported into
+`SimpleLauncher.Avalonia.Tests`.
 
-Dependency edges: `SimpleLauncher -> SimpleLauncher.Core`;
-`SimpleLauncher.Avalonia.Tests -> SimpleLauncher.Avalonia`; `SimpleLauncher.Avalonia.Updater`
-references `SimpleLauncher.Diagnostics`; `SimpleLauncher.Avalonia` references Core + Diagnostics;
-`SimpleLauncher.Core -> SimpleLauncher.Diagnostics`; `SimpleLauncher.Diagnostics` has no project
-references.
+Dependency edges in the active tree: `SimpleLauncher.Avalonia.Tests -> SimpleLauncher.Avalonia`;
+`SimpleLauncher.Avalonia.Updater` references `SimpleLauncher.Diagnostics`;
+`SimpleLauncher.Avalonia` references Core + Diagnostics; `SimpleLauncher.Core ->
+SimpleLauncher.Diagnostics`; `SimpleLauncher.Diagnostics` has no project references.
 
-## `SimpleLauncher\SimpleLauncher.csproj` (WPF reference app)
+## Archived `SimpleLauncher\SimpleLauncher.csproj` (historical details)
 
 Key properties:
 
@@ -58,7 +58,7 @@ Key properties:
 <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
 ```
 
-- **Versioning:** `5.9.7`; the WPF reference is frozen and no longer the version source. `SimpleLauncher.Avalonia/SimpleLauncher.Avalonia.csproj` is canonical; Core, the Avalonia manifest and the updater are synchronized by `VersionConsistencyTests` (Avalonia fast suite); packaging scripts read the Avalonia csproj too.
+- **Versioning:** `5.9.7`; the archived WPF reference is no longer the version source. `SimpleLauncher.Avalonia/SimpleLauncher.Avalonia.csproj` is canonical; Core, the Avalonia manifest and the updater are synchronized by `VersionConsistencyTests` (Avalonia fast suite); packaging scripts read the Avalonia csproj too.
 - **`InternalsVisibleTo`:** `SimpleLauncher`, `SimpleLauncher.Avalonia`, `SimpleLauncher.Avalonia.Tests`, `SimpleLauncher.Avalonia.SlowTests`.
 - **Copy-to-output payloads** (`<None Update=... CopyToOutputDirectory>`):
   - `appsettings.json` (Always), `WhatsNew.md` (PreserveNewest), `mame.dat` (Always), system images `images\systems\*.png` (Always), `audio\*.mp3`.
@@ -98,7 +98,7 @@ Key properties: `net11.0-windows`, `IsPackable=true`, `Nullable` enabled, `LangV
 - **`InternalsVisibleTo`:** `SimpleLauncher`, `SimpleLauncher.Avalonia`, `SimpleLauncher.Avalonia.Tests`, `SimpleLauncher.Avalonia.SlowTests`.
 - **Global usings:** `System.IO`, `System.Net.Http`, `Serilog` — so every Core service takes a Serilog `ILogger` by convention.
 - Packages: the same core set as the app (CommunityToolkit.Mvvm, MessagePack, Microsoft.Extensions.*, SharpCompress, NAudio, SharpDX*, Serilog, Tomlyn, YamlDotNet, SourceGear.sqlite3, Meziantou.Analyzer) — no WPF/MahApps (it targets `net11.0-windows` because of DPAPI `ProtectedData`, `System.Drawing`-adjacent helpers, and Windows-specific services, but stays UI-agnostic). RetroAchievements hashing is **not** a package: all hash computation is delegated to the bundled `tools\RetroAchievementsSharp\` CLI binaries (see [09 — RetroAchievements](09-retroachievements.md#hashing)).
-- **Shared localization packs:** `Localization\strings.{lang}.json` (18 languages, canonical `strings.en.json`) are the single source for the shipped Avalonia app and the WPF reference — both embed them in their assemblies (WPF pack resources, Avalonia manifest resources; see [15 — Development](15-development.md#localization)).
+- **Shared localization packs:** `Localization\strings.{lang}.json` (18 languages, canonical `strings.en.json`) are embedded by the shipped Avalonia app as manifest resources; the archived WPF reference embedded the same files as pack resources (see [15 - Development](15-development.md#localization)).
 
 ## `SimpleLauncher.Avalonia\SimpleLauncher.Avalonia.csproj` (the shipped app)
 
@@ -107,28 +107,31 @@ Key properties: `net11.0` + `net11.0-windows` (dual target - the `net11.0` TFM i
 - **Reuses `SimpleLauncher.Core`** for all business logic (launch, scanning, persistence, emulator config injection, RA).
 - **Windows-only services** (`#if WINDOWS`, `net11.0-windows`): F8 global hotkey (`AvaloniaGlobalHotkeyService`), active-window screenshot (`AvaloniaActiveWindowScreenshotService` + `WindowScreenshot` Win32 helpers, `System.Drawing.Common` package conditional on the windows TFM).
 - **Cross-platform services**: `AvaloniaTrayIconManager` (Avalonia `TrayIcon` + `NativeMenu`; `icon\icon.ico` copied to output), `AvaloniaFilePickerService` (platform-aware filters, dialogs parented to the active window), `EmulatorConfigHandlerRegistration` (the 21 pre-launch config handlers are registered on Windows only), `AvaloniaDispatcherService`, embedded JSON localization (manifest resources `SimpleLauncher.Avalonia.Resources.strings.*.json` sourced from `SimpleLauncher.Core\Localization`, 18 languages, 2671 keys each, all files in full key parity with `strings.en.json`).
-- Remaining work is tracked in [`References/TODO.md`](../References/TODO.md). All 44 windows and 21 `Inject*` dialogs are headless-smoke-tested via `AvaloniaViewSmokeTests` (45 window + 21 inject tests); `RetroAchievementsViewModel` and `RetroAchievementsSettingsViewModel` have full unit coverage in both WPF and Avalonia (30 + 19 tests). The Linux regression suite pins every finding of the Linux review (LB-01 … LB-23) — see [14 — Testing](14-testing.md).
+- Remaining work is tracked in [`References/TODO.md`](../References/TODO.md). All 44 windows and 21 `Inject*` dialogs are headless-smoke-tested via `AvaloniaViewSmokeTests` (45 window + 21 inject tests); `RetroAchievementsViewModel` and `RetroAchievementsSettingsViewModel` have full unit coverage (30 + 19 tests). The Linux regression suite pins every finding of the Linux review (LB-01 … LB-23) — see [14 — Testing](14-testing.md).
 
-## Folder structure of the app project
+## Folder structure of the app and shared assets
 
 ```
-SimpleLauncher/
-├── App.xaml(.cs)            DI composition root, startup sequence
-├── MainWindow.xaml(.cs)     + 12 partials (hosts, menus, pagination, search, close events…)
-├── *.xaml(.cs)              23 root windows (About, Debug, EasyMode, FirstRunWizard, EditSystem, InjectConfig…)
-├── InjectConfigWindows/     21 emulator config-injection dialogs
-├── Pages/                   Favorites, GlobalSearch, PlayHistory
-├── ViewModels/              45 ViewModels (incl. 21 Inject*ConfigViewModel)
-├── Services/                UI services, launch handlers, scanners, RA, favorites, play history…
-├── Interfaces/              host & service interfaces (29)
-├── Models/                  app-side models (SearchResult, WindowScreenshot, RaAchievement…)
-├── resources2/              theme overrides (HighContrast, Midnight)
-├── tools/                   bundled executables (see 11)
-├── samples/                 emulator config templates (samples\{Emulator}\*)
-├── audio/ images/ icon/     shipped assets
-└── appsettings.json, app.manifest, mame.dat, parameters.md, WhatsNew.md
+SimpleLauncher.Avalonia/
+├── Program.cs, App.axaml(.cs)   startup, single-instance and shutdown orchestration
+├── Composition/                 AvaloniaServiceRegistration (DI composition root)
+├── MainWindow.axaml(.cs)        main window + host partials
+├── *.axaml(.cs)                 root windows
+├── Views/, ViewModels/          views and ViewModels
+├── Services/                    UI services, launch handlers, scanners, RA, favorites, play history
+├── Interfaces/, Models/         app-side contracts and models
+├── images/, icon/, audio/       embedded app assets
+└── appsettings.json, app.manifest
 ```
 
+```
+SharedAssets/
+├── tools/                       bundled helper payloads (see 11)
+├── samples/                     emulator config templates (samples\{Emulator}\*)
+├── audio/                       notification/UI sound files
+├── EasyMode/Samples/            Easy Mode catalogs
+└── WhatsNew.md, parameters.md, mame.dat, history.dat, RetroAchievements.dat
+```
 ## Folder structure of the Core project
 
 ```

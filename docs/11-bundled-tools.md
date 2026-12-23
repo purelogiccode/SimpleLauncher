@@ -3,7 +3,7 @@
 > The shipped `tools\` helper payloads, the path resolver, and the `Tools\` source projects.
 > Related: [02 - Projects & Solution](02-projects-and-solution.md) · [10 - Game Scanning](10-game-scanning.md)
 
-## Shipped helper payloads (`SimpleLauncher\tools\`)
+## Shipped helper payloads (`SharedAssets\tools\`)
 
 Simple Launcher no longer bundles end-user GUI applications. The release ships only the
 helpers that the launcher itself calls while mounting images, extracting archives and

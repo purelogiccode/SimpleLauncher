@@ -400,7 +400,6 @@ FodyWeavers.xsd
 *.sln.iml
 
 !/SimpleLauncher_analysis_20250408_220315.md
-!/SimpleLauncher/appsettings.json
 !/.gitignore
 !/TODO.txt
 modernize.md

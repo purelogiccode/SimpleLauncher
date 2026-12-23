@@ -15,7 +15,7 @@
 dotnet build SimpleLauncher.sln -c Debug
 dotnet build SimpleLauncher.sln -c Release
 
-# (WPF reference solution is frozen: not in the solution, CI or routine verification)
+# (archived WPF reference: tag wpf-reference-archive; not in the source tree, CI or routine verification)
 
 # build one project
 dotnet build SimpleLauncher.Avalonia/SimpleLauncher.Avalonia.csproj -c Debug
@@ -42,8 +42,10 @@ dotnet publish SimpleLauncher.Avalonia/SimpleLauncher.Avalonia.csproj -c Release
 ```
 
 The Windows release publishes only the Avalonia app and renames the output to `SimpleLauncher.exe`
-(`scripts/package-release.ps1` does this automatically). The WPF project remains buildable through
-`SimpleLauncher.Wpf.Reference.sln`; it is not built by CI, published or bundled.
+(`scripts/package-release.ps1` does this automatically). The frozen WPF reference is archived at
+tag `wpf-reference-archive`; it is not in the source tree, built by CI, published or bundled.
+Shared runtime assets (`tools/`, `samples/`, `audio/`, data files and Easy Mode catalogs) live in
+`SharedAssets/`.
 
 - `RuntimeIdentifiers` are `win-x64;win-arm64`; the runtime helpers ship one payload per OS/architecture (`tools\<tool>\<rid>\`) and are resolved at runtime (see [11 - Bundled Tools](11-bundled-tools.md)).
 - Release zip naming for updates: `release_{version}_{rid}.zip` (the Avalonia payload as `SimpleLauncher.exe`) + `updater_{rid}.zip` (the single `Updater.exe`, also compatible with legacy WPF installs) (see [16 - Updater](16-updater.md)).
@@ -64,11 +66,11 @@ pwsh scripts/package-release.ps1 -Version 5.9.1 -BuildInstaller
 #    artifacts\release\SimpleLauncher-5.9.1-win-arm64-setup.exe
 ```
 
-- Publishes only `SimpleLauncher.Avalonia` for Windows and renames the published executable to `SimpleLauncher.exe`; the WPF project is **not** published or bundled and remains frozen reference code in `SimpleLauncher.Wpf.Reference.sln`.
+- Publishes only `SimpleLauncher.Avalonia` for Windows and renames the published executable to `SimpleLauncher.exe`; the archived WPF reference is **not** published or bundled.
 - Copies `LICENSE.txt`, `README.md` and `WhatsNew.md` to the payload root (`Copy-BundleDocuments`).
 - The app is published **framework-dependent** (the **.NET 11 runtime** is required on the target machine), so the payload carries no runtime: it is a single executable with its managed assemblies bundled (`PublishSingleFile=true`, `SelfContained=false`), and the small set of native libraries it needs (Skia/HarfBuzz/GLES/SQLite) stays next to the exe. The updater is published the same way but additionally bundles its Avalonia natives for self-extraction, so `updater_{rid}.zip` is one self-sufficient `Updater.exe` that also works on legacy WPF-only installs.
-- Validates the version against `SimpleLauncher.Avalonia.csproj` (canonical), `SimpleLauncher.Core.csproj`, the Avalonia `app.manifest` and `SimpleLauncher.Avalonia.Updater.csproj` before publishing. The WPF reference is frozen and excluded from validation.
-- The Avalonia appsettings is the only shipped copy; the WPF reference copy is frozen and no longer compared.
+- Validates the version against `SimpleLauncher.Avalonia.csproj` (canonical), `SimpleLauncher.Core.csproj`, the Avalonia `app.manifest` and `SimpleLauncher.Avalonia.Updater.csproj` before publishing. The archived WPF reference is excluded from validation.
+- The Avalonia appsettings is the only shipped copy.
 - Prunes the other architecture's helper payloads (plus the Linux-only extension-less `7zz` binary) and packages `Updater.exe` with `LICENSE.txt`, `README.md` and `WhatsNew.md` into `updater_{rid}.zip` (the updater's staging tree is cleaned before each publish so stale sidecars cannot accumulate). The per-RID helpers (`CHDMounter`, `RetroAchievementsSharp`, `SimpleXisoDrive` and `SimpleZipDrive`) keep only the target `win-{x64,arm64}` subfolder.
 - Prunes debug symbol files (`*.pdb`) — never needed at runtime; the native SkiaSharp/HarfBuzzSharp symbols alone account for roughly 105 MB.
 
@@ -272,10 +274,9 @@ script renames it to `SimpleLauncher.exe`.
   `Nullable`, `ImplicitUsings`, `GenerateDocumentationFile`, `NeutralLanguage`, and copying XML
   documentation out of the output folder). Test projects disable documentation generation
   explicitly.
-- `Directory.Packages.props` enables Central Package Management for the active projects: each
-  NuGet package has one `PackageVersion` entry and `.csproj` files use versionless
-  `<PackageReference Include="..." />`. The frozen WPF reference opts out of Central Package
-  Management and keeps its original pinned package set.
+- `Directory.Packages.props` enables Central Package Management for the solution: each NuGet
+  package has one `PackageVersion` entry and `.csproj` files use versionless
+  `<PackageReference Include="..." />`.
 - `SimpleLauncher.Avalonia\Composition\AvaloniaServiceRegistration.cs` owns the Avalonia DI
   registrations; `App.axaml.cs` keeps startup, single-instance, and shutdown orchestration.
 - `ArchitectureGuardTests` protects key boundaries: `SimpleLauncher.Core` cannot reference or
@@ -294,8 +295,7 @@ Version `5.9.7` must stay in sync across the shipped app and its release compone
 
 The test projects (`SimpleLauncher.Avalonia.Tests`, `SimpleLauncher.Avalonia.SlowTests`) and
 `SimpleLauncher.ResourceTranslator` carry the same version metadata for diagnostics; keep them
-aligned when bumping. The WPF reference is frozen and intentionally excluded (its csproj,
-manifest and appsettings are not updated or validated).
+aligned when bumping. The archived WPF reference is intentionally excluded.
 
 `SimpleLauncher.Avalonia.Tests\VersionConsistencyTests` enforces the Avalonia manifest, the
 shared Core csproj and the updater against the canonical Avalonia version in the main fast
@@ -304,14 +304,14 @@ generator read/validate the same set.
 
 ## Localization
 
-- **One shared pack set for the shipped app and WPF reference**: `SimpleLauncher.Core\Localization\strings.{code}.json` (ar, bn, de, en, es, fr, hi, id, it, ja, ko, nl, pt-BR, ru, tr, ur, vi, zh-Hans) — UTF-8 without BOM, 2-space indent, `StringComparer.OrdinalIgnoreCase` key order. `strings.en.json` is the canonical key set (2671 keys, all files in full key parity).
-- Both **embed** the packs in their assemblies: Avalonia as manifest resources (`SimpleLauncher.Avalonia.Resources.strings.{code}.json`, loaded by `LocalizationService` via `Assembly.GetManifestResourceStream`; no loose `Resources` folder ships); the WPF reference as pack resources (`resources/strings.{code}.json` in `SimpleLauncher.g.resources`, via `<Resource Include="..\SimpleLauncher.Core\Localization\strings.*.json" />` in `SimpleLauncher.csproj`) with `App.ApplyLanguage` building the WPF language `ResourceDictionary` from the JSON, resolving codes like `pt-br`/`zh-hans` case-insensitively.
+- **One shared pack set**: `SimpleLauncher.Core\Localization\strings.{code}.json` (ar, bn, de, en, es, fr, hi, id, it, ja, ko, nl, pt-BR, ru, tr, ur, vi, zh-Hans) - UTF-8 without BOM, 2-space indent, `StringComparer.OrdinalIgnoreCase` key order. `strings.en.json` is the canonical key set (2671 keys, all files in full key parity).
+- Avalonia **embeds** the packs as manifest resources (`SimpleLauncher.Avalonia.Resources.strings.{code}.json`, loaded by `LocalizationService` via `Assembly.GetManifestResourceStream`; no loose `Resources` folder ships). The archived WPF reference embedded the same packs as pack resources.
 - `SimpleLauncher.ResourceTranslator` (OpenRouter API, default `z-ai/glm-5.3-flash`) translates missing keys into the shared packs; see its [README](../SimpleLauncher.ResourceTranslator/README.md).
 - Unit tests guard against common translation issues: keys used in source but missing from English (auto-added with fallbacks), duplicate keys, mismatched fallbacks, empty values, key parity and key counts.
   - WPF: `DetectMissingResourceProviderKeysTests` and `DetectMissingResourceStringsTests` scan the WPF sources (`_resourceProvider.GetString(...)`, `TryFindResource(...)`) and auto-add missing keys to `strings.en.json`; `DetectDuplicateResourceKeysTests`, `DetectAlphabeticalOrderingTests`, `ResourceFileLoadingTests` and `LocalizationResourcePackagingTests` cover the packs and the embedded payload.
   - Avalonia: `DetectMissingResourceStringsTests` scans the Avalonia source (`.cs` `GetString(...)` calls and `.axaml` `{ext:Translate Key}` usages) and auto-adds missing keys; `LocalizationTests.EveryLanguageFileSharesTheEnglishKeySet` fails with a per-language missing-key list when files are out of sync. The main suite also carries copies of `DetectDuplicateResourceKeysTests`, `DetectAlphabeticalOrderingTests`, `LocalizationTemplateTests` and `VersionConsistencyTests` so those shared guards survive the WPF solution split.
   - The WPF and Avalonia auto-add tests mutate the same `strings.en.json`; they serialize writes with a cross-process named mutex, so the suites are safe to run in parallel.
-- Add a new language: create `strings.{code}.json` (UTF-8 without BOM + sorted), add the code to `LanguageMenuService` (WPF) and `LocalizationService.AvailableLanguages`/`AvaloniaLanguageMenuService` (Avalonia), run the translator, and update the resource-key tests if needed.
+- Add a new language: create `strings.{code}.json` (UTF-8 without BOM + sorted), add the code to `LocalizationService.AvailableLanguages`/`AvaloniaLanguageMenuService`, run the translator, and update the resource-key tests if needed.
 
 ## Static analysis & code style
 
@@ -329,7 +329,7 @@ the test suites (they include live endpoints and real app launches; run them loc
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `.github/workflows/ci.yml` | push to `master` (non-docs paths) and pull requests | Build-only: Avalonia-first `SimpleLauncher.sln` Debug **and Release** builds on `windows-latest`, plus the Avalonia `net11.0` Debug/Release and updater `net11.0` builds on `ubuntu-latest`. All builds use `-warnaserror`. The WPF reference solution is not built by CI. Never runs tests. |
+| `.github/workflows/ci.yml` | push to `master` (non-docs paths) and pull requests | Build-only: Avalonia-first `SimpleLauncher.sln` Debug **and Release** builds on `windows-latest`, plus the Avalonia `net11.0` Debug/Release and updater `net11.0` builds on `ubuntu-latest`. All builds use `-warnaserror`. The archived WPF reference is not built by CI. Never runs tests. |
 | `.github/workflows/package-dry-run.yml` | push/PR touching the app projects or packaging scripts (or manual) | Packages every release asset with the same scripts as the release workflow (Windows, Linux and the macOS DMG on `macos-15`), uploads the archives as workflow artifacts and verifies the Linux payload layout/executable bits and the DMG bundle layout - without creating a GitHub release. The version is read from `SimpleLauncher.Avalonia/SimpleLauncher.Avalonia.csproj`. |
 | `.github/workflows/release.yml` | manual (`workflow_dispatch`) with a version | Packages the Avalonia-only Windows bundle (`SimpleLauncher.exe`) for `win-x64` + `win-arm64` via `scripts/package-release.ps1`, the Linux bundles for `linux-x64` + `linux-arm64`, and the Apple Silicon `osx-arm64` DMG via `scripts/package-release-macos.ps1`; uploads the artifacts and creates/updates the `release{version}` GitHub release with every Windows/Linux/macOS asset. Options: skip release creation, provide custom release notes. |
 | `.github/workflows/docs.yml` | push to `master` touching `docs/**` (or manual) | Deploys GitHub Pages from `docs/` and syncs the wiki via `scripts/sync-wiki.py`. |
@@ -355,7 +355,7 @@ The site is served from `docs/` as a **static landing page** plus the **docsify*
 
 `docs/index.html` (landing page), `docs/landing.css` / `docs/landing.js` (landing assets), `docs/analytics.js` + `docs/analytics-config.js` (opt-in cookie-free analytics), `docs/media/` (screenshots, 20-second tour, OG image), `docs/docs.html` (docsify loader), `docs/site.css` (the docs dark/light theme), `docs/_sidebar.md` (TOC) and `docs/.nojekyll` are the site assets. The landing page redirects old `#/...` documentation links to `docs.html#/...`. To enable analytics, set the GoatCounter code or Plausible domain in `docs/analytics-config.js` and redeploy; while `provider` is `none`, no analytics requests are made. `docs/_sidebar.md` is the **single source for both side menus**: docsify reads it directly, and the wiki sync preserves its headings, group labels and order when it writes `_Sidebar.md`. `docs/parameters.md` is a **copy** kept for the site and wiki, and `docs/manual-tests.md` is the canonical manual checklist (the old repo-root `ManualTests.md` was removed):
 
-- `docs/parameters.md` ← `SimpleLauncher/parameters.md` — refresh it whenever the canonical file changes.
+- `docs/parameters.md` ← `SharedAssets/parameters.md` — refresh it whenever the canonical file changes.
 - `docs/manual-tests.md` — edit it directly; it is the only manual checklist.
 
 ### GitHub Wiki (CI + local script)

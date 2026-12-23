@@ -1,6 +1,10 @@
-# 04 — Architecture
+# 04 - Architecture
 
 > Layers, dependency injection, startup/shutdown lifecycle, host-interface pattern, MVVM.
+>
+> **Archive note:** the frozen WPF reference documented throughout the WPF-specific sections
+> below was removed from `master` and preserved at tag `wpf-reference-archive`. The active
+> shipped application is `SimpleLauncher.Avalonia`; shared runtime assets live in `SharedAssets`.
 > Related: [02 — Projects & Solution](02-projects-and-solution.md) · [05 — Configuration](05-configuration.md)
 
 ## Layer overview

@@ -1,6 +1,6 @@
 # 18 — Emulator Parameters
 
-> Reference guide built from `SimpleLauncher\parameters.md` (the canonical, 5,831-line file shipped with the app and shown in the Edit System help pane).
+> Reference guide built from `SharedAssets\parameters.md` (the canonical, 5,831-line file shipped with the app and shown in the Edit System help pane).
 
 ## What `parameters.md` contains
 
@@ -143,10 +143,10 @@ There are multiple ways to use this emulator.<br>, RPCS3<br>, RPCS3<br>, RPCS3<b
 
 ## Keeping this doc in sync
 
-The table above is generated from `SimpleLauncher\parameters.md` (`## ` headers + `**Emulator Name:**` entries). When `parameters.md` changes, regenerate the table with the same extraction and update this file. The canonical detail (per-emulator parameters, BIOS notes, download links) always lives in `parameters.md`.
+The table above is generated from `SharedAssets\parameters.md` (`## ` headers + `**Emulator Name:**` entries). When `parameters.md` changes, regenerate the table with the same extraction and update this file. The canonical detail (per-emulator parameters, BIOS notes, download links) always lives in `parameters.md`.
 
 ## Related docs
 
 - [05 — Configuration](05-configuration.md) (placeholders in `system.xml`)
 - [06 — Systems & Launch](06-systems-and-launch.md)
-- `SimpleLauncher\parameters.md` (canonical reference)
+- `SharedAssets\parameters.md` (canonical reference)

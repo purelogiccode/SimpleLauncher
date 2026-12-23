@@ -1,7 +1,6 @@
 <Project>
   <PropertyGroup>
-    <!-- The frozen WPF reference project opts out so it keeps its original package set. -->
-    <ManagePackageVersionsCentrally Condition="'$(MSBuildProjectName)' != 'SimpleLauncher'">true</ManagePackageVersionsCentrally>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
 
   <ItemGroup>

@@ -47,9 +47,9 @@ Older releases only include the portable ZIP; use the ZIP steps in that case.
 
 **Portable ZIP.** Prefer no installer? Download `release_{version}_win-x64.zip` (or `-win-arm64`),
 extract it to a writable folder such as `C:\Games\SimpleLauncher` (not `C:\Program Files`), and run
-`SimpleLauncher.exe`. The Windows release now ships the Avalonia app under that name; the WPF
-project remains in the source tree as a reference in the separate `SimpleLauncher.Wpf.Reference.sln`
-and is no longer bundled or built by CI.
+`SimpleLauncher.exe`. The Windows release now ships the Avalonia app under that name; the frozen
+WPF reference was archived at tag `wpf-reference-archive` and is no longer in the source tree,
+built by CI, or bundled.
 
 No account is needed either way. Uninstalling removes the program files but **keeps your settings,
 game lists and media**; delete the install folder afterwards to remove everything. Newer releases
@@ -129,7 +129,7 @@ Want the longer story, including where the other frontends are stronger? Read th
 | [Privacy](docs/privacy.md) | What stays local, what is sent, how to disable reports |
 | [Documentation site](https://purelogiccode.github.io/SimpleLauncher/docs.html) | The full guides with a labeled side menu |
 | [Wiki](https://github.com/purelogiccode/SimpleLauncher/wiki) | The same guides in wiki form, plus the [emulator parameters](https://github.com/purelogiccode/SimpleLauncher/wiki/parameters) reference |
-| [Changelog](SimpleLauncher/WhatsNew.md) | Release history, also available in-app via **Help -> Update History** |
+| [Changelog](SharedAssets/WhatsNew.md) | Release history, also available in-app via **Help -> Update History** |
 | [Bug reports](https://github.com/purelogiccode/SimpleLauncher/issues) | Use the in-app Support Window or GitHub Issues |
 
 ---
@@ -138,7 +138,7 @@ Want the longer story, including where the other frontends are stronger? Read th
 <summary><strong>Full feature list</strong> (click to expand)</summary>
 
 ### 🚀 Performance & Core Infrastructure
-* **Unified Settings Database:** The Avalonia app and the WPF reference share one SQLite `settings.dat` (settings, favorites, play history, systems) with automatic migration of the legacy XML/dat files; if the bundled SQLite engine cannot load (for example when an application-control policy blocks it), the app keeps working and saving through those legacy files instead of failing
+* **Unified Settings Database:** One SQLite `settings.dat` stores settings, favorites, play history, and systems with automatic migration of legacy XML/dat files; if the bundled SQLite engine cannot load (for example when an application-control policy blocks it), the app keeps working and saving through those legacy files instead of failing
 * **MessagePack Engine:** High-speed MessagePack serialization for near-instant settings loading
 * **Native ARM64 Support:** ARM64 builds of the app and its runtime helpers for Windows on ARM (Surface Pro, Snapdragon X Elite) and Linux ARM64, alongside x64. The Windows ARM64 (Avalonia) and Linux ARM64 (portable tarball + AppImage) bundles are validated on real ARM64 hosts.
 * **Asynchronous Architecture:** Multi-threaded game scanning and validation with a fluid UI - the Avalonia app shows the system-selection grid immediately and refreshes library counts in the background
@@ -251,13 +251,13 @@ they remain available as separate downloads from their own repositories.
 | Yabause | ✅ Added | Sega Saturn |
 
 ### 💻 Technical Specifications
-* **Framework:** .NET 11 (Avalonia; the WPF project remains as a source reference in `SimpleLauncher.Wpf.Reference.sln`, outside the main solution and CI)
+* **Framework:** .NET 11 (Avalonia; the frozen WPF reference is archived at tag `wpf-reference-archive`, outside the source tree, solution and CI)
 * **Language:** C# 15
 * **Data Serialization:** Unified SQLite `settings.dat` (settings, favorites, play history, systems), MessagePack (RA/MAME/history databases) & XML (legacy migration)
 * **Dependencies:** Avalonia 12.2 + Avalonia.Labs (UI), SharpCompress 1.0 (archives), DokanNet (mounting), NAudio 22 + NLayer (audio; managed MP3/WAV on Linux/macOS), MessagePack 4, LiteDB 5.0.21 (Playnite import), Serilog 4, YamlDotNet, Tomlyn, PBPSharp - RetroAchievements hashing is delegated to the bundled `RetroAchievementsSharp` CLI tool (`tools\RetroAchievementsSharp\`)
 * **Architecture:** Modular service-based architecture with dependency injection
-* **Tests:** Avalonia fast suite (3,077 tests) plus a cross-platform slow suite (11 tests); the frozen WPF reference is outside the main solution and CI
-* **Storage:** Unified SQLite `settings.dat` shared by the app and the WPF reference; legacy `settings.xml` / `favorites.dat` / `playhistory.dat` / `system.xml` are migrated automatically on first launch
+* **Tests:** Avalonia fast suite plus a cross-platform slow suite; the archived WPF reference is outside the source tree, solution and CI
+* **Storage:** Unified SQLite `settings.dat`; legacy `settings.xml` / `favorites.dat` / `playhistory.dat` / `system.xml` are migrated automatically on first launch
 
 </details>
 

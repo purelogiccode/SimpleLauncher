@@ -19,9 +19,9 @@ Developer and user documentation for the main projects:
 
 - [`SimpleLauncher.Avalonia`](https://github.com/purelogiccode/SimpleLauncher/blob/master/SimpleLauncher.Avalonia/SimpleLauncher.Avalonia.csproj) - the shipped app for Windows x64/ARM64 (as `SimpleLauncher.exe`), Linux x64/ARM64 (AppImage, Flatpak, tar.gz, ZIP) and macOS Apple Silicon (unsigned DMG); remaining work is tracked in [`References/TODO.md`](https://github.com/purelogiccode/SimpleLauncher/blob/master/References/TODO.md)
 - [`SimpleLauncher.Core`](https://github.com/purelogiccode/SimpleLauncher/blob/master/SimpleLauncher.Core/SimpleLauncher.Core.csproj) - class library (services, models, persistence)
-- [`SimpleLauncher`](https://github.com/purelogiccode/SimpleLauncher/blob/master/SimpleLauncher/SimpleLauncher.csproj) - frozen WPF reference implementation, kept in the separate `SimpleLauncher.Wpf.Reference.sln` and reference tests but not shipped, not built by CI and not updated to mirror Avalonia/Core changes
+- `SharedAssets` - runtime assets shared by the shipped app (`tools/`, `samples/`, `audio/`, data files, Easy Mode catalogs); the frozen WPF reference was archived at tag `wpf-reference-archive` and is not in `master`
 
-Companion files: [`manual-tests.md`](manual-tests.md) (manual test checklist for areas without unit tests) · [`WhatsNew.md`](https://github.com/purelogiccode/SimpleLauncher/blob/master/SimpleLauncher/WhatsNew.md) (changelog) · [`parameters.md`](parameters.md) (emulator parameter reference).
+Companion files: [`manual-tests.md`](manual-tests.md) (manual test checklist for areas without unit tests) · [`WhatsNew.md`](https://github.com/purelogiccode/SimpleLauncher/blob/master/SharedAssets/WhatsNew.md) (changelog) · [`parameters.md`](parameters.md) (emulator parameter reference).
 
 ## One source, two publications
 

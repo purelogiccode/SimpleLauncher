@@ -6,7 +6,7 @@
 ## Update check (`CheckForUpdatesService`)
 
 `SimpleLauncher.Avalonia\Services\AvaloniaCheckForUpdatesService.cs` is the shipped implementation;
-`SimpleLauncher\Services\CheckForUpdatesService.cs` remains the WPF reference.
+the old WPF `CheckForUpdatesService` is preserved with the archive tag `wpf-reference-archive`.
 
 - **Source fallback chain** (app + updater):
   1. GitHub API `https://api.github.com/repos/purelogiccode/SimpleLauncher/releases/latest` (primary repo),

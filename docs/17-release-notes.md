@@ -1,6 +1,6 @@
 # 17 — Release Notes
 
-> Condensed changelog. The canonical, fully detailed file is `SimpleLauncher\WhatsNew.md` (shown in-app via **Help → Update History**).
+> Condensed changelog. The canonical, fully detailed file is `SharedAssets\WhatsNew.md` (shown in-app via **Help → Update History**).
 
 ## 5.9.7 - 2026-12-09
 
@@ -306,4 +306,4 @@ File check before launching a favorite game.
 
 - [15 — Development](15-development.md) (version bumping)
 - [16 — Updater](16-updater.md)
-- `SimpleLauncher\WhatsNew.md` (canonical changelog)
+- `SharedAssets\WhatsNew.md` (canonical changelog)

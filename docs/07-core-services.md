@@ -107,7 +107,7 @@ The Avalonia coordinator (`SimpleLauncher.Avalonia\Services\FrontendImport\Front
 | `GamePad\GamePadController` | Windows: XInput + DirectInput (SharpDX) mouse/keyboard simulation, dead zones, reconnect. Linux/macOS: `SdlGamepadBackend` (Hexa.NET.SDL2, bundled native `libSDL2`) raises `InputChanged` snapshots that the Avalonia app's `GamepadNavigationService` turns into focus/activation/context-menu/scroll actions |
 | `PlaySound\PlaySoundEffects` | NAudio 3 sound effects - Media Foundation + WaveOut (Windows) / managed MP3 (NLayer) + WAV decoders, libsndfile for other formats, ALSA output (Linux) / system `afplay` CoreAudio backend (macOS); missing dependency/device or corrupt file logs Information (never bug-reported); respects settings |
 | `AudioInputService` | Audio input abstraction |
-| `SimpleLauncher\Services\WpfServices\WpfImageLoader` (frozen WPF reference) | Image loading with `default.png` fallback |
+| `HasImage` / Avalonia image helpers | Image loading with `default.png` fallback (the WPF `WpfImageLoader` is in the archive tag `wpf-reference-archive`) |
 | `TakeScreenshot\WindowManager` | Enumerate top-level windows for screenshots |
 | `SimpleLauncher.Diagnostics\OperatingSystemDetails` | Cross-platform OS version detection for bug reports (Windows, Linux, macOS) |
 

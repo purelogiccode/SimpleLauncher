@@ -31,9 +31,9 @@ disk.
   - `.github/workflows/ci.yml` - build-only on pushes to `master` (non-docs paths) and PRs: the
     Avalonia-first `SimpleLauncher.sln` Debug **and Release** builds on `windows-latest` + Avalonia
     `net11.0` Debug/Release and the updater `net11.0` build on `ubuntu-latest`. Builds pass
-    `-warnaserror`, so the 0-warning policy is enforced. **Never add tests to it.** The WPF
-    reference (`SimpleLauncher.Wpf.Reference.sln`) is frozen reference code: it is deliberately
-    **not** built by CI and must **not** be updated to mirror Avalonia/Core changes.
+    `-warnaserror`, so the 0-warning policy is enforced. **Never add tests to it.** The frozen
+    WPF reference was archived at tag `wpf-reference-archive` and removed from `master`; it is
+    deliberately **not** built by CI and must **not** be restored into the active tree.
   - `.github/workflows/package-dry-run.yml` — packages every release asset exactly like the
     release workflow (version read from `SimpleLauncher.Avalonia.csproj`): Windows bundles and per-user
     Inno Setup installers on `windows-latest`; portable ZIP/tar.gz + AppImage/Flatpak for both
@@ -49,9 +49,9 @@ disk.
     via `scripts/package-release-linux.ps1`, plus self-contained
     `SimpleLauncher-{version}-{rid}.AppImage` and `.flatpak` via
     `scripts/package-linux-native.sh`. On Windows the payload is the Avalonia app renamed to
-    `SimpleLauncher.exe` (framework-dependent); the WPF project stays in the source tree as frozen
-    reference code (separate `SimpleLauncher.Wpf.Reference.sln`) and is **not** built by
-    CI, published or bundled. The workflow also ships
+    `SimpleLauncher.exe` (framework-dependent); the WPF reference is archived at tag
+    `wpf-reference-archive` and is **not** in the source tree, built by CI, published or
+    bundled. The workflow also ships
     `SimpleLauncher-{version}-win-{x64,arm64}-setup.exe` with the .NET 11 bootstrap; the portable
     Linux formats require the .NET 11 runtime, while AppImage/Flatpak bundle it. The same
     workflow builds the **macOS Apple Silicon DMG** on `macos-15` (arm64) via
@@ -88,7 +88,8 @@ disk.
   Every test in a project always runs unfiltered with `dotnet test` - never add a filter,
   quarantine, runtime skip, or exclusion mechanism for flaky tests. Run only the **fast suites**
   during iteration; run the slow suites **only before a deploy or when the admin explicitly asks**
-  for them - never as part of routine iteration or verification.
+  for them - never as part of routine iteration or verification. The WPF reference test projects
+  were removed; the frozen WPF application is archived at tag `wpf-reference-archive`.
 - **Bug reports**: the `BugReportApiSink` sends Warning+ log events to the bug-report API.
   Expected user-error conditions (missing files, rate limits, timeouts, unsupported input)
   must be logged at **Information** level, not Warning/Error, so they are never reported as bugs.
@@ -130,8 +131,8 @@ disk.
 - Windows (per project): `dotnet build <proj>.csproj -c Debug` (or `-c Release`) - expect
   0 warnings / 0 errors.
 - Main solution (Avalonia-first): `dotnet build SimpleLauncher.sln -c Debug` (and `-c Release`).
-- WPF reference: frozen, not part of the solution or CI. Do not build it as part of routine
-  verification and do not mirror Avalonia/Core changes into it.
+- WPF reference: archived at tag `wpf-reference-archive`; not part of the source tree, solution
+  or CI. Do not restore or build it as part of routine verification.
 - Fast suites (run during iteration):
   - `dotnet test SimpleLauncher.Avalonia.Tests/SimpleLauncher.Avalonia.Tests.csproj` (~75 s) -
     the main fast suite, including the shared version/localization guards.
@@ -155,15 +156,15 @@ Use separate subdirectories when running suites in parallel and remove them afte
 
 Do **not** redirect `TEMP`/`TMP` for `dotnet build` / `dotnet publish`: WPF's generated
 `_wpftmp` XAML project stops resolving its generated members when the temp path is moved.
-Builds use the normal temp path; only test execution uses drive D.
+Builds use the normal temp path; only test execution uses drive D. (The active solution still
+contains WPF-based tool projects such as `Tools\Mame.DatCreator` and `XmlToBinaryConverter`.)
 
 - Version metadata is centralized in `SimpleLauncher.Avalonia/SimpleLauncher.Avalonia.csproj`
   (canonical). `SimpleLauncher.Core.csproj`, `SimpleLauncher.Diagnostics.csproj`,
   `SimpleLauncher.Avalonia/app.manifest` and `SimpleLauncher.Avalonia.Updater.csproj` must stay in
   sync (`VersionConsistencyTests` in `SimpleLauncher.Avalonia.Tests` enforces and auto-corrects
-  this). Packaging scripts read the canonical Avalonia csproj. The WPF reference csproj/manifest and
-  `SimpleLauncher/appsettings.json` are frozen and intentionally excluded from version/appsettings
-  validation.
+  this). Packaging scripts read the canonical Avalonia csproj. The archived WPF reference is
+  intentionally excluded from version/appsettings validation.
 
 ## 🖥️ Test environments
 

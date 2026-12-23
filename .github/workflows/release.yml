@@ -431,7 +431,7 @@ jobs:
           else {
             # Use the matching section from the in-app changelog instead of GitHub's
             # PR-based auto-generated notes (direct pushes are otherwise missing).
-            $whatsNewPath = 'SimpleLauncher/WhatsNew.md'
+            $whatsNewPath = 'SharedAssets/WhatsNew.md'
             if (Test-Path -LiteralPath $whatsNewPath) {
               $lines = Get-Content -LiteralPath $whatsNewPath
               $header = "# Release $env:VERSION"

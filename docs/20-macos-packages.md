@@ -72,7 +72,7 @@ Not available on macOS (hidden or automatic fallback):
 ## Easy Mode catalog
 
 The macOS Apple Silicon catalog is
-`SimpleLauncher/Services/EasyMode/Samples/easymode_macos_arm64.xml`. It ships inside the DMG
+`SharedAssets/EasyMode/Samples/easymode_macos_arm64.xml`. It ships inside the DMG
 next to the app executable (so Easy Mode works on first launch) and is also published as
 [`easymode_macos_arm64.xml`](https://assets.purelogiccode.com/Simple%20Launcher/Simple%20Launcher/easymode_macos_arm64.xml).
 It covers 68 systems:
