@@ -30,11 +30,11 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Meziantou.Analyzer" Version="3.0.357">
+        <PackageReference Include="Meziantou.Analyzer" Version="3.0.362">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="MessagePack" Version="4.1.1" />
+        <PackageReference Include="MessagePack" Version="4.1.2" />
         <PackageReference Include="Roslynator.Analyzers" Version="5.1.0">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
