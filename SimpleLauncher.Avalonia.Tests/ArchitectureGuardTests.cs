@@ -184,6 +184,56 @@ public class ArchitectureGuardTests
     }
 
     [Fact]
+    public void UnifiedSettingsDatabaseCallsStayBehindIAppDataStore()
+    {
+        // The SQLite store and its interface/records are the only places that should call
+        // UnifiedSettingsDatabase directly; the one-time legacy migrator is the remaining
+        // approved direct caller until it is migrated to IAppDataStore.
+        var allowedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "SimpleLauncher.Core/Services/UnifiedSettings/UnifiedSettingsDatabase.cs",
+            "SimpleLauncher.Core/Services/UnifiedSettings/UnifiedSettingsDatabaseStore.cs",
+            "SimpleLauncher.Core/Services/UnifiedSettings/UnifiedSettingsRecords.cs",
+            "SimpleLauncher.Core/Services/UnifiedSettings/IAppDataStore.cs",
+            "SimpleLauncher.Avalonia/Services/SettingsDatabase/AvaloniaLegacyMigrator.cs"
+        };
+        var staticCall = new Regex(
+            @"\bUnifiedSettingsDatabase\.(?!DatabaseFileState\b|CurrentSchemaVersion\b|DatabaseFileName\b)",
+            RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+        var repositoryRoot = GetRepositoryFilePath(".");
+        var violations = new List<string>();
+
+        foreach (var rootName in new[] { "SimpleLauncher.Core", "SimpleLauncher.Avalonia" })
+        {
+            var root = GetRepositoryFilePath(rootName);
+            foreach (var path in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+            {
+                if (path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}",
+                        StringComparison.Ordinal) ||
+                    path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}",
+                        StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var relativePath = Path.GetRelativePath(repositoryRoot, path).Replace('\\', '/');
+                if (allowedFiles.Contains(relativePath)) continue;
+
+                var lines = File.ReadAllLines(path);
+                for (var index = 0; index < lines.Length; index++)
+                {
+                    var line = lines[index];
+                    if (line.TrimStart().StartsWith("//", StringComparison.Ordinal)) continue;
+                    if (staticCall.IsMatch(line))
+                        violations.Add($"{relativePath}:{index + 1}");
+                }
+            }
+        }
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
     public void AppServiceProviderLookupsAreLimitedToXamlBoundaries()
     {
         var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
