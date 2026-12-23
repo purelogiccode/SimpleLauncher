@@ -37,6 +37,11 @@ The rule of thumb: **Core knows nothing about WPF windows** — it exposes servi
 
 ## Dependency injection
 
+> **Shipped Avalonia app:** the active DI registrations live in
+> `SimpleLauncher.Avalonia\Composition\AvaloniaServiceRegistration.cs` (called from
+> `App.axaml.cs`); `AsyncResourceScope` in Core owns launch cleanup for temporary extraction
+> directories and mounted drives. The WPF details below describe the frozen reference app.
+
 - **Composition root:** `SimpleLauncher\App.xaml.cs`. Config is built first (`ConfigurationBuilder().AddJsonFile("appsettings.json")`, `App.xaml.cs:108-112`), then ~200 registrations, then `BuildServiceProvider(ValidateOnBuild = true)` (`App.xaml.cs:491`).
 - **Access pattern:** `App.ServiceProvider` is a public static `IServiceProvider` (`App.xaml.cs:89`); windows/VMs resolve on demand with `App.ServiceProvider.GetRequiredService<T>()` (e.g. `MainWindow.xaml.cs:319`, `EasyModeWindow` at `MainWindow.xaml.cs:416`).
 

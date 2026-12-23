@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Services.FileCopy;
 using SimpleLauncher.Core.Services.PlaySound;
 using SimpleLauncher.Core.Services.SettingsManager;
 
@@ -68,15 +69,12 @@ internal partial class SoundConfigurationViewModel : ObservableObject
         try
         {
             var chosenFileName = Path.GetFileName(sourceFilePath);
-
-            Directory.CreateDirectory(AudioFolderPath);
-
             var destinationFilePath = Path.Combine(AudioFolderPath, chosenFileName);
 
             if (!string.Equals(Path.GetFullPath(sourceFilePath), Path.GetFullPath(destinationFilePath),
                     StringComparison.OrdinalIgnoreCase))
             {
-                File.Copy(sourceFilePath, destinationFilePath, true);
+                SafeFileCopy.CopyOverwrite(sourceFilePath, destinationFilePath);
             }
 
             NotificationSoundFile = chosenFileName;

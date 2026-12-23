@@ -33,7 +33,7 @@ Status markers:
 - [ ] Move the frozen `SimpleLauncher/` WPF reference app and `SimpleLauncher.Wpf.Reference.sln` to an archive branch/tag or a separate reference repository.
 - [ ] Stop Dependabot, analysis, and contributor attention from being spent on the frozen WPF project.
 - [ ] Remove duplicated WPF-only infrastructure from the active tree once archived, including the legacy `SimpleLauncher.Tests` / `SimpleLauncher.SlowTests` remnants if still present and unused.
-- [ ] Update architecture and project documentation to describe the Avalonia app as the single shipped application.
+- [ ] Update architecture and project documentation to describe the Avalonia app as the single shipped application. *(In progress: documented central package/build metadata, Avalonia composition root, and architecture guards in `docs/15-development.md` and `docs/04-architecture.md`.)*
 - [ ] Ensure migration notes clearly record where the frozen WPF reference can be found.
 
 ## 3. Replace ambient/static dependencies with explicit injection
@@ -123,7 +123,8 @@ Status markers:
 - [ ] Add tests/guards for use of injectable time/clock abstractions in timing-sensitive domain seams instead of `DateTime.Now`/`UtcNow`/`Task.Delay`.
 - [ ] Add contract tests for launch strategies, persistence migrations, file formats, and store/Frontend import readers.
 - [ ] Keep headless Avalonia smoke tests and extend them around dialogs, loading overlays, and shutdown paths.
-- [ ] Update architecture docs whenever project boundaries, DI ownership, or persistence formats change so documentation does not drift behind the code.
+- [x] Update architecture docs for the new build metadata, Avalonia composition root, `AsyncResourceScope`, and architecture guards.
+- [ ] Keep architecture docs updated whenever project boundaries, DI ownership, or persistence formats change so documentation does not drift behind the code.
 
 ## Suggested delivery order
 

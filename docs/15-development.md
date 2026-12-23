@@ -266,6 +266,22 @@ script renames it to `SimpleLauncher.exe`.
   as a package reference conditional on that TFM; the tray icon is cross-platform.
 - **WSL2 smoke test (Linux):** after `publish -f net11.0 -r linux-x64`, run the binary under WSLg: `wsl ./SimpleLauncher.Avalonia/bin/Release/net11.0/linux-x64/publish/SimpleLauncher.Avalonia` —   window 1280×800 should map, single-instance mutex enforces one instance, tray icon is NoOp on WSL2. The full headless fast suite also runs on WSL2 without a display: `wsl dotnet test SimpleLauncher.Avalonia.Tests/... -c Debug` (3,077 tests via `Avalonia.Headless`; the same suite also runs natively on macOS).
 
+## Build metadata and dependencies
+
+- `Directory.Build.props` centralizes common project settings (`Company`, `LangVersion`,
+  `Nullable`, `ImplicitUsings`, `GenerateDocumentationFile`, `NeutralLanguage`, and copying XML
+  documentation out of the output folder). Test projects disable documentation generation
+  explicitly.
+- `Directory.Packages.props` enables Central Package Management for the active projects: each
+  NuGet package has one `PackageVersion` entry and `.csproj` files use versionless
+  `<PackageReference Include="..." />`. The frozen WPF reference opts out of Central Package
+  Management and keeps its original pinned package set.
+- `SimpleLauncher.Avalonia\Composition\AvaloniaServiceRegistration.cs` owns the Avalonia DI
+  registrations; `App.axaml.cs` keeps startup, single-instance, and shutdown orchestration.
+- `ArchitectureGuardTests` protects key boundaries: `SimpleLauncher.Core` cannot reference or
+  import UI frameworks, `SimpleLauncher.Diagnostics` has no project references, and `#if WINDOWS`
+  in Core is restricted to approved platform-adapter files.
+
 ## Versioning
 
 Version `5.9.7` must stay in sync across the shipped app and its release components:
