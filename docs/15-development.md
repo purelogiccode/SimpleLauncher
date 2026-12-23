@@ -296,7 +296,9 @@ script renames it to `SimpleLauncher.exe`.
   core, version/asset resolution, updater launch, and AppImage replacement partial files.
   Application windows, view models, and services receive an injected `ILogger`; static Serilog
   `Log.*` usage is restricted by architecture tests to the composition/bootstrap root and a small
-  allowlist of static XAML-boundary bitmap/theme helpers.
+  allowlist of static XAML-boundary bitmap/theme helpers. `EditSystemWindow` delegates pure
+  normalization/validation rules (base-folder prefixes, path/format/emulator checks, default-folder
+  resolution, safe image paths) to `Services/SystemEditor/SystemEditorInput.cs`.
   Bounded waits use Core's cancellable `PollingHelper` (`PollResult` with timeout/abort outcomes)
   instead of hand-rolled delay loops in the mount services. Remote-service credentials come from
   the immutable `IApiKeyProvider` (`ApiKeyProvider`, registered in DI) decoded from configuration;

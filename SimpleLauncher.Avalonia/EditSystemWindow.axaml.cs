@@ -7,6 +7,7 @@ using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Avalonia.Services.Favorites;
 using SimpleLauncher.Avalonia.Services.PlayHistory;
+using SimpleLauncher.Avalonia.Services.SystemEditor;
 using SimpleLauncher.Avalonia.Services.SystemManager;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
@@ -30,7 +31,6 @@ namespace SimpleLauncher.Avalonia;
 /// </summary>
 internal partial class EditSystemWindow : Window
 {
-    private static readonly char[] SplitSeparators = [',', '|', ';'];
     private readonly IConfiguration _configuration;
     private readonly FavoritesManager _favoritesManager;
     private readonly IFilePickerService _filePicker;
@@ -395,20 +395,6 @@ internal partial class EditSystemWindow : Window
     private string GetSafeSystemFileName()
     {
         return SanitizeInputSystemName.SanitizeFolderName(SystemNameTextBox.Text?.Trim() ?? "");
-    }
-
-    /// <summary>
-    ///     Resolves <c>images/systems/&lt;systemName&gt;&lt;ext&gt;</c> and returns
-    ///     <c>null</c> when the resolved path would escape the images directory.
-    /// </summary>
-    private static string? TryResolveSystemImagePath(string imagesSystemsDir, string safeSystemName, string extension)
-    {
-        var candidate = Path.GetFullPath(Path.Combine(imagesSystemsDir, $"{safeSystemName}{extension}"));
-        var baseDirFull = Path.GetFullPath(imagesSystemsDir);
-        if (!candidate.StartsWith(baseDirFull + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            return null;
-
-        return candidate;
     }
 
     // ── Add / Delete / Close ──────────────────────────────────────────
@@ -786,7 +772,8 @@ internal partial class EditSystemWindow : Window
                 if (!Directory.Exists(imagesSystemsDir)) Directory.CreateDirectory(imagesSystemsDir);
 
                 var safeSystemName = GetSafeSystemFileName();
-                var destFilePath = TryResolveSystemImagePath(imagesSystemsDir, safeSystemName, extension);
+                var destFilePath =
+                    SystemEditorInput.TryResolveSystemImagePath(imagesSystemsDir, safeSystemName, extension);
                 if (destFilePath is null)
                 {
                     _logger.Error(
@@ -863,7 +850,7 @@ internal partial class EditSystemWindow : Window
             var safeSystemName = GetSafeSystemFileName();
             foreach (var ext in new[] { ".png", ".jpg", ".jpeg" })
             {
-                var path = TryResolveSystemImagePath(imagesSystemsDir, safeSystemName, ext);
+                var path = SystemEditorInput.TryResolveSystemImagePath(imagesSystemsDir, safeSystemName, ext);
                 if (path is not null && File.Exists(path))
                 {
                     imagePath = path;
@@ -1028,11 +1015,11 @@ internal partial class EditSystemWindow : Window
             {
                 SystemName = SystemNameTextBox.Text?.Trim() ?? "",
                 SystemFolder = SystemFolderTextBox.Text?.Trim() ?? "",
-                FileFormatsToSearch = SplitAndTrim(FormatToSearchTextBox.Text) ?? [],
+                FileFormatsToSearch = SystemEditorInput.ParseList(FormatToSearchTextBox.Text),
                 ExtractFileBeforeLaunch = ExtractFileBeforeLaunchComboBox.SelectedItem is ComboBoxItem extractItem
                                           && bool.TryParse(extractItem.Content?.ToString(), out var extractVal) &&
                                           extractVal,
-                FileFormatsToLaunch = SplitAndTrim(FormatToLaunchTextBox.Text) ?? [],
+                FileFormatsToLaunch = SystemEditorInput.ParseList(FormatToLaunchTextBox.Text),
                 GroupByFolder = GroupByFolderComboBox.SelectedItem is ComboBoxItem groupItem
                                 && string.Equals(groupItem.Content?.ToString(), "true",
                                     StringComparison.OrdinalIgnoreCase),
@@ -1108,15 +1095,6 @@ internal partial class EditSystemWindow : Window
         return null;
     }
 
-    private static List<string>? SplitAndTrim(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-            return null;
-
-        return text.Split(SplitSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .ToList();
-    }
-
     // ── Save pipeline (ported from EditSystemWindow.SaveSystem.cs) ────
 
     private async void SaveSystemButton_ClickAsync(object sender, RoutedEventArgs e)
@@ -1150,13 +1128,13 @@ internal partial class EditSystemWindow : Window
             allSystemFolders = allSystemFolders.Where(static f => !string.IsNullOrWhiteSpace(f)).ToList();
 
             // Apply %BASEFOLDER% prefix to relative paths
-            allSystemFolders = allSystemFolders.ConvertAll(MaybeAddBaseFolderPrefix);
-            systemImageFolderText = MaybeAddBaseFolderPrefix(systemImageFolderText);
-            emulator1LocationText = MaybeAddBaseFolderPrefix(emulator1LocationText);
-            emulator2LocationText = MaybeAddBaseFolderPrefix(emulator2LocationText);
-            emulator3LocationText = MaybeAddBaseFolderPrefix(emulator3LocationText);
-            emulator4LocationText = MaybeAddBaseFolderPrefix(emulator4LocationText);
-            emulator5LocationText = MaybeAddBaseFolderPrefix(emulator5LocationText);
+            allSystemFolders = allSystemFolders.ConvertAll(SystemEditorInput.MaybeAddBaseFolderPrefix);
+            systemImageFolderText = SystemEditorInput.MaybeAddBaseFolderPrefix(systemImageFolderText);
+            emulator1LocationText = SystemEditorInput.MaybeAddBaseFolderPrefix(emulator1LocationText);
+            emulator2LocationText = SystemEditorInput.MaybeAddBaseFolderPrefix(emulator2LocationText);
+            emulator3LocationText = SystemEditorInput.MaybeAddBaseFolderPrefix(emulator3LocationText);
+            emulator4LocationText = SystemEditorInput.MaybeAddBaseFolderPrefix(emulator4LocationText);
+            emulator5LocationText = SystemEditorInput.MaybeAddBaseFolderPrefix(emulator5LocationText);
 
             // Update UI with processed values
             SystemFolderTextBox.Text = allSystemFolders.FirstOrDefault() ?? "";
@@ -1172,19 +1150,13 @@ internal partial class EditSystemWindow : Window
 
             // Validate paths
             var firstFolder = allSystemFolders.FirstOrDefault() ?? "";
-            ValidatePaths(firstFolder, systemImageFolderText,
+            var pathValidation = SystemEditorInput.ValidatePaths(firstFolder, systemImageFolderText,
                 emulator1LocationText, emulator2LocationText, emulator3LocationText,
-                emulator4LocationText, emulator5LocationText,
-                out var isSystemFolderValid, out var isSystemImageFolderValid,
-                out var isEmulator1LocationValid, out var isEmulator2LocationValid,
-                out var isEmulator3LocationValid, out var isEmulator4LocationValid,
-                out var isEmulator5LocationValid);
+                emulator4LocationText, emulator5LocationText);
 
-            HandleValidationAlerts(isSystemFolderValid, isSystemImageFolderValid,
-                isEmulator1LocationValid, isEmulator2LocationValid, isEmulator3LocationValid,
-                isEmulator4LocationValid, isEmulator5LocationValid);
+            HandleValidationAlerts(pathValidation);
 
-            if (!isSystemFolderValid || !isSystemImageFolderValid) return;
+            if (!pathValidation.IsSystemFolderValid || !pathValidation.IsSystemImageFolderValid) return;
 
             if (await ValidateSystemNameAsync(systemNameText)) return;
 
@@ -1275,127 +1247,62 @@ internal partial class EditSystemWindow : Window
                 return;
             }
 
-            if (await CheckPathsAsync(isSystemFolderValid, isSystemImageFolderValid,
-                    isEmulator1LocationValid, isEmulator2LocationValid, isEmulator3LocationValid,
-                    isEmulator4LocationValid, isEmulator5LocationValid))
+            if (await CheckPathsAsync(pathValidation))
             {
                 return;
             }
 
-            // Warn user if GroupByFolder is true with neither MAME nor DOSBox configured
-            if (groupByFolder)
-            {
-                var emulatorsToCheck = new[]
-                {
-                    (Name: emulator1NameText, Location: emulator1LocationText),
-                    (Name: emulator2NameText, Location: emulator2LocationText),
-                    (Name: emulator3NameText, Location: emulator3LocationText),
-                    (Name: emulator4NameText, Location: emulator4LocationText),
-                    (Name: emulator5NameText, Location: emulator5LocationText)
-                };
-
-                var hasMameOrDosBoxEmulator = emulatorsToCheck.Any(static emu =>
-                    !string.IsNullOrEmpty(emu.Name) && (
-                        emu.Name.Contains("MAME", StringComparison.OrdinalIgnoreCase) ||
-                        emu.Name.Contains("DOSBox", StringComparison.OrdinalIgnoreCase) ||
-                        (emu.Location != null && (
-                            emu.Location.Contains("mame.exe", StringComparison.OrdinalIgnoreCase) ||
-                            emu.Location.Contains("mame64.exe", StringComparison.OrdinalIgnoreCase) ||
-                            emu.Location.Contains("dosbox", StringComparison.OrdinalIgnoreCase))))
-                );
-
-                if (!hasMameOrDosBoxEmulator)
-                {
-                    var result = await _messageBox.GroupByFolderWarningMessageBoxAsync();
-                    if (result == CoreMessageBoxResult.No) return;
-                }
-            }
-
-            string[] parameterTexts =
-            [
-                emulator1ParametersText, emulator2ParametersText, emulator3ParametersText,
-                emulator4ParametersText, emulator5ParametersText
-            ];
-            string[] allEmulatorLocationTexts =
-            [
-                emulator1LocationText, emulator2LocationText, emulator3LocationText,
-                emulator4LocationText, emulator5LocationText
-            ];
-
-            var receiveNotification1 =
+            bool receiveNotification1 =
                 ReceiveANotificationOnEmulatorError1.SelectedItem is not ComboBoxItem { Content: not null } item1
                 || string.Equals(item1.Content.ToString(), "true", StringComparison.Ordinal);
-            var receiveNotification2 =
+            bool receiveNotification2 =
                 ReceiveANotificationOnEmulatorError2.SelectedItem is not ComboBoxItem { Content: not null } item2
                 || string.Equals(item2.Content.ToString(), "true", StringComparison.Ordinal);
-            var receiveNotification3 =
+            bool receiveNotification3 =
                 ReceiveANotificationOnEmulatorError3.SelectedItem is not ComboBoxItem { Content: not null } item3
                 || string.Equals(item3.Content.ToString(), "true", StringComparison.Ordinal);
-            var receiveNotification4 =
+            bool receiveNotification4 =
                 ReceiveANotificationOnEmulatorError4.SelectedItem is not ComboBoxItem { Content: not null } item4
                 || string.Equals(item4.Content.ToString(), "true", StringComparison.Ordinal);
-            var receiveNotification5 =
+            bool receiveNotification5 =
                 ReceiveANotificationOnEmulatorError5.SelectedItem is not ComboBoxItem { Content: not null } item5
                 || string.Equals(item5.Content.ToString(), "true", StringComparison.Ordinal);
 
-            var emulators = new List<Emulator>();
-            var emulatorNames = new HashSet<string>(StringComparer.Ordinal);
-
-            // Emulator 1 (name required)
-            if (!string.IsNullOrEmpty(emulator1NameText))
+            var emulatorInputs = new[]
             {
-                if (!emulatorNames.Add(emulator1NameText))
-                {
-                    await _messageBox.EmulatorNameMustBeUniqueMessageBoxAsync(emulator1NameText);
-                    return;
-                }
+                new EmulatorInput(emulator1NameText, emulator1LocationText, emulator1ParametersText,
+                    receiveNotification1),
+                new EmulatorInput(emulator2NameText, emulator2LocationText, emulator2ParametersText,
+                    receiveNotification2),
+                new EmulatorInput(emulator3NameText, emulator3LocationText, emulator3ParametersText,
+                    receiveNotification3),
+                new EmulatorInput(emulator4NameText, emulator4LocationText, emulator4ParametersText,
+                    receiveNotification4),
+                new EmulatorInput(emulator5NameText, emulator5LocationText, emulator5ParametersText,
+                    receiveNotification5)
+            };
 
-                emulators.Add(new Emulator
-                {
-                    EmulatorName = emulator1NameText,
-                    EmulatorLocation = emulator1LocationText,
-                    EmulatorParameters = emulator1ParametersText,
-                    ReceiveANotificationOnEmulatorError = receiveNotification1
-                });
+            // Warn user if GroupByFolder is true with neither MAME nor DOSBox configured
+            if (groupByFolder && !SystemEditorInput.HasMameOrDosBoxEmulator(emulatorInputs))
+            {
+                var result = await _messageBox.GroupByFolderWarningMessageBoxAsync();
+                if (result == CoreMessageBoxResult.No) return;
             }
 
-            // Emulators 2–5 (name required only when location or parameters provided)
-            string[] nameTexts = [emulator2NameText, emulator3NameText, emulator4NameText, emulator5NameText];
-            bool[] receiveNotifications =
-                [receiveNotification2, receiveNotification3, receiveNotification4, receiveNotification5];
-
-            for (var i = 0; i < nameTexts.Length; i++)
+            var emulatorBuild = SystemEditorInput.BuildEmulators(emulatorInputs);
+            if (emulatorBuild.Failure == EmulatorBuildFailure.NameRequired)
             {
-                var currentEmulatorName = nameTexts[i];
-                var currentEmulatorLocation = allEmulatorLocationTexts[i + 1];
-                var currentEmulatorParameters = parameterTexts[i + 1];
-                var currentReceiveNotification = receiveNotifications[i];
-
-                if (!string.IsNullOrEmpty(currentEmulatorLocation) || !string.IsNullOrEmpty(currentEmulatorParameters))
-                {
-                    if (string.IsNullOrEmpty(currentEmulatorName))
-                    {
-                        await _messageBox.EmulatorNameRequiredMessageBoxAsync(i + 2);
-                        return;
-                    }
-                }
-
-                if (string.IsNullOrEmpty(currentEmulatorName)) continue;
-
-                if (!emulatorNames.Add(currentEmulatorName))
-                {
-                    await _messageBox.EmulatorNameMustBeUniqueMessageBoxAsync(currentEmulatorName);
-                    return;
-                }
-
-                emulators.Add(new Emulator
-                {
-                    EmulatorName = currentEmulatorName,
-                    EmulatorLocation = currentEmulatorLocation,
-                    EmulatorParameters = currentEmulatorParameters,
-                    ReceiveANotificationOnEmulatorError = currentReceiveNotification
-                });
+                await _messageBox.EmulatorNameRequiredMessageBoxAsync(emulatorBuild.FailureEmulatorNumber);
+                return;
             }
+
+            if (emulatorBuild.Failure == EmulatorBuildFailure.DuplicateName)
+            {
+                await _messageBox.EmulatorNameMustBeUniqueMessageBoxAsync(emulatorBuild.FailureEmulatorName!);
+                return;
+            }
+
+            var emulators = emulatorBuild.Emulators.ToList();
 
             // Capture the old name before saving: LoadSystemsAsync/SelectedItem below raise
             // SelectionChanged, which overwrites _originalSystemName with the new name — so the
@@ -1528,51 +1435,20 @@ internal partial class EditSystemWindow : Window
         emulator5ParametersText = PathHelper.SanitizeParameterString(Emulator5ParametersTextBox.Text);
     }
 
-    private static void ValidatePaths(string systemFolderText, string systemImageFolderText,
-        string emulator1LocationText, string emulator2LocationText, string emulator3LocationText,
-        string emulator4LocationText, string emulator5LocationText,
-        out bool isSystemFolderValid, out bool isSystemImageFolderValid,
-        out bool isEmulator1LocationValid, out bool isEmulator2LocationValid,
-        out bool isEmulator3LocationValid, out bool isEmulator4LocationValid,
-        out bool isEmulator5LocationValid)
+    private void HandleValidationAlerts(SystemPathValidation validation)
     {
-        isSystemFolderValid = string.IsNullOrWhiteSpace(systemFolderText) || CheckPath.IsValidPath(systemFolderText);
-        isSystemImageFolderValid = string.IsNullOrWhiteSpace(systemImageFolderText) ||
-                                   CheckPath.IsValidPath(systemImageFolderText);
-        isEmulator1LocationValid = string.IsNullOrWhiteSpace(emulator1LocationText) ||
-                                   CheckPath.IsValidEmulatorExecutablePath(emulator1LocationText);
-        isEmulator2LocationValid = string.IsNullOrWhiteSpace(emulator2LocationText) ||
-                                   CheckPath.IsValidEmulatorExecutablePath(emulator2LocationText);
-        isEmulator3LocationValid = string.IsNullOrWhiteSpace(emulator3LocationText) ||
-                                   CheckPath.IsValidEmulatorExecutablePath(emulator3LocationText);
-        isEmulator4LocationValid = string.IsNullOrWhiteSpace(emulator4LocationText) ||
-                                   CheckPath.IsValidEmulatorExecutablePath(emulator4LocationText);
-        isEmulator5LocationValid = string.IsNullOrWhiteSpace(emulator5LocationText) ||
-                                   CheckPath.IsValidEmulatorExecutablePath(emulator5LocationText);
+        SetFieldValidationState(SystemFolderTextBox, validation.IsSystemFolderValid);
+        SetFieldValidationState(SystemImageFolderTextBox, validation.IsSystemImageFolderValid);
+        SetFieldValidationState(Emulator1PathTextBox, validation.IsEmulator1LocationValid);
+        SetFieldValidationState(Emulator2PathTextBox, validation.IsEmulator2LocationValid);
+        SetFieldValidationState(Emulator3PathTextBox, validation.IsEmulator3LocationValid);
+        SetFieldValidationState(Emulator4PathTextBox, validation.IsEmulator4LocationValid);
+        SetFieldValidationState(Emulator5PathTextBox, validation.IsEmulator5LocationValid);
     }
 
-    private void HandleValidationAlerts(bool isSystemFolderValid, bool isSystemImageFolderValid,
-        bool isEmulator1LocationValid, bool isEmulator2LocationValid, bool isEmulator3LocationValid,
-        bool isEmulator4LocationValid, bool isEmulator5LocationValid)
+    private async Task<bool> CheckPathsAsync(SystemPathValidation validation)
     {
-        SetFieldValidationState(SystemFolderTextBox, isSystemFolderValid);
-        SetFieldValidationState(SystemImageFolderTextBox, isSystemImageFolderValid);
-        SetFieldValidationState(Emulator1PathTextBox, isEmulator1LocationValid);
-        SetFieldValidationState(Emulator2PathTextBox, isEmulator2LocationValid);
-        SetFieldValidationState(Emulator3PathTextBox, isEmulator3LocationValid);
-        SetFieldValidationState(Emulator4PathTextBox, isEmulator4LocationValid);
-        SetFieldValidationState(Emulator5PathTextBox, isEmulator5LocationValid);
-    }
-
-    private async Task<bool> CheckPathsAsync(bool isSystemFolderValid, bool isSystemImageFolderValid,
-        bool isEmulator1LocationValid, bool isEmulator2LocationValid, bool isEmulator3LocationValid,
-        bool isEmulator4LocationValid, bool isEmulator5LocationValid)
-    {
-        if (isSystemFolderValid && isSystemImageFolderValid && isEmulator1LocationValid && isEmulator2LocationValid &&
-            isEmulator3LocationValid && isEmulator4LocationValid && isEmulator5LocationValid)
-        {
-            return false;
-        }
+        if (validation.AllValid) return false;
 
         await _messageBox.PathOrParameterInvalidMessageBoxAsync();
         return true;
@@ -1591,14 +1467,8 @@ internal partial class EditSystemWindow : Window
     {
         if (string.IsNullOrEmpty(emulatorNameText)) return false;
 
-        // If formatsToSearch contains bat, exe, lnk, or url, the emulator path is not required.
-        var requiresEmulatorPath = !formatsToSearch.Any(static f =>
-            f.Equals("bat", StringComparison.OrdinalIgnoreCase) ||
-            f.Equals("exe", StringComparison.OrdinalIgnoreCase) ||
-            f.Equals("lnk", StringComparison.OrdinalIgnoreCase) ||
-            f.Equals("url", StringComparison.OrdinalIgnoreCase));
-
-        if (requiresEmulatorPath && string.IsNullOrWhiteSpace(emulatorLocationText))
+        if (SystemEditorInput.RequiresEmulatorPath(formatsToSearch) &&
+            string.IsNullOrWhiteSpace(emulatorLocationText))
         {
             await _messageBox.EmulatorLocationRequiredMessageBoxAsync(emulatorNumber);
             return true;
@@ -1610,57 +1480,43 @@ internal partial class EditSystemWindow : Window
     private async Task<(bool IsFailed, List<string> Formats)> ValidateFormatToLaunchAsync(string formatToLaunchText,
         bool extractFileBeforeLaunch)
     {
-        var formatsToLaunch = formatToLaunchText.Split(SplitSeparators, StringSplitOptions.RemoveEmptyEntries)
-            .Select(static format => format.Trim())
-            .Where(static format => !string.IsNullOrEmpty(format))
-            .ToList();
-
-        if (extractFileBeforeLaunch && formatsToLaunch.Count == 0)
+        var result = SystemEditorInput.ValidateFormatsToLaunch(formatToLaunchText, extractFileBeforeLaunch);
+        if (result.Failure == FormatValidationFailure.Required)
         {
             await _messageBox.ExtensionToLaunchIsRequiredMessageBoxAsync();
-            return (true, formatsToLaunch);
+            return (true, result.Formats);
         }
 
-        return (false, formatsToLaunch);
+        return (false, result.Formats);
     }
 
     private async Task<(bool IsFailed, List<string> Formats)> ValidateFormatToSearchAsync(string formatToSearchText,
         bool extractFileBeforeLaunch)
     {
-        var formatsToSearch = formatToSearchText.Split(SplitSeparators, StringSplitOptions.RemoveEmptyEntries)
-            .Select(static format => format.Trim())
-            .Where(static format => !string.IsNullOrEmpty(format))
-            .ToList();
-
-        if (formatsToSearch.Count == 0)
+        var result = SystemEditorInput.ValidateFormatsToSearch(formatToSearchText, extractFileBeforeLaunch);
+        if (result.Failure == FormatValidationFailure.Required)
         {
             await _messageBox.ExtensionToSearchIsRequiredMessageBoxAsync();
-            return (true, formatsToSearch);
+            return (true, result.Formats);
         }
 
-        if (extractFileBeforeLaunch && !formatsToSearch.All(static f =>
-                f.Equals("zip", StringComparison.OrdinalIgnoreCase) ||
-                f.Equals("7z", StringComparison.OrdinalIgnoreCase) ||
-                f.Equals("rar", StringComparison.OrdinalIgnoreCase)))
+        if (result.Failure == FormatValidationFailure.MustBeCompressed)
         {
             await _messageBox.FileMustBeCompressedMessageBoxAsync();
-            return (true, formatsToSearch);
+            return (true, result.Formats);
         }
 
-        return (false, formatsToSearch);
+        return (false, result.Formats);
     }
 
     private async Task<(bool IsFailed, string FolderText)> ValidateSystemImageFolderAsync(string systemNameText,
         string systemImageFolderText)
     {
-        var defaultPattern = Path.Combine(".", "images", systemNameText);
-        var prefixedDefaultPattern = Path.Combine("%BASEFOLDER%", "images", systemNameText);
-
-        if (string.IsNullOrEmpty(systemImageFolderText)
-            || systemImageFolderText.Equals(defaultPattern, StringComparison.OrdinalIgnoreCase)
-            || systemImageFolderText.Equals(prefixedDefaultPattern, StringComparison.OrdinalIgnoreCase))
+        var normalizedImageFolder =
+            SystemEditorInput.NormalizeDefaultFolder(systemImageFolderText, "images", systemNameText);
+        if (!string.Equals(normalizedImageFolder, systemImageFolderText, StringComparison.Ordinal))
         {
-            systemImageFolderText = prefixedDefaultPattern;
+            systemImageFolderText = normalizedImageFolder;
             SystemImageFolderTextBox.Text = systemImageFolderText;
         }
 
@@ -1710,14 +1566,11 @@ internal partial class EditSystemWindow : Window
     private async Task<(bool IsFailed, string FolderText)> ValidateSystemFolderAsync(string systemNameText,
         string systemFolderText)
     {
-        var defaultPattern = Path.Combine(".", "roms", systemNameText);
-        var prefixedDefaultPattern = Path.Combine("%BASEFOLDER%", "roms", systemNameText);
-
-        if (string.IsNullOrEmpty(systemFolderText)
-            || systemFolderText.Equals(defaultPattern, StringComparison.OrdinalIgnoreCase)
-            || systemFolderText.Equals(prefixedDefaultPattern, StringComparison.OrdinalIgnoreCase))
+        var normalizedSystemFolder =
+            SystemEditorInput.NormalizeDefaultFolder(systemFolderText, "roms", systemNameText);
+        if (!string.Equals(normalizedSystemFolder, systemFolderText, StringComparison.Ordinal))
         {
-            systemFolderText = prefixedDefaultPattern;
+            systemFolderText = normalizedSystemFolder;
             SystemFolderTextBox.Text = systemFolderText;
         }
 
@@ -1780,19 +1633,4 @@ internal partial class EditSystemWindow : Window
         return true;
     }
 
-    private static string MaybeAddBaseFolderPrefix(string path)
-    {
-        if (string.IsNullOrWhiteSpace(path)) return path;
-
-        var normalizedPath = path.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
-
-        if (Path.IsPathRooted(normalizedPath) ||
-            normalizedPath.StartsWith("%BASEFOLDER%", StringComparison.OrdinalIgnoreCase))
-        {
-            return normalizedPath;
-        }
-
-        var trimmedPath = normalizedPath.TrimStart('.', Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        return Path.Combine("%BASEFOLDER%", trimmedPath);
-    }
 }
