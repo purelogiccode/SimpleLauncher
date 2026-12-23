@@ -21,7 +21,7 @@ namespace SimpleLauncher.Avalonia.Services.GameLauncher.Strategies;
 /// </summary>
 internal class DosBoxLaunchStrategy : ILaunchStrategy
 {
-    private static ILogger _logger = null!;
+    private readonly ILogger _logger;
 
     private static readonly string[] PriorityGameFormats = [".conf", ".bat", ".exe", ".com"];
     private static readonly List<string> ExtractionFormats = ["conf", "bat", "exe", "com"];
@@ -288,7 +288,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
         return normalized.Contains("dosboxpure", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static List<string> FindAllGameFiles(string directory)
+    private List<string> FindAllGameFiles(string directory)
     {
         var foundFiles = new List<string>();
 
@@ -319,7 +319,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
         return foundFiles;
     }
 
-    private static string GenerateTempConf(string gameDir, string executablePath)
+    private string GenerateTempConf(string gameDir, string executablePath)
     {
         var executableName = Path.GetFileName(executablePath);
         var executableDir = Path.GetDirectoryName(executablePath);
@@ -485,7 +485,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
             context.ResolvedFilePath);
     }
 
-    private static string GenerateIsoConf(string mountPath, string executablePath, string isoFilePath)
+    private string GenerateIsoConf(string mountPath, string executablePath, string isoFilePath)
     {
         var executableName = Path.GetFileName(executablePath);
         var executableDir = Path.GetDirectoryName(executablePath);
@@ -768,7 +768,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
     ///     Returns the DOS executables inside a disc image (ordered by format priority), listed
     ///     from the cooked ISO9660 data track with the primary 8.3 names DOSBox itself shows.
     /// </summary>
-    private static List<string> FindGameFilesInImage(string imagePath)
+    private List<string> FindGameFilesInImage(string imagePath)
     {
         var listedFiles = Iso9660ImageReader.ListFiles(imagePath, _logger);
         var gameFiles = new List<string>();
@@ -828,7 +828,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
     ///     Generates a DOSBox conf that mounts the converted disc image with 'imgmount' and runs
     ///     the selected executable from it.
     /// </summary>
-    private static string GenerateImageConf(string imagePath, string imageType, string relativeFilePath)
+    private string GenerateImageConf(string imagePath, string imageType, string relativeFilePath)
     {
         var executableName = Path.GetFileName(relativeFilePath);
         var relativeDir = Path.GetDirectoryName(relativeFilePath)?.Replace('/', '\\') ?? "";
@@ -863,7 +863,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
     ///     failures are logged at Debug: the next startup cleanup of %TEMP%\SimpleLauncher
     ///     removes any file left behind.
     /// </summary>
-    private static void CleanupConvertedImageFiles(string? convertedPath)
+    private void CleanupConvertedImageFiles(string? convertedPath)
     {
         if (string.IsNullOrEmpty(convertedPath)) return;
 
@@ -912,7 +912,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                ?? (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
     }
 
-    private static string GenerateChdConf(string mountPath, string executablePath)
+    private string GenerateChdConf(string mountPath, string executablePath)
     {
         var executableName = Path.GetFileName(executablePath);
         var executableDir = Path.GetDirectoryName(executablePath);
@@ -962,7 +962,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
     ///     Deletes a generated DOSBox conf file after use. Cleanup failures are logged at Debug:
     ///     the next startup cleanup of %TEMP%\SimpleLauncher removes any file left behind.
     /// </summary>
-    private static void TryDeleteConfFile(string confPath)
+    private void TryDeleteConfFile(string confPath)
     {
         try
         {

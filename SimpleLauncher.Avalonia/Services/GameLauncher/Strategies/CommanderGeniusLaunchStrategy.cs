@@ -23,7 +23,7 @@ namespace SimpleLauncher.Avalonia.Services.GameLauncher.Strategies;
 /// </summary>
 internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
 {
-    private static ILogger _logger = null!;
+    private readonly ILogger _logger;
 
     private static readonly string[] KeenDataExtensions =
     [
@@ -227,7 +227,7 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
         }
     }
 
-    internal static string? GetCommanderGeniusDataPath(string? emulatorLocation = null)
+    internal string? GetCommanderGeniusDataPath(string? emulatorLocation = null)
     {
         // On Linux Environment.SpecialFolder.MyDocuments maps to $HOME, so the Windows
         // layout would create a stray ~/Commander Genius folder. Commander Genius itself
@@ -238,7 +238,7 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), emulatorLocation);
     }
 
-    private static string? GetWindowsCommanderGeniusDataPath(string? emulatorLocation)
+    private string? GetWindowsCommanderGeniusDataPath(string? emulatorLocation)
     {
         var documentsPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         if (string.IsNullOrEmpty(documentsPath)) return null;
@@ -258,7 +258,7 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
     ///     (<c>~/.CommanderGenius</c>), honouring a configured <c>SearchPath1</c> and falling
     ///     back to creating the folder. Internal so tests can pass a temporary home directory.
     /// </summary>
-    internal static string? GetUnixCommanderGeniusDataPath(string homePath, string? emulatorLocation = null)
+    internal string? GetUnixCommanderGeniusDataPath(string homePath, string? emulatorLocation = null)
     {
         if (string.IsNullOrEmpty(homePath)) return null;
 
@@ -267,7 +267,7 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
                ?? TryCreateCommanderGeniusDataDirectory(cgDataDir);
     }
 
-    private static string? ProbeCommanderGeniusDataDirectory(string cgDataDir, string? emulatorLocation)
+    private string? ProbeCommanderGeniusDataDirectory(string cgDataDir, string? emulatorLocation)
     {
         var configPath = Path.Combine(cgDataDir, "cgenius.cfg");
 
@@ -314,7 +314,7 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
         return cgDataDir;
     }
 
-    private static string? ReadSearchPathFromConfig(string configPath)
+    private string? ReadSearchPathFromConfig(string configPath)
     {
         try
         {
@@ -345,7 +345,7 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
         return null;
     }
 
-    private static string? ResolveCgPath(string rawPath, string? emulatorLocation)
+    private string? ResolveCgPath(string rawPath, string? emulatorLocation)
     {
         if (string.IsNullOrWhiteSpace(rawPath)) return null;
 
@@ -385,7 +385,7 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
         return Path.GetFullPath(resolved);
     }
 
-    private static void FindAndFlattenGameData(string extractionDir)
+    private void FindAndFlattenGameData(string extractionDir)
     {
         var dirsToScore = new List<string> { extractionDir };
         try
@@ -437,7 +437,7 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
         CleanEmptySubdirectories(extractionDir);
     }
 
-    private static string ResolveSingleFolderChain(string rootDir)
+    private string ResolveSingleFolderChain(string rootDir)
     {
         try
         {
@@ -464,7 +464,7 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
         }
     }
 
-    private static void MoveDirectoryContentsToRoot(string sourceDir, string targetRoot)
+    private void MoveDirectoryContentsToRoot(string sourceDir, string targetRoot)
     {
         foreach (var file in Directory.GetFiles(sourceDir))
         {
@@ -504,7 +504,7 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
         }
     }
 
-    private static void CleanEmptySubdirectories(string rootDir)
+    private void CleanEmptySubdirectories(string rootDir)
     {
         try
         {
@@ -539,7 +539,7 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
         }
     }
 
-    private static void LogInfo(string message)
+    private void LogInfo(string message)
     {
         var fullMessage = $"[CommanderGeniusLaunchStrategy] {message}";
         _logger.Information(fullMessage);
