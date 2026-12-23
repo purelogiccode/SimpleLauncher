@@ -17,6 +17,7 @@ using SimpleLauncher.Avalonia.Views;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.Lifecycle;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Services.UnifiedSettings;
 using BugReportApiSink = SimpleLauncher.Core.Services.DebugAndBugReport.BugReportApiSink;
 #if WINDOWS
 using SimpleLauncher.Avalonia.Services.TakeScreenshot;
@@ -77,7 +78,8 @@ internal sealed class StartupOrchestrator
             AvaloniaLegacyMigrator.EnsureMigrated(
                 _services.GetRequiredService<IConfiguration>(),
                 _services.GetRequiredService<ILogger>(),
-                _services.GetRequiredService<ICredentialProtector>());
+                _services.GetRequiredService<ICredentialProtector>(),
+                _services.GetRequiredService<IAppDataStore>());
         }
         catch (Exception ex)
         {

@@ -49,13 +49,15 @@ internal static class AvaloniaLegacyMigrator
     public static MigrationResult EnsureMigrated(
         IConfiguration configuration,
         ILogger logger,
-        ICredentialProtector credentialProtector)
+        ICredentialProtector credentialProtector,
+        IAppDataStore? appDataStore = null)
     {
-        return EnsureMigrated(configuration, logger, credentialProtector, null, null);
+        return EnsureMigrated(configuration, logger, credentialProtector, null, null,
+            appDataStore: appDataStore);
     }
 
     /// <summary>
-    ///     Test seam: like <see cref="EnsureMigrated(IConfiguration,ILogger,ICredentialProtector)" />,
+    ///     Test seam: like <see cref="EnsureMigrated(IConfiguration,ILogger,ICredentialProtector,IAppDataStore?)" />,
     ///     but redirects the database path and the legacy-file folders so tests never touch
     ///     real user data. <paramref name="legacyFolderOverride" /> stands in for both the
     ///     portable folder and the AppData folder; the portable/app-data overrides allow
@@ -68,14 +70,16 @@ internal static class AvaloniaLegacyMigrator
         string? dbPathOverride,
         string? legacyFolderOverride,
         string? portableFolderOverride = null,
-        string? appDataFolderOverride = null)
+        string? appDataFolderOverride = null,
+        IAppDataStore? appDataStore = null)
     {
-        var dbPath = dbPathOverride ?? UnifiedSettingsDatabase.GetDatabasePath();
+        var store = appDataStore ?? new UnifiedSettingsDatabaseStore();
+        var dbPath = dbPathOverride ?? store.GetDatabasePath();
         lock (MigrationLock)
         {
             if (MigrationAttempted.Value)
             {
-                var alreadyCurrent = UnifiedSettingsDatabase.IsValidDatabase(dbPath);
+                var alreadyCurrent = store.IsValidDatabase(dbPath);
                 if (!alreadyCurrent)
                 {
                     // A previous attempt failed: allow the next in-process call to retry
@@ -95,11 +99,11 @@ internal static class AvaloniaLegacyMigrator
         var appDataFolder = appDataFolderOverride ?? legacyFolderOverride ?? AppDataPaths.SimpleLauncherDataFolder;
         var foldersOverridden = (portableFolderOverride ?? legacyFolderOverride) is not null;
 
-        if (UnifiedSettingsDatabase.IsValidDatabase(dbPath))
+        if (store.IsValidDatabase(dbPath))
         {
             return MergeLegacyFilesIntoExistingDatabase(
                 dbPath, configuration, logger, credentialProtector,
-                portableFolder, appDataFolder, foldersOverridden);
+                portableFolder, appDataFolder, foldersOverridden, store);
         }
 
         var dbExistedBefore = File.Exists(dbPath);
@@ -129,7 +133,7 @@ internal static class AvaloniaLegacyMigrator
                             || legacyFiles.SystemXmlPaths.Count > 0;
 
             // ── Write the database (all six tables in one transaction) ──
-            UnifiedSettingsDatabase.EnsureCreated(dbPath);
+            store.EnsureCreated(dbPath);
 
             // First wins on case-insensitive duplicate system names.
             var systemsByName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -139,7 +143,7 @@ internal static class AvaloniaLegacyMigrator
                     systemsByName[system.SystemName] = SystemConfigStore.Serialize(system);
             }
 
-            UnifiedSettingsDatabase.SaveAllTables(
+            store.SaveAllTables(
                 favorites,
                 history,
                 settings.ExportAppSettings(),
@@ -151,7 +155,8 @@ internal static class AvaloniaLegacyMigrator
             // ── Verify the round-trip before touching legacy files ──
             // A freshly created database is always seeded with the (default) application
             // and emulator settings, so expect them here.
-            VerifyMigration(dbPath, favorites.Count, history.Count, systemsByName.Count, expectSettings: true);
+            VerifyMigration(dbPath, favorites.Count, history.Count, systemsByName.Count,
+                expectSettings: true, store);
 
             if (!anyLegacy)
             {
@@ -200,7 +205,7 @@ internal static class AvaloniaLegacyMigrator
 
             return new MigrationResult(MigrationStatus.Failed, 0, 0, 0);
         }
-        catch (Exception ex) when (UnifiedSettingsDatabase.IsNativeLibraryUnavailable(ex))
+        catch (Exception ex) when (store.IsNativeLibraryUnavailable(ex))
         {
             // The native SQLite library could not be loaded — an application-control policy,
             // antivirus or a missing native asset blocked it (bugs 71022-71040). This is an
@@ -239,7 +244,7 @@ internal static class AvaloniaLegacyMigrator
                 if (!dbExistedBefore && File.Exists(dbPath))
                 {
                     File.Delete(dbPath);
-                    UnifiedSettingsDatabase.DeleteJournalSiblings(dbPath);
+                    store.DeleteJournalSiblings(dbPath);
                 }
             }
             catch (Exception cleanupEx)
@@ -278,7 +283,8 @@ internal static class AvaloniaLegacyMigrator
         ICredentialProtector credentialProtector,
         string portableFolder,
         string appDataFolder,
-        bool foldersOverridden)
+        bool foldersOverridden,
+        IAppDataStore store)
     {
         var legacyFiles = ResolveLegacyFiles(configuration, portableFolder, appDataFolder, foldersOverridden);
         var anyLegacy = legacyFiles.FavoritesPaths.Count > 0
@@ -315,12 +321,12 @@ internal static class AvaloniaLegacyMigrator
             // Make sure the existing database has every table and structural upgrade before
             // the first write touches a possibly older schema. A newer-schema database
             // throws here: the files stay untouched and the next launch retries.
-            UnifiedSettingsDatabase.EnsureCreated(dbPath);
+            store.EnsureCreated(dbPath);
 
             // ── Merge (database wins: existing rows come first, legacy fills the gaps) ──
-            var existingFavorites = UnifiedSettingsDatabase.LoadFavorites(dbPath);
-            var existingHistory = UnifiedSettingsDatabase.LoadPlayHistory(dbPath);
-            var existingSystems = UnifiedSettingsDatabase.LoadSystems(dbPath);
+            var existingFavorites = store.LoadFavorites(dbPath);
+            var existingHistory = store.LoadPlayHistory(dbPath);
+            var existingSystems = store.LoadSystems(dbPath);
 
             // Favorites/history are (FileName, SystemName) pairs, so key on both: the
             // same file name can exist in two systems and must not collapse into one entry.
@@ -341,15 +347,15 @@ internal static class AvaloniaLegacyMigrator
             // service carries defaults, and merging those over the database would wipe
             // the user's theme, language, RA credentials and every emulator configuration.
             // Database values win on conflict; legacy values only fill absent keys.
-            var mergedPlayTimes = UnifiedSettingsDatabase.LoadSystemPlayTimes(dbPath)
+            var mergedPlayTimes = store.LoadSystemPlayTimes(dbPath)
                 .Concat(settingsEffectiveLoaded
                     ? legacySettings.ExportSystemPlayTimes()
                     : [])
                 .ToList();
             var mergedAppSettings = new Dictionary<string, string>(
-                UnifiedSettingsDatabase.LoadAppSettings(dbPath), StringComparer.OrdinalIgnoreCase);
+                store.LoadAppSettings(dbPath), StringComparer.OrdinalIgnoreCase);
             var mergedEmulators = new Dictionary<string, string>(
-                UnifiedSettingsDatabase.LoadEmulatorConfigs(dbPath), StringComparer.OrdinalIgnoreCase);
+                store.LoadEmulatorConfigs(dbPath), StringComparer.OrdinalIgnoreCase);
             if (settingsEffectiveLoaded)
             {
                 foreach (var (key, value) in legacySettings.ExportAppSettings())
@@ -369,20 +375,20 @@ internal static class AvaloniaLegacyMigrator
             try
             {
                 var stamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
-                UnifiedSettingsDatabase.BackupDatabase($"{dbPath}.premerge.{stamp}.bak", dbPath);
+                store.BackupDatabase($"{dbPath}.premerge.{stamp}.bak", dbPath);
             }
             catch (Exception backupEx)
             {
                 logger.Warning(backupEx, "[Migration] Could not back up the database before merging; continuing");
             }
 
-            UnifiedSettingsDatabase.SaveAllTables(
+            store.SaveAllTables(
                 mergedFavorites, mergedHistory, mergedAppSettings, mergedEmulators, mergedPlayTimes, mergedSystems,
                 dbPath);
 
             // ── Verify the round-trip before touching legacy files ──
             VerifyMigration(dbPath, mergedFavorites.Count, mergedHistory.Count, mergedSystems.Count,
-                expectSettings: settingsEffectiveLoaded);
+                expectSettings: settingsEffectiveLoaded, store);
 
             var favoritesAdded = mergedFavorites.Count - existingFavorites.Count;
             var historyAdded = mergedHistory.Count - existingHistory.Count;
@@ -719,14 +725,14 @@ internal static class AvaloniaLegacyMigrator
     // ── Verification ────────────────────────────────────────────────
 
     private static void VerifyMigration(string dbPath, int favorites, int history, int systems,
-        bool expectSettings)
+        bool expectSettings, IAppDataStore store)
     {
-        if (!UnifiedSettingsDatabase.IsValidDatabase(dbPath))
+        if (!store.IsValidDatabase(dbPath))
             throw new InvalidOperationException("The migrated database failed validation.");
 
-        var backFavorites = UnifiedSettingsDatabase.LoadFavorites(dbPath);
-        var backHistory = UnifiedSettingsDatabase.LoadPlayHistory(dbPath);
-        var backSystems = UnifiedSettingsDatabase.LoadSystems(dbPath);
+        var backFavorites = store.LoadFavorites(dbPath);
+        var backHistory = store.LoadPlayHistory(dbPath);
+        var backSystems = store.LoadSystems(dbPath);
 
         if (backFavorites.Count != favorites)
         {
@@ -751,9 +757,9 @@ internal static class AvaloniaLegacyMigrator
         // untouched instead of failing when they happen to be empty).
         if (!expectSettings) return;
 
-        if (UnifiedSettingsDatabase.LoadAppSettings(dbPath).Count == 0)
+        if (store.LoadAppSettings(dbPath).Count == 0)
             throw new InvalidOperationException("Application settings are missing after migration.");
-        if (UnifiedSettingsDatabase.LoadEmulatorConfigs(dbPath).Count == 0)
+        if (store.LoadEmulatorConfigs(dbPath).Count == 0)
             throw new InvalidOperationException("Emulator settings are missing after migration.");
     }
 

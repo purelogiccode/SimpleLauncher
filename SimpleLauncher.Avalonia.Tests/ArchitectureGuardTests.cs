@@ -186,16 +186,15 @@ public class ArchitectureGuardTests
     [Fact]
     public void UnifiedSettingsDatabaseCallsStayBehindIAppDataStore()
     {
-        // The SQLite store and its interface/records are the only places that should call
-        // UnifiedSettingsDatabase directly; the one-time legacy migrator is the remaining
-        // approved direct caller until it is migrated to IAppDataStore.
+        // The SQLite store implementation and its interface/records are the only places
+        // allowed to call UnifiedSettingsDatabase directly; all production services and the
+        // legacy migrator must go through IAppDataStore.
         var allowedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "SimpleLauncher.Core/Services/UnifiedSettings/UnifiedSettingsDatabase.cs",
             "SimpleLauncher.Core/Services/UnifiedSettings/UnifiedSettingsDatabaseStore.cs",
             "SimpleLauncher.Core/Services/UnifiedSettings/UnifiedSettingsRecords.cs",
-            "SimpleLauncher.Core/Services/UnifiedSettings/IAppDataStore.cs",
-            "SimpleLauncher.Avalonia/Services/SettingsDatabase/AvaloniaLegacyMigrator.cs"
+            "SimpleLauncher.Core/Services/UnifiedSettings/IAppDataStore.cs"
         };
         var staticCall = new Regex(
             @"\bUnifiedSettingsDatabase\.(?!DatabaseFileState\b|CurrentSchemaVersion\b|DatabaseFileName\b)",

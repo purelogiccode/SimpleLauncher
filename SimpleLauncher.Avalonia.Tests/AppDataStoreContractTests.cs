@@ -56,6 +56,10 @@ public class AppDataStoreContractTests
         {
         }
 
+        public void DeleteJournalSiblings(string path, ILogger? logger = null)
+        {
+        }
+
         public Dictionary<string, string> LoadAppSettings(string? dbPath = null) =>
             new(AppSettings, StringComparer.Ordinal);
 

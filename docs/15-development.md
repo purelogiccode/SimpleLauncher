@@ -313,9 +313,9 @@ script renames it to `SimpleLauncher.exe`.
   through card building into cached folder enumeration (partial scans are never cached).
   `IAppDataStore` (`Core/Services/UnifiedSettings`) is the unified-database storage boundary;
   `UnifiedSettingsDatabaseStore` is the SQLite implementation used by DI; settings, favorites,
-  play-history, system manager, system configuration writer, and Edit System backup paths accept
-  an injected store for hermetic tests. The one-time legacy migrator remains the direct SQLite
-  caller.
+  play-history, system manager, system configuration writer, Edit System backup, and legacy
+  migrator accept an injected store for hermetic tests; `UnifiedSettingsDatabaseStore` is the
+  only direct SQLite caller (architecture-guarded).
   Bounded waits use Core's cancellable `PollingHelper` (`PollResult` with timeout/abort outcomes)
   instead of hand-rolled delay loops in the mount services. Remote-service credentials come from
   the immutable `IApiKeyProvider` (`ApiKeyProvider`, registered in DI) decoded from configuration;

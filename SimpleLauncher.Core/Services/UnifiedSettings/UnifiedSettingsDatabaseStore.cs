@@ -32,6 +32,10 @@ public sealed class UnifiedSettingsDatabaseStore : IAppDataStore
         UnifiedSettingsDatabase.IsValidDatabase(dbPath);
 
     /// <inheritdoc />
+    public void DeleteJournalSiblings(string path, ILogger? logger = null) =>
+        UnifiedSettingsDatabase.DeleteJournalSiblings(path, logger);
+
+    /// <inheritdoc />
     public void TryPreserveUnreadableDatabase(ILogger? logger = null) =>
         UnifiedSettingsDatabase.TryPreserveUnreadableDatabase(logger);
 

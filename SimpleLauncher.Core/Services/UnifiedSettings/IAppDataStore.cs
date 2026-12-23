@@ -53,6 +53,14 @@ public interface IAppDataStore
     bool IsValidDatabase(string? dbPath = null);
 
     /// <summary>
+    ///     Deletes SQLite journal sibling files (<c>-wal</c>, <c>-shm</c>, <c>-journal</c>) for
+    ///     the given database path.
+    /// </summary>
+    /// <param name="path">The database file path.</param>
+    /// <param name="logger">Optional logger for cleanup diagnostics.</param>
+    void DeleteJournalSiblings(string path, ILogger? logger = null);
+
+    /// <summary>
     ///     Copies an unreadable database aside before a fallback save could overwrite it.
     /// </summary>
     /// <param name="logger">Optional logger for preservation diagnostics.</param>

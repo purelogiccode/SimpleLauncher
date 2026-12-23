@@ -91,7 +91,7 @@ Status markers:
 
 ## 7. Make persistence a single, versioned boundary
 
-- [ ] Define a small `IAppDataStore`/repository layer for settings, systems, favorites, play history, and related user data. *(Progress: added `Core/Services/UnifiedSettings/IAppDataStore.cs` and default `UnifiedSettingsDatabaseStore` covering settings, systems, emulator configs, favorites, play history, and per-system play times. `SettingsManagerService`, `FavoritesManager`, `PlayHistoryManager`, `SystemConfigurationWriterService`, `SystemManagerService`, and the Edit System backup path now consume the injected store with the SQLite implementation as default; `AppDataStoreContractTests` round-trip settings, favorites, play history, and system configurations through an in-memory fake. The one-time legacy migrator still calls the static database directly; `ArchitectureGuardTests.UnifiedSettingsDatabaseCallsStayBehindIAppDataStore` prevents new direct callers.)*
+- [x] Define a small `IAppDataStore`/repository layer for settings, systems, favorites, play history, and related user data. *(Added `Core/Services/UnifiedSettings/IAppDataStore.cs` and default `UnifiedSettingsDatabaseStore` covering settings, systems, emulator configs, favorites, play history, per-system play times, backups, and journal cleanup. `SettingsManagerService`, `FavoritesManager`, `PlayHistoryManager`, `SystemConfigurationWriterService`, `SystemManagerService`, the Edit System backup path, and `AvaloniaLegacyMigrator` consume the injected store with the SQLite implementation as default; `AppDataStoreContractTests` round-trip settings, favorites, play history, and system configurations through an in-memory fake. `ArchitectureGuardTests.UnifiedSettingsDatabaseCallsStayBehindIAppDataStore` keeps the SQLite implementation as the only direct caller.)*
 - [x] SQLite-backed persistence already has explicit schema versioning (`UnifiedSettingsDatabase.CurrentSchemaVersion`) and in-place structural migrations with newer-schema protection.
 - [x] Legacy imports/migrations are isolated behind dedicated migrators (`AvaloniaLegacyMigrator`/`WpfLegacyMigrator`) with regression coverage.
 - [x] Centralize atomic file writes (unique temp file + retrying replace, encoding/lines/bytes support) in `SimpleLauncher.Core/Services/FileSystem/AtomicFileWriter.cs`; migrated store/scan writers, MAME config injection, RA hash store, and cover-cache writes.
@@ -155,7 +155,7 @@ Status markers:
 - [x] Introduce `LaunchSession` on top of `AsyncResourceScope` (with injectable `TimeProvider`) and adopt it in `LauncherService`; remaining strategies/mount services can be migrated incrementally.
 - [x] Introduce `OperationResult` and boundary-based logging/classification in stats/ApplicationStats; remaining flows can adopt it incrementally.
 - [x] Add tracked background work (`BackgroundTaskTracker`) with shutdown cancellation/drain; retain existing generation scopes and expand cancellation coverage incrementally.
-- [ ] Consolidate persistence and migrations behind `IAppDataStore`.
+- [x] Consolidate persistence and migrations behind `IAppDataStore`. *(Unified-database callers including `AvaloniaLegacyMigrator` go through the store; legacy file parsing remains inside the migrator.)*
 - [ ] Add race/failure/crash-recovery tests around launch, mounts, and storage. *(Progress: polling outcomes/cancellation and launch cleanup failure tests added; mount timeout/exit and crash-recovery cases remain.)*
 
 ### Phase 4 — Platform and long-term guards
