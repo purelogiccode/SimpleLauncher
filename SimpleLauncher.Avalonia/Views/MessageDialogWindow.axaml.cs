@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
-using Microsoft.Extensions.DependencyInjection;
 using SimpleLauncher.Avalonia.Models;
 using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Core.Models;
@@ -32,7 +31,7 @@ internal partial class MessageDialogWindow : Window
     /// </remarks>
     public static async Task<MessageBoxResult> ShowAsync(
         Window owner, string message, string caption,
-        MessageButtons buttons, MessageIcon icon)
+        MessageButtons buttons, MessageIcon icon, LocalizationService? localization = null)
     {
         var dialog = new MessageDialogWindow
         {
@@ -41,7 +40,7 @@ internal partial class MessageDialogWindow : Window
 
         dialog.MessageText.Text = message;
         dialog.SetIcon(icon);
-        dialog.BuildButtons(buttons);
+        dialog.BuildButtons(buttons, localization);
 
         if (!owner.IsVisible)
         {
@@ -78,9 +77,8 @@ internal partial class MessageDialogWindow : Window
         IconText.IsVisible = true;
     }
 
-    private void BuildButtons(MessageButtons buttons)
+    private void BuildButtons(MessageButtons buttons, LocalizationService? localization)
     {
-        var localization = App.ServiceProvider?.GetService<LocalizationService>();
         var okText = localization?.GetString("OkButtonText", "OK") ?? "OK";
         var yesText = localization?.GetString("YesButtonText", "Yes") ?? "Yes";
         var noText = localization?.GetString("NoButtonText", "No") ?? "No";

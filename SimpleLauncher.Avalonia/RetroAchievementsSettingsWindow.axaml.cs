@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Microsoft.Extensions.DependencyInjection;
 using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Avalonia.ViewModels;
 using SimpleLauncher.Core.Interfaces;
@@ -14,6 +13,7 @@ namespace SimpleLauncher.Avalonia;
 internal partial class RetroAchievementsSettingsWindow : Window
 {
     private readonly EventHandler _closeRequestedHandler;
+    private readonly IFilePickerService _filePicker;
     private readonly EventHandler _saveCompletedHandler;
     private readonly RetroAchievementsSettingsViewModel _viewModel;
 
@@ -21,11 +21,14 @@ internal partial class RetroAchievementsSettingsWindow : Window
     ///     Initializes a new instance of the <see cref="RetroAchievementsSettingsWindow" /> class.
     /// </summary>
     /// <param name="viewModel">The view model providing settings logic.</param>
-    public RetroAchievementsSettingsWindow(RetroAchievementsSettingsViewModel viewModel)
+    /// <param name="filePicker">The file picker used to choose an emulator executable.</param>
+    public RetroAchievementsSettingsWindow(RetroAchievementsSettingsViewModel viewModel,
+        IFilePickerService filePicker)
     {
         InitializeComponent();
 
         _viewModel = viewModel;
+        _filePicker = filePicker;
 
         _saveCompletedHandler = (_, _) => Close();
 
@@ -55,10 +58,9 @@ internal partial class RetroAchievementsSettingsWindow : Window
         DataContext = _viewModel;
     }
 
-    private static async Task<string?> OnRequestExePathAsync()
+    private async Task<string?> OnRequestExePathAsync()
     {
-        var filePicker = App.ServiceProvider.GetRequiredService<IFilePickerService>();
-        return await filePicker.OpenFileAsync("Select Emulator Executable", ExecutableFileFilter.ForEmulator());
+        return await _filePicker.OpenFileAsync("Select Emulator Executable", ExecutableFileFilter.ForEmulator());
     }
 
     private void OpenControlPanel_Click(object? sender, RoutedEventArgs e)

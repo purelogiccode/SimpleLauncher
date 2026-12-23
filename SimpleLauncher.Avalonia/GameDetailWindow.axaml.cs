@@ -163,7 +163,7 @@ internal partial class GameDetailWindow : Window
                 confirmMessage,
                 confirmTitle,
                 MessageButtons.YesNo,
-                MessageIcon.Question);
+                MessageIcon.Question, _localization);
 
             if (result == MessageBoxResult.Yes)
             {

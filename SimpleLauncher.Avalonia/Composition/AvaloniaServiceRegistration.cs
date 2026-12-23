@@ -181,7 +181,6 @@ internal static class AvaloniaServiceRegistration
         services.AddSingleton<IMessageBoxLibraryService, MessageBoxLibraryService>();
 
         // ── Core services (from SimpleLauncher.Core) ──
-        services.AddSingleton<DataFileLocation>();
         services.AddSingleton<InputSanitizerService>();
         // Register the SAME instance wired to Serilog (see OnFrameworkInitializationCompleted)
         // so DI consumers share one sink instead of an uninitialized dead instance.

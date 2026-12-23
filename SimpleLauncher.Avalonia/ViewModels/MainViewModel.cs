@@ -54,6 +54,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     private readonly RetroAchievementsManager _raManager;
     private readonly IRetroAchievementsSystemMatcher? _raSystemMatcher;
     private readonly SettingsManagerService _settings;
+    private readonly IServiceProvider? _serviceProvider;
     private readonly ISystemImageResolverService? _systemImageResolver;
     private readonly SystemManagerService _systemManager;
     private List<SystemManagerConfig> _allSystems;
@@ -239,8 +240,10 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         LocalizationService localization,
         ISystemImageResolverService? systemImageResolver = null,
         IRetroAchievementsSystemMatcher? raSystemMatcher = null,
-        SystemArtRatioService? artRatioService = null)
+        SystemArtRatioService? artRatioService = null,
+        IServiceProvider? serviceProvider = null)
     {
+        _serviceProvider = serviceProvider;
         _favoritesManager = favoritesManager;
         _playHistoryManager = playHistoryManager;
         _systemManager = systemManager;
@@ -1866,7 +1869,9 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         var emulator = system?.Emulators.FirstOrDefault(e =>
                            string.Equals(e.EmulatorName, SelectedEmulatorName, StringComparison.OrdinalIgnoreCase))
                        ?? system?.Emulators.FirstOrDefault();
-        var windowContext = App.ServiceProvider.GetRequiredService<IWindowContext>();
+        var provider = _serviceProvider ??
+                       throw new InvalidOperationException("Service provider is not available.");
+        var windowContext = provider.GetRequiredService<IWindowContext>();
 
         if (system is null || emulator is null)
         {

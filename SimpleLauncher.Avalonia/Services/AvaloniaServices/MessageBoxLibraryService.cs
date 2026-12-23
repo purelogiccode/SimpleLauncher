@@ -4286,7 +4286,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
             MessageButtons.Ok, MessageIcon.Error);
     }
 
-    private static async Task<MessageBoxResult> ShowAsync(
+    private async Task<MessageBoxResult> ShowAsync(
         Window? owner, string message, string caption,
         MessageButtons buttons, MessageIcon icon)
     {
@@ -4297,10 +4297,11 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
         // thread throws "The calling thread cannot access this object because a different
         // thread owns it" (bugs 70837/70892). Always create and show the dialog on the UI thread.
         if (Dispatcher.UIThread.CheckAccess())
-            return await MessageDialogWindow.ShowAsync(GetDialogOwner(owner), message, caption, buttons, icon);
+            return await MessageDialogWindow.ShowAsync(GetDialogOwner(owner), message, caption, buttons, icon,
+                _localization);
 
         return await Dispatcher.UIThread.InvokeAsync(() =>
-            MessageDialogWindow.ShowAsync(GetDialogOwner(owner), message, caption, buttons, icon));
+            MessageDialogWindow.ShowAsync(GetDialogOwner(owner), message, caption, buttons, icon, _localization));
     }
 
     /// <summary>

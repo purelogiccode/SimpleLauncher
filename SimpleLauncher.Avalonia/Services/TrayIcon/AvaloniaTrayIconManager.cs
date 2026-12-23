@@ -16,6 +16,7 @@ internal class AvaloniaTrayIconManager : IDisposable
     private readonly IApplicationLifetime _applicationLifetime;
     private readonly ILogger _logger;
     private readonly LocalizationService? _localization;
+    private readonly IServiceProvider? _serviceProvider;
     private bool _isDisposed;
 
     private Window? _mainWindow;
@@ -25,12 +26,14 @@ internal class AvaloniaTrayIconManager : IDisposable
     /// <param name="applicationLifetime">The application lifetime service for shutdown control.</param>
     /// <param name="logger">The logger instance.</param>
     /// <param name="localization">The localization service used for the tray-menu labels (optional for tests).</param>
+    /// <param name="serviceProvider">The service provider used to open the debug window.</param>
     public AvaloniaTrayIconManager(IApplicationLifetime applicationLifetime, ILogger logger,
-        LocalizationService? localization = null)
+        LocalizationService? localization = null, IServiceProvider? serviceProvider = null)
     {
         _applicationLifetime = applicationLifetime ?? throw new ArgumentNullException(nameof(applicationLifetime));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _localization = localization;
+        _serviceProvider = serviceProvider;
     }
 
     /// <summary>Releases resources used by the tray icon manager.</summary>
@@ -165,7 +168,9 @@ internal class AvaloniaTrayIconManager : IDisposable
     {
         try
         {
-            DebugWindow.ShowDebugWindow();
+            var serviceProvider = _serviceProvider ??
+                                  throw new InvalidOperationException("Service provider is not available.");
+            DebugWindow.ShowDebugWindow(serviceProvider);
         }
         catch (Exception ex)
         {

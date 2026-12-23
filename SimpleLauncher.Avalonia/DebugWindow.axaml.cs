@@ -35,7 +35,7 @@ internal partial class DebugWindow : Window
     ///     Creates and shows the singleton debug window, wiring it to the <see cref="DebugViewModel" /> and auto-scrolling
     ///     the log text box whenever new output arrives. If the window already exists it is restored and activated instead.
     /// </summary>
-    internal static void Initialize()
+    internal static void Initialize(IServiceProvider serviceProvider)
     {
         lock (InstanceLock)
         {
@@ -47,7 +47,7 @@ internal partial class DebugWindow : Window
                 return;
             }
 
-            var viewModel = App.ServiceProvider.GetRequiredService<DebugViewModel>();
+            var viewModel = serviceProvider.GetRequiredService<DebugViewModel>();
 
             var window = new DebugWindow
             {
@@ -86,15 +86,15 @@ internal partial class DebugWindow : Window
     /// <summary>
     ///     Shows the debug window, creating it if necessary, or brings it to the foreground if already open.
     /// </summary>
-    public static void ShowDebugWindow()
+    public static void ShowDebugWindow(IServiceProvider serviceProvider)
     {
         if (!Dispatcher.UIThread.CheckAccess())
         {
-            Dispatcher.UIThread.InvokeAsync(ShowDebugWindow);
+            Dispatcher.UIThread.InvokeAsync(() => ShowDebugWindow(serviceProvider));
             return;
         }
 
-        Initialize();
+        Initialize(serviceProvider);
     }
 
     /// <summary>

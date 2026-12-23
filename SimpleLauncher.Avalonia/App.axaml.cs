@@ -344,7 +344,11 @@ public class App : Application, IDisposable
         var serviceCollection = new ServiceCollection();
         AvaloniaServiceRegistration.ConfigureServices(serviceCollection, configuration, bugReportSink);
 
-        ServiceProvider = serviceCollection.BuildServiceProvider();
+        ServiceProvider = serviceCollection.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true,
+            ValidateScopes = true
+        });
         Log.Debug("Startup phase: DI container built at {ElapsedMs} ms", startupSw.ElapsedMilliseconds);
 
         // One-time migration from the legacy files (favorites.dat, playhistory.dat,
@@ -425,7 +429,7 @@ public class App : Application, IDisposable
             Log.Debug("Startup phase: MainWindow shown at {ElapsedMs} ms", startupSw.ElapsedMilliseconds);
 
             // WPF parity: open the debug window when launched with -debug
-            if (isDebugMode) DebugWindow.ShowDebugWindow();
+            if (isDebugMode) DebugWindow.ShowDebugWindow(ServiceProvider);
 
             // F8 global hotkey → active window screenshot (Windows-only)
 #if WINDOWS
@@ -454,7 +458,7 @@ public class App : Application, IDisposable
                               "The F8 shortcut key is already in use by another program. Because of this, the screenshot functionality is turned off.";
                     _ =
                         MessageDialogWindow.ShowAsync(mainWindow, msg, "SimpleLauncher", MessageButtons.Ok,
-                            MessageIcon.Warning);
+                            MessageIcon.Warning, localization);
                 }
             }
             catch (Exception ex)

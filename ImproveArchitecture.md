@@ -39,13 +39,13 @@ Status markers:
 
 ## 3. Replace ambient/static dependencies with explicit injection
 
-- [ ] Reduce direct `App.ServiceProvider` lookups (down from ~98 to ~21 in `SimpleLauncher.Avalonia`, mostly UI windows/converters; two are comments) by injecting dependencies through constructors.
-- [x] Remove service-locator dependencies from `ApplicationStats`, `SoundConfigurationWindow`/`SoundConfigurationViewModel`, `AboutWindow`, `AvaloniaCheckForUpdatesService` (injected `IServiceProvider`), `MessageBoxLibraryService`, `MainWindow`, `GameDetailWindow`, `AvaloniaContextMenuFunctions`, `AvaloniaContextMenuService`, `DosBoxLaunchStrategy`, and two localization lookups in `MessageBoxLibraryService`.
+- [ ] Reduce direct `App.ServiceProvider` lookups (down from ~98 to ~17 in `SimpleLauncher.Avalonia`, mostly UI windows/converters; three are comments) by injecting dependencies through constructors.
+- [x] Remove service-locator dependencies from `ApplicationStats`, `SoundConfigurationWindow`/`SoundConfigurationViewModel`, `AboutWindow`, `AvaloniaCheckForUpdatesService` (injected `IServiceProvider`), `MessageBoxLibraryService`, `MainWindow`, `GameDetailWindow`, `AvaloniaContextMenuFunctions`, `AvaloniaContextMenuService`, `DosBoxLaunchStrategy`, `MainViewModel`, `RetroAchievementsSettingsWindow`, `DebugWindow`, `AvaloniaTrayIconManager`, `MessageDialogWindow`, and two localization lookups in `MessageBoxLibraryService`.
 - [ ] Allow service-locator access only in the composition root or unavoidable UI/view-creation boundaries.
 - [x] Extract dependency registration from `App.axaml.cs` into `Composition/AvaloniaServiceRegistration.cs`.
 - [ ] Extract remaining startup sequencing from `App.axaml.cs` into a `StartupOrchestrator` with ordered, testable steps.
 - [ ] Extract shutdown/cleanup from `App.axaml.cs` into a `ShutdownCoordinator` that cancels and drains tracked work deterministically.
-- [ ] Enable and maintain `ValidateOnBuild` and consider `ValidateScopes` so DI misconfiguration fails at startup.
+- [x] Enable and maintain `ValidateOnBuild` and `ValidateScopes` so DI misconfiguration fails at startup (added `ArchitectureGuardTests.AvaloniaServiceRegistration_BuildsAValidDependencyGraph`; removed the dead `DataFileLocation` registration it caught).
 - [ ] Replace static `Log.Logger` usage in Core and services with injected `ILogger` instances.
 - [ ] Remove or isolate static mutable state such as `AppConstants.InitializeApiKey(...)`; load values through options/services once at startup.
 - [ ] Make statics safe for tests: avoid process-wide state that forces test collections to serialize.
@@ -141,7 +141,7 @@ Status markers:
 
 - [ ] Extract `AppHost`/`StartupOrchestrator`/`ShutdownCoordinator` from `App.axaml.cs`.
 - [x] Extract `AvaloniaServiceRegistration` from `App.axaml.cs`.
-- [x] Remove new uses of `App.ServiceProvider` and inject dependencies through constructors (majority migrated; remaining uses are UI window/converters boundaries and two comments).
+- [x] Remove new uses of `App.ServiceProvider` and inject dependencies through constructors (majority migrated; remaining uses are UI window/converters boundaries and three comments).
 - [ ] Introduce the keyed localization/dialog service and begin shrinking `IMessageBoxLibraryService`.
 - [ ] Split the largest services and views along the responsibilities listed above.
 

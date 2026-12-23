@@ -1,6 +1,9 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using SimpleLauncher.Avalonia.Composition;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -99,5 +102,21 @@ public class ArchitectureGuardTests
             .ToList();
 
         Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void AvaloniaServiceRegistration_BuildsAValidDependencyGraph()
+    {
+        var services = new ServiceCollection();
+        var configuration = new ConfigurationBuilder().Build();
+        AvaloniaServiceRegistration.ConfigureServices(services, configuration);
+
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true,
+            ValidateScopes = true
+        });
+
+        Assert.NotNull(provider);
     }
 }
