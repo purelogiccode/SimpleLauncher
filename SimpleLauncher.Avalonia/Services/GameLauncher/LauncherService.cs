@@ -43,6 +43,7 @@ internal class LauncherService : ILauncherService
     private readonly IMountXisoFiles _mountXisoFiles;
     private readonly IMountZipFiles _mountZipFiles;
     private readonly PlayHistoryManager _playHistoryManager;
+    private readonly EmulatorPreflightValidator _preflightValidator;
     private readonly SettingsManagerService _settings;
     private readonly Stats _stats;
 
@@ -76,6 +77,7 @@ internal class LauncherService : ILauncherService
         _launchStrategies = launchStrategies.OrderBy(static s => s.Priority).ToList();
         _localization = localization;
         _exitAnalyzer = new EmulatorExitAnalyzer(configuration, _logger, messageBox, askAiToFixParameters);
+        _preflightValidator = new EmulatorPreflightValidator(messageBox, askAiToFixParameters, _logger);
 
         _playHistoryManager = playHistoryManager;
         _stats = stats;
@@ -369,73 +371,13 @@ internal class LauncherService : ILauncherService
             // recomputed here (lower-case, so ".CHD"/".ZIP" match too) because the
             // pre-extraction one is stale once an archive was extracted to a real file.
             var actualExtension = Path.GetExtension(actualFilePath).ToLowerInvariant();
-            var isOotakeEmulator = emulatorName.Contains("Ootake", StringComparison.OrdinalIgnoreCase) ||
-                                   emulatorLocation.Contains("ootake.exe", StringComparison.OrdinalIgnoreCase);
-            if (isOotakeEmulator && actualExtension is ".chd" or ".bin" or ".cue" or ".iso")
-            {
-                _logger.Information(
-                    "Ootake does not support CHD/ISO/CUE-BIN image files. Launch blocked. File: {Path}",
-                    actualFilePath);
-                await _messageBox.OotakeDoesNotSupportImageFilesMessageBoxAsync();
-                return;
-            }
-
-            var isGeolithCore = (selectedEmulatorManager.EmulatorParameters ?? "")
-                .Contains("geolith_libretro", StringComparison.OrdinalIgnoreCase);
-            if (isGeolithCore && actualExtension is ".zip" or ".7z" or ".rar")
-            {
-                _logger.Information(
-                    "The Geolith libretro core only supports NEO files. Launch blocked. File: {Path}",
-                    actualFilePath);
-                await _messageBox.GeolithDoesNotSupportCompressedFilesMessageBoxAsync();
-                return;
-            }
-
-            // ── Emulator pre-flight checks (from the original launcher) ──
-            // (Config handlers already ran in HandleButtonClickAsync, before strategy
-            // dispatch — WPF parity. Parameters may have been modified there; they flow
-            // here via rawEmulatorParameters.)
-            var launchParameters = rawEmulatorParameters;
             var emulatorPath = selectedEmulatorManager.EmulatorLocation ?? "";
-            var isRetroArch = EmulatorMatches(emulatorName, emulatorPath, "RetroArch");
-            var isMame = PathHelper.IsMameFamilyEmulator(emulatorName, emulatorPath);
-            var isRaine = emulatorName.Contains("Raine", StringComparison.OrdinalIgnoreCase);
-            var isXemu = EmulatorMatches(emulatorName, emulatorPath, "Xemu");
-
-            if (isRetroArch && !PathHelper.ContainsStandaloneFlag(launchParameters, "-L"))
-            {
-                _logger.Debug(
-                    "[LaunchRegularEmulatorAsync] RetroArch parameter should contain -L. Parameter field: {Parameters}",
-                    launchParameters);
-                _logger.Information(
-                    "[LaunchRegularEmulatorAsync] RetroArch parameter should contain -L. Parameter field: {Parameters}",
-                    launchParameters);
-                await _messageBox.CustomErrorMessageBoxAsync(
-                    "RetroArch parameters must contain \"-L\" pointing to the desired core.\n\n" +
-                    "Example: -L \"cores\\snes9x_libretro.dll\"",
-                    "RetroArch Parameter Issue");
-                await _askAiToFixParameters.ExecuteAsync(
-                    selectedSystemManager, selectedEmulatorManager, loadingStateProvider);
-                return;
-            }
-
-            // WPF parity: block when isXemu and parameters don't contain -dvd_path for ANY file
-            if (isXemu && !launchParameters.Contains("-dvd_path", StringComparison.OrdinalIgnoreCase))
-            {
-                _logger.Debug(
-                    "[LaunchRegularEmulatorAsync] Xemu parameter should contain '-dvd_path'. Parameter field: {Parameters}",
-                    launchParameters);
-                _logger.Information(
-                    "[LaunchRegularEmulatorAsync] Xemu parameter should contain '-dvd_path'. Parameter field: {Parameters}",
-                    launchParameters);
-                await _messageBox.CustomErrorMessageBoxAsync(
-                    "Xemu parameters must contain \"-dvd_path\" pointing to the disc image.\n\n" +
-                    "Example: -dvd_path \"%ROM%\"",
-                    "Xemu Parameter Issue");
-                await _askAiToFixParameters.ExecuteAsync(
-                    selectedSystemManager, selectedEmulatorManager, loadingStateProvider);
-                return;
-            }
+            var launchParameters = rawEmulatorParameters;
+            var emulatorPreflight = await _preflightValidator.ValidateAsync(
+                selectedSystemManager, selectedEmulatorManager,
+                emulatorName, emulatorLocation, actualFilePath,
+                launchParameters, loadingStateProvider);
+            if (!emulatorPreflight.Allowed) return;
 
             // ── Launch ──
             // WPF parity: the reference-counted overlay shown at the start of this method stays
@@ -497,13 +439,7 @@ internal class LauncherService : ILauncherService
                 return;
             }
 
-            // Resolve all placeholders (%ROM%, %BASEFOLDER%, %EMULATORFOLDER%, %NAME%,
-            // %ROMSYSTEMFOLDER%, ...) exactly like the original SimpleLauncher
-            // Folder cards (Group Files by Folder) pass a directory: its folder name is
-            // the ROM name, not "folder name without extension".
-            var romName = Directory.Exists(actualFilePath)
-                ? Path.GetFileName(actualFilePath)
-                : Path.GetFileNameWithoutExtension(actualFilePath);
+            // Resolve the emulator folder, placeholders and ROM fallback arguments.
             var resolvedEmulatorFolderPath = Path.GetDirectoryName(resolvedEmulatorPath) ?? "";
             if (string.IsNullOrEmpty(resolvedEmulatorFolderPath) ||
                 !Directory.Exists(PathHelper.GetLongPath(resolvedEmulatorFolderPath)))
@@ -514,56 +450,15 @@ internal class LauncherService : ILauncherService
                     resolvedEmulatorPath);
             }
 
-            var romSystemFolder = PathHelper.FindContainingSystemFolder(
-                selectedSystemManager.SystemFolders,
-                selectedSystemManager.PrimarySystemFolder,
-                actualFilePath);
-            var resolvedParameters = PathHelper.ResolveParameterString(
-                launchParameters,
-                selectedSystemManager.SystemFolders,
-                resolvedEmulatorFolderPath,
+            var arguments = EmulatorArgumentBuilder.BuildArguments(
                 actualFilePath,
-                romSystemFolder,
-                romName);
-
-            // ── Argument fallback (from the original launcher): when the parameter string
-            // contains no ROM placeholder, append the ROM path (or bare ROM name for
-            // MAME/Raine) so emulators with bare flags still receive the game.
-            // Legacy per-game placeholders (%ROMFILE%, %ROMNAME%, %GAME%, $...$, {...})
-            // count as well: they are substituted by ResolveParameterString, so
-            // appending would duplicate the ROM.
-            var containsRomPlaceholder = launchParameters.Contains("%ROM%", StringComparison.OrdinalIgnoreCase) ||
-                                         PathHelper.ContainsGameSpecificPlaceholder(launchParameters);
-            var containsNamePlaceholder = launchParameters.Contains("%NAME%", StringComparison.OrdinalIgnoreCase);
-            string arguments;
-            if (containsRomPlaceholder || containsNamePlaceholder ||
-                PathHelper.ContainsGameSpecificPlaceholder(resolvedParameters))
-            {
-                arguments = resolvedParameters;
-            }
-            else
-            {
-                // Trim both ends: a stray leading empty line in the parameters (bug 67575)
-                // must not reach the command line.
-                var trimmedParameters = resolvedParameters.Trim();
-                var space = string.IsNullOrWhiteSpace(trimmedParameters) || trimmedParameters.EndsWith('=')
-                    ? ""
-                    : " ";
-                // Recompute from the post-extraction path: a .cue extracted from a .zip
-                // must still be treated as NeoGeo CD.
-                var isNeoGeoCd = actualExtension is ".cue" or ".iso" or ".bin";
-                if ((isMame || isRaine) && !isNeoGeoCd)
-                {
-                    // MAME/Raine: stripped path call — launch by ROM name
-                    _logger.Debug("Stripped path call detected. Launching: {RomName}", romName);
-                    arguments = $"{trimmedParameters}{space}{QuoteArgument(romName)}";
-                }
-                else
-                {
-                    // General call - provide the full file path
-                    arguments = $"{trimmedParameters}{space}{QuoteArgument(actualFilePath)}";
-                }
-            }
+                launchParameters,
+                selectedSystemManager,
+                resolvedEmulatorFolderPath,
+                emulatorPreflight.IsMame,
+                emulatorPreflight.IsRaine,
+                actualExtension,
+                _logger);
 
             _logger.Debug("LaunchRegularEmulatorAsync:\n\n");
             _logger.Debug("Program Location: {ProgramLocation}", resolvedEmulatorPath);
@@ -1553,11 +1448,6 @@ internal class LauncherService : ILauncherService
         return keywords.Any(keyword =>
             emulatorName.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
             emulatorLocation.Contains(keyword, StringComparison.OrdinalIgnoreCase));
-    }
-
-    private static string QuoteArgument(string value)
-    {
-        return $"\"{value.Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
     }
 
     /// <summary>

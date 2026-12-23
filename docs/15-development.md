@@ -303,7 +303,9 @@ script renames it to `SimpleLauncher.exe`.
   filtering live in `Services/GameCards/GameCardLibraryService.cs`, leaving `MainViewModel` to
   coordinate view state and navigation. Test-only overrides (unified database path, native
   SQLite probe, legacy settings path, legacy-migration guard) are `AsyncLocal`, so parallel test
-  classes stay isolated without serialized test collections.
+  classes stay isolated without serialized test collections. `LauncherService` delegates command
+  argument/ROM-placeholder resolution to `EmulatorArgumentBuilder` and emulator format/flag
+  pre-flight checks to `EmulatorPreflightValidator`.
   Bounded waits use Core's cancellable `PollingHelper` (`PollResult` with timeout/abort outcomes)
   instead of hand-rolled delay loops in the mount services. Remote-service credentials come from
   the immutable `IApiKeyProvider` (`ApiKeyProvider`, registered in DI) decoded from configuration;
