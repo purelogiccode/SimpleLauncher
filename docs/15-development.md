@@ -299,6 +299,9 @@ script renames it to `SimpleLauncher.exe`.
   allowlist of static XAML-boundary bitmap/theme helpers. `EditSystemWindow` delegates pure
   normalization/validation rules (base-folder prefixes, path/format/emulator checks, default-folder
   resolution, safe image paths) to `Services/SystemEditor/SystemEditorInput.cs`.
+  Game card creation, display-title cleanup, favorite/play-history hydration, and Show Games
+  filtering live in `Services/GameCards/GameCardLibraryService.cs`, leaving `MainViewModel` to
+  coordinate view state and navigation.
   Bounded waits use Core's cancellable `PollingHelper` (`PollResult` with timeout/abort outcomes)
   instead of hand-rolled delay loops in the mount services. Remote-service credentials come from
   the immutable `IApiKeyProvider` (`ApiKeyProvider`, registered in DI) decoded from configuration;

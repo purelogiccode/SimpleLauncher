@@ -16,6 +16,7 @@ using SimpleLauncher.Avalonia.Services.ContextMenus;
 using SimpleLauncher.Avalonia.Services.DisplaySystemInfo;
 using SimpleLauncher.Avalonia.Services.Favorites;
 using SimpleLauncher.Avalonia.Services.FrontendImport;
+using SimpleLauncher.Avalonia.Services.GameCards;
 using SimpleLauncher.Avalonia.Services.GameFilter;
 using SimpleLauncher.Avalonia.Services.GameLauncher;
 using SimpleLauncher.Avalonia.Services.GameLauncher.Handlers;
@@ -284,6 +285,8 @@ internal static class AvaloniaServiceRegistration
         // ── Extracted services (WPF parity — Section 10 of AvaloniaMissingFeatures.md) ──
         // Game filter: letter filter, MAME sort, search query, show-games visibility.
         services.AddSingleton<AvaloniaGameFilterService>();
+        // Game cards: builds card view models, display titles, and favorite/history state.
+        services.AddSingleton<GameCardLibraryService>();
         // Status bar: status text updates with auto-clear timeout.
         services.AddSingleton<AvaloniaUpdateStatusBarService>();
         // Context menu: builds game right-click context menus.

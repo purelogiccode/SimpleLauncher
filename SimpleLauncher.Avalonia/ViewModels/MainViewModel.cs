@@ -1,7 +1,5 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Globalization;
-using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -10,6 +8,7 @@ using SimpleLauncher.Avalonia.Interfaces;
 using SimpleLauncher.Avalonia.Models;
 using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Avalonia.Services.Favorites;
+using SimpleLauncher.Avalonia.Services.GameCards;
 using SimpleLauncher.Avalonia.Services.GameFilter;
 using SimpleLauncher.Avalonia.Services.GameLauncher;
 using SimpleLauncher.Avalonia.Services.LoadingOverlay;
@@ -36,6 +35,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     private readonly IFindCoverImageService _findCoverImage;
     private readonly SystemArtRatioService _artRatio;
     private readonly AvaloniaGameFilterService _gameFilter;
+    private readonly GameCardLibraryService _gameCards;
     private readonly LauncherService _launcher;
     private readonly Lock _launchGate = new();
     private readonly HashSet<string> _launchingGames = new(OperatingSystem.IsWindows()
@@ -44,7 +44,6 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     private readonly AvaloniaGameFileLoadingOrchestrator _loadingOrchestrator;
     private readonly AvaloniaLoadingOverlayService _loadingOverlay;
     private readonly LocalizationService _localization;
-    private readonly IMameDataService _mameData;
     private readonly ILogger _logger;
     private readonly IMessageBoxLibraryService _messageBox;
     private readonly IPaginationService _pagination;
@@ -52,7 +51,6 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     private readonly IRetroAchievementsHashScanner _raHashScanner;
     private readonly IRetroAchievementsHashStore _raHashStore;
     private readonly RetroAchievementsManager _raManager;
-    private readonly IRetroAchievementsSystemMatcher? _raSystemMatcher;
     private readonly SettingsManagerService _settings;
     private readonly ISystemImageResolverService? _systemImageResolver;
     private readonly SystemManagerService _systemManager;
@@ -242,7 +240,8 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         IWindowContext windowContext,
         ISystemImageResolverService? systemImageResolver = null,
         IRetroAchievementsSystemMatcher? raSystemMatcher = null,
-        SystemArtRatioService? artRatioService = null)
+        SystemArtRatioService? artRatioService = null,
+        GameCardLibraryService? gameCardLibrary = null)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _windowContext = windowContext ?? throw new ArgumentNullException(nameof(windowContext));
@@ -259,10 +258,11 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         _raHashScanner = raHashScanner;
         _raHashStore = raHashStore;
         _raManager = raManager;
-        _raSystemMatcher = raSystemMatcher;
         _messageBox = messageBox;
-        _mameData = mameData;
         _gameFilter = gameFilter;
+        _gameCards = gameCardLibrary ?? new GameCardLibraryService(
+            loadingOrchestrator, favoritesManager, playHistoryManager, findCoverImage,
+            mameData, raSystemMatcher, settings, gameFilter, _logger);
         _loadingOverlay = loadingOverlay;
         _systemImageResolver = systemImageResolver;
         _localization = localization;
@@ -1982,91 +1982,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     /// </summary>
     private List<GameCardViewModel> ScanGames(List<SystemManagerConfig> systems)
     {
-        var startedAt = Stopwatch.GetTimestamp();
-        var games = new List<GameCardViewModel>();
-
-        foreach (var system in systems)
-        {
-            // Fuzzy matching is scoped to the selected system. All Games, global Favorites
-            // and other mixed views only use exact/annotation-stripped lookups; fuzzy
-            // matching across every configured system made large libraries look stuck.
-            var allowFuzzyMatching = !IsMixedView &&
-                                     string.Equals(system.SystemName, SelectedSystem,
-                                         StringComparison.OrdinalIgnoreCase);
-
-            var files = _loadingOrchestrator.GetGameFiles(system);
-            if (files.Count == 0) continue;
-
-            // GroupByFolder entries are either ROM files (a configured extension) or a
-            // collapsed subfolder path. Classify them from the extension instead of
-            // calling Directory.Exists per entry: on slow external/network drives that
-            // probe cost seconds per thousand games (Arcade has 40k+ MAME zips).
-            var searchExtensions = system.GroupByFolder
-                ? AvaloniaGameFileLoadingOrchestrator.GetSearchExtensions(system)
-                : null;
-
-            // Resolve the RA support flags once per system: the matcher populates a log-once
-            // cache and must not be hit concurrently from the parallel card build.
-            var isRaSupported = _raSystemMatcher?.IsSystemSupportedForHashing(system.SystemName)
-                                ?? GameCardViewModel.IsSystemRaSupported(system.SystemName);
-            var showRaOverlay = _settings.OverlayRetroAchievementButton && isRaSupported;
-
-            // Cover lookup and card construction are independent per file. On systems with
-            // tens of thousands of entries (MAME/Arcade) fuzzy matching dominated the scan;
-            // build the cards in parallel and write into a preallocated array so the input
-            // order (and therefore the WPF-parity sort below) is preserved.
-            var cards = new GameCardViewModel[files.Count];
-            Parallel.For(0, files.Count, i =>
-            {
-                var file = files[i];
-
-                // Group Files by Folder emits a directory: use the folder name for cover
-                // lookup, MAME lookup and the card caption (WPF folder-card parity).
-                var fileNameWithoutExt = GetGameFileName(file, searchExtensions);
-
-                var coverPath = _findCoverImage.FindCoverImagePath(
-                    fileNameWithoutExt,
-                    system.SystemName,
-                    system.SystemImageFolder,
-                    allowFuzzyMatching);
-
-                var machineDescription = _mameData.Lookup.TryGetValue(fileNameWithoutExt, out var desc) ? desc : "";
-                var folderPath = Path.GetDirectoryName(file) ?? "";
-
-                cards[i] = new GameCardViewModel
-                {
-                    DisplayTitle = GetDisplayTitle(fileNameWithoutExt),
-                    FileName = fileNameWithoutExt,
-                    FilePath = file,
-                    FolderPath = folderPath,
-                    MachineDescription = machineDescription,
-                    ShowMachineDescription = _settings.DisplayMachineName &&
-                                             !string.IsNullOrWhiteSpace(machineDescription),
-                    SystemName = system.SystemName,
-                    CoverPath = coverPath,
-                    // Show art only when the file actually exists (the service falls back
-                    // to default.png, which may itself be missing → placeholder instead)
-                    HasCover = File.Exists(coverPath),
-                    IsRaSupported = isRaSupported,
-                    // Overlay buttons follow the Options menu settings (WPF parity: RA also
-                    // requires a supported system, video/info are setting-only).
-                    ShowRetroAchievementOverlay = showRaOverlay,
-                    ShowVideoOverlay = _settings.OverlayOpenVideoButton,
-                    ShowInfoOverlay = _settings.OverlayOpenInfoButton
-                };
-            });
-
-            games.AddRange(cards);
-        }
-
-        // WPF parity (GameFileLoadingOrchestratorService.SortByMameDescription): the
-        // file list is sorted before the cards are rendered. Without this, the grid
-        // showed the raw directory-enumeration order and the "All" letter button
-        // appeared unsorted even with the configured FileName/MachineDescription order.
-        var sorted = _gameFilter.SortByMameOrder(games, _mameSortOrder);
-        _logger.Debug("Built {GameCount} game card(s) for {SystemCount} system(s) in {ElapsedMs} ms",
-            sorted.Count, systems.Count, Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds);
-        return sorted;
+        return _gameCards.BuildGameCards(systems, SelectedSystem, IsMixedView, _mameSortOrder);
     }
 
     /// <summary>
@@ -2080,9 +1996,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     /// <returns>The file name without its extension, or the folder name.</returns>
     internal static string GetGameFileName(string file, HashSet<string>? searchExtensions)
     {
-        var isFolderEntry = searchExtensions is not null &&
-                            !searchExtensions.Contains(Path.GetExtension(file));
-        return isFolderEntry ? Path.GetFileName(file) : Path.GetFileNameWithoutExtension(file);
+        return GameCardLibraryService.GetGameFileName(file, searchExtensions);
     }
 
     /// <summary>
@@ -2091,25 +2005,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     /// </summary>
     private string GetDisplayTitle(string fileNameWithoutExtension)
     {
-        return _settings.FilenameDisplayMode switch
-        {
-            "CleanUp" => CleanUpTitle(fileNameWithoutExtension),
-            "NoFilename" => "",
-            _ => fileNameWithoutExtension
-        };
-    }
-
-    /// <summary>
-    ///     Cleans a filename for display: strips bracketed/parenthesized annotations
-    ///     (e.g. "[USA]", "(Rev 1)"), replaces separators with spaces, collapses whitespace.
-    /// </summary>
-    private static string CleanUpTitle(string name)
-    {
-        var timeout = TimeSpan.FromSeconds(1);
-        var cleaned = Regex.Replace(name, @"\s*[\[\(][^\]\)]*[\]\)]", "", RegexOptions.None, timeout);
-        cleaned = cleaned.Replace('_', ' ').Replace('.', ' ');
-        cleaned = Regex.Replace(cleaned, @"\s+", " ", RegexOptions.None, timeout).Trim();
-        return cleaned;
+        return _gameCards.GetDisplayTitle(fileNameWithoutExtension);
     }
 
     /// <summary>
@@ -2191,36 +2087,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
     private void ApplyFavoritesAndHistory(List<GameCardViewModel> games)
     {
-        var historyLookup = _playHistoryManager.GetHistoryLookup();
-
-        foreach (var game in games)
-        {
-            game.IsFavorite = _favoritesManager.IsFavorite(game.FilePath, game.SystemName);
-
-            if (historyLookup.TryGetValue((game.FilePath, game.SystemName), out var history))
-            {
-                game.PlayCount = history.TimesPlayed;
-                game.TimesPlayed = history.TimesPlayed.ToString(CultureInfo.InvariantCulture);
-                var ts = TimeSpan.FromSeconds(history.TotalPlayTime);
-                game.PlayTime = ts.TotalHours >= 1
-                    ? $"{(int)ts.TotalHours}h {ts.Minutes}m {ts.Seconds}s"
-                    : $"{ts.Minutes}m {ts.Seconds}s";
-                game.LastPlayed = history.LastPlayDate;
-            }
-            else
-            {
-                game.TimesPlayed = "0";
-                game.PlayTime = "0m 0s";
-            }
-        }
-
-        // Apply Show Games filter via the service
-        var filtered = _gameFilter.FilterByShowGamesSetting(games);
-        if (filtered.Count != games.Count)
-        {
-            games.Clear();
-            games.AddRange(filtered);
-        }
+        _gameCards.ApplyFavoritesAndHistory(games);
     }
 
     partial void OnGamesChanged(ObservableCollection<GameCardViewModel> value)
