@@ -20,21 +20,35 @@ public class Stats
     private string _statsApiUrl = "";
 
     /// <summary>
-    ///     Initializes a new instance of the Stats class, loading API configuration.
+    ///     Initializes a new instance of the Stats class, loading API configuration from the
+    ///     configuration's encoded API key.
     /// </summary>
     public Stats(IHttpClientFactory httpClientFactory, IConfiguration configuration, ILogger logger)
+        : this(httpClientFactory, configuration, logger, null)
+    {
+    }
+
+    /// <summary>
+    ///     Initializes a new instance of the Stats class using an injected API key provider.
+    /// </summary>
+    /// <param name="httpClientFactory">The HTTP client factory used for stats requests.</param>
+    /// <param name="configuration">The application configuration.</param>
+    /// <param name="logger">The logger used for outcome reporting.</param>
+    /// <param name="apiKeyProvider">Optional API key provider; falls back to configuration.</param>
+    public Stats(IHttpClientFactory httpClientFactory, IConfiguration configuration, ILogger logger,
+        IApiKeyProvider? apiKeyProvider)
     {
         _httpClientFactory = httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        LoadConfiguration(configuration);
+        LoadConfiguration(configuration, apiKeyProvider ?? new ApiKeyProvider(configuration));
     }
 
-    private void LoadConfiguration(IConfiguration configuration)
+    private void LoadConfiguration(IConfiguration configuration, IApiKeyProvider apiKeyProvider)
     {
         try
         {
             // Read ApiKey
-            _apiKey = AppConstants.GetApiKey();
+            _apiKey = apiKeyProvider.GetApiKey();
 
             if (string.IsNullOrEmpty(_apiKey)) // ApiKey is missing or empty, disable API and log error locally
             {

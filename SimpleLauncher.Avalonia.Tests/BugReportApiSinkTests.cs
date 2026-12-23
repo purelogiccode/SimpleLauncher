@@ -4,7 +4,6 @@ using System.Text;
 using Microsoft.Extensions.Configuration;
 using Moq;
 using Serilog.Events;
-using SimpleLauncher.Core;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Diagnostics;
 using BugReportApiSink = SimpleLauncher.Core.Services.DebugAndBugReport.BugReportApiSink;
@@ -21,8 +20,6 @@ public class BugReportApiSinkTests
     [Fact]
     public async Task SinkDoesNotSubmitReportsWhenDisabled()
     {
-        AppConstants.InitializeApiKey(EncodeApiKey("test-key"));
-
         var handler = new CountingHandler();
         var httpClientFactory = new Mock<IHttpClientFactory>();
         httpClientFactory.Setup(factory => factory.CreateClient(It.IsAny<string>()))
@@ -31,6 +28,7 @@ public class BugReportApiSinkTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
             {
+                ["ApiKey"] = EncodeApiKey("test-key"),
                 ["LogPath"] = "error_user.log",
                 ["LogPathForAdmin"] = "error.log",
                 ["LogPathCritical"] = "critical_error.log"
@@ -82,6 +80,7 @@ public class BugReportApiSinkTests
             var configuration = new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
                 {
+                    ["ApiKey"] = EncodeApiKey("test-key"),
                     ["LogPath"] = "error_user.log",
                     ["LogPathForAdmin"] = "error.log",
                     ["LogPathCritical"] = "critical_error.log"

@@ -286,7 +286,9 @@ script renames it to `SimpleLauncher.exe`.
   `AsyncResourceScope` (conversion strategies, DOSBox/ISO flows, and CHD/ZIP mount processes
   register cleanup there instead of duplicating `try/finally` release blocks).
   Bounded waits use Core's cancellable `PollingHelper` (`PollResult` with timeout/abort outcomes)
-  instead of hand-rolled delay loops in the mount services.
+  instead of hand-rolled delay loops in the mount services. Remote-service credentials come from
+  the immutable `IApiKeyProvider` (`ApiKeyProvider`, registered in DI) decoded from configuration;
+  there is no process-wide mutable API-key state.
 - `ArchitectureGuardTests` protects key boundaries: `SimpleLauncher.Core` cannot reference or
   import UI frameworks, `SimpleLauncher.Diagnostics` has no project references, and `#if WINDOWS`
   in Core is restricted to approved platform-adapter files.

@@ -4,7 +4,6 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
-using SimpleLauncher.Core;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services;
 
@@ -24,7 +23,7 @@ internal static class ApplicationStats
         OperationResult result;
         try
         {
-            var apiKey = AppConstants.GetApiKey();
+            var apiKey = new ApiKeyProvider(configuration).GetApiKey();
             var statsUrl = configuration.GetValue<string>("StatsApiUrl2") ??
                            "https://www.purelogiccode.com/ApplicationStats/stats";
             var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.0.0";

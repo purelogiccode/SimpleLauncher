@@ -6,18 +6,10 @@ using Moq;
 using Serilog.Core;
 using Serilog.Events;
 using SimpleLauncher.Avalonia.Services.UsageStats;
-using SimpleLauncher.Core;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.UsageStats;
 
 namespace SimpleLauncher.Avalonia.Tests;
-
-/// <summary>
-///     This collection must never run in parallel with other test classes: its tests
-///     mutate the process-wide API key initialized by <see cref="AppConstants" />.
-/// </summary>
-[CollectionDefinition(nameof(NetworkFailureLogging), DisableParallelization = true)]
-public sealed class NetworkFailureLogging;
 
 /// <summary>
 ///     Regression tests for bug #67150: a DNS failure ("Hôte inconnu") during a stats API
@@ -25,14 +17,11 @@ public sealed class NetworkFailureLogging;
 ///     live API. Network failures are expected external conditions and must be logged at
 ///     Information only — never Warning/Error — so the bug report service stays silent.
 /// </summary>
-[Collection(nameof(NetworkFailureLogging))]
 public class ApplicationStatsNetworkFailureTests
 {
     [Fact]
     public async Task ApplicationStats_DnsFailure_IsLoggedAtInformation_NotAsBug()
     {
-        AppConstants.InitializeApiKey(EncodeApiKey("test-key"));
-
         var sink = new CaptureSink();
         var logger = new LoggerConfiguration().WriteTo.Sink(sink).CreateLogger();
 
@@ -43,6 +32,7 @@ public class ApplicationStatsNetworkFailureTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
             {
+                ["ApiKey"] = EncodeApiKey("test-key"),
                 ["StatsApiUrl2"] = "https://www.purelogiccode.com/ApplicationStats/stats"
             })
             .Build();
@@ -58,8 +48,6 @@ public class ApplicationStatsNetworkFailureTests
     [Fact]
     public async Task CoreStats_DnsFailure_IsLoggedAtInformation_NotAsBug()
     {
-        AppConstants.InitializeApiKey(EncodeApiKey("test-key"));
-
         var sink = new CaptureSink();
         var logger = new LoggerConfiguration().WriteTo.Sink(sink).CreateLogger();
 
@@ -70,6 +58,7 @@ public class ApplicationStatsNetworkFailureTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
             {
+                ["ApiKey"] = EncodeApiKey("test-key"),
                 ["StatsApiUrl"] = "https://www.purelogiccode.com/simplelauncher/stats/stats/"
             })
             .Build();
@@ -91,8 +80,6 @@ public class ApplicationStatsNetworkFailureTests
     [Fact]
     public async Task CoreStats_Timeout_IsLoggedAtInformation_NotAsBug()
     {
-        AppConstants.InitializeApiKey(EncodeApiKey("test-key"));
-
         var sink = new CaptureSink();
         var logger = new LoggerConfiguration().WriteTo.Sink(sink).CreateLogger();
 
@@ -103,6 +90,7 @@ public class ApplicationStatsNetworkFailureTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
             {
+                ["ApiKey"] = EncodeApiKey("test-key"),
                 ["StatsApiUrl"] = "https://www.purelogiccode.com/simplelauncher/stats/stats/"
             })
             .Build();
@@ -126,8 +114,6 @@ public class ApplicationStatsNetworkFailureTests
     [Fact]
     public async Task CoreStats_RateLimitResponse_IsLoggedAtInformation_NotAsBug()
     {
-        AppConstants.InitializeApiKey(EncodeApiKey("test-key"));
-
         var sink = new CaptureSink();
         var logger = new LoggerConfiguration().WriteTo.Sink(sink).CreateLogger();
 
@@ -138,6 +124,7 @@ public class ApplicationStatsNetworkFailureTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
             {
+                ["ApiKey"] = EncodeApiKey("test-key"),
                 ["StatsApiUrl"] = "https://www.purelogiccode.com/simplelauncher/stats/stats/"
             })
             .Build();
@@ -167,8 +154,6 @@ public class ApplicationStatsNetworkFailureTests
     [Fact]
     public async Task CoreStats_EmulatorRateLimitResponse_LogsSingleInformationEvent_NotABug()
     {
-        AppConstants.InitializeApiKey(EncodeApiKey("test-key"));
-
         var sink = new CaptureSink();
         var logger = new LoggerConfiguration().WriteTo.Sink(sink).CreateLogger();
 
@@ -179,6 +164,7 @@ public class ApplicationStatsNetworkFailureTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
             {
+                ["ApiKey"] = EncodeApiKey("test-key"),
                 ["StatsApiUrl"] = "https://www.purelogiccode.com/simplelauncher/stats/stats/"
             })
             .Build();

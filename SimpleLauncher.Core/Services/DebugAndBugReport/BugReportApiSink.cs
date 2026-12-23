@@ -31,7 +31,7 @@ public class BugReportApiSink : DiagnosticsSink
         var options = new BugReportSinkOptions
         {
             LogFolder = logFolder,
-            ApiKey = AppConstants.GetApiKey(),
+            ApiKey = new ApiKeyProvider(configuration).GetApiKey(),
             // The main application must not silently use the embedded key when its configured
             // key is missing; a misconfigured app should stop reporting instead.
             UseDefaultApiKey = false,

@@ -22,16 +22,20 @@ public class ParameterResolverService : IParameterResolverService
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger _logger;
+    private readonly IApiKeyProvider? _apiKeyProvider;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="ParameterResolverService" /> class.
     /// </summary>
     /// <param name="httpClientFactory">The HTTP client factory for making API requests.</param>
     /// <param name="logErrors">The logger instance for error logging.</param>
-    public ParameterResolverService(IHttpClientFactory httpClientFactory, ILogger logErrors)
+    /// <param name="apiKeyProvider">Optional API key provider used for the request header.</param>
+    public ParameterResolverService(IHttpClientFactory httpClientFactory, ILogger logErrors,
+        IApiKeyProvider? apiKeyProvider = null)
     {
         _httpClientFactory = httpClientFactory;
         _logger = logErrors;
+        _apiKeyProvider = apiKeyProvider;
     }
 
     /// <summary>
@@ -42,7 +46,7 @@ public class ParameterResolverService : IParameterResolverService
     public async Task<OperationResult<ParameterResolverResult>> ResolveParametersAsync(
         ParameterResolverRequest request)
     {
-        var apiKey = AppConstants.GetApiKey();
+        var apiKey = _apiKeyProvider?.GetApiKey() ?? "";
         var client = _httpClientFactory.CreateClient("ParameterResolverClient");
 
         var jsonContent = JsonSerializer.Serialize(request, JsonOptions);

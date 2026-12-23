@@ -227,9 +227,6 @@ public class App : Application, IDisposable
 
         var configuration = builder.Build();
 
-        // Decrypt the API key once at launch so it is available to every service at runtime.
-        AppConstants.InitializeApiKey(configuration["ApiKey"]);
-
         // Serilog setup
         var (bugReportSink, appDataLogFolder) = AppLogging.Configure(configuration);
         Log.Debug("Startup phase: logging ready at {ElapsedMs} ms", startupSw.ElapsedMilliseconds);

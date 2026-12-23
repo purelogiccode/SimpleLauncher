@@ -87,6 +87,8 @@ internal static class AvaloniaServiceRegistration
     {
         // Register configuration
         services.AddSingleton(configuration);
+        services.AddSingleton<IApiKeyProvider>(sp =>
+            new ApiKeyProvider(sp.GetRequiredService<IConfiguration>()));
 
         // Register the Serilog logger so ILogger ctor parameters resolve to Log.Logger
         services.AddSingleton(Log.Logger);

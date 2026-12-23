@@ -5,8 +5,8 @@ using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Configuration;
-using SimpleLauncher.Core;
 using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Services;
 using SimpleLauncher.Core.Services.PlaySound;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
@@ -18,6 +18,7 @@ internal partial class SupportViewModel : ObservableObject
 {
     private readonly IConfiguration _configuration;
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IApiKeyProvider _apiKeyProvider;
     private readonly ILogger _logger;
     private readonly IMessageBoxLibraryService _messageBox;
     private readonly PlaySoundEffects _playSoundEffects;
@@ -36,9 +37,10 @@ internal partial class SupportViewModel : ObservableObject
     /// <param name="messageBox">The message box service for displaying dialogs.</param>
     /// <param name="resourceProvider">The resource provider for localized strings.</param>
     /// <param name="logger">The logger for recording errors and debug information.</param>
+    /// <param name="apiKeyProvider">Optional API key provider; falls back to configuration.</param>
     public SupportViewModel(PlaySoundEffects playSoundEffects, IHttpClientFactory httpClientFactory,
         IConfiguration configuration, IMessageBoxLibraryService messageBox, IResourceProvider resourceProvider,
-        ILogger logger)
+        ILogger logger, IApiKeyProvider? apiKeyProvider = null)
     {
         _playSoundEffects = playSoundEffects;
         _httpClientFactory = httpClientFactory;
@@ -46,6 +48,7 @@ internal partial class SupportViewModel : ObservableObject
         _messageBox = messageBox;
         _ = resourceProvider;
         _logger = logger;
+        _apiKeyProvider = apiKeyProvider ?? new ApiKeyProvider(configuration);
     }
 
     /// <summary>Event raised when the window should be closed.</summary>
@@ -116,7 +119,7 @@ internal partial class SupportViewModel : ObservableObject
     {
         var apiBaseUrl = _configuration.GetValue<string>("EmailApiBaseUrl") ??
                          "https://www.purelogiccode.com/customeremailservice/api/send-customer-email/";
-        var apiKey = AppConstants.GetApiKey();
+        var apiKey = _apiKeyProvider.GetApiKey();
         var supportEmailTo = _configuration.GetValue<string>("SupportEmailTo") ?? "contact@purelogiccode.com";
 
         _logger.Debug($"[Support] EmailApiBaseUrl from config: '{apiBaseUrl}'");

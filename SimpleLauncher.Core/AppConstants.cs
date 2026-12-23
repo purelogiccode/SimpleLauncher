@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace SimpleLauncher.Core;
 
 /// <summary>
@@ -96,45 +94,4 @@ internal static class AppConstants
     ///     Sort order value that sorts MAME games by machine description.
     /// </summary>
     internal const string MameSortOrderMachineDescription = "MachineDescription";
-
-    // API key
-    /// <summary>
-    ///     The runtime-decoded application API key. The encrypted value is read from appsettings.json
-    ///     and decoded once at application launch via <see cref="InitializeApiKey" />.
-    /// </summary>
-    private static string? _apiKey;
-
-    /// <summary>
-    ///     Reads the encrypted API key from configuration, decodes it, and caches the plaintext
-    ///     for the rest of the application lifetime. Called once at application launch.
-    /// </summary>
-    /// <param name="encodedApiKey">The double Base64-encoded API key from appsettings.json ("ApiKey" entry).</param>
-    public static void InitializeApiKey(string? encodedApiKey)
-    {
-        _apiKey = DecodeApiKey(encodedApiKey);
-    }
-
-    /// <summary>
-    ///     Returns the application API key (decrypted at launch), or an empty string if it was
-    ///     not initialized or could not be decoded.
-    /// </summary>
-    public static string GetApiKey()
-    {
-        return _apiKey ?? "";
-    }
-
-    private static string DecodeApiKey(string? encodedApiKey)
-    {
-        if (string.IsNullOrEmpty(encodedApiKey)) return "";
-
-        try
-        {
-            var decodedOnce = Encoding.UTF8.GetString(Convert.FromBase64String(encodedApiKey));
-            return Encoding.UTF8.GetString(Convert.FromBase64String(decodedOnce));
-        }
-        catch (FormatException)
-        {
-            return "";
-        }
-    }
 }
