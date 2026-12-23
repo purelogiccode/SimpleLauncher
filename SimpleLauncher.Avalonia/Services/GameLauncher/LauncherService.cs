@@ -13,6 +13,7 @@ using SimpleLauncher.Core.Services.GameLauncher;
 using SimpleLauncher.Core.Services.GameLauncher.MountFiles;
 using SimpleLauncher.Core.Services.GamePad;
 using SimpleLauncher.Core.Services.InjectEmulatorConfig;
+using SimpleLauncher.Core.Services.Lifecycle;
 using SimpleLauncher.Core.Services.SettingsManager;
 using SimpleLauncher.Core.Services.UsageStats;
 using CheckApplicationControlPolicyService = SimpleLauncher.Core.Services.CheckApplicationControlPolicyService;
@@ -153,14 +154,13 @@ internal class LauncherService : ILauncherService
         var isDirectory = Directory.Exists(resolvedFilePath);
         var ext = isDirectory ? "" : Path.GetExtension(resolvedFilePath).ToUpperInvariant();
         var actualFilePath = resolvedFilePath;
-        string? cleanupPath = null; // temp dir to clean up after launch
         var emulatorName = selectedEmulatorManager.EmulatorName ?? "";
         var emulatorLocation = selectedEmulatorManager.EmulatorLocation ?? "";
 
-        // Mount handles live for the whole launch (drive must stay mounted while the
-        // emulator runs — mirroring the WPF strategies which dispose after launch).
-        MountChdDrive? mountedChd = null;
-        MountXisoDrive? mountedXiso = null;
+        // Track resources acquired for this launch (temporary extraction directories and
+        // mounted drives) and release them in reverse order after the emulator exits or
+        // the launch fails/returns early.
+        await using var launchResources = new AsyncResourceScope(Log.Logger);
 
         // The overlay state is reference-counted: every SetLoadingState(true) below has a
         // matching SetLoadingState(false) in a finally block, so no path (including
@@ -259,9 +259,14 @@ internal class LauncherService : ILauncherService
                             var (gameFilePath, tempDirectoryPath) =
                                 await _extractionService.ExtractToTempAndGetLaunchFileAsync(
                                     resolvedFilePath, selectedSystemManager.FileFormatsToLaunch);
-                            // Always track the temp directory so the finally block removes it
+                            // Always track the temp directory so the launch resource scope removes it
                             // even when extraction yields no launchable file (early return).
-                            if (!string.IsNullOrEmpty(tempDirectoryPath)) cleanupPath = tempDirectoryPath;
+                            if (!string.IsNullOrEmpty(tempDirectoryPath))
+                            {
+                                launchResources.Add(
+                                    $"temporary extraction directory '{tempDirectoryPath}'",
+                                    () => Directory.Delete(tempDirectoryPath, true));
+                            }
                             if (gameFilePath is not null)
                             {
                                 actualFilePath = gameFilePath;
@@ -299,8 +304,9 @@ internal class LauncherService : ILauncherService
                             _localization.GetString("MountingXISO", "Mounting XISO..."));
                         try
                         {
-                            mountedXiso = await _mountXisoFiles.MountAsync(
+                            var mountedXiso = await _mountXisoFiles.MountAsync(
                                 resolvedFilePath, Log.Logger, _messageBox);
+                            launchResources.Add("XISO mount", mountedXiso);
                             if (mountedXiso.IsMounted)
                             {
                                 actualFilePath = mountedXiso.MountedPath;
@@ -336,8 +342,9 @@ internal class LauncherService : ILauncherService
                         {
                             var consoleAlias = _mountChdFiles.GetConsoleAliasFromSystemName(
                                 selectedSystemManager.SystemName, emulatorName, emulatorLocation, Log.Logger);
-                            mountedChd = await _mountChdFiles.MountAsync(
+                            var mountedChd = await _mountChdFiles.MountAsync(
                                 resolvedFilePath, consoleAlias, Log.Logger, _messageBox);
+                            launchResources.Add("CHD mount", mountedChd);
 
                             if (!mountedChd.IsMounted)
                             {
@@ -736,48 +743,9 @@ internal class LauncherService : ILauncherService
         finally
         {
             // Closes the single reference-counted show taken at the start of this method:
-            // every return/exception path above leaves the overlay hidden.
+            // every return/exception path above leaves the overlay hidden. The launch
+            // resource scope then unmounts drives and removes temporary directories.
             loadingStateProvider?.SetLoadingState(false);
-
-            // Clean up temp extraction directory
-            if (cleanupPath is not null)
-            {
-                try
-                {
-                    Log.Debug("Attempting to delete temporary extraction directory: {Path}", cleanupPath);
-                    Directory.Delete(cleanupPath, true);
-                    Log.Debug("Successfully deleted temporary extraction directory: {Path}", cleanupPath);
-                }
-                catch (Exception ex)
-                {
-                    Log.Debug(ex, "Failed to delete temp extraction dir {Path}", cleanupPath);
-                }
-            }
-
-            // Unmount the drives AFTER the emulator exited (kills the mount processes)
-            if (mountedChd is not null)
-            {
-                try
-                {
-                    await mountedChd.DisposeAsync();
-                }
-                catch (Exception ex)
-                {
-                    Log.Debug(ex, "Failed to unmount CHD drive");
-                }
-            }
-
-            if (mountedXiso is not null)
-            {
-                try
-                {
-                    await mountedXiso.DisposeAsync();
-                }
-                catch (Exception ex)
-                {
-                    Log.Debug(ex, "Failed to unmount XISO drive");
-                }
-            }
         }
     }
 

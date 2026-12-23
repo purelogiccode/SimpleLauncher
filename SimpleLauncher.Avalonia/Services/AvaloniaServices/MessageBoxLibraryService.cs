@@ -1166,22 +1166,11 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     public async Task<MessageBoxResult> AreYouSureYouWantToDeleteTheGameMessageBoxAsync(string fileNameWithExtension)
     {
         if (O == null) return MessageBoxResult.Cancel;
-        var loc = App.ServiceProvider?.GetService<LocalizationService>();
-        var areYouSure =
-            loc?.GetString("Areyousureyouwanttodeletethefile") is { } s1 && !string.Equals(s1,
-                "Areyousureyouwanttodeletethefile"
-                , StringComparison.OrdinalIgnoreCase)
-                ? s1
-                : "Are you sure you want to delete the file";
-        var thisAction = loc?.GetString("Thisactionwilldelete") is { } s2 && !string.Equals(s2, "Thisactionwilldelete"
-            , StringComparison.OrdinalIgnoreCase)
-            ? s2
-            : "This action will delete the file from the HDD and cannot be undone.";
-        var confirm =
-            loc?.GetString("ConfirmDeletion") is { } s3 &&
-            !string.Equals(s3, "ConfirmDeletion", StringComparison.OrdinalIgnoreCase)
-                ? s3
-                : "Confirm Deletion";
+        var areYouSure = _localization.GetString("Areyousureyouwanttodeletethefile",
+            "Are you sure you want to delete the file");
+        var thisAction = _localization.GetString("Thisactionwilldelete",
+            "This action will delete the file from the HDD and cannot be undone.");
+        var confirm = _localization.GetString("ConfirmDeletion", "Confirm Deletion");
         return await ShowAsync(O, $"{areYouSure} '{fileNameWithExtension}'?\n\n{thisAction}", confirm,
             MessageButtons.YesNo, MessageIcon.Question);
     }
@@ -1218,22 +1207,11 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
         string fileNameWithoutExtension)
     {
         if (O == null) return MessageBoxResult.Cancel;
-        var loc = App.ServiceProvider?.GetService<LocalizationService>();
-        var areYouSure =
-            loc?.GetString("Areyousureyouwanttodeletethecoverimageof") is { } s1 &&
-            !string.Equals(s1, "Areyousureyouwanttodeletethecoverimageof"
-                , StringComparison.OrdinalIgnoreCase)
-                ? s1
-                : "Are you sure you want to delete the cover image of";
-        var thisAction = loc?.GetString("Thisactionwilldelete") is { } s2 && !string.Equals(s2, "Thisactionwilldelete"
-            , StringComparison.OrdinalIgnoreCase)
-            ? s2
-            : "This action will delete the file from the HDD and cannot be undone.";
-        var confirm =
-            loc?.GetString("ConfirmDeletion") is { } s3 &&
-            !string.Equals(s3, "ConfirmDeletion", StringComparison.OrdinalIgnoreCase)
-                ? s3
-                : "Confirm Deletion";
+        var areYouSure = _localization.GetString("Areyousureyouwanttodeletethecoverimageof",
+            "Are you sure you want to delete the cover image of");
+        var thisAction = _localization.GetString("Thisactionwilldelete",
+            "This action will delete the file from the HDD and cannot be undone.");
+        var confirm = _localization.GetString("ConfirmDeletion", "Confirm Deletion");
         return await ShowAsync(O, $"{areYouSure} '{fileNameWithoutExtension}'?\n\n{thisAction}", confirm,
             MessageButtons.YesNo, MessageIcon.Question);
     }

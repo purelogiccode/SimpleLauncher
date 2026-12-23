@@ -11,7 +11,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
-using SimpleLauncher.Avalonia.Services.AvaloniaServices;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services;
 using CoreMessageBoxResult = SimpleLauncher.Core.Models.MessageBoxResult;
@@ -40,6 +39,7 @@ internal partial class AvaloniaCheckForUpdatesService
     private readonly HttpClient _httpClient;
     private readonly ILogger _logger;
     private readonly IMessageBoxLibraryService _messageBoxLibrary;
+    private readonly IServiceProvider? _serviceProvider;
     private readonly string _updaterDirectory;
 
     /// <summary>
@@ -49,9 +49,12 @@ internal partial class AvaloniaCheckForUpdatesService
     /// <param name="messageBoxLibrary">The message box service used to prompt the user about updates.</param>
     /// <param name="logger">The logger instance.</param>
     /// <param name="applicationLifetime">The application lifetime used to shut down the app after launching the updater.</param>
+    /// <param name="serviceProvider">The service provider used to resolve the optional update-log window.</param>
     public AvaloniaCheckForUpdatesService(IHttpClientFactory httpClientFactory,
-        IMessageBoxLibraryService messageBoxLibrary, ILogger logger, IApplicationLifetime applicationLifetime)
-        : this(httpClientFactory, messageBoxLibrary, logger, applicationLifetime, AppDomain.CurrentDomain.BaseDirectory)
+        IMessageBoxLibraryService messageBoxLibrary, ILogger logger, IApplicationLifetime applicationLifetime,
+        IServiceProvider? serviceProvider = null)
+        : this(httpClientFactory, messageBoxLibrary, logger, applicationLifetime,
+            AppDomain.CurrentDomain.BaseDirectory, serviceProvider)
     {
     }
 
@@ -61,13 +64,14 @@ internal partial class AvaloniaCheckForUpdatesService
     /// </summary>
     internal AvaloniaCheckForUpdatesService(IHttpClientFactory httpClientFactory,
         IMessageBoxLibraryService messageBoxLibrary, ILogger logger, IApplicationLifetime applicationLifetime,
-        string updaterDirectory)
+        string updaterDirectory, IServiceProvider? serviceProvider = null)
     {
         ArgumentNullException.ThrowIfNull(httpClientFactory);
         _httpClient = httpClientFactory.CreateClient("UpdateCheckerClient");
         _messageBoxLibrary = messageBoxLibrary;
         _logger = logger;
         _applicationLifetime = applicationLifetime;
+        _serviceProvider = serviceProvider;
         _updaterDirectory = updaterDirectory;
     }
 
@@ -652,16 +656,15 @@ internal partial class AvaloniaCheckForUpdatesService
     }
 
     /// <summary>
-    ///     Resolves the update log window from the static service provider (same pattern
-    ///     as <see cref="MessageBoxLibraryService" />). Returns null when the container is
-    ///     not available (unit tests) — the log window is optional UX, never a hard
-    ///     dependency of the update flow.
+    ///     Resolves the optional update log window from the injected service provider.
+    ///     Returns null when the provider is not available (unit tests) - the log window
+    ///     is optional UX, never a hard dependency of the update flow.
     /// </summary>
     private UpdateLogWindow? TryResolveUpdateLogWindow()
     {
         try
         {
-            return App.ServiceProvider?.GetService<UpdateLogWindow>();
+            return _serviceProvider?.GetService<UpdateLogWindow>();
         }
         catch (Exception ex)
         {

@@ -38,8 +38,8 @@ Status markers:
 
 ## 3. Replace ambient/static dependencies with explicit injection
 
-- [ ] Reduce direct `App.ServiceProvider` lookups (currently ~95 in `SimpleLauncher.Avalonia`) by injecting dependencies through constructors.
-- [x] Remove service-locator dependencies from `ApplicationStats`, `SoundConfigurationWindow`/`SoundConfigurationViewModel`, and `AboutWindow` via constructor injection.
+- [ ] Reduce direct `App.ServiceProvider` lookups (currently ~92 in `SimpleLauncher.Avalonia`) by injecting dependencies through constructors.
+- [x] Remove service-locator dependencies from `ApplicationStats`, `SoundConfigurationWindow`/`SoundConfigurationViewModel`, `AboutWindow`, `AvaloniaCheckForUpdatesService` (injected `IServiceProvider`), and two localization lookups in `MessageBoxLibraryService`.
 - [ ] Allow service-locator access only in the composition root or unavoidable UI/view-creation boundaries.
 - [x] Extract dependency registration from `App.axaml.cs` into `Composition/AvaloniaServiceRegistration.cs`.
 - [ ] Extract remaining startup sequencing from `App.axaml.cs` into a `StartupOrchestrator` with ordered, testable steps.
@@ -64,10 +64,12 @@ Status markers:
 
 ## 5. Add an explicit launch-session and resource lifecycle
 
-- [ ] Introduce a `LaunchSession` / `ResourceScope` abstraction that owns mounts, temporary extraction folders, child processes, conversions, and cleanup actions.
-- [ ] Register cleanup actions in reverse order and make session disposal idempotent.
-- [ ] Implement cancellation-aware `IAsyncDisposable` for launch sessions.
-- [ ] Refactor launch strategies and mount services to create/use a session instead of coordinating cleanup manually in multiple places.
+- [x] Introduce an `AsyncResourceScope` abstraction that owns cleanup actions and releases them in reverse order.
+- [ ] Layer a `LaunchSession` abstraction on top of `AsyncResourceScope` so mounts, temporary extraction folders, child processes, and conversions are owned by one launch object.
+- [x] Register cleanup actions in reverse order and make scope disposal idempotent (`AsyncResourceScopeTests`).
+- [x] Implement `IAsyncDisposable` cleanup with fault isolation in `AsyncResourceScope`.
+- [x] Refactor `LauncherService` cleanup to use `AsyncResourceScope` for temporary extraction directories and mounted drives.
+- [ ] Refactor remaining launch strategies and mount services to use the shared resource scope instead of local `try/finally` cleanup.
 - [ ] Ensure mount/launch failures, early process exits, and cancellation always release resources.
 - [ ] Replace ad-hoc polling loops with a shared cancellable wait/poll helper with explicit timeouts.
 - [ ] Add tests for common failure races: mount timeout, missing file in mount, process start failure, early process exit, cancellation during extraction/conversion.
