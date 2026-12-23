@@ -6,30 +6,11 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using SimpleLauncher.Diagnostics;
-using BugReportApiSink = SimpleLauncher.Core.Services.DebugAndBugReport.BugReportApiSink;
-using Serilog.Events;
 using SimpleLauncher.Avalonia.Composition;
-// ReSharper disable once RedundantUsingDirective
-using SimpleLauncher.Avalonia.Models;
-using SimpleLauncher.Avalonia.Services;
-using SimpleLauncher.Avalonia.Services.SettingsDatabase;
-using SimpleLauncher.Avalonia.Services.SystemManager;
-using SimpleLauncher.Avalonia.Services.Theme;
-using SimpleLauncher.Avalonia.Services.TrayIcon;
-using SimpleLauncher.Avalonia.Services.UsageStats;
-// ReSharper disable once RedundantUsingDirective
-using SimpleLauncher.Avalonia.Views;
 using SimpleLauncher.Core;
-using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services;
 using SimpleLauncher.Core.Services.CheckPaths;
-using SimpleLauncher.Core.Services.GamePad;
-using SimpleLauncher.Core.Services.SettingsManager;
-using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
-#if WINDOWS
-using SimpleLauncher.Avalonia.Services.TakeScreenshot;
-#endif
+using SimpleLauncher.Diagnostics;
 namespace SimpleLauncher.Avalonia;
 
 /// <summary>
@@ -76,7 +57,7 @@ public class App : Application, IDisposable
     }
 
     /// <summary>
-    ///     Cleans up the single-instance mutex and event handle, and disposes the tray icon.
+    ///     Cleans up the single-instance mutex and event handle, and disposes application services.
     /// </summary>
     public void Dispose()
     {
@@ -85,75 +66,7 @@ public class App : Application, IDisposable
         Dispatcher.UIThread.UnhandledException -= App_DispatcherUnhandledException;
         TaskScheduler.UnobservedTaskException -= TaskScheduler_UnobservedTaskException;
 
-        try
-        {
-            ServiceProvider?.GetService<AvaloniaTrayIconManager>()?.Dispose();
-        }
-        catch (Exception ex)
-        {
-            Log.Debug(ex, "Error disposing the tray icon manager");
-        }
-
-        // Cancel any running RetroAchievements hash scan and wait (bounded) so no
-        // scan threads or CLI hashing processes are orphaned by the shutdown.
-        try
-        {
-            ServiceProvider?.GetService<IRetroAchievementsHashScanner>()
-                ?.CancelScanAndWaitAsync(TimeSpan.FromSeconds(10))
-                .GetAwaiter()
-                .GetResult();
-        }
-        catch (Exception ex)
-        {
-            Log.Debug(ex, "Error canceling the RetroAchievements hash scan on shutdown");
-        }
-
-        try
-        {
-            var gamePadController = ServiceProvider?.GetService<GamePadController>();
-            if (gamePadController is not null)
-            {
-                // Observe faults but don't block: Dispose would destroy the controller
-                // while an awaited StopAsync is still in flight (AV-11).
-                _ = gamePadController.StopAsync().ContinueWith(static t =>
-                {
-                    if (t.IsFaulted) Log.Debug(t.Exception, "Failed to stop the gamepad controller on shutdown");
-                }, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
-                gamePadController.Dispose();
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Debug(ex, "Error disposing the gamepad controller");
-        }
-
-        try
-        {
-            ServiceProvider?.GetService<AvaloniaGameFileWatcherService>()?.Dispose();
-        }
-        catch (Exception ex)
-        {
-            Log.Debug(ex, "Error disposing the game file watcher service");
-        }
-
-        // WPF parity: close the debug window singleton and flush the log tail before exit.
-        try
-        {
-            DebugWindow.ShutdownWindow();
-        }
-        catch (Exception ex)
-        {
-            Log.Debug(ex, "Error shutting down the debug window");
-        }
-
-        try
-        {
-            Log.CloseAndFlush();
-        }
-        catch (Exception ex)
-        {
-            Log.Debug(ex, "Error flushing the log on shutdown");
-        }
+        new ShutdownCoordinator(ServiceProvider).Shutdown();
 
         ReleaseSingleInstanceMutex();
         _singleInstanceMutex?.Dispose();
@@ -318,26 +231,7 @@ public class App : Application, IDisposable
         AppConstants.InitializeApiKey(configuration["ApiKey"]);
 
         // Serilog setup
-        var appDataLogFolder = AppDataPaths.SimpleLauncherDataFolder;
-        Directory.CreateDirectory(appDataLogFolder);
-
-        // Sink that forwards Warning+ events to the bug report API
-        var bugReportSink = new BugReportApiSink();
-
-        Log.Logger = new LoggerConfiguration()
-            .MinimumLevel.Debug()
-            .Enrich.FromLogContext()
-            .WriteTo.Debug(outputTemplate: "[{Level}] {Timestamp:HH:mm:ss.fff} - {Message}{NewLine}{Exception}")
-            .WriteTo.Async(a => a.File(
-                PathHelper.ResolveLogFilePath(configuration),
-                LogEventLevel.Warning,
-                outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff} [{Level}] {Message}{NewLine}{Exception}",
-                rollingInterval: RollingInterval.Day,
-                retainedFileCountLimit: 7))
-            .WriteTo.Sink(new DebugWindowSink())
-            .WriteTo.Sink(bugReportSink)
-            .CreateLogger();
-        Log.Information("SimpleLauncher.Avalonia starting up");
+        var (bugReportSink, appDataLogFolder) = AppLogging.Configure(configuration);
         Log.Debug("Startup phase: logging ready at {ElapsedMs} ms", startupSw.ElapsedMilliseconds);
 
         // DI container
@@ -351,67 +245,9 @@ public class App : Application, IDisposable
         });
         Log.Debug("Startup phase: DI container built at {ElapsedMs} ms", startupSw.ElapsedMilliseconds);
 
-        // One-time migration from the legacy files (favorites.dat, playhistory.dat,
-        // settings.xml, system.xml) into the unified SQLite database (settings.dat in
-        // AppData). Idempotent: does nothing when settings.dat is already valid. On
-        // success legacy files are shelved as .bak; on failure they are left untouched
-        // and the managers fall back to reading them.
-        try
-        {
-            AvaloniaLegacyMigrator.EnsureMigrated(
-                ServiceProvider.GetRequiredService<IConfiguration>(),
-                ServiceProvider.GetRequiredService<ILogger>(),
-                ServiceProvider.GetRequiredService<ICredentialProtector>());
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Legacy settings migration failed; continuing with legacy files");
-        }
-        Log.Debug("Startup phase: legacy migration done at {ElapsedMs} ms", startupSw.ElapsedMilliseconds);
-
-        // Apply the saved language (from settings.xml) once at startup, BEFORE any UI is
-        // constructed. Resolving SettingsManagerService here also forces the settings ->
-        // message-box-library -> localization chain to build once, in a safe order.
-        var localizationService = ServiceProvider.GetRequiredService<LocalizationService>();
-        var savedLanguage = ServiceProvider.GetRequiredService<SettingsManagerService>().Language;
-        var startupLanguage = ResolveStartupLanguage(startupArgs, savedLanguage);
-        if (!string.IsNullOrEmpty(startupLanguage) &&
-            !string.Equals(startupLanguage, "en", StringComparison.OrdinalIgnoreCase))
-        {
-            localizationService.LoadLanguage(startupLanguage);
-        }
-
-
-        // Initialize the bug report sink with DI services (queues Warning+ events to the API)
-        bugReportSink.Initialize(
-            ServiceProvider.GetRequiredService<IHttpClientFactory>(),
-            ServiceProvider.GetRequiredService<IConfiguration>(),
-            ServiceProvider.GetRequiredService<IDeleteFilesService>(),
-            appDataLogFolder);
-
-        // Delete temp folders and unneeded files in the background.
-        // Resolve the service up front so the fire-and-forget task never reaches into
-        // App.ServiceProvider later (it may be disposed once the application shuts down).
-        try
-        {
-            var cleanupService = ServiceProvider.GetRequiredService<ICleanSimpleLauncherFolderService>();
-            _ = Task.Run(() =>
-            {
-                try
-                {
-                    cleanupService.CleanupTrash();
-                    cleanupService.CleanupTempFiles();
-                }
-                catch (Exception ex)
-                {
-                    Log.Error(ex, "Failed to cleanup trash in SimpleLauncher folder");
-                }
-            });
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Failed to resolve the background folder cleanup service");
-        }
+        var startup = new StartupOrchestrator(ServiceProvider, desktopLifetime, startupArgs, isDebugMode,
+            displayHistoryWindow, startupSw);
+        startup.RunPreUiStartup(bugReportSink, appDataLogFolder);
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime)
         {
@@ -421,107 +257,12 @@ public class App : Application, IDisposable
             // Start listening for second-instance signals
             _ = ListenForSecondInstanceAsync(lifetime);
 
-            // Show main window
-            var mainWindow = ServiceProvider.GetRequiredService<MainWindow>();
-            Log.Debug("Startup phase: MainWindow resolved at {ElapsedMs} ms", startupSw.ElapsedMilliseconds);
-            lifetime.MainWindow = mainWindow;
-            mainWindow.Show();
-            Log.Debug("Startup phase: MainWindow shown at {ElapsedMs} ms", startupSw.ElapsedMilliseconds);
-
-            // WPF parity: open the debug window when launched with -debug
-            if (isDebugMode) DebugWindow.ShowDebugWindow(ServiceProvider);
-
-            // F8 global hotkey → active window screenshot (Windows-only)
-#if WINDOWS
-            try
-            {
-                var hotkeyService = ServiceProvider.GetRequiredService<AvaloniaGlobalHotkeyService>();
-                var screenshotService = ServiceProvider.GetRequiredService<AvaloniaActiveWindowScreenshotService>();
-                hotkeyService.F8Pressed += async () =>
-                {
-                    try
-                    {
-                        await screenshotService.CaptureActiveWindowAsync();
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Error(ex, "Error in the F8 screenshot handler");
-                    }
-                };
-                hotkeyService.Initialize();
-
-                if (!hotkeyService.IsRegistered)
-                {
-                    var localization = ServiceProvider.GetService<LocalizationService>();
-                    var msg = localization?.GetString("F8ShortcutInUse")
-                              ??
-                              "The F8 shortcut key is already in use by another program. Because of this, the screenshot functionality is turned off.";
-                    _ =
-                        MessageDialogWindow.ShowAsync(mainWindow, msg, "SimpleLauncher", MessageButtons.Ok,
-                            MessageIcon.Warning, localization);
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Error initializing the F8 global hotkey. The screenshot functionality is turned off");
-            }
-#endif
-
-            // Tray icon (cross-platform)
-            try
-            {
-                var trayManager = ServiceProvider.GetRequiredService<AvaloniaTrayIconManager>();
-                trayManager.Initialize(mainWindow);
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Error initializing the tray icon. The application will continue without it");
-            }
-
-            // Phase 3 lifecycle: status-bar timer, write-access + required-files checks,
-            // play-history migration, usage stats, and the silent update check.
-            try
-            {
-                var lifecycle = ServiceProvider.GetRequiredService<AvaloniaApplicationLifecycleService>();
-                var startupService = ServiceProvider.GetRequiredService<AvaloniaStartupInitializationService>();
-
-                // Status text auto-clears after the configured timeout (default 3 s)
-                startupService.StatusBarTimeout += mainWindow.ResetStatusText;
-                // Pagination buttons start disabled until the first library load
-                startupService.PaginationReset += () =>
-                {
-                    mainWindow.SetPrevPageButtonEnabled(false);
-                    mainWindow.SetNextPageButtonEnabled(false);
-                };
-
-                _ = RunStartupTasksAsync(lifecycle, ServiceProvider);
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Error initializing the application lifecycle service");
-            }
-
-            // WPF parity: the updater restarts the app with -whatsnew after a successful
-            // update; show the update-history window (modal over the main window) once the
-            // main loop is pumping.
-            if (displayHistoryWindow)
-                Dispatcher.UIThread.Post(() => _ = ShowUpdateHistoryWindowAsync(mainWindow));
+            startup.RunUiStartup();
         }
 
         base.OnFrameworkInitializationCompleted();
-
-        // Apply the saved base theme + accent color (parity with WPF ThemeMenuService).
-        try
-        {
-            var settingsManager = ServiceProvider.GetRequiredService<SettingsManagerService>();
-            AvaloniaThemeService.ApplyTheme(settingsManager.BaseTheme, settingsManager.AccentColor);
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Failed to apply the saved theme at startup");
-        }
+        startup.ApplyTheme();
     }
-
     /// <summary>
     ///     Shows a blocking warning window and makes it the main window, so closing it
     ///     exits the application (same outcome as the WPF message box + Shutdown).
@@ -579,40 +320,14 @@ public class App : Application, IDisposable
     /// <summary>
     ///     Extracts a language code from the "--language"/"-language"/"--language=" launch argument.
     /// </summary>
-    internal static string? TryGetLanguageArg(string[] args)
-    {
-        for (var i = 0; i < args.Length; i++)
-        {
-            var arg = args[i];
-            if (arg.StartsWith("--language=", StringComparison.OrdinalIgnoreCase)) return arg["--language=".Length..];
-
-            if (arg.Equals("--language", StringComparison.OrdinalIgnoreCase) ||
-                arg.Equals("-language", StringComparison.OrdinalIgnoreCase))
-            {
-                if (i + 1 < args.Length) return args[i + 1];
-            }
-        }
-
-        return null;
-    }
+    internal static string? TryGetLanguageArg(string[] args) => StartupArguments.TryGetLanguageArg(args);
 
     /// <summary>
     ///     Resolves the startup language: an explicit --language launch argument wins when
     ///     it names a supported language, otherwise the configured language is used.
     /// </summary>
-    internal static string ResolveStartupLanguage(string[] args, string configuredLanguage)
-    {
-        var argLanguage = TryGetLanguageArg(args);
-        if (string.IsNullOrWhiteSpace(argLanguage)) return configuredLanguage;
-
-        var canonical = LocalizationService.AvailableLanguages.Keys
-            .FirstOrDefault(code => string.Equals(code, argLanguage, StringComparison.OrdinalIgnoreCase));
-        if (canonical is not null) return canonical;
-
-        // Expected user input (e.g. --language zz): fall back to English.
-        Log.Information("Unsupported language launch argument '{Language}'. Falling back to English", argLanguage);
-        return "en";
-    }
+    internal static string ResolveStartupLanguage(string[] args, string configuredLanguage) =>
+        StartupArguments.ResolveStartupLanguage(args, configuredLanguage);
 
     /// <summary>
     ///     Listens for a signal from a second instance and brings the main window to foreground.
@@ -647,103 +362,6 @@ public class App : Application, IDisposable
                     window.Focus();
                 }
             });
-        }
-    }
-
-    /// <summary>
-    ///     Shows the update-history window when the app is restarted with the -whatsnew
-    ///     argument (WPF parity: the Avalonia updater passes -whatsnew on restart).
-    /// </summary>
-    private static async Task ShowUpdateHistoryWindowAsync(Window owner)
-    {
-        try
-        {
-            var updateHistoryWindow = ServiceProvider.GetRequiredService<UpdateHistoryWindow>();
-            // Same startup race as the first-run wizard: the main window may already be
-            // minimized to the tray (hidden), where ShowDialog would throw (bug 70742).
-            await DialogWindowHelper.ShowDialogAsync(owner, updateHistoryWindow);
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Error showing UpdateHistoryWindow with -whatsnew argument");
-        }
-    }
-
-    /// <summary>
-    ///     Runs the startup sequence in the background: play-history migration, startup
-    ///     initialization checks, usage stats, and the silent update check. All failures
-    ///     are logged — none of them should block the main window from showing.
-    /// </summary>
-    private static async Task RunStartupTasksAsync(AvaloniaApplicationLifecycleService lifecycle,
-        IServiceProvider services)
-    {
-        try
-        {
-            // Migrate legacy play-history entries (filename → full path) before the
-            // first library scan so "Recently Played" resolves old entries correctly.
-            var systems = services.GetRequiredService<SystemManagerService>().LoadSystems();
-            await lifecycle.MigratePlayHistoryAsync(systems);
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Failed to migrate play history on startup");
-        }
-
-        try
-        {
-            await lifecycle.RunStartupInitializationAsync();
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Failed to run the startup initialization tasks");
-        }
-
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await lifecycle.ReportUsageAsync();
-            }
-            catch (Exception ex)
-            {
-                Log.Debug(ex, "Usage stats reporting failed on startup");
-            }
-        });
-
-        // Call ApplicationStats API on startup (WPF parity)
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                var configuration = services.GetRequiredService<IConfiguration>();
-                var logger = services.GetRequiredService<ILogger>();
-                var httpClientFactory = services.GetRequiredService<IHttpClientFactory>();
-                await ApplicationStats.CallApplicationStatsAsync(configuration, logger, httpClientFactory);
-            }
-            catch (Exception ex)
-            {
-                Log.Debug(ex, "ApplicationStats API call failed on startup");
-            }
-        });
-
-        // Await on the UI thread (WPF parity): the check's continuations must stay on the
-        // dispatcher, because when an update exists the service shows the confirmation
-        // dialog, the update log window, and finally shuts the application down. Running
-        // this inside Task.Run created those windows on a pool thread, and Avalonia
-        // silently failed. The network calls are fully asynchronous, so this does not
-        // block startup.
-        try
-        {
-            await lifecycle.SilentCheckForUpdatesAsync();
-        }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or TimeoutException)
-        {
-            // Expected network conditions (offline, rate limit, timeout) are never bugs.
-            Log.Information(ex, "Silent update check failed on startup");
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Silent update check failed on startup");
         }
     }
 

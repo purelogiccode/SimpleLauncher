@@ -278,7 +278,9 @@ script renames it to `SimpleLauncher.exe`.
   package has one `PackageVersion` entry and `.csproj` files use versionless
   `<PackageReference Include="..." />`.
 - `SimpleLauncher.Avalonia\Composition\AvaloniaServiceRegistration.cs` owns the Avalonia DI
-  registrations; `App.axaml.cs` keeps startup, single-instance, and shutdown orchestration.
+  registrations; `AppLogging` configures Serilog, `StartupOrchestrator` runs post-DI startup,
+  `StartupArguments` parses language arguments, and `ShutdownCoordinator` runs ordered cleanup.
+  `App.axaml.cs` keeps single-instance handling, lifetime wiring, and global exception handlers.
 - `ArchitectureGuardTests` protects key boundaries: `SimpleLauncher.Core` cannot reference or
   import UI frameworks, `SimpleLauncher.Diagnostics` has no project references, and `#if WINDOWS`
   in Core is restricted to approved platform-adapter files.

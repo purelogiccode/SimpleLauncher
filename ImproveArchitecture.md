@@ -43,8 +43,9 @@ Status markers:
 - [x] Remove service-locator dependencies from `ApplicationStats`, `SoundConfigurationWindow`/`SoundConfigurationViewModel`, `AboutWindow`, `AvaloniaCheckForUpdatesService` (injected `IServiceProvider`), `MessageBoxLibraryService`, `MainWindow`, `GameDetailWindow`, `AvaloniaContextMenuFunctions`, `AvaloniaContextMenuService`, `DosBoxLaunchStrategy`, `MainViewModel`, `RetroAchievementsSettingsWindow`, `DebugWindow`, `AvaloniaTrayIconManager`, `MessageDialogWindow`, and two localization lookups in `MessageBoxLibraryService`.
 - [ ] Allow service-locator access only in the composition root or unavoidable UI/view-creation boundaries.
 - [x] Extract dependency registration from `App.axaml.cs` into `Composition/AvaloniaServiceRegistration.cs`.
-- [ ] Extract remaining startup sequencing from `App.axaml.cs` into a `StartupOrchestrator` with ordered, testable steps.
-- [ ] Extract shutdown/cleanup from `App.axaml.cs` into a `ShutdownCoordinator` that cancels and drains tracked work deterministically.
+- [x] Extract startup sequencing from `App.axaml.cs` into `Composition/StartupOrchestrator.cs` (pre-UI migration/language/sink/cleanup and desktop UI lifecycle startup).
+- [x] Extract shutdown/cleanup from `App.axaml.cs` into `Composition/ShutdownCoordinator.cs`.
+- [x] Extract Serilog/bug-sink setup into `Composition/AppLogging.cs` and launch-language parsing into `Composition/StartupArguments.cs`.
 - [x] Enable and maintain `ValidateOnBuild` and `ValidateScopes` so DI misconfiguration fails at startup (added `ArchitectureGuardTests.AvaloniaServiceRegistration_BuildsAValidDependencyGraph`; removed the dead `DataFileLocation` registration it caught).
 - [ ] Replace static `Log.Logger` usage in Core and services with injected `ILogger` instances.
 - [ ] Remove or isolate static mutable state such as `AppConstants.InitializeApiKey(...)`; load values through options/services once at startup.
@@ -139,7 +140,7 @@ Status markers:
 
 ### Phase 2 — Composition and structure
 
-- [ ] Extract `AppHost`/`StartupOrchestrator`/`ShutdownCoordinator` from `App.axaml.cs`.
+- [x] Extract composition-root helpers from `App.axaml.cs`: `AvaloniaServiceRegistration`, `AppLogging`, `StartupArguments`, `StartupOrchestrator`, and `ShutdownCoordinator`.
 - [x] Extract `AvaloniaServiceRegistration` from `App.axaml.cs`.
 - [x] Remove new uses of `App.ServiceProvider` and inject dependencies through constructors (majority migrated; remaining uses are UI window/converters boundaries and three comments).
 - [ ] Introduce the keyed localization/dialog service and begin shrinking `IMessageBoxLibraryService`.
