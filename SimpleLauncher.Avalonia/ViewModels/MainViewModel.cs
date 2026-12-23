@@ -6,7 +6,6 @@ using Avalonia;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Extensions.DependencyInjection;
 using SimpleLauncher.Avalonia.Interfaces;
 using SimpleLauncher.Avalonia.Models;
 using SimpleLauncher.Avalonia.Services;
@@ -46,6 +45,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     private readonly AvaloniaLoadingOverlayService _loadingOverlay;
     private readonly LocalizationService _localization;
     private readonly IMameDataService _mameData;
+    private readonly ILogger _logger;
     private readonly IMessageBoxLibraryService _messageBox;
     private readonly IPaginationService _pagination;
     private readonly PlayHistoryManager _playHistoryManager;
@@ -54,9 +54,9 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     private readonly RetroAchievementsManager _raManager;
     private readonly IRetroAchievementsSystemMatcher? _raSystemMatcher;
     private readonly SettingsManagerService _settings;
-    private readonly IServiceProvider? _serviceProvider;
     private readonly ISystemImageResolverService? _systemImageResolver;
     private readonly SystemManagerService _systemManager;
+    private readonly IWindowContext _windowContext;
     private List<SystemManagerConfig> _allSystems;
 
     // Incremented by every view load (navigation / search / reload / random pick). An
@@ -238,12 +238,14 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         AvaloniaGameFilterService gameFilter,
         AvaloniaLoadingOverlayService loadingOverlay,
         LocalizationService localization,
+        ILogger logger,
+        IWindowContext windowContext,
         ISystemImageResolverService? systemImageResolver = null,
         IRetroAchievementsSystemMatcher? raSystemMatcher = null,
-        SystemArtRatioService? artRatioService = null,
-        IServiceProvider? serviceProvider = null)
+        SystemArtRatioService? artRatioService = null)
     {
-        _serviceProvider = serviceProvider;
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _windowContext = windowContext ?? throw new ArgumentNullException(nameof(windowContext));
         _favoritesManager = favoritesManager;
         _playHistoryManager = playHistoryManager;
         _systemManager = systemManager;
@@ -368,7 +370,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     /// </summary>
     public async Task ReloadGamesAsync()
     {
-        Log.Debug("Reloading the game list");
+        _logger.Debug("Reloading the game list");
         await LoadAllGamesAsync();
     }
 
@@ -385,7 +387,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
             return;
         }
 
-        Log.Debug("Reloading the current system {System}", SelectedSystem);
+        _logger.Debug("Reloading the current system {System}", SelectedSystem);
         await NavigateToSystemCoreAsync(SelectedSystem, preservePagination: true);
     }
 
@@ -403,7 +405,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     {
         if (_currentBaseGames.Count == 0) return;
 
-        Log.Debug("Refreshing filename display titles ({FilenameDisplayMode})", _settings.FilenameDisplayMode);
+        _logger.Debug("Refreshing filename display titles ({FilenameDisplayMode})", _settings.FilenameDisplayMode);
         foreach (var game in _currentBaseGames)
             game.DisplayTitle = GetDisplayTitle(game.FileName);
     }
@@ -417,7 +419,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     {
         if (_currentBaseGames.Count == 0) return;
 
-        Log.Debug("Refreshing machine name visibility ({DisplayMachineName})", _settings.DisplayMachineName);
+        _logger.Debug("Refreshing machine name visibility ({DisplayMachineName})", _settings.DisplayMachineName);
         foreach (var game in _currentBaseGames)
         {
             game.ShowMachineDescription = _settings.DisplayMachineName &&
@@ -437,7 +439,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     {
         if (_currentBaseGames.Count == 0) return;
 
-        Log.Debug("Refreshing overlay buttons (RA={RaEnabled}, Video={VideoEnabled}, Info={InfoEnabled})",
+        _logger.Debug("Refreshing overlay buttons (RA={RaEnabled}, Video={VideoEnabled}, Info={InfoEnabled})",
             _settings.OverlayRetroAchievementButton, _settings.OverlayOpenVideoButton,
             _settings.OverlayOpenInfoButton);
 
@@ -471,11 +473,11 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
             _allSystems = systems;
             SystemGameCounts = counts;
-            Log.Debug("Reloaded {SystemCount} system(s) after a configuration change", systems.Count);
+            _logger.Debug("Reloaded {SystemCount} system(s) after a configuration change", systems.Count);
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to reload systems after configuration change");
+            _logger.Error(ex, "Failed to reload systems after configuration change");
         }
     }
 
@@ -705,7 +707,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
             IsShowingRetroAchievements = false;
             IsMixedView = string.IsNullOrEmpty(SelectedSystem);
 
-            Log.Debug("Letter filter selected: '{Letter}'", LetterFilter);
+            _logger.Debug("Letter filter selected: '{Letter}'", LetterFilter);
 
             var systems = string.IsNullOrEmpty(SelectedSystem)
                 ? _allSystems
@@ -739,7 +741,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to load the library for letter '{Letter}'", letter);
+            _logger.Error(ex, "Failed to load the library for letter '{Letter}'", letter);
             StatusText = _localization.GetString("Errorloadinggames", "Error loading games");
         }
     }
@@ -810,7 +812,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
                 .ToList();
         if (systems.Count == 0) return null;
 
-        Log.Debug("Picking a random game from {System}", SelectedSystem);
+        _logger.Debug("Picking a random game from {System}", SelectedSystem);
 
         // Force the Show Games filter to ShowAll and persist it (WPF parity)
         if (!string.Equals(_settings.ShowGames, "ShowAll", StringComparison.OrdinalIgnoreCase))
@@ -873,7 +875,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
             if (picked != null)
             {
-                Log.Debug("Random game selected: {Game}", picked.DisplayTitle);
+                _logger.Debug("Random game selected: {Game}", picked.DisplayTitle);
                 StatusText = string.Format(
                     _localization.GetString("Pickedarandomgame", "Picked a random game: {0}"), picked.DisplayTitle);
             }
@@ -1002,7 +1004,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         CardWidth = size;
         _settings.ThumbnailSize = size;
         _ = _settings.SaveAsync();
-        Log.Debug("Button size applied: {Size}", size);
+        _logger.Debug("Button size applied: {Size}", size);
         StatusText = $"{_localization.GetString("AdjustingButtonSize", "Adjusting button size...")} " +
                      $"{size}{_localization.GetString("Px", "px")}";
 
@@ -1016,7 +1018,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     /// </summary>
     public async Task RefreshCurrentViewAsync()
     {
-        Log.Debug("Refreshing the current view");
+        _logger.Debug("Refreshing the current view");
 
         // WPF parity: a watcher reload preserves the current page (the WPF reload path
         // never resets pagination; ApplyPagination clamps the page when the list shrank).
@@ -1073,7 +1075,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     {
         try
         {
-            Log.Debug("Filtering games with RetroAchievements");
+            _logger.Debug("Filtering games with RetroAchievements");
 
             // Prevent parallel hash calculations (they would spawn many CLI processes at once)
             if (_raHashScanner.IsScanning)
@@ -1137,7 +1139,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error showing games with RetroAchievements");
+            _logger.Error(ex, "Error showing games with RetroAchievements");
             StatusText = _localization.GetString("Errorfilteringgames", "Error filtering games");
         }
     }
@@ -1159,7 +1161,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error refreshing the RetroAchievements filter");
+            _logger.Error(ex, "Error refreshing the RetroAchievements filter");
         }
     }
 
@@ -1205,7 +1207,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
         if (generation != _viewGeneration) return; // superseded by a newer view load
 
-        Log.Debug("RetroAchievements filter matched {MatchedCount} of {TotalCount} game(s)", matched.Count, total);
+        _logger.Debug("RetroAchievements filter matched {MatchedCount} of {TotalCount} game(s)", matched.Count, total);
 
         IsShowingRetroAchievements = true;
         LetterFilter = "";
@@ -1223,7 +1225,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     {
         Dispatcher.UIThread.Post(() =>
         {
-            Log.Information("RetroAchievements hash calculation completed for {System}", systemName);
+            _logger.Information("RetroAchievements hash calculation completed for {System}", systemName);
             var raCompleteTemplate = _localization.GetString("RaHashCalculationComplete",
                 "RetroAchievements hash calculation is complete for {0}.");
             ShowToast(_localization.GetString("RetroAchievements", "RetroAchievements"),
@@ -1242,7 +1244,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         {
             try
             {
-                Log.Debug("Rescanning RetroAchievements hashes for the selected system");
+                _logger.Debug("Rescanning RetroAchievements hashes for the selected system");
 
                 if (string.IsNullOrEmpty(SelectedSystem))
                 {
@@ -1291,7 +1293,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Error rescanning RetroAchievements for the selected system");
+                _logger.Error(ex, "Error rescanning RetroAchievements for the selected system");
             }
 
             return Task.CompletedTask;
@@ -1312,7 +1314,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         SetLoadingState(true, _localization.GetString("Loadingsystems", "Loading systems..."));
         try
         {
-            Log.Debug("Initializing game library");
+            _logger.Debug("Initializing game library");
 
             // Reconcile favorites against the current system configuration (mirrors the WPF app):
             // entries whose system no longer exists (renamed without migration, or deleted)
@@ -1324,7 +1326,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
             {
                 var removedCount = await _favoritesManager.RemoveFavoritesForMissingSystemsAsync(validSystemNames);
                 if (removedCount > 0)
-                    Log.Debug("Removed {Count} favorite(s) for missing systems", removedCount);
+                    _logger.Debug("Removed {Count} favorite(s) for missing systems", removedCount);
             }
 
             // WPF parity: do not build the full cross-system game list at startup.
@@ -1339,7 +1341,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
             _allSystems = systems;
             if (includeGameCounts)
                 SystemGameCounts = await Task.Run(() => ComputeSystemCounts(systems));
-            Log.Information("Game library initialized: {SystemCount} system(s)", systems.Count);
+            _logger.Information("Game library initialized: {SystemCount} system(s)", systems.Count);
             IsShowingFavorites = false;
             IsShowingRetroAchievements = false;
             IsMixedView = true;
@@ -1352,7 +1354,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to initialize game library");
+            _logger.Error(ex, "Failed to initialize game library");
             StatusText = _localization.GetString("Errorloadinggames", "Error loading games");
         }
         finally
@@ -1375,11 +1377,11 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         try
         {
             SystemGameCounts = await Task.Run(() => ComputeSystemCounts(systems));
-            Log.Debug("System game counts refreshed for {SystemCount} system(s)", systems.Count);
+            _logger.Debug("System game counts refreshed for {SystemCount} system(s)", systems.Count);
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to refresh system game counts");
+            _logger.Error(ex, "Failed to refresh system game counts");
         }
     }
 
@@ -1422,27 +1424,27 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
             }
             catch (TaskCanceledException)
             {
-                Log.Debug("Search debounce cancelled by newer input");
+                _logger.Debug("Search debounce cancelled by newer input");
             }
         }
         catch (Exception ex)
         {
             // async Task: exceptions never escape to the process — they are
             // observed by the awaiting fire-and-forget discard
-            Log.Error(ex, "Search debounce error");
+            _logger.Error(ex, "Search debounce error");
         }
     }
 
     private async Task ExecuteSearchAsync(string query, bool preservePagination = false)
     {
-        Log.Debug("Executing search for query '{Query}'", query);
+        _logger.Debug("Executing search for query '{Query}'", query);
 
         // WPF SearchOrchestrator parity: require a selected system AND a non-blank
         // query, and clear prior search results so stale results never persist.
         var validation = AvaloniaSearchOrchestratorService.ValidateAndPrepare(query, SelectedSystem);
         if (!validation.IsValid)
         {
-            Log.Debug("Search validation failed for query '{Query}' (system selected: {HasSystem})", query,
+            _logger.Debug("Search validation failed for query '{Query}' (system selected: {HasSystem})", query,
                 !string.IsNullOrEmpty(SelectedSystem));
 
             // WPF parity: only show the warning. The current system/view stays on screen;
@@ -1539,7 +1541,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     {
         try
         {
-            Log.Debug("Navigating to system {System}", systemName);
+            _logger.Debug("Navigating to system {System}", systemName);
             SelectedSystem = systemName;
             IsMixedView = string.IsNullOrEmpty(systemName);
             IsShowingRetroAchievements = false;
@@ -1582,7 +1584,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to navigate to system {System}", systemName);
+            _logger.Error(ex, "Failed to navigate to system {System}", systemName);
             StatusText = _localization.GetString("Errorloadinggames", "Error loading games");
         }
     }
@@ -1592,12 +1594,12 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     {
         try
         {
-            Log.Debug("Navigating to All Games");
+            _logger.Debug("Navigating to All Games");
             await LoadAllGamesAsync();
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to navigate to All Games");
+            _logger.Error(ex, "Failed to navigate to All Games");
             StatusText = _localization.GetString("Errorloadinggames", "Error loading games");
         }
     }
@@ -1612,7 +1614,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     {
         try
         {
-            Log.Debug("Navigating to Favorites");
+            _logger.Debug("Navigating to Favorites");
             IsShowingFavorites = true;
             IsShowingRetroAchievements = false;
             _favoritesScopeIsSystem = false;
@@ -1647,7 +1649,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to navigate to Favorites");
+            _logger.Error(ex, "Failed to navigate to Favorites");
             StatusText = _localization.GetString("Errorloadingfavorites", "Error loading favorites");
         }
     }
@@ -1666,7 +1668,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     {
         try
         {
-            Log.Debug("Navigating to Favorites of the selected system");
+            _logger.Debug("Navigating to Favorites of the selected system");
             IsShowingFavorites = true;
             IsShowingRetroAchievements = false;
             IsMixedView = string.IsNullOrEmpty(SelectedSystem);
@@ -1708,7 +1710,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to navigate to Favorites of the selected system");
+            _logger.Error(ex, "Failed to navigate to Favorites of the selected system");
             StatusText = _localization.GetString("Errorloadingfavorites", "Error loading favorites");
         }
     }
@@ -1718,7 +1720,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     {
         try
         {
-            Log.Debug("Navigating to Recently Played");
+            _logger.Debug("Navigating to Recently Played");
             IsShowingRetroAchievements = false;
             IsMixedView = true;
             LetterFilter = "";
@@ -1746,7 +1748,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to navigate to Recently Played");
+            _logger.Error(ex, "Failed to navigate to Recently Played");
             StatusText = _localization.GetString("Errorloadingrecentlyplayed", "Error loading recently played");
         }
     }
@@ -1756,7 +1758,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     {
         try
         {
-            Log.Debug("Navigating to Recently Added");
+            _logger.Debug("Navigating to Recently Added");
             IsShowingRetroAchievements = false;
             IsMixedView = true;
             LetterFilter = "";
@@ -1779,7 +1781,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
                             }
                             catch (Exception ex)
                             {
-                                Log.Debug(ex, "Failed to read LastWriteTime for {Path}", g.FilePath);
+                                _logger.Debug(ex, "Failed to read LastWriteTime for {Path}", g.FilePath);
                                 return DateTime.MinValue;
                             }
                         })
@@ -1794,7 +1796,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to navigate to Recently Added");
+            _logger.Error(ex, "Failed to navigate to Recently Added");
             StatusText = _localization.GetString("Errorloadingrecentlyadded", "Error loading recently added");
         }
     }
@@ -1812,7 +1814,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
         var isNowFavorite = await _favoritesManager.ToggleAsync(game.FilePath, game.SystemName);
         game.IsFavorite = isNowFavorite;
-        Log.Information("Favorite {Action}: {Game}", isNowFavorite ? "added" : "removed", game.DisplayTitle);
+        _logger.Information("Favorite {Action}: {Game}", isNowFavorite ? "added" : "removed", game.DisplayTitle);
 
         StatusText = isNowFavorite
             ? string.Format(_localization.GetString("Favorites.Added", "Added to favorites: {0}"),
@@ -1826,7 +1828,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     {
         if (game is null) return;
 
-        Log.Debug("Playing game {Game}", game.FilePath);
+        _logger.Debug("Playing game {Game}", game.FilePath);
 
         // Play history is recorded once by LauncherService and pushed into the card by
         // OnGamePlayed -> RefreshFavoritesAndHistory. Incrementing PlayCount here again
@@ -1848,7 +1850,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         {
             if (!_launchingGames.Add(filePath))
             {
-                Log.Debug("Ignoring duplicate launch request for {Game}", filePath);
+                _logger.Debug("Ignoring duplicate launch request for {Game}", filePath);
                 return TimeSpan.Zero;
             }
         }
@@ -1869,13 +1871,11 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         var emulator = system?.Emulators.FirstOrDefault(e =>
                            string.Equals(e.EmulatorName, SelectedEmulatorName, StringComparison.OrdinalIgnoreCase))
                        ?? system?.Emulators.FirstOrDefault();
-        var provider = _serviceProvider ??
-                       throw new InvalidOperationException("Service provider is not available.");
-        var windowContext = provider.GetRequiredService<IWindowContext>();
+        var windowContext = _windowContext;
 
         if (system is null || emulator is null)
         {
-            Log.Information("Cannot launch {Game}: no emulator configured for system '{System}'", filePath,
+            _logger.Information("Cannot launch {Game}: no emulator configured for system '{System}'", filePath,
                 systemName);
             StatusText = string.Format(
                 _localization.GetString("Cannotlaunchnoemulatorconfiguredfor",
@@ -1913,7 +1913,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to launch game {Game}", filePath);
+            _logger.Error(ex, "Failed to launch game {Game}", filePath);
             StatusText = string.Format(
                 _localization.GetString("Launcherror", "Launch error: {0}"), ex.Message);
             return TimeSpan.Zero;
@@ -1930,7 +1930,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     /// </summary>
     public void RefreshFavoritesAndHistory()
     {
-        Log.Debug("Refreshing favorites and play history");
+        _logger.Debug("Refreshing favorites and play history");
         ApplyFavoritesAndHistory(_currentAllGames);
         ReapplyPagination();
     }
@@ -1967,7 +1967,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         _currentBaseGames.Remove(game);
         _currentAllGames.Remove(game);
         Games.Remove(game);
-        Log.Debug("Removed game from the current list: {Game}", game.FilePath);
+        _logger.Debug("Removed game from the current list: {Game}", game.FilePath);
         StatusText = string.Format(
             _localization.GetString("Removedfromview", "Removed from view: {0}"), game.DisplayTitle);
         UpdateGameCount();
@@ -2064,7 +2064,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         // showed the raw directory-enumeration order and the "All" letter button
         // appeared unsorted even with the configured FileName/MachineDescription order.
         var sorted = _gameFilter.SortByMameOrder(games, _mameSortOrder);
-        Log.Debug("Built {GameCount} game card(s) for {SystemCount} system(s) in {ElapsedMs} ms",
+        _logger.Debug("Built {GameCount} game card(s) for {SystemCount} system(s) in {ElapsedMs} ms",
             sorted.Count, systems.Count, Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds);
         return sorted;
     }
@@ -2184,7 +2184,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to load all games");
+            _logger.Error(ex, "Failed to load all games");
             StatusText = _localization.GetString("Errorloadinggames", "Error loading games");
         }
     }

@@ -127,7 +127,7 @@ public class MainViewModelQuickActionsTests : IDisposable
             _mameData.Object,
             new AvaloniaGameFilterService(settings, _mameData.Object),
             loadingOverlay,
-            new LocalizationService());
+            new LocalizationService(), _logger.Object, Mock.Of<IWindowContext>());
 
         // Paginate only above 1 million games so the test views are never sliced.
         _viewModel.ConfigurePagination(1_000_000);

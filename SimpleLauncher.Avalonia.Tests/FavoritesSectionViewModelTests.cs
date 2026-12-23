@@ -102,7 +102,7 @@ public class FavoritesSectionViewModelTests : IDisposable
             _mameData.Object,
             new AvaloniaGameFilterService(settings, _mameData.Object),
             new AvaloniaLoadingOverlayService(new PlaySoundEffects(settings, _logger.Object)),
-            new LocalizationService());
+            new LocalizationService(), _logger.Object, Mock.Of<IWindowContext>());
         _mainViewModel.ConfigurePagination(1_000_000);
     }
 

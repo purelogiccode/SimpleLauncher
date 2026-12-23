@@ -73,7 +73,7 @@ public sealed class SystemConfigurationChangeRefreshTests : IDisposable
             mameData.Object,
             new AvaloniaGameFilterService(settings, mameData.Object),
             new AvaloniaLoadingOverlayService(new PlaySoundEffects(settings, _logger.Object)),
-            new LocalizationService());
+            new LocalizationService(), _logger.Object, Mock.Of<IWindowContext>());
 
         _viewModel.ConfigurePagination(1_000_000);
     }
