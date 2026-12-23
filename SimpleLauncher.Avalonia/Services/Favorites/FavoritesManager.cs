@@ -23,6 +23,7 @@ internal partial class FavoritesManager
 {
     private static readonly Lock ListLock = new();
     private static readonly DataFileLocation FileLocation = new("favorites.dat");
+    [IgnoreMember] private IAppDataStore _appDataStore = new UnifiedSettingsDatabaseStore();
     [IgnoreMember] private ILogger? _logger;
 
     [Key(0)] public ObservableCollection<Favorite> FavoriteList { get; set; } = [];
@@ -34,10 +35,10 @@ internal partial class FavoritesManager
     public static bool IsPortableMode => FileLocation.IsPortableMode;
 
     /// <summary>Loads favorites from the unified database (callers must have verified it is valid).</summary>
-    private static FavoritesManager LoadFromDatabase(ILogger? logErrors)
+    private static FavoritesManager LoadFromDatabase(ILogger? logErrors, IAppDataStore appDataStore)
     {
-        var manager = new FavoritesManager { _logger = logErrors };
-        foreach (var record in UnifiedSettingsDatabase.LoadFavorites())
+        var manager = new FavoritesManager { _logger = logErrors, _appDataStore = appDataStore };
+        foreach (var record in appDataStore.LoadFavorites())
         {
             if (string.IsNullOrWhiteSpace(record.FileName))
                 continue;
@@ -67,23 +68,24 @@ internal partial class FavoritesManager
                 .ToList();
         }
 
-        UnifiedSettingsDatabase.EnsureCreated(logger: _logger);
-        UnifiedSettingsDatabase.SaveFavorites(snapshot);
+        _appDataStore.EnsureCreated(logger: _logger);
+        _appDataStore.SaveFavorites(snapshot);
     }
 
     /// <summary>
     ///     Loads favorites from the unified database when it exists, from the legacy DAT
     ///     file when it does not (pre-migration), or creates a new database-backed instance.
     /// </summary>
-    public static FavoritesManager LoadFavorites(ILogger? logErrors = null)
+    public static FavoritesManager LoadFavorites(ILogger? logErrors = null, IAppDataStore? appDataStore = null)
     {
+        var store = appDataStore ?? new UnifiedSettingsDatabaseStore();
         var databaseLoadFailed = false;
 
-        if (UnifiedSettingsDatabase.IsValidDatabase())
+        if (store.IsValidDatabase())
         {
             try
             {
-                return LoadFromDatabase(logErrors);
+                return LoadFromDatabase(logErrors, store);
             }
             catch (Exception ex)
             {
@@ -93,7 +95,7 @@ internal partial class FavoritesManager
                 databaseLoadFailed = true;
                 logErrors?.Information(ex,
                     "Error loading favorites from the unified database; keeping the database untouched");
-                UnifiedSettingsDatabase.TryPreserveUnreadableDatabase(logErrors);
+                store.TryPreserveUnreadableDatabase(logErrors);
             }
         }
         else if (!File.Exists(DatFilePath))
@@ -102,12 +104,12 @@ internal partial class FavoritesManager
             // database instead of a legacy favorites.dat.
             try
             {
-                UnifiedSettingsDatabase.EnsureCreated(logger: logErrors);
-                var fresh = new FavoritesManager { _logger = logErrors };
+                store.EnsureCreated(logger: logErrors);
+                var fresh = new FavoritesManager { _logger = logErrors, _appDataStore = store };
                 fresh.SaveToDatabase();
                 return fresh;
             }
-            catch (Exception ex) when (UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(ex))
+            catch (Exception ex) when (store.IsExpectedEnvironmentFailure(ex))
             {
                 // Expected environment condition (locked/read-only/newer database): the
                 // database is left untouched and the in-memory state is used — Information
@@ -128,6 +130,7 @@ internal partial class FavoritesManager
                 var bytes = File.ReadAllBytes(DatFilePath);
                 var manager = MessagePackSerializer.Deserialize<FavoritesManager>(bytes);
                 manager._logger = logErrors;
+                manager._appDataStore = store;
                 logErrors?.Information("Loaded {Count} favorite(s) from favorites.dat",
                     manager.FavoriteList.Count);
                 return manager;
@@ -141,7 +144,7 @@ internal partial class FavoritesManager
             }
         }
 
-        var newManager = new FavoritesManager { _logger = logErrors };
+        var newManager = new FavoritesManager { _logger = logErrors, _appDataStore = store };
         // Never seed defaults over a database that exists but could not be read: the
         // in-memory empty list is used for this session, the file stays intact (a copy was
         // preserved above).
@@ -163,14 +166,14 @@ internal partial class FavoritesManager
     /// </summary>
     private void SaveFavoritesSync()
     {
-        if (UnifiedSettingsDatabase.DatabaseFileExists())
+        if (_appDataStore.DatabaseFileExists())
         {
             try
             {
                 SaveToDatabase();
                 return;
             }
-            catch (Exception ex) when (UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(ex))
+            catch (Exception ex) when (_appDataStore.IsExpectedEnvironmentFailure(ex))
             {
                 // Environment issue (locked/read-only/newer database): never resurrect a
                 // legacy favorites.dat once the unified database exists. Keep the
@@ -287,14 +290,14 @@ internal partial class FavoritesManager
     /// </summary>
     public async Task SaveFavoritesAsync()
     {
-        if (UnifiedSettingsDatabase.DatabaseFileExists())
+        if (_appDataStore.DatabaseFileExists())
         {
             try
             {
                 SaveToDatabase();
                 return;
             }
-            catch (Exception ex) when (UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(ex))
+            catch (Exception ex) when (_appDataStore.IsExpectedEnvironmentFailure(ex))
             {
                 // Environment issue (locked/read-only/newer database): never resurrect a
                 // legacy favorites.dat once the unified database exists. Keep the

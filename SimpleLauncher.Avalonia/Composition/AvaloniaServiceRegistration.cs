@@ -62,6 +62,7 @@ using SimpleLauncher.Core.Services.RetroAchievements;
 using SimpleLauncher.Core.Services.SanitizeInputString;
 using SimpleLauncher.Core.Services.SettingsManager;
 using SimpleLauncher.Core.Services.SystemConfiguration;
+using SimpleLauncher.Core.Services.UnifiedSettings;
 using SimpleLauncher.Core.Services.UsageStats;
 using SimpleLauncher.Core.Services.PlatformServices;
 using IApplicationLifetime = SimpleLauncher.Core.Interfaces.IApplicationLifetime;
@@ -191,6 +192,7 @@ internal static class AvaloniaServiceRegistration
         // so DI consumers share one sink instead of an uninitialized dead instance.
         if (bugReportSink is not null) services.AddSingleton(bugReportSink);
 
+        services.AddSingleton<IAppDataStore, UnifiedSettingsDatabaseStore>();
         services.AddSingleton<SettingsManagerService>(sp =>
         {
             var sm = new SettingsManagerService(
@@ -200,7 +202,8 @@ internal static class AvaloniaServiceRegistration
                 sp.GetRequiredService<IMessageBoxLibraryService>(),
                 // Avalonia persists settings in the unified SQLite database
                 // (settings.dat in AppData), like the WPF app.
-                useUnifiedDatabase: true);
+                useUnifiedDatabase: true,
+                appDataStore: sp.GetRequiredService<IAppDataStore>());
             // Load settings once at startup — same as the WPF app. Without this the
             // in-memory defaults would overwrite the persisted settings on the first save.
             sm.Load();
@@ -311,8 +314,10 @@ internal static class AvaloniaServiceRegistration
         services.AddSingleton<GlobalSearchSectionViewModel>();
 
         // ── App services (Phase 4–6) ──
-        services.AddSingleton(_ => FavoritesManager.LoadFavorites(Log.Logger));
-        services.AddSingleton(_ => PlayHistoryManager.LoadPlayHistory(Log.Logger));
+        services.AddSingleton(sp => FavoritesManager.LoadFavorites(
+            sp.GetRequiredService<ILogger>(), sp.GetRequiredService<IAppDataStore>()));
+        services.AddSingleton(sp => PlayHistoryManager.LoadPlayHistory(
+            sp.GetRequiredService<ILogger>(), sp.GetRequiredService<IAppDataStore>()));
         services.AddSingleton<SystemManagerService>();
         services.AddSingleton(typeof(IFrontendImportReader), typeof(LaunchBoxImportReader));
         services.AddSingleton(typeof(IFrontendImportReader), typeof(EsDeImportReader));

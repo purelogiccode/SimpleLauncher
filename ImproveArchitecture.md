@@ -91,11 +91,11 @@ Status markers:
 
 ## 7. Make persistence a single, versioned boundary
 
-- [ ] Define a small `IAppDataStore`/repository layer for settings, systems, favorites, play history, and related user data.
+- [ ] Define a small `IAppDataStore`/repository layer for settings, systems, favorites, play history, and related user data. *(Progress: added `Core/Services/UnifiedSettings/IAppDataStore.cs` and default `UnifiedSettingsDatabaseStore` covering settings, systems, emulator configs, favorites, play history, and per-system play times. `SettingsManagerService`, `FavoritesManager`, and `PlayHistoryManager` now consume the injected store with the SQLite implementation as default; `AppDataStoreContractTests` round-trip all three through an in-memory fake. `SystemManagerService`, legacy migrators, and remaining direct database callers still need migration.)*
 - [x] SQLite-backed persistence already has explicit schema versioning (`UnifiedSettingsDatabase.CurrentSchemaVersion`) and in-place structural migrations with newer-schema protection.
 - [x] Legacy imports/migrations are isolated behind dedicated migrators (`AvaloniaLegacyMigrator`/`WpfLegacyMigrator`) with regression coverage.
 - [x] Centralize atomic file writes (unique temp file + retrying replace, encoding/lines/bytes support) in `SimpleLauncher.Core/Services/FileSystem/AtomicFileWriter.cs`; migrated store/scan writers, MAME config injection, RA hash store, and cover-cache writes.
-- [ ] Avoid wrapping every `System.IO` call globally, but route remaining durable app-data writes through the storage boundary. *(Progress: window-bounds persistence now uses `WindowBoundsStore` backed by Core `AtomicFileWriter`, with round-trip/corrupt-file tests.)*
+- [ ] Avoid wrapping every `System.IO` call globally, but route remaining durable app-data writes through the storage boundary. *(Progress: window-bounds persistence now uses `WindowBoundsStore` backed by Core `AtomicFileWriter`, with round-trip/corrupt-file tests; unified-database settings/favorites/play-history reads and writes now flow through `IAppDataStore`.)*
 - [ ] Keep file-format parsers/writers (XML, JSON, MessagePack, SQLite) behind interfaces so features do not depend on storage details.
 - [ ] Add migration, backup, and crash-recovery tests for upgrades from legacy formats.
 - [ ] Review remaining direct `File.*` / `Directory.*` usage and classify which should move behind storage/path/tool abstractions versus remain local UI/domain operations. *(Initial classification done: shared atomic writer moved to Core and adopted by MAME config, RA hash store, and cover cache.)*

@@ -23,6 +23,7 @@ internal partial class PlayHistoryManager
     private const string IsoTimeFormat = "HH:mm:ss";
     private static readonly DataFileLocation FileLocation = new("playhistory.dat");
     [IgnoreMember] private readonly Lock _historyLock = new();
+    [IgnoreMember] private IAppDataStore _appDataStore = new UnifiedSettingsDatabaseStore();
     [IgnoreMember] private ILogger? _logger;
 
     [Key(0)] public ObservableCollection<PlayHistoryItem> PlayHistoryList { get; set; } = [];
@@ -34,10 +35,10 @@ internal partial class PlayHistoryManager
     public static bool IsPortableMode => FileLocation.IsPortableMode;
 
     /// <summary>Loads play history from the unified database (callers must have verified it is valid).</summary>
-    private static PlayHistoryManager LoadFromDatabase(ILogger? logErrors)
+    private static PlayHistoryManager LoadFromDatabase(ILogger? logErrors, IAppDataStore appDataStore)
     {
-        var manager = new PlayHistoryManager { _logger = logErrors };
-        foreach (var record in UnifiedSettingsDatabase.LoadPlayHistory())
+        var manager = new PlayHistoryManager { _logger = logErrors, _appDataStore = appDataStore };
+        foreach (var record in appDataStore.LoadPlayHistory())
         {
             if (string.IsNullOrWhiteSpace(record.FileName))
                 continue;
@@ -80,23 +81,24 @@ internal partial class PlayHistoryManager
                 .ToList();
         }
 
-        UnifiedSettingsDatabase.EnsureCreated(logger: _logger);
-        UnifiedSettingsDatabase.SavePlayHistory(snapshot);
+        _appDataStore.EnsureCreated(logger: _logger);
+        _appDataStore.SavePlayHistory(snapshot);
     }
 
     /// <summary>
     ///     Loads play history from the unified database when it exists, from the legacy
     ///     MessagePack file when it does not (pre-migration), or creates a new database-backed instance.
     /// </summary>
-    public static PlayHistoryManager LoadPlayHistory(ILogger? logErrors = null)
+    public static PlayHistoryManager LoadPlayHistory(ILogger? logErrors = null, IAppDataStore? appDataStore = null)
     {
+        var store = appDataStore ?? new UnifiedSettingsDatabaseStore();
         var databaseLoadFailed = false;
 
-        if (UnifiedSettingsDatabase.IsValidDatabase())
+        if (store.IsValidDatabase())
         {
             try
             {
-                return LoadFromDatabase(logErrors);
+                return LoadFromDatabase(logErrors, store);
             }
             catch (Exception ex)
             {
@@ -106,7 +108,7 @@ internal partial class PlayHistoryManager
                 databaseLoadFailed = true;
                 logErrors?.Information(ex,
                     "Error loading play history from the unified database; keeping the database untouched");
-                UnifiedSettingsDatabase.TryPreserveUnreadableDatabase(logErrors);
+                store.TryPreserveUnreadableDatabase(logErrors);
             }
         }
         else if (!File.Exists(FilePath))
@@ -115,12 +117,12 @@ internal partial class PlayHistoryManager
             // database instead of a legacy playhistory.dat.
             try
             {
-                UnifiedSettingsDatabase.EnsureCreated(logger: logErrors);
-                var fresh = new PlayHistoryManager { _logger = logErrors };
+                store.EnsureCreated(logger: logErrors);
+                var fresh = new PlayHistoryManager { _logger = logErrors, _appDataStore = store };
                 fresh.SaveToDatabase();
                 return fresh;
             }
-            catch (Exception ex) when (UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(ex))
+            catch (Exception ex) when (store.IsExpectedEnvironmentFailure(ex))
             {
                 // Expected environment condition (locked/read-only/newer database): the
                 // database is left untouched and the in-memory state is used — Information
@@ -136,7 +138,7 @@ internal partial class PlayHistoryManager
 
         if (!File.Exists(FilePath))
         {
-            var defaultManager = new PlayHistoryManager { _logger = logErrors };
+            var defaultManager = new PlayHistoryManager { _logger = logErrors, _appDataStore = store };
             // Never seed defaults over a database that exists but could not be read.
             if (!databaseLoadFailed)
             {
@@ -153,6 +155,7 @@ internal partial class PlayHistoryManager
             var bytes = File.ReadAllBytes(FilePath);
             var manager = MessagePackSerializer.Deserialize<PlayHistoryManager>(bytes);
             manager._logger = logErrors;
+            manager._appDataStore = store;
             logErrors?.Information("Loaded {Count} play history item(s) from playhistory.dat",
                 manager.PlayHistoryList.Count);
             return manager;
@@ -165,7 +168,7 @@ internal partial class PlayHistoryManager
             logErrors?.Information(ex, "Error loading playhistory.dat");
         }
 
-        var newManager = new PlayHistoryManager { _logger = logErrors };
+        var newManager = new PlayHistoryManager { _logger = logErrors, _appDataStore = store };
         // Synchronous recovery save (same UI-thread deadlock protection as above) — skipped
         // when the file exists but could not be read, so it is never overwritten with empty data.
         if (!databaseLoadFailed) newManager.SavePlayHistorySync();
@@ -180,14 +183,14 @@ internal partial class PlayHistoryManager
     /// </summary>
     private void SavePlayHistorySync()
     {
-        if (UnifiedSettingsDatabase.DatabaseFileExists())
+        if (_appDataStore.DatabaseFileExists())
         {
             try
             {
                 SaveToDatabase();
                 return;
             }
-            catch (Exception ex) when (UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(ex))
+            catch (Exception ex) when (_appDataStore.IsExpectedEnvironmentFailure(ex))
             {
                 // Environment issue (locked/read-only/newer database): never resurrect a
                 // legacy playhistory.dat once the unified database exists. Keep the
@@ -301,14 +304,14 @@ internal partial class PlayHistoryManager
     /// </summary>
     public async Task SavePlayHistoryAsync()
     {
-        if (UnifiedSettingsDatabase.DatabaseFileExists())
+        if (_appDataStore.DatabaseFileExists())
         {
             try
             {
                 SaveToDatabase();
                 return;
             }
-            catch (Exception ex) when (UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(ex))
+            catch (Exception ex) when (_appDataStore.IsExpectedEnvironmentFailure(ex))
             {
                 // Environment issue (locked/read-only/newer database): never resurrect a
                 // legacy playhistory.dat once the unified database exists. Keep the

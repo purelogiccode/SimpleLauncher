@@ -250,7 +250,7 @@ public static class UnifiedSettingsDatabase
     ///     <see cref="Unreadable" />, never <see cref="Corrupt" />: treating a transient read
     ///     failure as corruption would quarantine or overwrite the user's settings.
     /// </summary>
-    internal enum DatabaseFileState
+    public enum DatabaseFileState
     {
         /// <summary>The file does not exist.</summary>
         Missing,

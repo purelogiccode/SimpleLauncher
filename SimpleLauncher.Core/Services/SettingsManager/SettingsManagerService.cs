@@ -24,6 +24,7 @@ public partial class SettingsManagerService : IDisposable
     private const string DefaultSettingsFilePath = "settings.xml";
     private const string DefaultNotificationSoundFileName = "click.mp3";
     private const string EncryptedPrefix = "DPAPI:";
+    private readonly IAppDataStore _appDataStore;
     private readonly IConfiguration _configuration;
     private readonly ICredentialProtector _credentialProtector;
 
@@ -112,10 +113,14 @@ public partial class SettingsManagerService : IDisposable
     ///     When true, settings persist to the unified SQLite database (<c>settings.dat</c> in AppData)
     ///     instead of the legacy <c>settings.xml</c>. Both the WPF and the Avalonia app opt in.
     /// </param>
+    /// <param name="appDataStore">
+    ///     Optional unified-database storage boundary; defaults to the SQLite-backed store.
+    /// </param>
     public SettingsManagerService(IConfiguration configuration, ILogger logErrors,
         ICredentialProtector credentialProtector, IMessageBoxLibraryService? messageBox = null,
-        bool useUnifiedDatabase = false)
+        bool useUnifiedDatabase = false, IAppDataStore? appDataStore = null)
     {
+        _appDataStore = appDataStore ?? new UnifiedSettingsDatabaseStore();
         _configuration = configuration;
         _logger = logErrors;
         _credentialProtector = credentialProtector;
@@ -439,10 +444,10 @@ public partial class SettingsManagerService : IDisposable
         // A blocked/missing native SQLite library disables the unified database for this
         // session (bugs 71022-71040): read the legacy settings.xml / defaults instead of
         // failing every read and save, and never report an expected environment condition.
-        if (UseUnifiedDatabase && UnifiedSettingsDatabase.IsNativeLibraryAvailable(_logger))
+        if (UseUnifiedDatabase && _appDataStore.IsNativeLibraryAvailable(_logger))
         {
-            var dbPath = UnifiedSettingsDatabase.GetDatabasePath();
-            var state = UnifiedSettingsDatabase.GetFileState(dbPath, out _, out var readError, _logger);
+            var dbPath = _appDataStore.GetDatabasePath();
+            var state = _appDataStore.GetFileState(dbPath, out _, out var readError, _logger);
 
             if (state == UnifiedSettingsDatabase.DatabaseFileState.Valid)
             {
@@ -885,7 +890,7 @@ public partial class SettingsManagerService : IDisposable
                         try
                         {
                             snapshot = new SettingsManagerService(_configuration, _logger, _credentialProtector,
-                                _messageBox, UseUnifiedDatabase);
+                                _messageBox, UseUnifiedDatabase, _appDataStore);
                             snapshot.CopyFrom(this);
                         }
                         finally
@@ -900,7 +905,7 @@ public partial class SettingsManagerService : IDisposable
 
                     await WriteSnapshotAsync(snapshot);
                 }
-                catch (Exception ex) when (UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(ex))
+                catch (Exception ex) when (_appDataStore.IsExpectedEnvironmentFailure(ex))
                 {
                     // Settings persistence is best-effort and usually fire-and-forget:
                     // never let a failed background save fault the returned task (it would
@@ -942,7 +947,7 @@ public partial class SettingsManagerService : IDisposable
         // The unified database is skipped when the native SQLite library cannot be loaded
         // (bugs 71022-71040): fall through to the legacy settings.xml path so this session's
         // settings still persist instead of being lost on every save.
-        if (snapshot.UseUnifiedDatabase && UnifiedSettingsDatabase.IsNativeLibraryAvailable(_logger))
+        if (snapshot.UseUnifiedDatabase && _appDataStore.IsNativeLibraryAvailable(_logger))
         {
             if (_databaseUnavailable)
             {
@@ -959,7 +964,7 @@ public partial class SettingsManagerService : IDisposable
                 await Task.Run(() => snapshot.SaveToDatabase());
                 return;
             }
-            catch (Exception ex) when (UnifiedSettingsDatabase.IsNativeLibraryUnavailable(ex))
+            catch (Exception ex) when (_appDataStore.IsNativeLibraryUnavailable(ex))
             {
                 // The native provider failed after the probe: log once at Information and
                 // fall through to settings.xml so the settings are not lost.

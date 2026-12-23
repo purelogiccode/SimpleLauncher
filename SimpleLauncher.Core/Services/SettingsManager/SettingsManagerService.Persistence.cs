@@ -319,10 +319,10 @@ public partial class SettingsManagerService
     /// <summary>Loads all settings from the unified database (creates it when missing).</summary>
     public void LoadFromDatabase(string? dbPath = null)
     {
-        UnifiedSettingsDatabase.EnsureCreated(dbPath, _logger);
-        var app = UnifiedSettingsDatabase.LoadAppSettings(dbPath);
-        var emulators = UnifiedSettingsDatabase.LoadEmulatorConfigs(dbPath);
-        var playTimes = UnifiedSettingsDatabase.LoadSystemPlayTimes(dbPath);
+        _appDataStore.EnsureCreated(dbPath, _logger);
+        var app = _appDataStore.LoadAppSettings(dbPath);
+        var emulators = _appDataStore.LoadEmulatorConfigs(dbPath);
+        var playTimes = _appDataStore.LoadSystemPlayTimes(dbPath);
 
         if (app.Count == 0 && emulators.Count == 0 && playTimes.Count == 0)
         {
@@ -356,17 +356,17 @@ public partial class SettingsManagerService
         var emulators = ExportEmulatorSettings();
         var playTimes = ExportSystemPlayTimes();
 
-        UnifiedSettingsDatabase.EnsureCreated(dbPath, _logger);
-        UnifiedSettingsDatabase.SaveAppSettings(app, dbPath);
-        UnifiedSettingsDatabase.SaveAllEmulatorConfigs(emulators, dbPath);
-        UnifiedSettingsDatabase.SaveSystemPlayTimes(playTimes, dbPath);
+        _appDataStore.EnsureCreated(dbPath, _logger);
+        _appDataStore.SaveAppSettings(app, dbPath);
+        _appDataStore.SaveAllEmulatorConfigs(emulators, dbPath);
+        _appDataStore.SaveSystemPlayTimes(playTimes, dbPath);
     }
 
     /// <summary>Resets to defaults without taking the lock (callers must hold the write lock).</summary>
     private void ResetToDefaultsLocked()
     {
         CopyFrom(new SettingsManagerService(_configuration, _logger, _credentialProtector, _messageBox,
-            UseUnifiedDatabase));
+            UseUnifiedDatabase, _appDataStore));
     }
 
     private void SetDefaultsAndSave()
