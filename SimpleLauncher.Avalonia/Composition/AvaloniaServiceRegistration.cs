@@ -242,7 +242,8 @@ internal static class AvaloniaServiceRegistration
                 sp.GetRequiredService<ILogger>(),
                 // Avalonia persists systems in the unified SQLite database
                 // (settings.dat in AppData), like the WPF app.
-                useUnifiedDatabase: true));
+                useUnifiedDatabase: true,
+                appDataStore: sp.GetRequiredService<IAppDataStore>()));
         services.AddSingleton<ISystemConfigurationWriterService>(sp =>
             sp.GetRequiredService<SystemConfigurationWriterService>());
         services.AddSingleton<Stats>();
@@ -501,7 +502,8 @@ internal static class AvaloniaServiceRegistration
                 sp.GetRequiredService<AvaloniaHelpUserService>(),
                 sp.GetRequiredService<LocalizationService>(),
                 sp.GetRequiredService<SettingsManagerService>(),
-                preSelectedSystemName));
+                preSelectedSystemName,
+                sp.GetRequiredService<IAppDataStore>()));
 
         // ── Phase 4.1 windows (ViewModels transient — one per window instance) ──
         services.AddTransient<AboutViewModel>();

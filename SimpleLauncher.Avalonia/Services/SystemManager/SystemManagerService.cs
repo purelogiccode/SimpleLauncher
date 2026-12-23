@@ -33,14 +33,16 @@ internal class SystemManagerService
             RegexOptions.Singleline | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture,
             TimeSpan.FromSeconds(1));
 
+    private readonly IAppDataStore _appDataStore;
     private readonly IConfiguration _configuration;
     private readonly ILogger? _logger;
     private readonly IMessageBoxLibraryService? _messageBox;
     private List<SystemManagerConfig>? _cachedSystems;
 
     public SystemManagerService(IConfiguration configuration, IMessageBoxLibraryService? messageBox = null,
-        ILogger? logErrors = null)
+        ILogger? logErrors = null, IAppDataStore? appDataStore = null)
     {
+        _appDataStore = appDataStore ?? new UnifiedSettingsDatabaseStore();
         _configuration = configuration;
         _messageBox = messageBox;
         _logger = logErrors;
@@ -68,11 +70,12 @@ internal class SystemManagerService
     ///     Test seam: accepts an explicit database path so tests never touch real user data.
     /// </summary>
     internal static List<SystemManagerConfig> LoadSystemsFromDatabase(string? dbPathOverride,
-        ILogger? logErrors = null)
+        ILogger? logErrors = null, IAppDataStore? appDataStore = null)
     {
         var result = new List<SystemManagerConfig>();
+        var store = appDataStore ?? new UnifiedSettingsDatabaseStore();
 
-        foreach (var kvp in UnifiedSettingsDatabase.LoadSystems(dbPathOverride))
+        foreach (var kvp in store.LoadSystems(dbPathOverride))
         {
             var dbConfig = SystemConfigStore.Deserialize(kvp.Key, kvp.Value, logErrors);
             if (dbConfig is not null)
@@ -108,17 +111,17 @@ internal class SystemManagerService
 
         // Unified-database path: single source of truth once migrated.
         // Skipped for explicit paths (the migrator reads the legacy file itself).
-        if (explicitPath is null && UnifiedSettingsDatabase.IsValidDatabase())
+        if (explicitPath is null && _appDataStore.IsValidDatabase())
         {
             try
             {
-                return LoadSystemsFromDatabase(null, _logger);
+                return LoadSystemsFromDatabase(null, _logger, _appDataStore);
             }
             catch (Exception ex)
             {
                 // A blocked/missing native SQLite library (bugs 71022-71040) is an expected
                 // environment condition: Information keeps it out of the bug-report API.
-                if (UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(ex))
+                if (_appDataStore.IsExpectedEnvironmentFailure(ex))
                 {
                     _logger?.Information(ex,
                         "Could not load systems from the unified database; using the legacy file");
@@ -465,7 +468,8 @@ internal class SystemManagerService
         IConfiguration configuration,
         ILogger? logErrors = null,
         SystemManagerService? cacheOwner = null,
-        string? dbPathOverride = null)
+        string? dbPathOverride = null,
+        IAppDataStore? appDataStore = null)
     {
         return SaveSystemConfigurationAsync(
             selectedSystem.SystemName,
@@ -479,7 +483,8 @@ internal class SystemManagerService
             configuration,
             logErrors,
             cacheOwner,
-            dbPathOverride: dbPathOverride);
+            dbPathOverride: dbPathOverride,
+            appDataStore: appDataStore);
     }
 
     /// <summary>
@@ -501,11 +506,14 @@ internal class SystemManagerService
         SystemManagerService? cacheOwner = null,
         bool groupByFolder = false,
         bool disableRecursiveSearch = false,
-        string? dbPathOverride = null)
+        string? dbPathOverride = null,
+        IAppDataStore? appDataStore = null)
     {
+        var store = appDataStore ?? cacheOwner?._appDataStore ?? new UnifiedSettingsDatabaseStore();
+
         // Unified-database path: upsert the system into settings.dat.
         // A test override forces the database branch against an isolated file.
-        if (dbPathOverride is not null || UnifiedSettingsDatabase.IsValidDatabase())
+        if (dbPathOverride is not null || store.IsValidDatabase())
         {
             try
             {
@@ -513,13 +521,13 @@ internal class SystemManagerService
                 {
                     lock (XmlLock)
                     {
-                        UnifiedSettingsDatabase.EnsureCreated(dbPathOverride, logErrors);
+                        store.EnsureCreated(dbPathOverride, logErrors);
                         var identifier = originalSystemName ?? systemName;
 
                         // Legacy parity: when updating an existing system through this path,
                         // preserve its GroupByFolder/DisableRecursiveSearch flags (the XML merge
                         // only sets them when absent).
-                        var stored = UnifiedSettingsDatabase.LoadSystems(dbPathOverride);
+                        var stored = store.LoadSystems(dbPathOverride);
                         if (stored.TryGetValue(identifier, out var existingJson) &&
                             SystemConfigStore.Deserialize(identifier, existingJson, logErrors) is { } existing)
                         {
@@ -532,7 +540,7 @@ internal class SystemManagerService
                         // then deleting drops the new row on a case-only rename (the key is
                         // case-insensitive).
                         if (!string.Equals(identifier, systemName, StringComparison.Ordinal))
-                            UnifiedSettingsDatabase.RenameSystem(identifier, systemName, dbPathOverride);
+                            store.RenameSystem(identifier, systemName, dbPathOverride);
 
                         var config = new SystemManagerConfig
                         {
@@ -546,7 +554,7 @@ internal class SystemManagerService
                             DisableRecursiveSearch = disableRecursiveSearch,
                             Emulators = emulator is not null ? [emulator] : []
                         };
-                        UnifiedSettingsDatabase.SaveSystem(systemName, SystemConfigStore.Serialize(config),
+                        store.SaveSystem(systemName, SystemConfigStore.Serialize(config),
                             dbPathOverride);
                     }
                 });
@@ -557,7 +565,7 @@ internal class SystemManagerService
             {
                 // A blocked/missing native SQLite library (bugs 71022-71040) is an expected
                 // environment condition: Information keeps it out of the bug-report API.
-                if (UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(ex))
+                if (store.IsExpectedEnvironmentFailure(ex))
                 {
                     logErrors?.Information(ex,
                         "Could not save the system configuration to the unified database; keeping the in-memory state");

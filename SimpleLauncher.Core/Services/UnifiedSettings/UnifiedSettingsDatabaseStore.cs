@@ -45,6 +45,10 @@ public sealed class UnifiedSettingsDatabaseStore : IAppDataStore
         UnifiedSettingsDatabase.EnsureCreated(dbPath, logger);
 
     /// <inheritdoc />
+    public void BackupDatabase(string destinationPath, string? dbPath = null) =>
+        UnifiedSettingsDatabase.BackupDatabase(destinationPath, dbPath);
+
+    /// <inheritdoc />
     public Dictionary<string, string> LoadAppSettings(string? dbPath = null) =>
         UnifiedSettingsDatabase.LoadAppSettings(dbPath);
 

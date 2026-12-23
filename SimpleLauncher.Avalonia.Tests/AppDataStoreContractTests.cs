@@ -1,7 +1,10 @@
 using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Avalonia.Services.Favorites;
 using SimpleLauncher.Avalonia.Services.PlayHistory;
+using SimpleLauncher.Avalonia.Services.SystemManager;
+using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Services.SystemConfiguration;
 using SimpleLauncher.Core.Services.UnifiedSettings;
 
 namespace SimpleLauncher.Avalonia.Tests;
@@ -48,6 +51,10 @@ public class AppDataStoreContractTests
         }
 
         public void EnsureCreated(string? dbPath = null, ILogger? logger = null) => EnsureCreatedCalls++;
+
+        public void BackupDatabase(string destinationPath, string? dbPath = null)
+        {
+        }
 
         public Dictionary<string, string> LoadAppSettings(string? dbPath = null) =>
             new(AppSettings, StringComparer.Ordinal);
@@ -192,6 +199,31 @@ public class AppDataStoreContractTests
         Assert.Contains(store.Favorites, f =>
             string.Equals(f.FileName, "mario.nes", StringComparison.Ordinal) &&
             string.Equals(f.SystemName, "NES", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SystemWriterAndManager_RoundTripThroughInjectedAppDataStore()
+    {
+        TestEnvironment.EnsurePortableSettings();
+        var store = new InMemoryAppDataStore();
+        var configuration = new ConfigurationBuilder().Build();
+        var writer = new SystemConfigurationWriterService(
+            configuration, TestDependencies.Logger().Object, useUnifiedDatabase: true, appDataStore: store);
+        var config = new SystemManagerConfig
+        {
+            SystemName = "NES",
+            SystemFolders = [Path.Combine(Path.GetTempPath(), "roms", "nes")],
+            SystemImageFolder = Path.Combine(Path.GetTempPath(), "images", "NES"),
+            FileFormatsToSearch = [".zip"],
+            FileFormatsToLaunch = [".zip"]
+        };
+
+        await writer.SaveSystemAsync(config);
+        Assert.True(store.Systems.ContainsKey("NES"));
+
+        var manager = new SystemManagerService(configuration, appDataStore: store);
+        var loaded = Assert.Single(manager.LoadSystems());
+        Assert.Equal("NES", loaded.SystemName);
     }
 
     [Fact]

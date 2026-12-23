@@ -17,6 +17,7 @@ namespace SimpleLauncher.Core.Services.SystemConfiguration;
 public class SystemConfigurationWriterService : ISystemConfigurationWriterService
 {
     private static readonly Lock XmlLock = new();
+    private readonly IAppDataStore _appDataStore;
     private readonly IConfiguration _configuration;
     private readonly DataFileLocation _fileLocation;
     private readonly ILogger _logger;
@@ -34,6 +35,7 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
     /// </summary>
     /// <param name="configuration">The application configuration.</param>
     /// <param name="logErrors">The logger for error reporting.</param>
+    /// <param name="appDataStore">Optional unified-database storage boundary; defaults to the SQLite-backed store.</param>
     /// <param name="useUnifiedDatabase">
     ///     When true, systems persist to the unified SQLite database instead of <c>system.xml</c>.
     ///     Only the Avalonia app uses this Core service; when it opts in, systems persist
@@ -41,8 +43,9 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
     ///     <c>SystemManagerService</c>, which also supports the unified database.
     /// </param>
     public SystemConfigurationWriterService(IConfiguration configuration, ILogger logErrors,
-        bool useUnifiedDatabase = false)
+        bool useUnifiedDatabase = false, IAppDataStore? appDataStore = null)
     {
+        _appDataStore = appDataStore ?? new UnifiedSettingsDatabaseStore();
         _configuration = configuration;
         _logger = logErrors;
         UseUnifiedDatabase = useUnifiedDatabase;
@@ -56,7 +59,7 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
     /// </summary>
     public async Task SaveSystemAsync(ISystemManager systemConfig, string? originalSystemName = null)
     {
-        if (UseUnifiedDatabase && UnifiedSettingsDatabase.IsNativeLibraryAvailable(_logger))
+        if (UseUnifiedDatabase && _appDataStore.IsNativeLibraryAvailable(_logger))
         {
             await Task.Run(() =>
             {
@@ -64,7 +67,7 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
                 {
                     try
                     {
-                        UnifiedSettingsDatabase.EnsureCreated(null, _logger);
+                        _appDataStore.EnsureCreated(null, _logger);
                         var config = ToSystemManagerConfig(systemConfig);
 
                         // Handle renames with a single UPDATE. Deleting the old key first and
@@ -75,17 +78,17 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
                         if (!string.IsNullOrWhiteSpace(originalSystemName) &&
                             !string.Equals(originalSystemName, config.SystemName, StringComparison.Ordinal))
                         {
-                            UnifiedSettingsDatabase.RenameSystem(originalSystemName, config.SystemName);
+                            _appDataStore.RenameSystem(originalSystemName, config.SystemName);
                         }
 
-                        UnifiedSettingsDatabase.SaveSystem(config.SystemName, SystemConfigStore.Serialize(config));
+                        _appDataStore.SaveSystem(config.SystemName, SystemConfigStore.Serialize(config));
                     }
                     catch (Exception ex)
                     {
                         // A blocked/missing native SQLite library (bugs 71022-71040) is an
                         // expected environment condition: Information keeps it out of the
                         // bug-report API; a real defect stays an error.
-                        if (UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(ex))
+                        if (_appDataStore.IsExpectedEnvironmentFailure(ex))
                             _logger?.Information(ex,
                                 "Could not save the system configuration to the unified database");
                         else
@@ -230,7 +233,7 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
     /// </summary>
     public async Task DeleteSystemAsync(string systemName)
     {
-        if (UseUnifiedDatabase && UnifiedSettingsDatabase.IsNativeLibraryAvailable(_logger))
+        if (UseUnifiedDatabase && _appDataStore.IsNativeLibraryAvailable(_logger))
         {
             await Task.Run(() =>
             {
@@ -238,12 +241,12 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
                 {
                     try
                     {
-                        UnifiedSettingsDatabase.EnsureCreated(null, _logger);
-                        UnifiedSettingsDatabase.DeleteSystem(systemName);
+                        _appDataStore.EnsureCreated(null, _logger);
+                        _appDataStore.DeleteSystem(systemName);
                     }
                     catch (Exception ex)
                     {
-                        if (UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(ex))
+                        if (_appDataStore.IsExpectedEnvironmentFailure(ex))
                             _logger?.Information(ex,
                                 $"Could not delete system '{systemName}' from the unified database.");
                         else
@@ -339,15 +342,15 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
     /// </summary>
     public bool SystemExists(string systemName)
     {
-        if (UseUnifiedDatabase && UnifiedSettingsDatabase.IsNativeLibraryAvailable(_logger))
+        if (UseUnifiedDatabase && _appDataStore.IsNativeLibraryAvailable(_logger))
         {
             lock (XmlLock)
             {
                 try
                 {
-                    if (!UnifiedSettingsDatabase.IsValidDatabase())
+                    if (!_appDataStore.IsValidDatabase())
                         return false;
-                    return UnifiedSettingsDatabase.SystemExists(systemName);
+                    return _appDataStore.SystemExists(systemName);
                 }
                 catch
                 {

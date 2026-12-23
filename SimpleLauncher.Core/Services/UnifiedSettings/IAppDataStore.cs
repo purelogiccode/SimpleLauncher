@@ -78,6 +78,14 @@ public interface IAppDataStore
     void EnsureCreated(string? dbPath = null, ILogger? logger = null);
 
     /// <summary>
+    ///     Copies the database to <paramref name="destinationPath" /> using a consistent
+    ///     SQLite backup (including WAL-resident transactions).
+    /// </summary>
+    /// <param name="destinationPath">The destination backup file path.</param>
+    /// <param name="dbPath">Optional explicit database path.</param>
+    void BackupDatabase(string destinationPath, string? dbPath = null);
+
+    /// <summary>
     ///     Loads application settings as a key/value dictionary.
     /// </summary>
     /// <param name="dbPath">Optional explicit database path.</param>

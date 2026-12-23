@@ -31,6 +31,7 @@ namespace SimpleLauncher.Avalonia;
 /// </summary>
 internal partial class EditSystemWindow : Window
 {
+    private readonly IAppDataStore _appDataStore;
     private readonly IConfiguration _configuration;
     private readonly FavoritesManager _favoritesManager;
     private readonly IFilePickerService _filePicker;
@@ -65,12 +66,14 @@ internal partial class EditSystemWindow : Window
         AvaloniaHelpUserService helpUserService,
         LocalizationService localization,
         SettingsManagerService settings,
-        string? preSelectedSystemName = null)
+        string? preSelectedSystemName = null,
+        IAppDataStore? appDataStore = null)
     {
         InitializeComponent();
         DataContext = this;
 
         _playSoundEffects = playSoundEffects;
+        _appDataStore = appDataStore ?? new UnifiedSettingsDatabaseStore();
         _configuration = configuration;
         _messageBox = messageBox;
         _logger = logger;
@@ -484,16 +487,16 @@ internal partial class EditSystemWindow : Window
         // settings.dat in the database path, system.xml in the legacy path.
         try
         {
-            if (UnifiedSettingsDatabase.IsValidDatabase())
+            if (_appDataStore.IsValidDatabase())
             {
-                var dbPath = UnifiedSettingsDatabase.GetDatabasePath();
+                var dbPath = _appDataStore.GetDatabasePath();
                 var dbFolder = Path.GetDirectoryName(dbPath);
                 if (dbFolder is not null && File.Exists(dbPath))
                 {
                     var backupFileName = $"settings_backup{DateTime.Now:yyyyMMdd_HHmmss}.dat";
                     // VACUUM INTO: a plain File.Copy of a WAL database can omit the most
                     // recent transactions (the system write that just happened).
-                    UnifiedSettingsDatabase.BackupDatabase(Path.Combine(dbFolder, backupFileName));
+                    _appDataStore.BackupDatabase(Path.Combine(dbFolder, backupFileName));
                 }
 
                 return;
