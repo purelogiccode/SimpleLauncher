@@ -21,11 +21,12 @@ internal static class DialogWindowHelper
     /// </remarks>
     /// <param name="owner">The window that should own the dialog.</param>
     /// <param name="dialog">The dialog to show.</param>
+    /// <param name="logger">Optional logger for standalone-dialog diagnostics.</param>
     /// <returns>
     ///     <see langword="true" /> when the dialog was shown (modally or standalone);
     ///     <see langword="false" /> when the owner was already closed.
     /// </returns>
-    public static async Task<bool> ShowDialogAsync(Window owner, Window dialog)
+    public static async Task<bool> ShowDialogAsync(Window owner, Window dialog, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(dialog);
@@ -40,7 +41,7 @@ internal static class DialogWindowHelper
             return true;
         }
 
-        Log.Debug("Owner window is not visible; showing dialog '{Title}' as a standalone window",
+        logger?.Debug("Owner window is not visible; showing dialog '{Title}' as a standalone window",
             dialog.Title);
 
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -32,6 +32,7 @@ internal sealed class StartupOrchestrator
     private readonly bool _displayHistoryWindow;
     private readonly bool _isDebugMode;
     private readonly IClassicDesktopStyleApplicationLifetime? _lifetime;
+    private readonly ILogger _logger;
     private readonly IServiceProvider _services;
     private readonly string[] _startupArgs;
     private readonly Stopwatch _startupSw;
@@ -50,6 +51,7 @@ internal sealed class StartupOrchestrator
         bool displayHistoryWindow, Stopwatch startupSw)
     {
         _services = services;
+        _logger = services.GetRequiredService<ILogger>();
         _lifetime = lifetime;
         _startupArgs = startupArgs;
         _isDebugMode = isDebugMode;
@@ -79,10 +81,10 @@ internal sealed class StartupOrchestrator
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Legacy settings migration failed; continuing with legacy files");
+            _logger.Error(ex, "Legacy settings migration failed; continuing with legacy files");
         }
 
-        Log.Debug("Startup phase: legacy migration done at {ElapsedMs} ms", _startupSw.ElapsedMilliseconds);
+        _logger.Debug("Startup phase: legacy migration done at {ElapsedMs} ms", _startupSw.ElapsedMilliseconds);
 
         // Apply the saved language once at startup, BEFORE any UI is constructed. Resolving
         // SettingsManagerService here also forces the settings -> message-box-library ->
@@ -117,7 +119,7 @@ internal sealed class StartupOrchestrator
                 }
                 catch (Exception ex)
                 {
-                    Log.Error(ex, "Failed to cleanup trash in SimpleLauncher folder");
+                    _logger.Error(ex, "Failed to cleanup trash in SimpleLauncher folder");
                 }
 
                 return Task.CompletedTask;
@@ -125,7 +127,7 @@ internal sealed class StartupOrchestrator
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to resolve the background folder cleanup service");
+            _logger.Error(ex, "Failed to resolve the background folder cleanup service");
         }
     }
 
@@ -140,10 +142,10 @@ internal sealed class StartupOrchestrator
         // Start listening for second-instance signals is owned by App; by this point the
         // lifetime is ready and the main window can be resolved and shown.
         var mainWindow = _services.GetRequiredService<MainWindow>();
-        Log.Debug("Startup phase: MainWindow resolved at {ElapsedMs} ms", _startupSw.ElapsedMilliseconds);
+        _logger.Debug("Startup phase: MainWindow resolved at {ElapsedMs} ms", _startupSw.ElapsedMilliseconds);
         _lifetime.MainWindow = mainWindow;
         mainWindow.Show();
-        Log.Debug("Startup phase: MainWindow shown at {ElapsedMs} ms", _startupSw.ElapsedMilliseconds);
+        _logger.Debug("Startup phase: MainWindow shown at {ElapsedMs} ms", _startupSw.ElapsedMilliseconds);
 
         // WPF parity: open the debug window when launched with -debug
         if (_isDebugMode) DebugWindow.ShowDebugWindow(_services);
@@ -162,7 +164,7 @@ internal sealed class StartupOrchestrator
                 }
                 catch (Exception ex)
                 {
-                    Log.Error(ex, "Error in the F8 screenshot handler");
+                    _logger.Error(ex, "Error in the F8 screenshot handler");
                 }
             };
             hotkeyService.Initialize();
@@ -179,7 +181,7 @@ internal sealed class StartupOrchestrator
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error initializing the F8 global hotkey. The screenshot functionality is turned off");
+            _logger.Error(ex, "Error initializing the F8 global hotkey. The screenshot functionality is turned off");
         }
 #endif
 
@@ -191,7 +193,7 @@ internal sealed class StartupOrchestrator
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error initializing the tray icon. The application will continue without it");
+            _logger.Error(ex, "Error initializing the tray icon. The application will continue without it");
         }
 
         // Phase 3 lifecycle: status-bar timer, write-access + required-files checks,
@@ -215,7 +217,7 @@ internal sealed class StartupOrchestrator
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error initializing the application lifecycle service");
+            _logger.Error(ex, "Error initializing the application lifecycle service");
         }
 
         // WPF parity: the updater restarts the app with -whatsnew after a successful
@@ -237,7 +239,7 @@ internal sealed class StartupOrchestrator
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to apply the saved theme at startup");
+            _logger.Error(ex, "Failed to apply the saved theme at startup");
         }
     }
 
@@ -251,11 +253,11 @@ internal sealed class StartupOrchestrator
             var updateHistoryWindow = _services.GetRequiredService<UpdateHistoryWindow>();
             // Same startup race as the first-run wizard: the main window may already be
             // minimized to the tray (hidden), where ShowDialog would throw (bug 70742).
-            await DialogWindowHelper.ShowDialogAsync(owner, updateHistoryWindow);
+            await DialogWindowHelper.ShowDialogAsync(owner, updateHistoryWindow, _logger);
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error showing UpdateHistoryWindow with -whatsnew argument");
+            _logger.Error(ex, "Error showing UpdateHistoryWindow with -whatsnew argument");
         }
     }
 
@@ -275,7 +277,7 @@ internal sealed class StartupOrchestrator
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to migrate play history on startup");
+            _logger.Error(ex, "Failed to migrate play history on startup");
         }
 
         try
@@ -284,7 +286,7 @@ internal sealed class StartupOrchestrator
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to run the startup initialization tasks");
+            _logger.Error(ex, "Failed to run the startup initialization tasks");
         }
 
         var backgroundTasks = _services.GetRequiredService<BackgroundTaskTracker>();
@@ -296,7 +298,7 @@ internal sealed class StartupOrchestrator
             }
             catch (Exception ex)
             {
-                Log.Debug(ex, "Usage stats reporting failed on startup");
+                _logger.Debug(ex, "Usage stats reporting failed on startup");
             }
         });
 
@@ -312,7 +314,7 @@ internal sealed class StartupOrchestrator
             }
             catch (Exception ex)
             {
-                Log.Debug(ex, "ApplicationStats API call failed on startup");
+                _logger.Debug(ex, "ApplicationStats API call failed on startup");
             }
         });
 
@@ -329,11 +331,11 @@ internal sealed class StartupOrchestrator
         catch (Exception ex) when (ex is HttpRequestException or IOException or TimeoutException)
         {
             // Expected network conditions (offline, rate limit, timeout) are never bugs.
-            Log.Information(ex, "Silent update check failed on startup");
+            _logger.Information(ex, "Silent update check failed on startup");
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Silent update check failed on startup");
+            _logger.Error(ex, "Silent update check failed on startup");
         }
     }
 }

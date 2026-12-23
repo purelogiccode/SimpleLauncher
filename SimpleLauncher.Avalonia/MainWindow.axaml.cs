@@ -170,7 +170,7 @@ internal partial class MainWindow : Window, IPaginationHost
 
         InitializeComponent();
         _themeMenuCoordinator = new ThemeMenuCoordinator(_settings, BaseThemeMenu, AccentColorMenu, _logger);
-        Log.Debug("Ctor phase: InitializeComponent done at {ElapsedMs} ms", ctorSw.ElapsedMilliseconds);
+        _logger.Debug("Ctor phase: InitializeComponent done at {ElapsedMs} ms", ctorSw.ElapsedMilliseconds);
 
         // Storefront scanning reads the Windows registry and store databases; it is a
         // The scan now has Linux/macOS implementations as well.
@@ -212,7 +212,7 @@ internal partial class MainWindow : Window, IPaginationHost
         // resolving every system icon here delayed the first frame and was not visible
         // on the startup screen.
         _systemSelectionOrchestrator.LoadOrReloadSystemManager();
-        Log.Debug("Ctor phase: systems loaded at {ElapsedMs} ms", ctorSw.ElapsedMilliseconds);
+        _logger.Debug("Ctor phase: systems loaded at {ElapsedMs} ms", ctorSw.ElapsedMilliseconds);
 
         // NOTE: no initial System ComboBox selection here — selecting a system would
         // fire SystemComboBox_SelectionChanged synchronously and trigger a full library
@@ -221,7 +221,7 @@ internal partial class MainWindow : Window, IPaginationHost
 
         // Restore window position/size before the window is shown
         RestoreWindowBounds();
-        Log.Debug("Ctor phase: window bounds restored at {ElapsedMs} ms", ctorSw.ElapsedMilliseconds);
+        _logger.Debug("Ctor phase: window bounds restored at {ElapsedMs} ms", ctorSw.ElapsedMilliseconds);
 
         // Pause/resume gamepad controller on window focus changes to prevent
         // mouse input leaking to other windows (mirrors the WPF app behavior).
@@ -230,7 +230,7 @@ internal partial class MainWindow : Window, IPaginationHost
             if (_wasControllerRunningBeforeDeactivation)
             {
                 _ = _gamePadController.StartAsync();
-                Log.Debug("Gamepad controller restarted on window activation");
+                _logger.Debug("Gamepad controller restarted on window activation");
             }
 
             _wasControllerRunningBeforeDeactivation = false;
@@ -241,7 +241,7 @@ internal partial class MainWindow : Window, IPaginationHost
             {
                 _wasControllerRunningBeforeDeactivation = true;
                 _ = _gamePadController.StopAsync();
-                Log.Debug("Gamepad controller temporarily stopped on window deactivation");
+                _logger.Debug("Gamepad controller temporarily stopped on window deactivation");
             }
             else
             {
@@ -274,7 +274,7 @@ internal partial class MainWindow : Window, IPaginationHost
             }
             catch (Exception ex)
             {
-                Log.Debug(ex, "Error starting hash scan drain on close");
+                _logger.Debug(ex, "Error starting hash scan drain on close");
             }
         };
 
@@ -282,7 +282,7 @@ internal partial class MainWindow : Window, IPaginationHost
         // within the grace period, force-exit so the app can never linger in the background.
         Closed += (_, _) =>
         {
-            Log.Information("Main window closed; cleaning up resources");
+            _logger.Information("Main window closed; cleaning up resources");
 
             // WPF CloseWindowEvents parity: full cleanup on window close — unsubscribe
             // handlers, stop the gamepad, stop the ROM watcher, and kill any lingering
@@ -301,13 +301,13 @@ internal partial class MainWindow : Window, IPaginationHost
                 _fileWatcher.StopWatching();
 
                 if (_serviceProvider?.GetService<IMountChdFiles>() is { } mountChdFiles)
-                    mountChdFiles.KillAllChdMounterProcesses(Log.Logger);
+                    mountChdFiles.KillAllChdMounterProcesses(_logger);
                 if (_serviceProvider?.GetService<IMountZipFiles>() is { } mountZipFiles)
-                    mountZipFiles.KillAllSimpleZipDriveProcesses(Log.Logger);
+                    mountZipFiles.KillAllSimpleZipDriveProcesses(_logger);
             }
             catch (Exception ex)
             {
-                Log.Debug(ex, "Error during main window cleanup");
+                _logger.Debug(ex, "Error during main window cleanup");
             }
 
             _shutdownWatchdogCts?.Cancel();
@@ -322,13 +322,13 @@ internal partial class MainWindow : Window, IPaginationHost
             {
                 try
                 {
-                    Log.Warning("Shutdown watchdog fired after window close; forcing process exit");
+                    _logger.Warning("Shutdown watchdog fired after window close; forcing process exit");
                     Environment.Exit(0);
                 }
                 catch (Exception ex)
                 {
                     // Last resort — nothing else we can do
-                    Log.Debug(ex, "Shutdown watchdog failed to force exit");
+                    _logger.Debug(ex, "Shutdown watchdog failed to force exit");
                 }
             }, token);
         };
@@ -407,13 +407,13 @@ internal partial class MainWindow : Window, IPaginationHost
             }
             catch (Exception ex)
             {
-                Log.Debug(ex, "Failed to refresh the game list after a file change for system '{System}'", e.Value);
+                _logger.Debug(ex, "Failed to refresh the game list after a file change for system '{System}'", e.Value);
             }
         };
         _fileWatcher.GameFilesChanged += _gameFilesChangedHandler;
 
-        Log.Information("Main window initialized");
-        Log.Debug("Ctor phase: completed at {ElapsedMs} ms", ctorSw.ElapsedMilliseconds);
+        _logger.Information("Main window initialized");
+        _logger.Debug("Ctor phase: completed at {ElapsedMs} ms", ctorSw.ElapsedMilliseconds);
     }
 
     /// <summary>
@@ -429,7 +429,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to refresh the current view after a file change");
+            _logger.Error(ex, "Failed to refresh the current view after a file change");
         }
     }
 
@@ -456,7 +456,7 @@ internal partial class MainWindow : Window, IPaginationHost
 
         try
         {
-            Log.Debug("Main window opened; initializing the game library");
+            _logger.Debug("Main window opened; initializing the game library");
 
             _themeMenuCoordinator.Initialize();
 
@@ -467,7 +467,7 @@ internal partial class MainWindow : Window, IPaginationHost
             // first and scans a system only when it is opened).
             var startupStopwatch = Stopwatch.StartNew();
             await _viewModel.InitializeAsync(includeGameCounts: false);
-            Log.Debug("System list loaded in {ElapsedMilliseconds} ms", startupStopwatch.ElapsedMilliseconds);
+            _logger.Debug("System list loaded in {ElapsedMilliseconds} ms", startupStopwatch.ElapsedMilliseconds);
             RefreshSidebarCounts();
 
             var systems = _systemManagerService.LoadSystems();
@@ -484,9 +484,9 @@ internal partial class MainWindow : Window, IPaginationHost
             // the All Games browser. User picks a system from the grid to begin.
             startupStopwatch.Restart();
             await ShowSystemSelectionScreenAsync();
-            Log.Debug("System selection grid shown in {ElapsedMilliseconds} ms",
+            _logger.Debug("System selection grid shown in {ElapsedMilliseconds} ms",
                 startupStopwatch.ElapsedMilliseconds);
-            Log.Debug("DisplaySystemSelectionScreenAsync called");
+            _logger.Debug("DisplaySystemSelectionScreenAsync called");
 
             // Neither count badges nor live-refresh watchers are needed to draw the
             // system-selection grid. They are started only after the first system (or
@@ -496,7 +496,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Main window load failed");
+            _logger.Error(ex, "Main window load failed");
         }
     }
 
@@ -508,7 +508,7 @@ internal partial class MainWindow : Window, IPaginationHost
     /// </summary>
     private async Task RunFirstRunExperienceAsync()
     {
-        Log.Debug("Running first-run experience: no systems configured");
+        _logger.Debug("Running first-run experience: no systems configured");
 
         try
         {
@@ -528,7 +528,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error during initial store games scan");
+            _logger.Error(ex, "Error during initial store games scan");
         }
         finally
         {
@@ -538,13 +538,13 @@ internal partial class MainWindow : Window, IPaginationHost
         var systems = _systemManagerService.LoadSystems();
         if (systems.Count == 0)
         {
-            Log.Information("No systems configured; opening the first-run wizard");
+            _logger.Information("No systems configured; opening the first-run wizard");
 
             // The main window may have been minimized to the tray while the store scan was
             // running, which hides it; ShowDialog would then throw "Cannot show window with
             // non-visible owner" (bug 70742), so the helper falls back to a standalone window.
             var wizard = _serviceProvider.GetRequiredService<FirstRunWizardWindow>();
-            if (await DialogWindowHelper.ShowDialogAsync(this, wizard) && wizard.SystemAdded)
+            if (await DialogWindowHelper.ShowDialogAsync(this, wizard, _logger) && wizard.SystemAdded)
                 // The wizard embeds Easy Mode for the Add System step; refresh the grid/sidebar
                 // when a system was actually saved (Skip/Finish without adding leaves it untouched).
                 await RefreshAfterSystemConfigurationChangeAsync();
@@ -571,7 +571,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to populate sidebar from system.xml");
+            _logger.Error(ex, "Failed to populate sidebar from system.xml");
         }
     }
 
@@ -602,7 +602,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to refresh the sidebar game counts");
+            _logger.Error(ex, "Failed to refresh the sidebar game counts");
         }
     }
 
@@ -639,7 +639,7 @@ internal partial class MainWindow : Window, IPaginationHost
                 e.Handled = true;
                 break;
             case Key.F5:
-                Log.Debug("F5 pressed: refreshing the game list");
+                _logger.Debug("F5 pressed: refreshing the game list");
                 _viewModel.NavigateToAllGamesCommand.Execute(null);
                 RefreshSidebarCounts();
                 ShowToast(_localization.GetString("Refreshed", "Refreshed"),
@@ -666,7 +666,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in EmergencyReturnButton_Click");
+            _logger.Error(ex, "Error in EmergencyReturnButton_Click");
         }
     }
 
@@ -678,7 +678,7 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            Log.Information("Opening Easy Mode window");
+            _logger.Information("Opening Easy Mode window");
 
             var easyModeWindow = _serviceProvider.GetRequiredService<EasyModeWindow>();
             // Avalonia ShowDialog returns immediately without a nested pump — must await it
@@ -688,14 +688,14 @@ internal partial class MainWindow : Window, IPaginationHost
             // If a system was added, refresh the UI and show the updated system list
             if (easyModeWindow.DataContext is EasyModeViewModel { SystemAdded: true })
             {
-                Log.Information("Easy Mode added a system; refreshing the UI");
+                _logger.Information("Easy Mode added a system; refreshing the UI");
                 _viewModel.InvalidateAllGameFileCaches();
                 await RefreshAfterSystemConfigurationChangeAsync();
             }
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in method AddSystem_Click");
+            _logger.Error(ex, "Error in method AddSystem_Click");
         }
     }
 
@@ -711,7 +711,7 @@ internal partial class MainWindow : Window, IPaginationHost
         // Observed fire-and-forget: dialog faults must never go unobserved (AV-07).
         win.ShowDialog(this).ContinueWith(t =>
         {
-            if (t.IsFaulted) Log.Error(t.Exception, $"Error in injected config dialog {typeof(T).Name}.");
+            if (t.IsFaulted) _logger.Error(t.Exception, $"Error in injected config dialog {typeof(T).Name}.");
         }, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
     }
 
@@ -771,13 +771,13 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            Log.Debug("Navigating to the previous page");
+            _logger.Debug("Navigating to the previous page");
             _viewModel.GoToPreviousPage();
             _playSound.PlayNotificationSound();
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error navigating to the previous page");
+            _logger.Error(ex, "Error navigating to the previous page");
         }
     }
 
@@ -785,13 +785,13 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            Log.Debug("Navigating to the next page");
+            _logger.Debug("Navigating to the next page");
             _viewModel.GoToNextPage();
             _playSound.PlayNotificationSound();
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error navigating to the next page");
+            _logger.Error(ex, "Error navigating to the next page");
         }
     }
 
@@ -801,7 +801,7 @@ internal partial class MainWindow : Window, IPaginationHost
 
     private void Window_Closing(object? sender, WindowClosingEventArgs e)
     {
-        Log.Debug("Main window closing");
+        _logger.Debug("Main window closing");
 
         // WPF CloseWindowEvents parity: cancel in-flight background work first so
         // background threads release locks sooner.
@@ -812,7 +812,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "Error cancelling the UI reset token on close");
+            _logger.Debug(ex, "Error cancelling the UI reset token on close");
         }
 
         SaveBounds();
@@ -879,7 +879,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "Failed to restore window bounds");
+            _logger.Debug(ex, "Failed to restore window bounds");
         }
     }
 
@@ -936,7 +936,7 @@ internal partial class MainWindow : Window, IPaginationHost
             _lastSortColumn = columnName;
         }
 
-        Log.Debug("Sorting games by {Column} ({Direction})", columnName,
+        _logger.Debug("Sorting games by {Column} ({Direction})", columnName,
             _sortAscending ? "ascending" : "descending");
 
         var sorted = columnName switch
@@ -1010,7 +1010,7 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         if (GameDataGrid.SelectedItem is GameCardViewModel game)
         {
-            Log.Debug("Game list double-click: launching {Game}", game.FilePath);
+            _logger.Debug("Game list double-click: launching {Game}", game.FilePath);
             _viewModel.PlayGameCommand.Execute(game);
         }
     }
@@ -1026,7 +1026,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "Failed to update list view preview");
+            _logger.Debug(ex, "Failed to update list view preview");
             ListViewPreviewImage.SourcePath = null;
         }
     }
@@ -1070,7 +1070,7 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            Log.Debug("Home button pressed; resetting the UI");
+            _logger.Debug("Home button pressed; resetting the UI");
             await _uiResetService.ResetUiAsync();
             ScrollToTop();
             _playSound.PlayNotificationSound();
@@ -1080,7 +1080,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in HomeButton_Click");
+            _logger.Error(ex, "Error in HomeButton_Click");
         }
     }
 
@@ -1123,7 +1123,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in RandomGameButton_Click");
+            _logger.Error(ex, "Error in RandomGameButton_Click");
             var messageBox = _serviceProvider.GetRequiredService<IMessageBoxLibraryService>();
             await messageBox.ErrorMessageBoxAsync();
         }
@@ -1134,7 +1134,7 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            Log.Debug("Showing favorite games for the selected system");
+            _logger.Debug("Showing favorite games for the selected system");
             _playSound.PlayNotificationSound();
 
             if (string.IsNullOrEmpty(_viewModel.SelectedSystem))
@@ -1147,7 +1147,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method SelectedSystemFavoriteButton_Click");
+            _logger.Error(ex, "Error in the method SelectedSystemFavoriteButton_Click");
         }
     }
 
@@ -1157,12 +1157,12 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             _playSound.PlayNotificationSound();
             _viewModel.ToggleMameSortOrder();
-            Log.Debug("MAME sort order toggled to {SortOrder}", _viewModel.MameSortOrder);
+            _logger.Debug("MAME sort order toggled to {SortOrder}", _viewModel.MameSortOrder);
             UpdateMameSortOrderButtonToolTip();
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in MameSortOrderButton_Click");
+            _logger.Error(ex, "Error in MameSortOrderButton_Click");
         }
     }
 
@@ -1177,7 +1177,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "Failed to update the MAME sort order button tooltip");
+            _logger.Debug(ex, "Failed to update the MAME sort order button tooltip");
         }
     }
 
@@ -1193,7 +1193,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to populate the letter filter bar");
+            _logger.Error(ex, "Failed to populate the letter filter bar");
         }
     }
 
@@ -1242,7 +1242,7 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            Log.Debug("Letter filter selected: '{Letter}'", letter);
+            _logger.Debug("Letter filter selected: '{Letter}'", letter);
             _playSound.PlayNotificationSound();
             UpdateLetterBarSelection(letter);
 
@@ -1256,7 +1256,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in LetterFilterButton_Click");
+            _logger.Error(ex, "Error in LetterFilterButton_Click");
         }
     }
 
@@ -1296,12 +1296,12 @@ internal partial class MainWindow : Window, IPaginationHost
             switch (e.Delta.Y)
             {
                 case > 0:
-                    Log.Debug("Ctrl+MouseWheel: zooming in");
+                    _logger.Debug("Ctrl+MouseWheel: zooming in");
                     _ = HandleZoomSafeAsync(1);
                     e.Handled = true;
                     break;
                 case < 0:
-                    Log.Debug("Ctrl+MouseWheel: zooming out");
+                    _logger.Debug("Ctrl+MouseWheel: zooming out");
                     _ = HandleZoomSafeAsync(-1);
                     e.Handled = true;
                     break;
@@ -1321,7 +1321,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method HandleZoomSafeAsync");
+            _logger.Error(ex, "Error in the method HandleZoomSafeAsync");
         }
     }
 
@@ -1384,7 +1384,7 @@ internal partial class MainWindow : Window, IPaginationHost
     /// </summary>
     private async Task ShowSectionAsync(MainSection section)
     {
-        Log.Debug("Showing section {Section}", section);
+        _logger.Debug("Showing section {Section}", section);
 
         // System selection screen is always hidden when a content view is active
         SystemSelectionRoot.IsVisible = false;
@@ -1475,7 +1475,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method SearchBox_KeyDown");
+            _logger.Error(ex, "Error in the method SearchBox_KeyDown");
             var messageBox = _serviceProvider.GetRequiredService<IMessageBoxLibraryService>();
             await messageBox.MainWindowSearchEngineErrorMessageBoxAsync();
         }
@@ -1487,13 +1487,13 @@ internal partial class MainWindow : Window, IPaginationHost
         try
         {
             var query = SearchBox.Text;
-            Log.Debug("Search button clicked for query '{Query}'", query);
+            _logger.Debug("Search button clicked for query '{Query}'", query);
 
             await _viewModel.SearchAsync(query);
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method SearchButton_Click");
+            _logger.Error(ex, "Error in the method SearchButton_Click");
             var messageBox = _serviceProvider.GetRequiredService<IMessageBoxLibraryService>();
             await messageBox.MainWindowSearchEngineErrorMessageBoxAsync();
         }
@@ -1513,7 +1513,7 @@ internal partial class MainWindow : Window, IPaginationHost
     /// </summary>
     private void SystemComboBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        Log.Debug("System ComboBox selection changed to '{System}'", SystemComboBox.SelectedItem);
+        _logger.Debug("System ComboBox selection changed to '{System}'", SystemComboBox.SelectedItem);
         _ = _systemSelectionOrchestrator.HandleSystemSelectionChangedAsync();
     }
 
@@ -1524,7 +1524,7 @@ internal partial class MainWindow : Window, IPaginationHost
     private void EmulatorComboBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         _viewModel.SelectedEmulatorName = EmulatorComboBox.SelectedItem?.ToString();
-        Log.Debug("Emulator ComboBox selection changed to '{Emulator}'", _viewModel.SelectedEmulatorName);
+        _logger.Debug("Emulator ComboBox selection changed to '{Emulator}'", _viewModel.SelectedEmulatorName);
     }
 
     #endregion
@@ -1546,7 +1546,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method NavFavoritesButton_Click");
+            _logger.Error(ex, "Error in the method NavFavoritesButton_Click");
         }
     }
 
@@ -1559,7 +1559,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method NavGlobalSearchButton_Click");
+            _logger.Error(ex, "Error in the method NavGlobalSearchButton_Click");
         }
     }
 
@@ -1572,7 +1572,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method NavHistoryButton_Click");
+            _logger.Error(ex, "Error in the method NavHistoryButton_Click");
         }
     }
 
@@ -1594,7 +1594,7 @@ internal partial class MainWindow : Window, IPaginationHost
         _viewModel.IsGridView = !_viewModel.IsGridView;
         _settings.ViewMode = _viewModel.IsGridView ? "GridView" : "ListView";
         _ = _settings.SaveAsync();
-        Log.Information("View mode toggled to {ViewMode}", _settings.ViewMode);
+        _logger.Information("View mode toggled to {ViewMode}", _settings.ViewMode);
         UpdateViewModeCheckMarks();
         _playSound.PlayNotificationSound();
     }
@@ -1621,14 +1621,14 @@ internal partial class MainWindow : Window, IPaginationHost
             // here rescans the whole library on the UI thread and freezes the app.
             _viewModel.ButtonAspectRatio = newAspectRatio;
             UpdateButtonAspectRatioCheckMarks(newAspectRatio);
-            Log.Information("Button aspect ratio toggled to {AspectRatio}", newAspectRatio);
+            _logger.Information("Button aspect ratio toggled to {AspectRatio}", newAspectRatio);
             _playSound.PlayNotificationSound();
             ShowToast(_localization.GetString("ButtonAspectRatio", "Button Aspect Ratio"),
                 $"{_localization.GetString("TogglingButtonAspectRatio", "Toggling button aspect ratio...")} {newAspectRatio}");
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method NavToggleButtonAspectRatioButton_Click");
+            _logger.Error(ex, "Error in the method NavToggleButtonAspectRatioButton_Click");
         }
     }
 
@@ -1642,7 +1642,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method NavZoomInButton_Click");
+            _logger.Error(ex, "Error in the method NavZoomInButton_Click");
         }
     }
 
@@ -1656,7 +1656,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method NavZoomOutButton_Click");
+            _logger.Error(ex, "Error in the method NavZoomOutButton_Click");
         }
     }
 
@@ -1768,7 +1768,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in method OpenGamepadContextMenuForSelection");
+            _logger.Error(ex, "Error in method OpenGamepadContextMenuForSelection");
             return false;
         }
     }
@@ -1801,7 +1801,7 @@ internal partial class MainWindow : Window, IPaginationHost
     /// <summary>Avalonia-only extras appended to the WPF-parity context menu.</summary>
     private GameContextMenuCallbacks BuildExtraCallbacks()
     {
-        return new GameContextMenuCallbacks
+        return new GameContextMenuCallbacks(_logger)
         {
             OnShowDetails = OpenGameDetail,
             OnCopyPath = g =>
@@ -1867,7 +1867,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "Failed to show game in folder: {Path}", game.FilePath);
+            _logger.Debug(ex, "Failed to show game in folder: {Path}", game.FilePath);
             ShowToast(_localization.GetString("Context.ShowInFolder", "Show in Folder"),
                 _localization.GetString("Couldnotopenthefolder", "Could not open the folder."));
         }
@@ -1892,7 +1892,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method OpenEditSystemForGame");
+            _logger.Error(ex, "Error in the method OpenEditSystemForGame");
         }
     }
 
@@ -1908,7 +1908,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "Failed to copy text to clipboard");
+            _logger.Debug(ex, "Failed to copy text to clipboard");
         }
     }
 
@@ -1920,10 +1920,10 @@ internal partial class MainWindow : Window, IPaginationHost
         // GameDetailWindow takes per-game constructor arguments (game + main VM),
         // so it is created manually — DI cannot resolve it. Sync signature required by
         // the Action delegate; faults are observed via continuation (AV-07).
-        var window = new GameDetailWindow(game, _viewModel, _serviceProvider);
+        var window = new GameDetailWindow(game, _viewModel, _serviceProvider, _logger);
         window.ShowDialog(this).ContinueWith(t =>
         {
-            if (t.IsFaulted) Log.Error(t.Exception, "Error in GameDetail dialog");
+            if (t.IsFaulted) _logger.Error(t.Exception, "Error in GameDetail dialog");
         }, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
     }
 
@@ -1944,7 +1944,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method FavoritesDataGrid_DoubleTapped");
+            _logger.Error(ex, "Error in the method FavoritesDataGrid_DoubleTapped");
         }
     }
 
@@ -1958,7 +1958,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method FavoritesRemoveButton_Click");
+            _logger.Error(ex, "Error in the method FavoritesRemoveButton_Click");
         }
     }
 
@@ -1989,7 +1989,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method FavoritesDataGrid_RightClick");
+            _logger.Error(ex, "Error in the method FavoritesDataGrid_RightClick");
         }
     }
 
@@ -2012,7 +2012,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method PlayHistoryDataGrid_RightClick");
+            _logger.Error(ex, "Error in the method PlayHistoryDataGrid_RightClick");
         }
     }
 
@@ -2035,7 +2035,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method GlobalSearchResults_RightClick");
+            _logger.Error(ex, "Error in the method GlobalSearchResults_RightClick");
         }
     }
 
@@ -2058,7 +2058,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method FavoritesDataGrid_KeyDown");
+            _logger.Error(ex, "Error in the method FavoritesDataGrid_KeyDown");
         }
     }
 
@@ -2070,7 +2070,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method PlayHistoryDataGrid_DoubleTapped");
+            _logger.Error(ex, "Error in the method PlayHistoryDataGrid_DoubleTapped");
         }
     }
 
@@ -2092,7 +2092,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method PlayHistoryDataGrid_KeyDown");
+            _logger.Error(ex, "Error in the method PlayHistoryDataGrid_KeyDown");
         }
     }
 
@@ -2104,7 +2104,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in method GlobalSearchButton_Click");
+            _logger.Error(ex, "Error in method GlobalSearchButton_Click");
         }
     }
 
@@ -2119,7 +2119,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method GlobalSearchTextBox_KeyDown");
+            _logger.Error(ex, "Error in the method GlobalSearchTextBox_KeyDown");
         }
     }
 
@@ -2142,7 +2142,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method GlobalSearchResults_DoubleTapped");
+            _logger.Error(ex, "Error in the method GlobalSearchResults_DoubleTapped");
         }
     }
 
@@ -2155,7 +2155,7 @@ internal partial class MainWindow : Window, IPaginationHost
     /// </summary>
     private void RetroAchievements_Click(object? sender, RoutedEventArgs e)
     {
-        Log.Information("Opening RetroAchievements window");
+        _logger.Information("Opening RetroAchievements window");
 
         // Track the opened modeless instance: RetroAchievementsWindow is registered transient,
         // so resolving a new instance on every click always returned an invisible window and
@@ -2282,7 +2282,7 @@ internal partial class MainWindow : Window, IPaginationHost
             await _settings.SaveAsync();
             _localization.LoadLanguage(lang);
             UpdateLanguageCheckMarks(lang);
-            Log.Information("Language changed to {Language}", lang);
+            _logger.Information("Language changed to {Language}", lang);
             _playSound.PlayNotificationSound();
 
             // WPF parity: LanguageMenuService.ChangeLanguageAsync restarts the app so
@@ -2292,7 +2292,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method ChangeLanguage_Click");
+            _logger.Error(ex, "Error in the method ChangeLanguage_Click");
         }
     }
 
@@ -2309,14 +2309,14 @@ internal partial class MainWindow : Window, IPaginationHost
             }
 
             var applied = ApplyButtonSizeUi(size);
-            Log.Information("Thumbnail size changed to {Size}", applied);
+            _logger.Information("Thumbnail size changed to {Size}", applied);
             _playSound.PlayNotificationSound();
             ShowToast(_localization.GetString("ButtonSizeIcon", "Button Size"),
                 $"{applied} {_localization.GetString("Px", "px")}");
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method ButtonSizeClick");
+            _logger.Error(ex, "Error in the method ButtonSizeClick");
         }
     }
 
@@ -2333,7 +2333,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method CardSizeSlider_ValueChanged");
+            _logger.Error(ex, "Error in the method CardSizeSlider_ValueChanged");
         }
     }
 
@@ -2376,13 +2376,13 @@ internal partial class MainWindow : Window, IPaginationHost
             // no library rescan, so no UI freeze on large collections.
             _viewModel.ButtonAspectRatio = ratio;
             UpdateButtonAspectRatioCheckMarks(ratio);
-            Log.Information("Button aspect ratio changed to {AspectRatio}", ratio);
+            _logger.Information("Button aspect ratio changed to {AspectRatio}", ratio);
             _playSound.PlayNotificationSound();
             ShowToast(_localization.GetString("ButtonAspectRatio", "Button Aspect Ratio"), ratio);
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method ButtonAspectRatioClickAsync");
+            _logger.Error(ex, "Error in the method ButtonAspectRatioClickAsync");
         }
     }
 
@@ -2413,7 +2413,7 @@ internal partial class MainWindow : Window, IPaginationHost
             await _settings.SaveAsync();
             UpdateGamesPerPageCheckMarks(page);
             _viewModel.ConfigurePagination(page);
-            Log.Information("Games per page changed to {GamesPerPage}", page);
+            _logger.Information("Games per page changed to {GamesPerPage}", page);
             await _viewModel.ReloadGamesAsync();
             _playSound.PlayNotificationSound();
             var preferenceSavedTemplate =
@@ -2423,7 +2423,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method GamesPerPageClickAsync");
+            _logger.Error(ex, "Error in the method GamesPerPageClickAsync");
         }
     }
 
@@ -2437,16 +2437,16 @@ internal partial class MainWindow : Window, IPaginationHost
 
             _viewModel.IsGridView = string.Equals(item.Name, "GridView", StringComparison.Ordinal);
             _settings.ViewMode = _viewModel.IsGridView ? "GridView" : "ListView";
-            Log.Information("View mode changed to {ViewMode}", _settings.ViewMode);
+            _logger.Information("View mode changed to {ViewMode}", _settings.ViewMode);
             _ = _settings.SaveAsync().ContinueWith(t =>
             {
-                if (t.IsFaulted) Log.Warning(t.Exception, "Failed to save view mode preference");
+                if (t.IsFaulted) _logger.Warning(t.Exception, "Failed to save view mode preference");
             }, TaskContinuationOptions.OnlyOnFaulted);
             UpdateViewModeCheckMarks();
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method ChangeViewMode_Click");
+            _logger.Error(ex, "Error in the method ChangeViewMode_Click");
         }
     }
 
@@ -2469,12 +2469,12 @@ internal partial class MainWindow : Window, IPaginationHost
             await _settings.SaveAsync();
             UpdateShowGamesCheckMarks(mode);
             await _viewModel.ReloadGamesAsync();
-            Log.Information("Show games filter changed to {ShowGamesMode}", mode);
+            _logger.Information("Show games filter changed to {ShowGamesMode}", mode);
             _playSound.PlayNotificationSound();
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method ShowGamesClickAsync");
+            _logger.Error(ex, "Error in the method ShowGamesClickAsync");
         }
     }
 
@@ -2500,12 +2500,12 @@ internal partial class MainWindow : Window, IPaginationHost
             // library rescan is needed (a full reload rescans every system and resets
             // the view to All Games, hanging large libraries on this click).
             _viewModel.RefreshFilenameDisplayTitles();
-            Log.Information("Filename display mode changed to {FilenameDisplayMode}", mode);
+            _logger.Information("Filename display mode changed to {FilenameDisplayMode}", mode);
             _playSound.PlayNotificationSound();
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method FilenameDisplayMode_ClickAsync");
+            _logger.Error(ex, "Error in the method FilenameDisplayMode_ClickAsync");
         }
     }
 
@@ -2521,12 +2521,12 @@ internal partial class MainWindow : Window, IPaginationHost
             // In-place refresh: show/hide the MAME description line on the loaded cards.
             // A full reload would rescan every system and reset the current view.
             _viewModel.RefreshMachineNameVisibility();
-            Log.Information("Display machine name changed to {DisplayMachineName}", _settings.DisplayMachineName);
+            _logger.Information("Display machine name changed to {DisplayMachineName}", _settings.DisplayMachineName);
             _playSound.PlayNotificationSound();
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method DisplayMachineName_ClickAsync");
+            _logger.Error(ex, "Error in the method DisplayMachineName_ClickAsync");
         }
     }
 
@@ -2552,12 +2552,12 @@ internal partial class MainWindow : Window, IPaginationHost
                 _ => 13
             };
             UpdateFilenameCheckMarks();
-            Log.Information("Filename font size changed to {FontSize}", size);
+            _logger.Information("Filename font size changed to {FontSize}", size);
             _playSound.PlayNotificationSound();
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method FilenameFontSize_ClickAsync");
+            _logger.Error(ex, "Error in the method FilenameFontSize_ClickAsync");
         }
     }
 
@@ -2583,12 +2583,12 @@ internal partial class MainWindow : Window, IPaginationHost
                 _ => 15
             };
             UpdateFilenameCheckMarks();
-            Log.Information("Machine name font size changed to {FontSize}", size);
+            _logger.Information("Machine name font size changed to {FontSize}", size);
             _playSound.PlayNotificationSound();
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method MachineNameFontSize_ClickAsync");
+            _logger.Error(ex, "Error in the method MachineNameFontSize_ClickAsync");
         }
     }
 
@@ -2598,14 +2598,14 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            Log.Information("Opening link settings window");
+            _logger.Information("Opening link settings window");
 
             var window = _serviceProvider.GetRequiredService<SetLinksWindow>();
             await window.ShowDialog(this);
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in method EditLinks_Click");
+            _logger.Error(ex, "Error in method EditLinks_Click");
         }
     }
 
@@ -2613,7 +2613,7 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            Log.Information("Opening gamepad dead zone settings window");
+            _logger.Information("Opening gamepad dead zone settings window");
 
             var window = _serviceProvider.GetRequiredService<SetGamepadDeadZoneWindow>();
             await window.ShowDialog(this);
@@ -2635,7 +2635,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in method SetGamepadDeadZone_Click");
+            _logger.Error(ex, "Error in method SetGamepadDeadZone_Click");
         }
     }
 
@@ -2643,7 +2643,7 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            Log.Information("Opening fuzzy matching settings window");
+            _logger.Information("Opening fuzzy matching settings window");
 
             var window = _serviceProvider.GetRequiredService<SetFuzzyMatchingWindow>();
             await window.ShowDialog(this);
@@ -2659,7 +2659,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in method SetFuzzyMatchingThreshold_Click");
+            _logger.Error(ex, "Error in method SetFuzzyMatchingThreshold_Click");
         }
     }
 
@@ -2667,14 +2667,14 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            Log.Information("Opening sound configuration window");
+            _logger.Information("Opening sound configuration window");
 
             var window = _serviceProvider.GetRequiredService<SoundConfigurationWindow>();
             await window.ShowDialog(this);
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in method SoundConfiguration_Click");
+            _logger.Error(ex, "Error in method SoundConfiguration_Click");
         }
     }
 
@@ -2682,14 +2682,14 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            Log.Information("Opening image pack downloader window");
+            _logger.Information("Opening image pack downloader window");
 
             var window = _serviceProvider.GetRequiredService<DownloadImagePackWindow>();
             await window.ShowDialog(this);
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in method DownloadImagePack_Click");
+            _logger.Error(ex, "Error in method DownloadImagePack_Click");
         }
     }
 
@@ -2799,7 +2799,7 @@ internal partial class MainWindow : Window, IPaginationHost
         catch (Exception ex)
         {
             showProgress.Value = false;
-            Log.Error(ex, "Error downloading missing covers");
+            _logger.Error(ex, "Error downloading missing covers");
             _viewModel.SetStatusText(_localization.GetString("CoverDownloadFailed",
                 "Cover download failed."));
         }
@@ -2809,7 +2809,7 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            Log.Information("Opening global statistics window");
+            _logger.Information("Opening global statistics window");
 
             var window = _serviceProvider.GetRequiredService<GlobalStatsWindow>();
             window.Initialize(_systemManagerService.LoadSystems());
@@ -2819,7 +2819,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in method GlobalStats_Click");
+            _logger.Error(ex, "Error in method GlobalStats_Click");
         }
     }
 
@@ -2827,14 +2827,14 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            Log.Information("Opening About window");
+            _logger.Information("Opening About window");
 
             var window = _serviceProvider.GetRequiredService<AboutWindow>();
             await window.ShowDialog(this);
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in method About_Click");
+            _logger.Error(ex, "Error in method About_Click");
         }
     }
 
@@ -2842,14 +2842,14 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            Log.Information("Opening support window");
+            _logger.Information("Opening support window");
 
             var window = _serviceProvider.GetRequiredService<SupportWindow>();
             await window.ShowDialog(this);
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in method Support_Click");
+            _logger.Error(ex, "Error in method Support_Click");
         }
     }
 
@@ -2869,7 +2869,7 @@ internal partial class MainWindow : Window, IPaginationHost
             else
                 await _gamePadController.StopAsync();
 
-            Log.Information("Gamepad navigation {State}", item.IsChecked ? "enabled" : "disabled");
+            _logger.Information("Gamepad navigation {State}", item.IsChecked ? "enabled" : "disabled");
             _playSound.PlayNotificationSound();
             ShowToast(_localization.GetString("GamepadSupport", "Gamepad Support"),
                 item.IsChecked
@@ -2878,7 +2878,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method ToggleGamepad_Click");
+            _logger.Error(ex, "Error in the method ToggleGamepad_Click");
         }
     }
 
@@ -2897,12 +2897,12 @@ internal partial class MainWindow : Window, IPaginationHost
             // nothing. Inside a system, refresh just that system's view.
             if (!string.IsNullOrEmpty(_viewModel.SelectedSystem))
                 await _viewModel.RefreshCurrentViewAsync();
-            Log.Information("Fuzzy matching {State}", item.IsChecked ? "enabled" : "disabled");
+            _logger.Information("Fuzzy matching {State}", item.IsChecked ? "enabled" : "disabled");
             _playSound.PlayNotificationSound();
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method ToggleFuzzyMatchingClickAsync");
+            _logger.Error(ex, "Error in the method ToggleFuzzyMatchingClickAsync");
         }
     }
 
@@ -2918,12 +2918,12 @@ internal partial class MainWindow : Window, IPaginationHost
             // Cover lookup reads this setting, so rebuild the current view only instead of
             // jumping to a full all-system scan.
             await _viewModel.RefreshCurrentViewAsync();
-            Log.Information("Annotation stripping {State}", item.IsChecked ? "enabled" : "disabled");
+            _logger.Information("Annotation stripping {State}", item.IsChecked ? "enabled" : "disabled");
             _playSound.PlayNotificationSound();
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method ToggleAnnotationStrippingClickAsync");
+            _logger.Error(ex, "Error in the method ToggleAnnotationStrippingClickAsync");
         }
     }
 
@@ -2947,7 +2947,7 @@ internal partial class MainWindow : Window, IPaginationHost
             _viewModel.RefreshOverlayButtons();
             _playSound.PlayNotificationSound();
             var header = item.Header?.ToString() ?? _localization.GetString("Overlaybutton", "Overlay button");
-            Log.Information("Overlay button '{OverlayButton}' {State}", header,
+            _logger.Information("Overlay button '{OverlayButton}' {State}", header,
                 isChecked ? "enabled" : "disabled");
             ShowToast(_localization.GetString("OverlayButtonIcon", "Overlay Button"),
                 $"{header} {(isChecked
@@ -2956,7 +2956,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method ToggleOverlayButton_ClickAsync");
+            _logger.Error(ex, "Error in the method ToggleOverlayButton_ClickAsync");
         }
     }
 
@@ -2971,7 +2971,7 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            Log.Information("Opening Expert Mode (Edit System) window");
+            _logger.Information("Opening Expert Mode (Edit System) window");
 
             var selectedSystem = _viewModel.SelectedSystem;
             var systemToPreselect = string.IsNullOrWhiteSpace(selectedSystem) ? null : selectedSystem;
@@ -2985,7 +2985,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method ExpertMode_Click");
+            _logger.Error(ex, "Error in the method ExpertMode_Click");
         }
     }
 
@@ -2993,7 +2993,7 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            Log.Information("Opening the frontend library import window");
+            _logger.Information("Opening the frontend library import window");
             var importWindow = _serviceProvider.GetRequiredService<ImportLibraryWindow>();
             var imported = await importWindow.ShowDialog<bool>(this);
             if (!imported) return;
@@ -3005,7 +3005,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method ImportLibrary_Click");
+            _logger.Error(ex, "Error in the method ImportLibrary_Click");
         }
     }
 
@@ -3015,7 +3015,7 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             try
             {
-                Log.Information("Scanning for store games");
+                _logger.Information("Scanning for store games");
                 _playSound.PlayNotificationSound();
                 var scanningText = _localization.GetString("ScanningForGames", "Scanning for games...");
                 _loadingOverlay.SetLoadingState(true, scanningText);
@@ -3031,7 +3031,7 @@ internal partial class MainWindow : Window, IPaginationHost
                 }
                 catch (Exception ex)
                 {
-                    Log.Error(ex, "Error in the method ScanForMicrosoftWindowsGames_ClickAsync");
+                    _logger.Error(ex, "Error in the method ScanForMicrosoftWindowsGames_ClickAsync");
                     throw;
                 }
 
@@ -3053,7 +3053,7 @@ internal partial class MainWindow : Window, IPaginationHost
 
                 if (result.SystemWasCreated || result.GamesFound > 0)
                 {
-                    Log.Information(
+                    _logger.Information(
                         "Store games scan complete: {GamesFound} game(s), {ShortcutsCreated} shortcut(s), system created: {SystemWasCreated}",
                         result.GamesFound, result.ShortcutsCreated, result.SystemWasCreated);
 
@@ -3085,7 +3085,7 @@ internal partial class MainWindow : Window, IPaginationHost
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Error in the method ScanForMicrosoftWindowsGames_ClickAsync");
+                _logger.Error(ex, "Error in the method ScanForMicrosoftWindowsGames_ClickAsync");
                 _viewModel.StatusText =
                     _localization.GetString("ErrorScanningForGames", "Error scanning for games");
             }
@@ -3096,7 +3096,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in method ScanForMicrosoftWindowsGames_ClickAsync");
+            _logger.Error(ex, "Error in method ScanForMicrosoftWindowsGames_ClickAsync");
         }
     }
 
@@ -3109,7 +3109,7 @@ internal partial class MainWindow : Window, IPaginationHost
     /// </summary>
     private async Task RefreshAfterSystemConfigurationChangeAsync()
     {
-        Log.Debug("Refreshing the UI after a system configuration change");
+        _logger.Debug("Refreshing the UI after a system configuration change");
         await RunWithLoadingOverlayAsync(
             _localization.GetString("Loadingsystems", "Loading systems..."),
             async () =>
@@ -3167,7 +3167,7 @@ internal partial class MainWindow : Window, IPaginationHost
             .OrderBy(static s => s.SystemName, StringComparer.Ordinal)
             .ToList();
 
-        Log.Debug("System selection grid loaded {Count} configured system(s)", systems.Count);
+        _logger.Debug("System selection grid loaded {Count} configured system(s)", systems.Count);
 
         if (systems.Count == 0)
         {
@@ -3179,7 +3179,7 @@ internal partial class MainWindow : Window, IPaginationHost
         var populateStopwatch = Stopwatch.StartNew();
         _viewModel.PopulateSidebar(systems);
         _viewModel.Sidebar.RefreshCounts(_viewModel.SystemGameCounts);
-        Log.Debug("Sidebar icon paths resolved in {ElapsedMilliseconds} ms",
+        _logger.Debug("Sidebar icon paths resolved in {ElapsedMilliseconds} ms",
             populateStopwatch.ElapsedMilliseconds);
         populateStopwatch.Restart();
 
@@ -3269,7 +3269,7 @@ internal partial class MainWindow : Window, IPaginationHost
             SystemSelectionWrapPanel.Children.Add(systemButton);
         }
 
-        Log.Debug("System selection cards built in {ElapsedMilliseconds} ms",
+        _logger.Debug("System selection cards built in {ElapsedMilliseconds} ms",
             populateStopwatch.ElapsedMilliseconds);
 
         // Decode the missing icons after the card grid is on screen. The fire-and-forget
@@ -3354,7 +3354,7 @@ internal partial class MainWindow : Window, IPaginationHost
     ///     them to their original slots as they finish, so the grid stays responsive and
     ///     the first paint never waits for disk image decoding.
     /// </summary>
-    private static async Task LoadSystemIconsAsync(List<SystemIconRequest> requests)
+    private async Task LoadSystemIconsAsync(List<SystemIconRequest> requests)
     {
         const int batchSize = 8;
 
@@ -3382,7 +3382,7 @@ internal partial class MainWindow : Window, IPaginationHost
                     }
                     catch (Exception ex)
                     {
-                        Log.Debug(ex, "Failed to decode the system icon '{IconPath}'", request.Path);
+                        _logger.Debug(ex, "Failed to decode the system icon '{IconPath}'", request.Path);
                         results.Add((request, null));
                     }
                 }
@@ -3414,7 +3414,7 @@ internal partial class MainWindow : Window, IPaginationHost
         if (string.IsNullOrEmpty(systemName)) return;
 
         _playSound.PlayNotificationSound();
-        Log.Debug("System card clicked: selecting {System}", systemName);
+        _logger.Debug("System card clicked: selecting {System}", systemName);
         SystemComboBox.SelectedItem = systemName;
     }
 
@@ -3426,7 +3426,7 @@ internal partial class MainWindow : Window, IPaginationHost
         try
         {
             _playSound.PlayNotificationSound();
-            Log.Information("Opening Edit System window for {System}", systemName);
+            _logger.Information("Opening Edit System window for {System}", systemName);
             var factory = _serviceProvider.GetRequiredService<Func<string?, EditSystemWindow>>();
             var editWindow = factory(systemName);
             await editWindow.ShowDialog(this);
@@ -3434,7 +3434,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error editing system from grid");
+            _logger.Error(ex, "Error editing system from grid");
         }
     }
 
@@ -3449,7 +3449,7 @@ internal partial class MainWindow : Window, IPaginationHost
             var result = await messageBox.AreYouSureDoYouWantToDeleteThisSystemMessageBoxAsync();
             if (result != MessageBoxResult.Yes) return;
 
-            Log.Information("Deleting system {System}", systemName);
+            _logger.Information("Deleting system {System}", systemName);
             _playSound.PlayNotificationSound();
 
             await RunWithLoadingOverlayAsync(
@@ -3473,7 +3473,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error deleting system from grid");
+            _logger.Error(ex, "Error deleting system from grid");
         }
     }
 
@@ -3483,14 +3483,14 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            Log.Information("Opening RetroAchievements settings window");
+            _logger.Information("Opening RetroAchievements settings window");
 
             var settingsWindow = _serviceProvider.GetRequiredService<RetroAchievementsSettingsWindow>();
             await settingsWindow.ShowDialog(this);
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method RetroAchievementsSettings_Click");
+            _logger.Error(ex, "Error in the method RetroAchievementsSettings_Click");
         }
     }
 
@@ -3498,12 +3498,12 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            Log.Information("Rescanning RetroAchievements hashes for the selected system");
+            _logger.Information("Rescanning RetroAchievements hashes for the selected system");
             await _viewModel.RescanRetroAchievementsForSelectedSystemAsync();
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method RescanRetroAchievements_Click");
+            _logger.Error(ex, "Error in the method RescanRetroAchievements_Click");
         }
     }
 
@@ -3518,7 +3518,7 @@ internal partial class MainWindow : Window, IPaginationHost
 
         try
         {
-            Log.Information("Opening {Emulator} configuration window", emulatorName);
+            _logger.Information("Opening {Emulator} configuration window", emulatorName);
 
             switch (emulatorName)
             {
@@ -3586,13 +3586,13 @@ internal partial class MainWindow : Window, IPaginationHost
                     OpenInjectWindow<InjectYumirConfigWindow>(w => w.Initialize(null, false));
                     break;
                 default:
-                    Log.Warning("Unknown emulator for config injection: {Emulator}", emulatorName);
+                    _logger.Warning("Unknown emulator for config injection: {Emulator}", emulatorName);
                     break;
             }
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to open {Emulator} config window", emulatorName);
+            _logger.Error(ex, "Failed to open {Emulator} config window", emulatorName);
         }
     }
 
@@ -3602,18 +3602,18 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            Log.Information("Opening the donation page");
+            _logger.Information("Opening the donation page");
 
             var configuration = _serviceProvider.GetRequiredService<IConfiguration>();
             var url = configuration.GetValue<string>("Urls:DonationPage") ?? "https://www.purelogiccode.com/Donate/";
             // AV-15: config-controlled URL — validate the scheme and open via the
             // cross-platform launcher instead of assuming Windows shell-execute.
             if (!await ExternalLinkHelper.TryOpenUrlAsync(url, GetTopLevel(this)))
-                Log.Error("Unable to open the donation link from the menu: invalid or unreachable URL");
+                _logger.Error("Unable to open the donation link from the menu: invalid or unreachable URL");
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Unable to open the donation link from the menu");
+            _logger.Error(ex, "Unable to open the donation link from the menu");
         }
     }
 
@@ -3624,25 +3624,25 @@ internal partial class MainWindow : Window, IPaginationHost
             var appDataPath = AppDataPaths.SimpleLauncherDataFolder;
             if (string.IsNullOrEmpty(appDataPath) || !Directory.Exists(appDataPath))
             {
-                Log.Debug("AppData path does not exist: {Path}", appDataPath);
+                _logger.Debug("AppData path does not exist: {Path}", appDataPath);
                 return;
             }
 
             // AV-15: open via the cross-platform launcher (shell-execute throws on
             // Linux); the helper falls back to shell-execute where appropriate.
-            Log.Debug("Opening the AppData folder: {Path}", appDataPath);
+            _logger.Debug("Opening the AppData folder: {Path}", appDataPath);
             if (!await ExternalLinkHelper.TryOpenFolderAsync(appDataPath, GetTopLevel(this)))
-                Log.Error("Unable to open the AppData folder: {Path}", appDataPath);
+                _logger.Error("Unable to open the AppData folder: {Path}", appDataPath);
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in the method OpenAppDataPath_Click");
+            _logger.Error(ex, "Error in the method OpenAppDataPath_Click");
         }
     }
 
     private void Exit_Click(object? sender, RoutedEventArgs e)
     {
-        Log.Information("Exit requested from the menu; shutting down");
+        _logger.Information("Exit requested from the menu; shutting down");
         _playSound.PlayNotificationSound();
 
         // WPF parity: Exit_Click routes through QuitSimpleLauncher.SimpleQuitApplication()
@@ -3731,7 +3731,7 @@ internal partial class MainWindow : Window, IPaginationHost
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "Toast auto-dismissal skipped");
+            _logger.Debug(ex, "Toast auto-dismissal skipped");
         }
     }
 

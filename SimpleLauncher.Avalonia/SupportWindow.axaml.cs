@@ -11,6 +11,7 @@ namespace SimpleLauncher.Avalonia;
 /// </summary>
 internal partial class SupportWindow : Window
 {
+    private readonly ILogger _logger;
     private readonly SupportViewModel _viewModel;
     private readonly PropertyChangedEventHandler _viewModelPropertyChangedHandler;
 
@@ -19,11 +20,13 @@ internal partial class SupportWindow : Window
     /// </summary>
     /// <param name="viewModel">The view model providing support form logic.</param>
     /// <param name="localization">The localization service used to set localized UI strings.</param>
-    public SupportWindow(SupportViewModel viewModel, LocalizationService localization)
+    /// <param name="logger">The logger for view diagnostics.</param>
+    public SupportWindow(SupportViewModel viewModel, LocalizationService localization, ILogger logger)
     {
         InitializeComponent();
 
         _viewModel = viewModel;
+        _logger = logger;
 
         // Localize the emergency return button (WPF DynamicResource ReturnButton parity)
         EmergencyButton.Content = localization.GetString("ReturnButton");
@@ -75,6 +78,6 @@ internal partial class SupportWindow : Window
     {
         LoadingOverlay.IsVisible = false;
         MainContentGrid.IsEnabled = true;
-        Log.Debug("[Emergency] User forced overlay dismissal in SupportWindow");
+        _logger.Debug("[Emergency] User forced overlay dismissal in SupportWindow");
     }
 }

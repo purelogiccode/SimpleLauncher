@@ -16,18 +16,20 @@ internal partial class GameDetailWindow : Window
 {
     private readonly GameCardViewModel _game;
     private readonly LocalizationService _localization;
+    private readonly ILogger? _logger;
     private readonly MainViewModel _mainViewModel;
     private readonly MameDataService? _mameData;
     private readonly IServiceProvider? _serviceProvider;
 
     public GameDetailWindow(GameCardViewModel game, MainViewModel mainViewModel,
-        IServiceProvider? serviceProvider = null)
+        IServiceProvider? serviceProvider = null, ILogger? logger = null)
     {
         InitializeComponent();
 
         _game = game;
         _mainViewModel = mainViewModel;
         _serviceProvider = serviceProvider;
+        _logger = logger ?? serviceProvider?.GetService<ILogger>();
         DataContext = game;
 
         try
@@ -36,7 +38,7 @@ internal partial class GameDetailWindow : Window
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "MameDataService unavailable in GameDetailWindow");
+            _logger?.Debug(ex, "MameDataService unavailable in GameDetailWindow");
             _mameData = null;
         }
 
@@ -46,7 +48,7 @@ internal partial class GameDetailWindow : Window
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "LocalizationService unavailable in GameDetailWindow");
+            _logger?.Debug(ex, "LocalizationService unavailable in GameDetailWindow");
             _localization = null!;
         }
 
@@ -98,7 +100,7 @@ internal partial class GameDetailWindow : Window
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "Failed to read file details for {Path}", _game.FilePath);
+            _logger?.Debug(ex, "Failed to read file details for {Path}", _game.FilePath);
             descText.Text = _localization is not null
                 ? _localization.GetString("GameDetail.NoInfo")
                 : "No additional information available.";
@@ -127,7 +129,7 @@ internal partial class GameDetailWindow : Window
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to open image viewer for {Path}", _game.CoverPath);
+            _logger?.Error(ex, "Failed to open image viewer for {Path}", _game.CoverPath);
         }
     }
 
@@ -140,7 +142,7 @@ internal partial class GameDetailWindow : Window
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to favorite game");
+            _logger?.Error(ex, "Failed to favorite game");
         }
     }
 
@@ -173,7 +175,7 @@ internal partial class GameDetailWindow : Window
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in method RemoveButton_Click");
+            _logger?.Error(ex, "Error in method RemoveButton_Click");
         }
     }
 

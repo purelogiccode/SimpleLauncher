@@ -31,12 +31,15 @@ internal partial class DebugViewModel : ObservableObject
     private const int MaxMessageCount = 5000;
     private readonly StringBuilder _logBuilder = new();
     private readonly Lock _logLock = new();
+    private readonly ILogger? _logger;
     private readonly Queue<string> _pendingMessages = new();
     private bool _flushScheduled;
 
     /// <summary>Initializes a new instance of the <see cref="DebugViewModel" /> and connects to the debug window sink.</summary>
-    public DebugViewModel()
+    /// <param name="logger">Optional logger for clipboard diagnostics.</param>
+    public DebugViewModel(ILogger? logger = null)
     {
+        _logger = logger;
         DebugWindowSink.Connect(this);
     }
 
@@ -197,7 +200,7 @@ internal partial class DebugViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error copying log to clipboard");
+            _logger?.Error(ex, "Error copying log to clipboard");
         }
     }
 }

@@ -14,6 +14,7 @@ internal partial class RetroAchievementsSettingsWindow : Window
 {
     private readonly EventHandler _closeRequestedHandler;
     private readonly IFilePickerService _filePicker;
+    private readonly ILogger _logger;
     private readonly EventHandler _saveCompletedHandler;
     private readonly RetroAchievementsSettingsViewModel _viewModel;
 
@@ -22,13 +23,15 @@ internal partial class RetroAchievementsSettingsWindow : Window
     /// </summary>
     /// <param name="viewModel">The view model providing settings logic.</param>
     /// <param name="filePicker">The file picker used to choose an emulator executable.</param>
+    /// <param name="logger">The logger for view diagnostics.</param>
     public RetroAchievementsSettingsWindow(RetroAchievementsSettingsViewModel viewModel,
-        IFilePickerService filePicker)
+        IFilePickerService filePicker, ILogger logger)
     {
         InitializeComponent();
 
         _viewModel = viewModel;
         _filePicker = filePicker;
+        _logger = logger;
 
         _saveCompletedHandler = (_, _) => Close();
 
@@ -80,11 +83,11 @@ internal partial class RetroAchievementsSettingsWindow : Window
             // AV-15: validate the http(s) scheme and open via the cross-platform
             // launcher instead of assuming Windows shell-execute.
             if (!await ExternalLinkHelper.TryOpenUrlAsync(url, GetTopLevel(this)))
-                Log.Debug("Failed to open RetroAchievements control panel: invalid or unreachable URL");
+                _logger.Debug("Failed to open RetroAchievements control panel: invalid or unreachable URL");
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "Failed to open RetroAchievements control panel");
+            _logger.Debug(ex, "Failed to open RetroAchievements control panel");
         }
     }
 }

@@ -9,17 +9,20 @@ namespace SimpleLauncher.Avalonia;
 /// </summary>
 internal partial class UpdateLogWindow : Window
 {
+    private readonly ILogger _logger;
     private readonly UpdateLogViewModel _viewModel;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="UpdateLogWindow" /> class.
     /// </summary>
     /// <param name="viewModel">The view model providing update log logic.</param>
-    public UpdateLogWindow(UpdateLogViewModel viewModel)
+    /// <param name="logger">The logger used to mirror update log lines to the application log.</param>
+    public UpdateLogWindow(UpdateLogViewModel viewModel, ILogger logger)
     {
         InitializeComponent();
 
         _viewModel = viewModel;
+        _logger = logger;
         DataContext = _viewModel;
     }
 
@@ -31,7 +34,7 @@ internal partial class UpdateLogWindow : Window
     /// <param name="message">The message to append.</param>
     public async Task LogAsync(string message)
     {
-        Log.Information("Update: {Message}", message);
+        _logger.Information("Update: {Message}", message);
 
         try
         {
@@ -50,7 +53,7 @@ internal partial class UpdateLogWindow : Window
         catch (Exception ex)
         {
             // Dispatcher shut down - drop the message.
-            Log.Debug(ex, "Could not post an update log message to the UI");
+            _logger.Debug(ex, "Could not post an update log message to the UI");
         }
     }
 }

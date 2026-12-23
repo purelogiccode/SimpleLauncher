@@ -84,7 +84,7 @@ internal class GlobalStatsViewModel : ObservableObject, IDisposable
         }
         catch (ObjectDisposedException ex)
         {
-            Log.Debug(ex, "Object was already disposed; continuing shutdown");
+            _logger.Debug(ex, "Object was already disposed; continuing shutdown");
         }
 
         cts?.Dispose();

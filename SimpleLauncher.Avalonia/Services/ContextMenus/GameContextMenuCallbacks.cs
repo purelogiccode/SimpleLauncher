@@ -7,6 +7,13 @@ namespace SimpleLauncher.Avalonia.Services.ContextMenus;
 /// </summary>
 internal class GameContextMenuCallbacks
 {
+    private readonly ILogger _logger;
+
+    public GameContextMenuCallbacks(ILogger logger)
+    {
+        _logger = logger;
+    }
+
     public required Action<GameCardViewModel> OnShowDetails
     {
         get;
@@ -37,11 +44,11 @@ internal class GameContextMenuCallbacks
         init => field = WithLogging("EditSystem", value);
     }
 
-    private static Action<GameCardViewModel> WithLogging(string actionName, Action<GameCardViewModel> action)
+    private Action<GameCardViewModel> WithLogging(string actionName, Action<GameCardViewModel> action)
     {
         return game =>
         {
-            Log.Debug("[ContextMenu] Action '{Action}' invoked for '{File}'", actionName, game.FilePath);
+            _logger.Debug("[ContextMenu] Action '{Action}' invoked for '{File}'", actionName, game.FilePath);
             action(game);
         };
     }

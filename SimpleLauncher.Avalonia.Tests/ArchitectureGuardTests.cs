@@ -144,6 +144,46 @@ public class ArchitectureGuardTests
     }
 
     [Fact]
+    public void AvaloniaSourcesDoNotUseStaticSerilogLoggerOutsideCompositionAndStaticUiHelpers()
+    {
+        // Composition/bootstrap code configures Log.Logger and flushes it at shutdown.
+        // Bitmap/theme conversion helpers are static XAML-boundary services that are not
+        // constructed through DI; all windows, view models, and regular services take an
+        // injected ILogger instead.
+        var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "App.axaml.cs",
+            "Composition/AppLogging.cs",
+            "Composition/AvaloniaServiceRegistration.cs",
+            "Composition/ShutdownCoordinator.cs",
+            "Composition/StartupArguments.cs",
+            "Controls/CoverImage.cs",
+            "Controls/RemoteImage.cs",
+            "Converters/PathToImageConverter.cs",
+            "Services/CoverImageLoader.cs",
+            "Services/Theme/AvaloniaThemeService.cs"
+        };
+        var appRoot = GetRepositoryFilePath("SimpleLauncher.Avalonia");
+        var staticLog = new Regex(@"\bLog\.(?:Logger|Debug|Information|Warning|Error|Fatal)\b",
+            RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+
+        var violations = Directory.EnumerateFiles(appRoot, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}",
+                StringComparison.Ordinal) &&
+                           !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}",
+                               StringComparison.Ordinal))
+            .SelectMany(path => File.ReadLines(path)
+                .Select((line, index) => (Path: path, LineNumber: index + 1, Line: line)))
+            .Where(entry => staticLog.IsMatch(entry.Line))
+            .Select(entry =>
+                $"{Path.GetRelativePath(appRoot, entry.Path).Replace('\\', '/')}:{entry.LineNumber}")
+            .Where(entry => !allowed.Contains(entry.Split(':')[0]))
+            .ToList();
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
     public void AppServiceProviderLookupsAreLimitedToXamlBoundaries()
     {
         var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

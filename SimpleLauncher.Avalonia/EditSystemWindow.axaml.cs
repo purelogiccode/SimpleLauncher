@@ -642,7 +642,7 @@ internal partial class EditSystemWindow : Window
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in method ChooseSystemFolderAsync");
+            _logger.Error(ex, "Error in method ChooseSystemFolderAsync");
         }
     }
 
@@ -659,7 +659,7 @@ internal partial class EditSystemWindow : Window
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in method ChooseSystemImageFolderAsync");
+            _logger.Error(ex, "Error in method ChooseSystemImageFolderAsync");
         }
     }
 
@@ -706,7 +706,7 @@ internal partial class EditSystemWindow : Window
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in method ChooseEmulatorPathAsync");
+            _logger.Error(ex, "Error in method ChooseEmulatorPathAsync");
         }
     }
 
@@ -746,7 +746,7 @@ internal partial class EditSystemWindow : Window
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in method AddAdditionalFolder_Click");
+            _logger.Error(ex, "Error in method AddAdditionalFolder_Click");
         }
     }
 

@@ -48,6 +48,13 @@ internal partial class EasyModeView : UserControl
     /// </summary>
     public IFilePickerService? FilePicker { get; set; }
 
+    /// <summary>
+    ///     Gets or sets the logger supplied by the hosting window. Null when the view is
+    ///     constructed without a host (for example in designer or unit-test scenarios), in
+    ///     which case diagnostics are dropped instead of using the static Serilog logger.
+    /// </summary>
+    public ILogger? Logger { get; set; }
+
     private void AttachViewModel(EasyModeViewModel? viewModel)
     {
         if (ReferenceEquals(_viewModel, viewModel)) return;
@@ -87,31 +94,31 @@ internal partial class EasyModeView : UserControl
             var filePicker = FilePicker;
             if (filePicker is null)
             {
-                Log.Debug("Folder browser requested before a file picker was attached to EasyModeView");
+                Logger?.Debug("Folder browser requested before a file picker was attached to EasyModeView");
                 return;
             }
 
-            Log.Debug("Opening the folder browser dialog for the system folder");
+            Logger?.Debug("Opening the folder browser dialog for the system folder");
             var folder = await filePicker.OpenFolderAsync("Choose a folder with ROMs or ISOs for this system");
             if (!string.IsNullOrEmpty(folder))
             {
-                Log.Information("System folder selected: {Folder}", folder);
+                Logger?.Information("System folder selected: {Folder}", folder);
                 if (_viewModel != null) _viewModel.SystemFolderPath = folder;
             }
             else
             {
-                Log.Debug("Folder browser dialog was canceled or returned no folder");
+                Logger?.Debug("Folder browser dialog was canceled or returned no folder");
             }
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error in method BrowseFolder_Click");
+            Logger?.Error(ex, "Error in method BrowseFolder_Click");
         }
     }
 
     private void EmergencyOverlay_Click(object? sender, RoutedEventArgs e)
     {
-        Log.Debug("[Emergency] User forced overlay dismissal in EasyModeView");
+        Logger?.Debug("[Emergency] User forced overlay dismissal in EasyModeView");
         _viewModel?.StopDownloadCommand.Execute(null);
         LoadingOverlay.IsVisible = false;
     }

@@ -239,7 +239,7 @@ internal partial class FavoritesManager
                     }
                     catch (Exception fallbackEx)
                     {
-                        Log.Debug($"[FavoritesManager] FallbackToLocalAppData failed: {fallbackEx.Message}");
+                        _logger?.Debug($"[FavoritesManager] FallbackToLocalAppData failed: {fallbackEx.Message}");
                     }
                 }
 
@@ -252,7 +252,7 @@ internal partial class FavoritesManager
                     }
                     catch (Exception cleanupEx)
                     {
-                        Log.Debug($"[FavoritesManager] Temp file cleanup failed: {cleanupEx.Message}");
+                        _logger?.Debug($"[FavoritesManager] Temp file cleanup failed: {cleanupEx.Message}");
                     }
 
                     Thread.Sleep(retryDelayMs);
@@ -361,7 +361,7 @@ internal partial class FavoritesManager
                     }
                     catch (Exception fallbackEx)
                     {
-                        Log.Debug($"[FavoritesManager] FallbackToLocalAppData failed: {fallbackEx.Message}");
+                        _logger?.Debug($"[FavoritesManager] FallbackToLocalAppData failed: {fallbackEx.Message}");
                     }
                 }
 
@@ -374,7 +374,7 @@ internal partial class FavoritesManager
                     }
                     catch (Exception cleanupEx)
                     {
-                        Log.Debug($"[FavoritesManager] Temp file cleanup failed: {cleanupEx.Message}");
+                        _logger?.Debug($"[FavoritesManager] Temp file cleanup failed: {cleanupEx.Message}");
                     }
 
                     await Task.Delay(retryDelayMs);

@@ -16,15 +16,18 @@ namespace SimpleLauncher.Avalonia;
 internal partial class FirstRunWizardWindow : Window, IDisposable
 {
     private readonly IFilePickerService _filePicker;
+    private readonly ILogger _logger;
     private readonly FirstRunWizardViewModel _viewModel;
     private bool _disposed;
     private EasyModeView? _easyModeView;
 
-    public FirstRunWizardWindow(FirstRunWizardViewModel viewModel, IFilePickerService filePicker)
+    public FirstRunWizardWindow(FirstRunWizardViewModel viewModel, IFilePickerService filePicker,
+        ILogger logger)
     {
         InitializeComponent();
         DataContext = _viewModel = viewModel;
         _filePicker = filePicker;
+        _logger = logger;
 
         _viewModel.RequestClose = () => Dispatcher.UIThread.InvokeAsync(Close);
         _viewModel.State.PropertyChanged += OnStatePropertyChanged;
@@ -58,7 +61,7 @@ internal partial class FirstRunWizardWindow : Window, IDisposable
         catch (Exception ex)
         {
             // async void event handlers must never let an exception escape to the dispatcher.
-            Log.Error(ex, "First-run wizard failed to show the Easy Mode step");
+            _logger.Error(ex, "First-run wizard failed to show the Easy Mode step");
             _viewModel.State.ReportError(ex.Message);
         }
     }
@@ -72,6 +75,7 @@ internal partial class FirstRunWizardWindow : Window, IDisposable
             // The wizard header already names the step; hide the Easy Mode title/description.
             ShowHeader = false,
             FilePicker = _filePicker,
+            Logger = _logger,
             DataContext = _viewModel.EasyMode
         };
 

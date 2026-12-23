@@ -226,7 +226,7 @@ internal partial class PlayHistorySectionViewModel : ObservableObject
         _playHistoryManager.PlayHistoryList = PlayHistoryList;
         _ = _playHistoryManager.SavePlayHistoryAsync().ContinueWith(t =>
         {
-            if (t.IsFaulted) Log.Warning(t.Exception, "Failed to save play history");
+            if (t.IsFaulted) _logErrors.Warning(t.Exception, "Failed to save play history");
         }, TaskContinuationOptions.OnlyOnFaulted);
     }
 
@@ -259,7 +259,7 @@ internal partial class PlayHistorySectionViewModel : ObservableObject
         };
     }
 
-    private static DateTime TryParseDateTime(string dateStr, string timeStr)
+    private DateTime TryParseDateTime(string dateStr, string timeStr)
     {
         try
         {
@@ -291,7 +291,7 @@ internal partial class PlayHistorySectionViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "Failed to parse history date: {Date} {Time}", dateStr, timeStr);
+            _logErrors.Debug(ex, "Failed to parse history date: {Date} {Time}", dateStr, timeStr);
             return DateTime.MinValue;
         }
     }
