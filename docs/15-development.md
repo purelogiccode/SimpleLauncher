@@ -290,6 +290,9 @@ script renames it to `SimpleLauncher.exe`.
   Emulator post-exit classification, dialogs, and AI-fix coordination live in `EmulatorExitAnalyzer`;
   ZIP/7Z/RAR archive validation, inspection, extraction, and mounted-tree lookup live in
   `ZipArchiveInspector` (separate from `MountZipFiles` process orchestration).
+  `SettingsManagerService` is partial: core settings/XML persistence stay in the main file while
+  unified-database exchange and per-system play-time persistence live in
+  `SettingsManagerService.Persistence.cs`.
   Bounded waits use Core's cancellable `PollingHelper` (`PollResult` with timeout/abort outcomes)
   instead of hand-rolled delay loops in the mount services. Remote-service credentials come from
   the immutable `IApiKeyProvider` (`ApiKeyProvider`, registered in DI) decoded from configuration;
