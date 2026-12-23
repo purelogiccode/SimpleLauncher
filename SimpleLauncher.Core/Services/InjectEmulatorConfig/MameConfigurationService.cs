@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.RegularExpressions;
 using SimpleLauncher.Core.Services.CheckPaths;
+using SimpleLauncher.Core.Services.FileSystem;
 using SimpleLauncher.Core.Services.SettingsManager;
 
 namespace SimpleLauncher.Core.Services.InjectEmulatorConfig;
@@ -239,28 +240,13 @@ public static partial class MameConfigurationService
         // Atomic write to prevent corruption during concurrent access
         if (modified)
         {
-            var tempPath = configPath + ".tmp";
             try
             {
-                File.WriteAllLines(tempPath, lines, new UTF8Encoding(false));
-                File.Move(tempPath, configPath, true);
+                AtomicFileWriter.WriteAllLines(configPath, lines, new UTF8Encoding(false));
                 logger.Debug("[MameConfig] Injected configuration changes");
             }
             catch (Exception ex)
             {
-                // Clean up temp file if it exists
-                if (File.Exists(tempPath))
-                {
-                    try
-                    {
-                        File.Delete(tempPath);
-                    }
-                    catch
-                    {
-                        /* Ignore cleanup errors */
-                    }
-                }
-
                 logger.Debug("[MameConfig] Failed to inject configuration changes");
                 logger.Error(ex, "[MameConfig] Failed to inject configuration changes");
                 throw;

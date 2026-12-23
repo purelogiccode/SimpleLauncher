@@ -1,4 +1,6 @@
-namespace SimpleLauncher.Avalonia.Services.GameScan;
+using System.Text;
+
+namespace SimpleLauncher.Core.Services.FileSystem;
 
 /// <summary>
 ///     Writes small launch artifacts (shortcuts, scripts, extracted icons) atomically: the
@@ -16,13 +18,49 @@ internal static class AtomicFileWriter
     /// </summary>
     /// <param name="path">The final file path.</param>
     /// <param name="content">The complete file content.</param>
+    /// <param name="encoding">Optional text encoding; UTF-8 without BOM by default.</param>
+    public static void WriteAllText(string path, string content, Encoding? encoding = null)
+    {
+        var tempPath = CreateTemporaryPath(path);
+        try
+        {
+            File.WriteAllText(tempPath, content, encoding ?? new UTF8Encoding(false));
+            Replace(tempPath, path);
+        }
+        finally
+        {
+            TryDelete(tempPath);
+        }
+    }
+
+    /// <summary>
+    ///     Writes lines to <paramref name="path" /> through a temporary file.
+    /// </summary>
+    /// <param name="path">The final file path.</param>
+    /// <param name="lines">The lines to write.</param>
+    /// <param name="encoding">Optional text encoding; UTF-8 without BOM by default.</param>
+    public static void WriteAllLines(string path, IEnumerable<string> lines, Encoding? encoding = null)
+    {
+        var tempPath = CreateTemporaryPath(path);
+        try
+        {
+            File.WriteAllLines(tempPath, lines, encoding ?? new UTF8Encoding(false));
+            Replace(tempPath, path);
+        }
+        finally
+        {
+            TryDelete(tempPath);
+        }
+    }
+
+    /// <summary>
+    ///     Writes <paramref name="content" /> to <paramref name="path" /> through a temporary file.
+    /// </summary>
+    /// <param name="path">The final file path.</param>
+    /// <param name="content">The complete file content.</param>
     public static async Task WriteAllTextAsync(string path, string content)
     {
-        var directory = Path.GetDirectoryName(path);
-        if (string.IsNullOrEmpty(directory)) directory = Directory.GetCurrentDirectory();
-        Directory.CreateDirectory(directory);
-
-        var tempPath = Path.Combine(directory, $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
+        var tempPath = CreateTemporaryPath(path);
         try
         {
             await File.WriteAllTextAsync(tempPath, content).ConfigureAwait(false);
@@ -34,6 +72,14 @@ internal static class AtomicFileWriter
         }
     }
 
+    private static string CreateTemporaryPath(string path)
+    {
+        var directory = Path.GetDirectoryName(path);
+        if (string.IsNullOrEmpty(directory)) directory = Directory.GetCurrentDirectory();
+        Directory.CreateDirectory(directory);
+        return Path.Combine(directory, $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
+    }
+
     /// <summary>
     ///     Writes binary content to <paramref name="path" /> through a temporary file.
     /// </summary>
@@ -41,11 +87,7 @@ internal static class AtomicFileWriter
     /// <param name="content">The complete file content.</param>
     public static async Task WriteAllBytesAsync(string path, ReadOnlyMemory<byte> content)
     {
-        var directory = Path.GetDirectoryName(path);
-        if (string.IsNullOrEmpty(directory)) directory = Directory.GetCurrentDirectory();
-        Directory.CreateDirectory(directory);
-
-        var tempPath = Path.Combine(directory, $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
+        var tempPath = CreateTemporaryPath(path);
         try
         {
             await File.WriteAllBytesAsync(tempPath, content).ConfigureAwait(false);

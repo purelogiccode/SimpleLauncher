@@ -1,6 +1,7 @@
 using System.Text.Json;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
+using SimpleLauncher.Core.Services.FileSystem;
 using SimpleLauncher.Diagnostics;
 
 namespace SimpleLauncher.Core.Services.RetroAchievements;
@@ -118,11 +119,9 @@ public class RetroAchievementsHashStore : IRetroAchievementsHashStore
                 var json = JsonSerializer.Serialize(systemHashes, JsonOptions);
 
                 // Atomic write: readers (under the same lock, or crashing mid-write)
-                // never see a truncated file (CORE-25). Same-directory temp keeps the
-                // move on one volume so it stays atomic.
-                var tempPath = filePath + ".tmp";
-                File.WriteAllText(tempPath, json);
-                File.Move(tempPath, filePath, true);
+                // never see a truncated file (CORE-25). The shared writer uses a
+                // same-directory unique temp file so the replace stays atomic.
+                AtomicFileWriter.WriteAllText(filePath, json);
 
                 _logger.Debug(
                     $"[RA Hash Store] Saved {systemHashes.Hashes.Count} hashes for '{systemHashes.SystemName}' to {filePath}.");

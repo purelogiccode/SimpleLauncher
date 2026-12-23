@@ -1,6 +1,7 @@
 using SimpleLauncher.Avalonia.Services.GameLauncher;
 using SimpleLauncher.Core.Services.SanitizeInputString;
 
+using SimpleLauncher.Core.Services.FileSystem;
 namespace SimpleLauncher.Avalonia.Services.GameScan;
 
 /// <summary>

@@ -2,6 +2,7 @@ using System.Text.Json;
 using SimpleLauncher.Avalonia.Interfaces;
 using SimpleLauncher.Core.Services.SanitizeInputString;
 
+using SimpleLauncher.Core.Services.FileSystem;
 namespace SimpleLauncher.Avalonia.Services.GameScan;
 
 /// <summary>

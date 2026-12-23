@@ -4,6 +4,7 @@ using SimpleLauncher.Avalonia.Interfaces;
 using SimpleLauncher.Avalonia.Services.GameScan;
 using SimpleLauncher.Avalonia.Services.SystemManager;
 using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Services.FileSystem;
 using SimpleLauncher.Core.Services.SanitizeInputString;
 using SimpleLauncher.Core.Services.UnifiedSettings;
 

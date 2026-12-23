@@ -1,5 +1,7 @@
 using SimpleLauncher.Core.Interfaces;
 // ReSharper disable once RedundantUsingDirective
+using SimpleLauncher.Core.Services.FileSystem;
+// ReSharper disable once RedundantUsingDirective
 using System.Runtime.InteropServices;
 #if WINDOWS
 using System.Drawing;

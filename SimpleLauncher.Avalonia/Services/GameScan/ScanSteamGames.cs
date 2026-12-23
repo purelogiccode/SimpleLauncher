@@ -11,6 +11,7 @@ using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 #endif
 
+using SimpleLauncher.Core.Services.FileSystem;
 namespace SimpleLauncher.Avalonia.Services.GameScan;
 
 /// <summary>

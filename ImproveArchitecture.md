@@ -94,11 +94,11 @@ Status markers:
 - [ ] Define a small `IAppDataStore`/repository layer for settings, systems, favorites, play history, and related user data.
 - [ ] Standardize on SQLite-backed persistence with explicit schema version and migration steps.
 - [ ] Keep legacy imports/migrations isolated behind dedicated migrators and test them independently.
-- [ ] Centralize atomic file writes (temp file + replace/rename, backup, retry) in one helper instead of repeating patterns.
-- [ ] Avoid wrapping every `System.IO` call globally, but route all durable app-data writes through the storage boundary.
+- [x] Centralize atomic file writes (unique temp file + retrying replace, encoding/lines/bytes support) in `SimpleLauncher.Core/Services/FileSystem/AtomicFileWriter.cs`; migrated store/scan writers, MAME config injection, RA hash store, and cover-cache writes.
+- [ ] Avoid wrapping every `System.IO` call globally, but route remaining durable app-data writes through the storage boundary.
 - [ ] Keep file-format parsers/writers (XML, JSON, MessagePack, SQLite) behind interfaces so features do not depend on storage details.
 - [ ] Add migration, backup, and crash-recovery tests for upgrades from legacy formats.
-- [ ] Review direct `File.*` / `Directory.*` usage (~760 / ~440 call sites) and classify which should move behind storage/path/tool abstractions versus remain local UI/domain operations.
+- [ ] Review remaining direct `File.*` / `Directory.*` usage and classify which should move behind storage/path/tool abstractions versus remain local UI/domain operations. *(Initial classification done: shared atomic writer moved to Core and adopted by MAME config, RA hash store, and cover cache.)*
 
 ## 8. Tighten async, concurrency, and background-work ownership
 

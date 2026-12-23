@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core.Services.CheckPaths;
+using SimpleLauncher.Core.Services.FileSystem;
 using SimpleLauncher.Core.Services.SettingsManager;
 using SimpleLauncher.Diagnostics;
 
@@ -362,17 +363,7 @@ public sealed class CoverCatalogDownloadService
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(cachePath) ?? _cacheDirectory);
-            var temp = $"{cachePath}.tmp-{Guid.NewGuid():N}";
-            try
-            {
-                await File.WriteAllTextAsync(temp, json);
-                File.Move(temp, cachePath, true);
-            }
-            finally
-            {
-                if (File.Exists(temp)) File.Delete(temp);
-            }
+            await AtomicFileWriter.WriteAllTextAsync(cachePath, json).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

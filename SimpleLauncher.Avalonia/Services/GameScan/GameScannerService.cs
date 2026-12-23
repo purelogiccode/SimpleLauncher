@@ -9,6 +9,7 @@ using SimpleLauncher.Core.Models;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
 using CheckDirWritable = SimpleLauncher.Core.Services.CheckIfDirectoryIsWritable.CheckIfDirectoryIsWritableService;
 
+using SimpleLauncher.Core.Services.FileSystem;
 namespace SimpleLauncher.Avalonia.Services.GameScan;
 
 /// <summary>

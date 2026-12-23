@@ -1,4 +1,4 @@
-using SimpleLauncher.Avalonia.Services.GameScan;
+using SimpleLauncher.Core.Services.FileSystem;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -63,6 +63,20 @@ public class AtomicFileWriterTests : IDisposable
 
         await write.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal("new", await File.ReadAllTextAsync(path));
+        Assert.Equal([path], Directory.GetFiles(_tempRoot));
+    }
+
+    [Fact]
+    public void WriteAllLines_OverwritesAtomicallyAndLeavesNoTemporaryFiles()
+    {
+        var path = Path.Combine(_tempRoot, "mame.ini");
+
+        AtomicFileWriter.WriteAllLines(path, ["first", "line"]);
+        AtomicFileWriter.WriteAllLines(path, ["replacement"]);
+
+        var text = File.ReadAllText(path);
+        Assert.Contains("replacement", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("first", text, StringComparison.Ordinal);
         Assert.Equal([path], Directory.GetFiles(_tempRoot));
     }
 }
