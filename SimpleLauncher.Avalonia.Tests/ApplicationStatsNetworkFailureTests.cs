@@ -7,6 +7,7 @@ using Serilog.Core;
 using Serilog.Events;
 using SimpleLauncher.Avalonia.Services.UsageStats;
 using SimpleLauncher.Core;
+using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.UsageStats;
 
 namespace SimpleLauncher.Avalonia.Tests;
@@ -46,8 +47,10 @@ public class ApplicationStatsNetworkFailureTests
             })
             .Build();
 
-        await ApplicationStats.CallApplicationStatsAsync(configuration, logger, httpClientFactory.Object);
+        var result = await ApplicationStats.CallApplicationStatsAsync(configuration, logger, httpClientFactory.Object);
 
+        Assert.Equal(OperationOutcome.EnvironmentUnavailable, result.Outcome);
+        Assert.IsType<HttpRequestException>(result.Exception);
         Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
         Assert.Contains(sink.Events, static e => e.Level == LogEventLevel.Information);
     }
@@ -72,8 +75,10 @@ public class ApplicationStatsNetworkFailureTests
             .Build();
 
         var stats = new Stats(httpClientFactory.Object, configuration, logger);
-        await stats.CallApiAsync();
+        var result = await stats.CallApiAsync();
 
+        Assert.Equal(OperationOutcome.EnvironmentUnavailable, result.Outcome);
+        Assert.IsType<HttpRequestException>(result.Exception);
         Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
         Assert.Contains(sink.Events, static e => e.Level == LogEventLevel.Information);
     }
@@ -103,8 +108,10 @@ public class ApplicationStatsNetworkFailureTests
             .Build();
 
         var stats = new Stats(httpClientFactory.Object, configuration, logger);
-        await stats.CallApiAsync();
+        var result = await stats.CallApiAsync();
 
+        Assert.Equal(OperationOutcome.ExternalServiceFailure, result.Outcome);
+        Assert.Null(result.Exception);
         Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
         Assert.Contains(sink.Events, static e => e.Level == LogEventLevel.Information);
     }
@@ -136,8 +143,10 @@ public class ApplicationStatsNetworkFailureTests
             .Build();
 
         var stats = new Stats(httpClientFactory.Object, configuration, logger);
-        await stats.CallApiAsync();
+        var result = await stats.CallApiAsync();
 
+        Assert.Equal(OperationOutcome.ExternalServiceFailure, result.Outcome);
+        Assert.Null(result.Exception);
         Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
         var infoEvent = Assert.Single(sink.Events, static e => e.Level == LogEventLevel.Information);
         Assert.Null(infoEvent.Exception);
@@ -175,8 +184,10 @@ public class ApplicationStatsNetworkFailureTests
             .Build();
 
         var stats = new Stats(httpClientFactory.Object, configuration, logger);
-        await stats.CallApiAsync("Openmsx");
+        var result = await stats.CallApiAsync("Openmsx");
 
+        Assert.Equal(OperationOutcome.ExternalServiceFailure, result.Outcome);
+        Assert.Null(result.Exception);
         Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
         var infoEvent = Assert.Single(sink.Events);
         Assert.Equal(LogEventLevel.Information, infoEvent.Level);

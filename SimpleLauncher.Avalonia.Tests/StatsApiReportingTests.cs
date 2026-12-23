@@ -5,6 +5,7 @@ using Moq;
 using Serilog.Core;
 using Serilog.Events;
 using SimpleLauncher.Core;
+using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.UsageStats;
 
 namespace SimpleLauncher.Avalonia.Tests;
@@ -47,8 +48,10 @@ public class StatsApiReportingTests
 
             var stats = new Stats(httpClientFactory.Object, configuration, logger);
 
-            await stats.CallApiAsync("Xeni(A)");
+            var result = await stats.CallApiAsync("Xeni(A)");
 
+            Assert.Equal(OperationOutcome.ExternalServiceFailure, result.Outcome);
+            Assert.Null(result.Exception);
             Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
             Assert.Contains(sink.Events, static e => e.Level == LogEventLevel.Information &&
                                                      e.RenderMessage().Contains(

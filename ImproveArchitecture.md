@@ -79,13 +79,15 @@ Status markers:
 
 ## 6. Make outcome and error classification explicit
 
-- [ ] Introduce Core-level result/outcome types such as `OperationResult` / `Result<T>` with categories like `Success`, `UserError`, `EnvironmentUnavailable`, `ExternalServiceFailure`, `UnexpectedBug`.
-- [ ] Return operation outcomes from launch, mount, scan, download, update, import, and config-injection flows.
-- [ ] Log once at the operation boundary based on the outcome category instead of choosing `Information` vs `Error` ad hoc at each call site.
-- [ ] Keep exceptions for truly exceptional defects; use expected outcomes for user/environment problems.
-- [ ] Preserve the existing bug-report contract and full environment/inner-exception reporting in `SimpleLauncher.Diagnostics`.
-- [ ] Add tests asserting outcome categories rather than depending only on log-level side effects.
-- [ ] Audit existing `catch (Exception)` blocks and ensure expected conditions cannot accidentally become bug reports.
+- [x] Introduce Core-level result/outcome types (`OperationResult`, `OperationResult<T>`, `OperationOutcome`) with `Success`, `UserError`, `EnvironmentUnavailable`, `ExternalServiceFailure`, and `UnexpectedBug`.
+- [x] Add boundary logging helper `OperationLogging.LogOperationResult` (Debug for success, Information for expected outcomes, Error for unexpected bugs).
+- [x] Apply `OperationResult` to `Stats` (`CallApiAsync`) and `ApplicationStats` (`CallApplicationStatsAsync`) flows.
+- [ ] Return operation outcomes from remaining launch, mount, scan, download, update, import, and config-injection flows.
+- [x] Log at the operation boundary based on outcome category for migrated flows instead of choosing `Information` vs `Error` ad hoc at each call site.
+- [x] Keep exceptions for truly exceptional defects; expected outcomes carry `UnexpectedBug` only for defects and expected categories for user/environment/service conditions.
+- [x] Preserve the existing bug-report contract and full environment/inner-exception reporting in `SimpleLauncher.Diagnostics`.
+- [x] Add tests asserting outcome categories (`OperationResultTests`, updated stats failure tests) in addition to log-level side effects.
+- [ ] Audit remaining existing `catch (Exception)` blocks and migrate them incrementally to outcome-based classification.
 
 ## 7. Make persistence a single, versioned boundary
 
@@ -150,7 +152,7 @@ Status markers:
 
 - [x] Implement `AsyncResourceScope` and adopt it in the main `LauncherService` cleanup.
 - [ ] Layer a `LaunchSession` abstraction on top of `AsyncResourceScope` and adopt it in remaining strategies/mount services.
-- [ ] Introduce `OperationResult` and boundary-based logging/classification.
+- [x] Introduce `OperationResult` and boundary-based logging/classification in stats/ApplicationStats; remaining flows can adopt it incrementally.
 - [ ] Add cancellation, generation scopes, and tracked background work.
 - [ ] Consolidate persistence and migrations behind `IAppDataStore`.
 - [ ] Add race/failure/crash-recovery tests around launch, mounts, and storage.

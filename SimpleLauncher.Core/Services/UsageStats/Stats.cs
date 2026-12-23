@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Core.Services.UsageStats;
 
@@ -79,15 +80,16 @@ public class Stats
     ///     If no emulator name is provided, then it is a general usage call.
     /// </summary>
     /// <param name="emulatorName">The name of the emulator (if applicable); otherwise, null.</param>
-    internal async Task CallApiAsync(string? emulatorName = null)
+    /// <returns>The classified result of the stats call.</returns>
+    internal async Task<OperationResult> CallApiAsync(string? emulatorName = null)
     {
         // Check if API is enabled before proceeding
         if (!_isApiEnabled)
         {
             // Expected condition (API key/URL not configured): not a bug, keep it out of the bug report service.
-            _logger.Information("Stats API call skipped: API not enabled");
-
-            return;
+            var skipped = OperationResult.EnvironmentUnavailable("Stats API call skipped: API not enabled");
+            _logger.LogOperationResult(skipped);
+            return skipped;
         }
 
         // Determine which payload to send based on whether emulator info is provided.
@@ -97,89 +99,67 @@ public class Stats
             : null;
 
         // Use the loaded API URL
-        if (await TryApiAsync(callType, payloadEmulatorName))
-        {
-            // ReSharper disable once RedundantJumpStatement
-            return; // Success.
-        }
+        var result = await TryApiAsync(callType, payloadEmulatorName);
+        _logger.LogOperationResult(result);
+        return result;
     }
 
-    private async Task<bool> TryApiAsync(string callType, string? emulatorName)
+    private async Task<OperationResult> TryApiAsync(string callType, string? emulatorName)
     {
         // Check if HttpClient is initialized (should be if _isApiEnabled is true)
         if (_httpClientFactory == null)
         {
-            // Notify developer
             // This indicates a logic error if _isApiEnabled is true but _httpClient is null
-            _logger.Error(new InvalidOperationException("HttpClient is null when attempting Stats API call."),
-                "Stats API call failed: HttpClient not initialized");
-
-            return false;
+            return OperationResult.UnexpectedBug("Stats API call failed: HttpClient not initialized",
+                new InvalidOperationException("HttpClient is null when attempting Stats API call."));
         }
 
         try
         {
-            var httpClient = _httpClientFactory?.CreateClient("StatsClient");
-            if (httpClient != null)
+            var httpClient = _httpClientFactory.CreateClient("StatsClient");
+            if (httpClient == null)
+                return OperationResult.EnvironmentUnavailable("Stats API call skipped: HttpClient unavailable");
+
+            httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
+
+            HttpContent jsonContent;
+            if (string.Equals(callType, "emulator", StringComparison.Ordinal))
             {
-                httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
-
-                HttpContent jsonContent;
-                if (string.Equals(callType, "emulator", StringComparison.Ordinal))
-                {
-                    // For emulator calls, send ONLY the emulatorName
-                    var requestData = new { emulatorName };
-                    var json = JsonSerializer.Serialize(requestData);
-                    jsonContent = new StringContent(json, Encoding.UTF8, "application/json");
-                }
-                else
-                {
-                    // For general usage calls, send an empty body.
-                    jsonContent = new StringContent("", Encoding.UTF8, "application/json");
-                }
-
-                // Use a CancellationToken with a 20-second timeout to prevent indefinite hangs
-                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-
-                // Send the POST request.
-                using var response = await httpClient.PostAsync(_statsApiUrl, jsonContent, cts.Token);
-
-                if (response.IsSuccessStatusCode)
-                {
-                    _logger.Debug("The Stats was successfully sent. API response: OK");
-
-                    return true; // Success.
-                }
-
-                // Expected condition (server-side non-success status, e.g. 5xx during
-                // maintenance or 429 rate-limit): the stats call is fire-and-forget telemetry,
-                // not a bug — keep it out of the bug report service.
-                var errorContent = await response.Content.ReadAsStringAsync(cts.Token);
-                var contextMessage = $"Stats API responded with an error.\n" +
-                                     $"Status Code: '{response.StatusCode}'.\n" +
-                                     $"Response Body: '{errorContent}'\n" +
-                                     $"CallType: {callType}" +
-                                     (string.Equals(callType, "emulator", StringComparison.Ordinal)
-                                         ? $", EmulatorName: {emulatorName}"
-                                         : "");
-                if (ExpectedHttpStatus.IsExpectedExternalCondition(response.StatusCode))
-                {
-                    // Rate limits (429) and hosting/WAF blocks (418) are expected external
-                    // conditions. Log them at Information without an exception object so they
-                    // can never be mistaken for an application defect (bug #69298).
-                    _logger.Information(contextMessage);
-                }
-                else
-                {
-                    // Other non-success statuses (e.g. 5xx during maintenance) are also
-                    // expected for this fire-and-forget telemetry call. Keep the exception for
-                    // diagnostics, but stay at Information so it is not reported as a bug.
-                    _logger.Information(new HttpRequestException($"Stats API error: {response.StatusCode}"),
-                        contextMessage);
-                }
+                // For emulator calls, send ONLY the emulatorName
+                var requestData = new { emulatorName };
+                var json = JsonSerializer.Serialize(requestData);
+                jsonContent = new StringContent(json, Encoding.UTF8, "application/json");
+            }
+            else
+            {
+                // For general usage calls, send an empty body.
+                jsonContent = new StringContent("", Encoding.UTF8, "application/json");
             }
 
-            return false;
+            // Use a CancellationToken with a 20-second timeout to prevent indefinite hangs
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+
+            // Send the POST request.
+            using var response = await httpClient.PostAsync(_statsApiUrl, jsonContent, cts.Token);
+
+            if (response.IsSuccessStatusCode)
+                return OperationResult.Success("The Stats was successfully sent. API response: OK");
+
+            // Expected condition (server-side non-success status, e.g. 5xx during
+            // maintenance or 429 rate-limit): the stats call is fire-and-forget telemetry,
+            // not a bug - keep it out of the bug report service.
+            var errorContent = await response.Content.ReadAsStringAsync(cts.Token);
+            var contextMessage = $"Stats API responded with an error.\n" +
+                                 $"Status Code: '{response.StatusCode}'.\n" +
+                                 $"Response Body: '{errorContent}'\n" +
+                                 $"CallType: {callType}" +
+                                 (string.Equals(callType, "emulator", StringComparison.Ordinal)
+                                     ? $", EmulatorName: {emulatorName}"
+                                     : "");
+            var exception = ExpectedHttpStatus.IsExpectedExternalCondition(response.StatusCode)
+                ? null
+                : new HttpRequestException($"Stats API error: {response.StatusCode}");
+            return OperationResult.ExternalServiceFailure(contextMessage, exception);
         }
         catch (OperationCanceledException)
         {
@@ -190,9 +170,7 @@ public class Stats
                                  (string.Equals(callType, "emulator", StringComparison.Ordinal)
                                      ? $", EmulatorName: {emulatorName}"
                                      : "");
-            _logger.Information(contextMessage);
-
-            return false;
+            return OperationResult.ExternalServiceFailure(contextMessage);
         }
         catch (HttpRequestException ex)
         {
@@ -202,22 +180,17 @@ public class Stats
                                  (string.Equals(callType, "emulator", StringComparison.Ordinal)
                                      ? $", EmulatorName: {emulatorName}"
                                      : "");
-            _logger.Information(ex, contextMessage);
-
-            return false;
+            return OperationResult.EnvironmentUnavailable(contextMessage, ex);
         }
         catch (Exception ex)
         {
-            // Notify developer
-            // Log any other unexpected errors
+            // Unexpected error: report it.
             var contextMessage = $"Unexpected error while using Stats API at '{_statsApiUrl}'.\n" +
                                  $"CallType: {callType}" +
                                  (string.Equals(callType, "emulator", StringComparison.Ordinal)
                                      ? $", EmulatorName: {emulatorName}"
                                      : "");
-            _logger.Error(ex, contextMessage);
-
-            return false;
+            return OperationResult.UnexpectedBug(contextMessage, ex);
         }
     }
 

@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core;
+using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services;
 
 namespace SimpleLauncher.Avalonia.Services.UsageStats;
@@ -16,9 +17,11 @@ namespace SimpleLauncher.Avalonia.Services.UsageStats;
 internal static class ApplicationStats
 {
     /// <summary>Asynchronously sends application version statistics to the remote API.</summary>
-    public static async Task CallApplicationStatsAsync(IConfiguration configuration, ILogger logErrors,
-        IHttpClientFactory httpClientFactory)
+    /// <returns>The classified result of the ApplicationStats call.</returns>
+    public static async Task<OperationResult> CallApplicationStatsAsync(IConfiguration configuration,
+        ILogger logErrors, IHttpClientFactory httpClientFactory)
     {
+        OperationResult result;
         try
         {
             var apiKey = AppConstants.GetApiKey();
@@ -37,37 +40,39 @@ internal static class ApplicationStats
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
 
             using var response = await client.PostAsync(statsUrl, content, cts.Token);
-            if (!response.IsSuccessStatusCode)
+            if (response.IsSuccessStatusCode)
             {
-                if (ExpectedHttpStatus.IsExpectedExternalCondition(response.StatusCode))
-                {
-                    // Expected condition (rate limit or hosting/WAF block): not a bug, keep it
-                    // out of the bug report service.
-                    logErrors.Information("ApplicationStats API returned: {StatusCode} (expected external condition)",
-                        response.StatusCode);
-                }
-                else
-                {
-                    var ex = new HttpRequestException($"ApplicationStats API returned: {response.StatusCode}");
-                    logErrors.Error(ex, "ApplicationStats API returned: {StatusCode}", response.StatusCode);
-                }
+                result = OperationResult.Success();
+            }
+            else if (ExpectedHttpStatus.IsExpectedExternalCondition(response.StatusCode))
+            {
+                // Expected condition (rate limit or hosting/WAF block): not a bug, keep it
+                // out of the bug report service.
+                result = OperationResult.ExternalServiceFailure(
+                    $"ApplicationStats API returned: {response.StatusCode} (expected external condition)");
+            }
+            else
+            {
+                result = OperationResult.ExternalServiceFailure(
+                    $"ApplicationStats API returned: {response.StatusCode}",
+                    new HttpRequestException($"ApplicationStats API returned: {response.StatusCode}"));
             }
         }
         catch (OperationCanceledException)
         {
-            logErrors.Debug("ApplicationStats API call timed out");
+            result = OperationResult.ExternalServiceFailure("ApplicationStats API call timed out");
         }
         catch (Exception ex)
         {
-            logErrors.Debug("ApplicationStats API call failed: {Message}", ex.Message);
-
             // DNS/connection failures are expected network conditions (offline, DNS down,
             // TLS errors) — log at Information, not as a bug. Only unexpected exceptions
             // are reported.
-            if (ex is HttpRequestException or SocketException)
-                logErrors.Information(ex, "ApplicationStats API call failed: {Message}", ex.Message);
-            else
-                logErrors.Error(ex, "ApplicationStats API call failed: {Message}", ex.Message);
+            result = ex is HttpRequestException or SocketException
+                ? OperationResult.EnvironmentUnavailable($"ApplicationStats API call failed: {ex.Message}", ex)
+                : OperationResult.UnexpectedBug($"ApplicationStats API call failed: {ex.Message}", ex);
         }
+
+        logErrors.LogOperationResult(result);
+        return result;
     }
 }
