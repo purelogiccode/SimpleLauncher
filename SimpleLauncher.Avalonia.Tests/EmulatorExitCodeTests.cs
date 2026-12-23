@@ -1,9 +1,10 @@
-using System.Reflection;
 using Microsoft.Extensions.Configuration;
 using Moq;
 using Serilog.Core;
 using Serilog.Events;
+using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Avalonia.Services.GameLauncher;
+using SimpleLauncher.Avalonia.Services.SystemManager;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 
@@ -15,7 +16,7 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     bug, so it must be logged at Information level (never Warning+, which reaches the
 ///     bug-report sink). Bugs 67748/67749 filed reports for a RetroArch AppImage that died
 ///     with exit code 135 before producing any output. The user-facing dialogs are unchanged.
-///     The tests inject a recording logger into the launcher instead of mutating global state.
+///     The tests inject a recording logger into <see cref="EmulatorExitAnalyzer" /> instead of mutating global state.
 /// </summary>
 public class EmulatorExitCodeTests
 {
@@ -29,7 +30,7 @@ public class EmulatorExitCodeTests
         var sink = new ListSink();
         var logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
         var messageBox = new Mock<IMessageBoxLibraryService>();
-        var service = CreateService(messageBox.Object, logger);
+        var analyzer = CreateAnalyzer(messageBox.Object, logger);
         var emulator = new Emulator
         {
             EmulatorName = "RetroArch",
@@ -37,7 +38,7 @@ public class EmulatorExitCodeTests
             ReceiveANotificationOnEmulatorError = false
         };
 
-        await InvokeAnalyzeProcessExitAsync(service, 135, "",
+        await InvokeAnalyzeProcessExitAsync(analyzer, 135, "",
             "Setting $HOME to /home/vm/SimpleLauncher/emulators/RetroArch/RetroArch-Linux-x86_64.AppImage.home",
             "/home/vm/SimpleLauncher/emulators/RetroArch/RetroArch-Linux-x86_64.AppImage",
             "-L cores/snes9x_libretro.so -f game.zip", "RetroArch",
@@ -59,7 +60,7 @@ public class EmulatorExitCodeTests
         var sink = new ListSink();
         var logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
         var messageBox = new Mock<IMessageBoxLibraryService>();
-        var service = CreateService(messageBox.Object, logger);
+        var analyzer = CreateAnalyzer(messageBox.Object, logger);
         var emulator = new Emulator
         {
             EmulatorName = "Dolphin",
@@ -67,7 +68,7 @@ public class EmulatorExitCodeTests
             ReceiveANotificationOnEmulatorError = false
         };
 
-        await InvokeAnalyzeProcessExitAsync(service, 135, "some output", "",
+        await InvokeAnalyzeProcessExitAsync(analyzer, 135, "some output", "",
             "/home/vm/SimpleLauncher/emulators/Dolphin/dolphin", "game.iso", "Dolphin",
             "/home/vm/SimpleLauncher/emulators/Dolphin", emulator);
 
@@ -89,7 +90,7 @@ public class EmulatorExitCodeTests
         var sink = new ListSink();
         var logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
         var messageBox = new Mock<IMessageBoxLibraryService>();
-        var service = CreateService(messageBox.Object, logger);
+        var analyzer = CreateAnalyzer(messageBox.Object, logger);
         var emulator = new Emulator
         {
             EmulatorName = "Ymir",
@@ -97,7 +98,7 @@ public class EmulatorExitCodeTests
             ReceiveANotificationOnEmulatorError = false
         };
 
-        await InvokeAnalyzeProcessExitAsync(service, 1113, "",
+        await InvokeAnalyzeProcessExitAsync(analyzer, 1113, "",
             "System error: No mapping for the Unicode character exists in the target multi-byte code page.",
             @"D:\Emulators\Saturn\ymir-sdl3.exe",
             "\"D:\\ROMS\\D???\\D???Disc1.cue\"", "Ymir", @"D:\Emulators\Saturn", emulator);
@@ -120,7 +121,7 @@ public class EmulatorExitCodeTests
         var sink = new ListSink();
         var logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
         var messageBox = new Mock<IMessageBoxLibraryService>();
-        var service = CreateService(messageBox.Object, logger);
+        var analyzer = CreateAnalyzer(messageBox.Object, logger);
         var emulator = new Emulator
         {
             EmulatorName = "MAME",
@@ -134,7 +135,7 @@ public class EmulatorExitCodeTests
             "supported machines (best match first):\n" +
             "roma2             Mephisto Roma II";
 
-        await InvokeAnalyzeProcessExitAsync(service, 5, "", mameError,
+        await InvokeAnalyzeProcessExitAsync(analyzer, 5, "", mameError,
             @"D:\MAME\mame.exe", "-rompath \"J:\\roms\" \"J:\\roms\\a1cass.zip\"",
             "MAME", @"D:\MAME", emulator);
 
@@ -161,7 +162,7 @@ public class EmulatorExitCodeTests
             "Unknown system 'J:\\ROMS [Mame]\\a1cass.zip'\n" +
             "\"J:\\ROMS [Mame]\\a1cass.zip\" approximately matches the following";
 
-        var result = InvokeDiagnoseMameFullPathArgument(output);
+        var result = EmulatorExitAnalyzer.DiagnoseMameFullPathArgument(output);
 
         Assert.NotNull(result);
         Assert.Contains("bare machine name", result, StringComparison.Ordinal);
@@ -175,39 +176,30 @@ public class EmulatorExitCodeTests
     [Fact]
     public void DiagnoseMameFullPathArgument_BareName_ReturnsNull()
     {
-        Assert.Null(InvokeDiagnoseMameFullPathArgument("Unknown system 'a1cass' approximately matches"));
+        Assert.Null(EmulatorExitAnalyzer.DiagnoseMameFullPathArgument("Unknown system 'a1cass' approximately matches"));
     }
 
-    private static string? InvokeDiagnoseMameFullPathArgument(string combinedOutput)
+    private static EmulatorExitAnalyzer CreateAnalyzer(IMessageBoxLibraryService messageBox, ILogger logger)
     {
-        var method = typeof(LauncherService).GetMethod("DiagnoseMameFullPathArgument",
-            BindingFlags.NonPublic | BindingFlags.Static);
-        Assert.NotNull(method);
-        return (string?)method.Invoke(null, [combinedOutput]);
+        var configuration = new ConfigurationBuilder().Build();
+        var askAi = new AskAiToFixParameters(
+            messageBox,
+            new Mock<IParameterResolverService>().Object,
+            new Mock<ISystemConfigurationWriterService>().Object,
+            new SystemManagerService(configuration),
+            logger,
+            new LocalizationService());
+        return new EmulatorExitAnalyzer(configuration, logger, messageBox, askAi);
     }
 
-    private static LauncherService CreateService(IMessageBoxLibraryService messageBox, ILogger logger)
-    {
-        return new LauncherService(messageBox, [], new ConfigurationBuilder().Build(), null!, null!, null!,
-            null!, null!, null!, [], null!, null!, null!, null!, logger);
-    }
-
-    private static Task InvokeAnalyzeProcessExitAsync(LauncherService service, int exitCode, string stdout,
+    private static Task InvokeAnalyzeProcessExitAsync(EmulatorExitAnalyzer analyzer, int exitCode, string stdout,
         string stderr, string emulatorPath, string arguments, string emulatorName, string? emulatorLocation,
         Emulator emulator)
     {
-        var method = typeof(LauncherService).GetMethod("AnalyzeProcessExitAsync",
-            BindingFlags.NonPublic | BindingFlags.Instance);
-        Assert.NotNull(method);
-        var task = (Task?)method.Invoke(service,
-        [
+        return analyzer.AnalyzeProcessExitAsync(
             exitCode, stdout, stderr, emulatorPath, arguments, emulatorName, emulatorLocation, emulator,
-            Mock.Of<ISystemManager>(), null
-        ]);
-        Assert.NotNull(task);
-        return task;
+            Mock.Of<ISystemManager>(), null);
     }
-
     private sealed class ListSink : ILogEventSink
     {
         private readonly Lock _sync = new();

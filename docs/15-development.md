@@ -287,6 +287,7 @@ script renames it to `SimpleLauncher.exe`.
   register cleanup there instead of duplicating `try/finally` release blocks). Main-window
   bounds persistence lives in `WindowBoundsStore` and is written atomically through Core's
   `AtomicFileWriter`; Theme menu population/application lives in `ThemeMenuCoordinator`.
+  Emulator post-exit classification, dialogs, and AI-fix coordination live in `EmulatorExitAnalyzer`.
   Bounded waits use Core's cancellable `PollingHelper` (`PollResult` with timeout/abort outcomes)
   instead of hand-rolled delay loops in the mount services. Remote-service credentials come from
   the immutable `IApiKeyProvider` (`ApiKeyProvider`, registered in DI) decoded from configuration;
