@@ -1,5 +1,4 @@
 using System.Net;
-using System.Reflection;
 using Avalonia.Controls;
 using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Avalonia.Services;
@@ -17,7 +16,6 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     must become visible and the loading overlay must be hidden instead of staying
 ///     stuck on "Loading...".
 /// </summary>
-[Collection(nameof(MutatesStaticAppState))]
 public class RetroAchievementsWindowNoCredentialsTests
 {
     [Fact]
@@ -32,7 +30,7 @@ public class RetroAchievementsWindowNoCredentialsTests
         settings.RaUsername = "";
         settings.RaApiKey = "";
 
-        InstallFakeAppServiceProvider(resourceProvider.Object, messageBox.Object);
+        var windowServiceProvider = new FakeWindowServiceProvider(resourceProvider.Object, messageBox.Object);
 
         var raService = new RetroAchievementsService(
             TestDependencies.HttpFactory(
@@ -50,7 +48,8 @@ public class RetroAchievementsWindowNoCredentialsTests
         HeadlessAvalonia.RunOnUiThread(() =>
         {
             window = new RetroAchievementsWindow(
-                TestDependencies.PlaySound(settings), logger.Object, settings, raService);
+                TestDependencies.PlaySound(settings), logger.Object, settings, raService,
+                messageBox.Object, resourceProvider.Object, new LocalizationService(), windowServiceProvider);
             loadingOverlay = window.FindControl<Border>("LoadingOverlay");
             noProfileOverlay = window.FindControl<Grid>("NoProfileOverlay");
             mainMessage = window.FindControl<TextBlock>("NoProfileMainMessage");
@@ -83,13 +82,6 @@ public class RetroAchievementsWindowNoCredentialsTests
         {
             if (window is not null) HeadlessAvalonia.RunOnUiThread(() => window.Close());
         }
-    }
-
-    private static void InstallFakeAppServiceProvider(IResourceProvider resourceProvider,
-        IMessageBoxLibraryService messageBox)
-    {
-        var prop = typeof(App).GetProperty("ServiceProvider", BindingFlags.Static | BindingFlags.Public);
-        prop!.GetSetMethod(true)!.Invoke(null, [new FakeWindowServiceProvider(resourceProvider, messageBox)]);
     }
 
     private sealed class FakeWindowServiceProvider(

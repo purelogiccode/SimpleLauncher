@@ -39,9 +39,9 @@ Status markers:
 
 ## 3. Replace ambient/static dependencies with explicit injection
 
-- [ ] Reduce direct `App.ServiceProvider` lookups (down from ~98 to ~17 in `SimpleLauncher.Avalonia`, mostly UI windows/converters; three are comments) by injecting dependencies through constructors.
-- [x] Remove service-locator dependencies from `ApplicationStats`, `SoundConfigurationWindow`/`SoundConfigurationViewModel`, `AboutWindow`, `AvaloniaCheckForUpdatesService` (injected `IServiceProvider`), `MessageBoxLibraryService`, `MainWindow`, `GameDetailWindow`, `AvaloniaContextMenuFunctions`, `AvaloniaContextMenuService`, `DosBoxLaunchStrategy`, `MainViewModel`, `RetroAchievementsSettingsWindow`, `DebugWindow`, `AvaloniaTrayIconManager`, `MessageDialogWindow`, and two localization lookups in `MessageBoxLibraryService`.
-- [ ] Allow service-locator access only in the composition root or unavoidable UI/view-creation boundaries.
+- [x] Reduce direct `App.ServiceProvider` lookups (down from ~98 to 3 fallback lookups in XAML converters/`TranslateExtension`; four are comments) by injecting dependencies through constructors.
+- [x] Remove service-locator dependencies from `ApplicationStats`, `SoundConfigurationWindow`/`SoundConfigurationViewModel`, `AboutWindow`, `AvaloniaCheckForUpdatesService` (injected `IServiceProvider`), `MessageBoxLibraryService`, `MainWindow`, `GameDetailWindow`, `AvaloniaContextMenuFunctions`, `AvaloniaContextMenuService`, `DosBoxLaunchStrategy`, `MainViewModel`, `RetroAchievementsSettingsWindow`, `DebugWindow`, `AvaloniaTrayIconManager`, `MessageDialogWindow`, `RetroAchievementsWindow`, `RetroAchievementsForAGameWindow`, `EasyModeView`/`EasyModeWindow`, `FirstRunWizardWindow`, and two localization lookups in `MessageBoxLibraryService`.
+- [x] Allow service-locator access only in the composition root or unavoidable UI/view-creation boundaries. *(Remaining `App.ServiceProvider` fallbacks are limited to XAML parse-time/static value converters; windows receive dependencies and an `IServiceProvider` through constructors for child-dialog creation.)*
 - [x] Extract dependency registration from `App.axaml.cs` into `Composition/AvaloniaServiceRegistration.cs`.
 - [x] Extract startup sequencing from `App.axaml.cs` into `Composition/StartupOrchestrator.cs` (pre-UI migration/language/sink/cleanup and desktop UI lifecycle startup).
 - [x] Extract shutdown/cleanup from `App.axaml.cs` into `Composition/ShutdownCoordinator.cs`.

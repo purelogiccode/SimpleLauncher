@@ -2,7 +2,6 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using Microsoft.Extensions.DependencyInjection;
 using SimpleLauncher.Avalonia.ViewModels;
 using SimpleLauncher.Core.Interfaces;
 
@@ -42,6 +41,13 @@ internal partial class EasyModeView : UserControl
         set => HeaderPanel.IsVisible = value;
     }
 
+    /// <summary>
+    ///     Gets or sets the file picker used by the folder browser button. Both hosts
+    ///     (<see cref="EasyModeWindow" /> and <see cref="FirstRunWizardWindow" />) inject it
+    ///     so the view does not need a service-locator lookup.
+    /// </summary>
+    public IFilePickerService? FilePicker { get; set; }
+
     private void AttachViewModel(EasyModeViewModel? viewModel)
     {
         if (ReferenceEquals(_viewModel, viewModel)) return;
@@ -78,8 +84,14 @@ internal partial class EasyModeView : UserControl
     {
         try
         {
+            var filePicker = FilePicker;
+            if (filePicker is null)
+            {
+                Log.Debug("Folder browser requested before a file picker was attached to EasyModeView");
+                return;
+            }
+
             Log.Debug("Opening the folder browser dialog for the system folder");
-            var filePicker = App.ServiceProvider.GetRequiredService<IFilePickerService>();
             var folder = await filePicker.OpenFolderAsync("Choose a folder with ROMs or ISOs for this system");
             if (!string.IsNullOrEmpty(folder))
             {

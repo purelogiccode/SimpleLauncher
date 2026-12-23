@@ -25,6 +25,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
     private readonly PlaySoundEffects _playSoundEffects;
     private readonly RetroAchievementsService _raService;
     private readonly IResourceProvider _resourceProvider;
+    private readonly IServiceProvider _serviceProvider;
     private readonly SettingsManagerService _settings;
 
     private int _gameId;
@@ -43,8 +44,13 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
     /// <param name="settings">The application settings manager.</param>
     /// <param name="raService">The RetroAchievements API service.</param>
     /// <param name="logger">The error logging service.</param>
+    /// <param name="messageBox">The message box service.</param>
+    /// <param name="resourceProvider">The resource provider for localized strings.</param>
+    /// <param name="localization">The localization service.</param>
+    /// <param name="serviceProvider">The service provider used to create child windows.</param>
     public RetroAchievementsForAGameWindow(PlaySoundEffects playSoundEffects, SettingsManagerService settings,
-        RetroAchievementsService raService, ILogger logger)
+        RetroAchievementsService raService, ILogger logger, IMessageBoxLibraryService messageBox,
+        IResourceProvider resourceProvider, LocalizationService localization, IServiceProvider serviceProvider)
     {
         InitializeComponent();
 
@@ -52,11 +58,11 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
         _raService = raService;
         _playSoundEffects = playSoundEffects;
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        _messageBox = App.ServiceProvider.GetRequiredService<IMessageBoxLibraryService>();
-        _resourceProvider = App.ServiceProvider.GetRequiredService<IResourceProvider>();
+        _messageBox = messageBox;
+        _resourceProvider = resourceProvider;
+        _serviceProvider = serviceProvider;
 
         // Localize the emergency return button (WPF DynamicResource ReturnButton parity)
-        var localization = App.ServiceProvider.GetRequiredService<LocalizationService>();
         EmergencyReturnButton.Content = localization.GetString("ReturnButton");
         ToolTip.SetTip(EmergencyReturnButton,
             localization.GetString("ClickHereIfTheLoadingScreenIsStuckToReturnToTheMainMenu"));
@@ -327,7 +333,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
     {
         try
         {
-            var raImageViewer = App.ServiceProvider.GetRequiredService<ImageViewerWindow>();
+            var raImageViewer = _serviceProvider.GetRequiredService<ImageViewerWindow>();
             raImageViewer.LoadImageUrl(new Uri(imageUrl));
             raImageViewer.Show(this);
         }
@@ -362,7 +368,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
     {
         try
         {
-            var settingsWindow = App.ServiceProvider.GetRequiredService<RetroAchievementsSettingsWindow>();
+            var settingsWindow = _serviceProvider.GetRequiredService<RetroAchievementsSettingsWindow>();
             _playSoundEffects.PlayNotificationSound();
             await settingsWindow.ShowDialog(this);
 

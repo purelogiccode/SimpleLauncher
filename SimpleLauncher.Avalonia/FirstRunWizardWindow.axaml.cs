@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using SimpleLauncher.Avalonia.ViewModels;
 using SimpleLauncher.Avalonia.Views;
+using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.FirstRun;
 
 namespace SimpleLauncher.Avalonia;
@@ -14,14 +15,16 @@ namespace SimpleLauncher.Avalonia;
 /// </summary>
 internal partial class FirstRunWizardWindow : Window, IDisposable
 {
+    private readonly IFilePickerService _filePicker;
     private readonly FirstRunWizardViewModel _viewModel;
     private bool _disposed;
     private EasyModeView? _easyModeView;
 
-    public FirstRunWizardWindow(FirstRunWizardViewModel viewModel)
+    public FirstRunWizardWindow(FirstRunWizardViewModel viewModel, IFilePickerService filePicker)
     {
         InitializeComponent();
         DataContext = _viewModel = viewModel;
+        _filePicker = filePicker;
 
         _viewModel.RequestClose = () => Dispatcher.UIThread.InvokeAsync(Close);
         _viewModel.State.PropertyChanged += OnStatePropertyChanged;
@@ -68,6 +71,7 @@ internal partial class FirstRunWizardWindow : Window, IDisposable
         {
             // The wizard header already names the step; hide the Easy Mode title/description.
             ShowHeader = false,
+            FilePicker = _filePicker,
             DataContext = _viewModel.EasyMode
         };
 

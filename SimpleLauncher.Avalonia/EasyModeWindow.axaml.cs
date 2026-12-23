@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using SimpleLauncher.Avalonia.ViewModels;
+using SimpleLauncher.Core.Interfaces;
 
 namespace SimpleLauncher.Avalonia;
 
@@ -15,10 +16,11 @@ internal partial class EasyModeWindow : Window, IDisposable
     private readonly EasyModeViewModel _viewModel;
     private bool _disposed;
 
-    public EasyModeWindow(EasyModeViewModel viewModel)
+    public EasyModeWindow(EasyModeViewModel viewModel, IFilePickerService filePicker)
     {
         InitializeComponent();
         DataContext = _viewModel = viewModel;
+        EasyModeViewControl.FilePicker = filePicker;
 
         // Set up the close callback so the ViewModel can request window close after successful add
         _viewModel.RequestClose = () => Dispatcher.UIThread.InvokeAsync(Close);
