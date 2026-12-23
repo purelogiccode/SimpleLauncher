@@ -308,7 +308,8 @@ script renames it to `SimpleLauncher.exe`.
   argument/ROM-placeholder resolution to `EmulatorArgumentBuilder` and emulator format/flag
   pre-flight checks to `EmulatorPreflightValidator`. System-selection cards, context menus,
   accessibility attributes, and batched background icon decoding live in
-  `Services/SystemSelection/SystemSelectionGridBuilder.cs`. Library view loads own a
+  `Services/SystemSelection/SystemSelectionGridBuilder.cs`; `MainWindow` menu-bar handlers live
+  in the `MainWindow.Menu.cs` partial so the main window file keeps lifecycle/shell wiring. Library view loads own a
   cancellation source: a newer navigation cancels the superseded scan, with the token flowing
   through card building into cached folder enumeration (partial scans are never cached).
   `IAppDataStore` (`Core/Services/UnifiedSettings`) is the unified-database storage boundary;
