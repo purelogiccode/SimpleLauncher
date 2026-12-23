@@ -954,6 +954,10 @@ public class MountZipFiles : IMountZipFiles
 
         try
         {
+            await using var resources = new AsyncResourceScope(_logger);
+            resources.Add("FUSE ZIP mount", () =>
+                new ValueTask(FuseMountHelper.ReleaseAsync(mountProcess, mountPoint, _logger)));
+
             if (!await FuseMountHelper.WaitForFuseMountReadyAsync(mountPoint, null, mountProcess,
                     _zipMountExecutableName ?? "SimpleZipDrive", Path.GetFileName(resolvedZipFilePath), logErrors,
                     errorOutput))
@@ -1028,10 +1032,6 @@ public class MountZipFiles : IMountZipFiles
             logErrors.Error(ex, contextMessage);
             await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
             return true;
-        }
-        finally
-        {
-            await FuseMountHelper.ReleaseAsync(mountProcess, mountPoint, _logger);
         }
     }
 
@@ -1226,12 +1226,15 @@ public class MountZipFiles : IMountZipFiles
         }
         catch (Exception ex)
         {
-            // Expected user-input condition (corrupt/unsupported archive or I/O) — not a bug.
+            // Expected user-input condition (corrupt/unsupported archive or I/O) - not a bug.
             _logger.Debug($"[MountZipFiles] Could not extract archive {resolvedZipFilePath}: {ex}");
             logErrors.Information(ex, $"Could not extract archive: {resolvedZipFilePath}");
             await messageBox.CouldNotLaunchGameMessageBoxAsync(logPath);
             return;
         }
+
+        await using var session = new LaunchSession(_logger);
+        session.AddResource("ZIP extraction", () => TryDeleteDirectory(extractedDirectory));
 
         try
         {
@@ -1261,10 +1264,6 @@ public class MountZipFiles : IMountZipFiles
             logErrors.Error(ex, $"Error launching archive {resolvedZipFilePath}");
             await messageBox.ThereWasAnErrorLaunchingThisGameMessageBoxAsync(logPath);
         }
-        finally
-        {
-            TryDeleteDirectory(extractedDirectory);
-        }
     }
 
     /// <summary>
@@ -1283,12 +1282,15 @@ public class MountZipFiles : IMountZipFiles
         }
         catch (Exception ex)
         {
-            // Expected user-input condition (corrupt/unsupported archive or I/O) — not a bug.
+            // Expected user-input condition (corrupt/unsupported archive or I/O) - not a bug.
             _logger.Debug($"[MountZipFiles] Could not extract archive {resolvedZipFilePath}: {ex}");
             logErrors.Information(ex, $"Could not extract archive: {resolvedZipFilePath}");
             await messageBox.CouldNotLaunchGameMessageBoxAsync(logPath);
             return;
         }
+
+        await using var session = new LaunchSession(_logger);
+        session.AddResource("ZIP extraction", () => TryDeleteDirectory(extractedDirectory));
 
         try
         {
@@ -1319,10 +1321,6 @@ public class MountZipFiles : IMountZipFiles
             logErrors.Error(ex, $"Error launching archive {resolvedZipFilePath}");
             await messageBox.ThereWasAnErrorLaunchingThisGameMessageBoxAsync(logPath);
         }
-        finally
-        {
-            TryDeleteDirectory(extractedDirectory);
-        }
     }
 
     /// <summary>
@@ -1341,12 +1339,15 @@ public class MountZipFiles : IMountZipFiles
         }
         catch (Exception ex)
         {
-            // Expected user-input condition (corrupt/unsupported archive or I/O) — not a bug.
+            // Expected user-input condition (corrupt/unsupported archive or I/O) - not a bug.
             _logger.Debug($"[MountZipFiles] Could not extract archive {resolvedZipFilePath}: {ex}");
             logErrors.Information(ex, $"Could not extract archive: {resolvedZipFilePath}");
             await messageBox.CouldNotLaunchGameMessageBoxAsync(logPath);
             return;
         }
+
+        await using var session = new LaunchSession(_logger);
+        session.AddResource("ZIP extraction", () => TryDeleteDirectory(extractedDirectory));
 
         try
         {
@@ -1363,10 +1364,6 @@ public class MountZipFiles : IMountZipFiles
             _logger.Debug($"[MountZipFiles] Exception during ScummVM archive launch: {ex}");
             logErrors.Error(ex, $"Error launching archive with ScummVM: {resolvedZipFilePath}");
             await messageBox.ThereWasAnErrorLaunchingThisGameMessageBoxAsync(logPath);
-        }
-        finally
-        {
-            TryDeleteDirectory(extractedDirectory);
         }
     }
 
