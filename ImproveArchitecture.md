@@ -53,7 +53,7 @@ Status markers:
 
 ## 4. Break up the largest components
 
-- [ ] Reduce `MainWindow.axaml.cs` (~3,350 lines) by moving user flows and UI orchestration into feature coordinators/ViewModels; keep the view focused on layout, bindings, and window lifecycle. *(Progress: extracted atomic window-bounds persistence into `WindowBoundsStore` with tests and DI registration.)*
+- [ ] Reduce `MainWindow.axaml.cs` (~3,350 lines) by moving user flows and UI orchestration into feature coordinators/ViewModels; keep the view focused on layout, bindings, and window lifecycle. *(Progress: extracted atomic window-bounds persistence into `WindowBoundsStore` and Theme menu behavior into `ThemeMenuCoordinator`, both with tests and DI wiring.)*
 - [ ] Reduce `MainViewModel` (~2,000 lines) by splitting feature-specific state and commands.
 - [ ] Split `LauncherService` (~2,100 lines) into launch preparation, process launch, post-launch handling, and error/dialog coordination.
 - [ ] Split `MountZipFiles` (~1,600 lines) into archive inspection, extracted/mounted path resolution, process orchestration, and cleanup.

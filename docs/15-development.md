@@ -286,7 +286,7 @@ script renames it to `SimpleLauncher.exe`.
   `AsyncResourceScope` (conversion strategies, DOSBox/ISO flows, and CHD/ZIP mount processes
   register cleanup there instead of duplicating `try/finally` release blocks). Main-window
   bounds persistence lives in `WindowBoundsStore` and is written atomically through Core's
-  `AtomicFileWriter`.
+  `AtomicFileWriter`; Theme menu population/application lives in `ThemeMenuCoordinator`.
   Bounded waits use Core's cancellable `PollingHelper` (`PollResult` with timeout/abort outcomes)
   instead of hand-rolled delay loops in the mount services. Remote-service credentials come from
   the immutable `IApiKeyProvider` (`ApiKeyProvider`, registered in DI) decoded from configuration;

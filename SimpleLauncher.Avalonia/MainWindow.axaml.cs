@@ -65,6 +65,7 @@ internal partial class MainWindow : Window, IPaginationHost
     private readonly GamepadNavigationService _gamepadNavigationService;
     private readonly GameScannerService _gameScannerService;
     private readonly AvaloniaLoadingOverlayService _loadingOverlay;
+    private readonly ILogger _logger;
     private readonly LocalizationService _localization;
     private readonly IPaginationService _pagination;
     private readonly PlaySoundEffects _playSound;
@@ -75,6 +76,7 @@ internal partial class MainWindow : Window, IPaginationHost
     private readonly AvaloniaStartupInitializationService _startupInitializationService;
     private readonly SystemManagerService _systemManagerService;
     private readonly AvaloniaSystemSelectionOrchestratorService _systemSelectionOrchestrator;
+    private readonly ThemeMenuCoordinator _themeMenuCoordinator;
 
     // Event handler references for cleanup
     private readonly Action<string, string> _toastRequestedHandler;
@@ -110,9 +112,11 @@ internal partial class MainWindow : Window, IPaginationHost
         AvaloniaQuitSimpleLauncher quitSimpleLauncher,
         AvaloniaStartupInitializationService startupInitializationService,
         WindowBoundsStore windowBoundsStore,
+        ILogger logger,
         IServiceProvider serviceProvider)
     {
         var ctorSw = Stopwatch.StartNew();
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _serviceProvider = serviceProvider;
         _viewModel = viewModel;
         _systemManagerService = systemManagerService;
@@ -165,6 +169,7 @@ internal partial class MainWindow : Window, IPaginationHost
         BooleanToFavoriteStatusConverter.SetLocalizationService(localization);
 
         InitializeComponent();
+        _themeMenuCoordinator = new ThemeMenuCoordinator(_settings, BaseThemeMenu, AccentColorMenu, _logger);
         Log.Debug("Ctor phase: InitializeComponent done at {ElapsedMs} ms", ctorSw.ElapsedMilliseconds);
 
         // Storefront scanning reads the Windows registry and store databases; it is a
@@ -453,7 +458,7 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             Log.Debug("Main window opened; initializing the game library");
 
-            InitializeThemeMenu();
+            _themeMenuCoordinator.Initialize();
 
             // Load the system list only: InitializeAsync's default count pass scans
             // every configured ROM folder, which delayed the system-selection grid on
@@ -546,61 +551,9 @@ internal partial class MainWindow : Window, IPaginationHost
         }
     }
 
-    /// <summary>
-    ///     Builds the Theme menu: populates the accent-color submenu and applies the
-    ///     saved check marks. Parity with WPF ThemeMenuService.
-    /// </summary>
-    private void InitializeThemeMenu()
-    {
-        if (AccentColorMenu is null || BaseThemeMenu is null) return;
-
-        AccentColorMenu.Items.Clear();
-        var currentAccent = _settings.AccentColor;
-        foreach (var accent in AvaloniaThemeService.AccentColorNames)
-        {
-            var item = new MenuItem
-            {
-                Header = accent,
-                Tag = accent,
-                ToggleType = MenuItemToggleType.CheckBox,
-                GroupName = "AccentGroup",
-                IsChecked = string.Equals(accent, currentAccent, StringComparison.OrdinalIgnoreCase)
-            };
-            item.Click += ChangeAccentColor_Click;
-            AccentColorMenu.Items.Add(item);
-        }
-
-        var currentBase = _settings.BaseTheme;
-        foreach (var item in BaseThemeMenu.Items.OfType<MenuItem>())
-            item.IsChecked = string.Equals(item.Tag?.ToString(), currentBase, StringComparison.OrdinalIgnoreCase);
-    }
-
     private void ChangeBaseTheme_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not MenuItem item) return;
-        var baseTheme = item.Tag?.ToString();
-        if (string.IsNullOrWhiteSpace(baseTheme)) return;
-
-        _settings.BaseTheme = baseTheme;
-        _ = _settings.SaveAsync();
-        AvaloniaThemeService.ApplyTheme(_settings.BaseTheme, _settings.AccentColor);
-        Log.Information("Base theme changed to {BaseTheme}", baseTheme);
-
-        foreach (var child in BaseThemeMenu.Items.OfType<MenuItem>()) child.IsChecked = child == item;
-    }
-
-    private void ChangeAccentColor_Click(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not MenuItem item) return;
-        var accent = item.Tag?.ToString();
-        if (string.IsNullOrWhiteSpace(accent)) return;
-
-        _settings.AccentColor = accent;
-        _ = _settings.SaveAsync();
-        AvaloniaThemeService.ApplyTheme(_settings.BaseTheme, _settings.AccentColor);
-        Log.Information("Accent color changed to {AccentColor}", accent);
-
-        foreach (var child in AccentColorMenu.Items.OfType<MenuItem>()) child.IsChecked = child == item;
+        if (sender is MenuItem item) _themeMenuCoordinator.ApplyBaseTheme(item);
     }
 
     /// <summary>
