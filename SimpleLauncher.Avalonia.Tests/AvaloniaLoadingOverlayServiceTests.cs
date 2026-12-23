@@ -36,7 +36,9 @@ public class AvaloniaLoadingOverlayServiceTests
         Assert.True(host.IsLoading);
 
         service.SetLoadingState(false);
-        await HeadlessAvalonia.WaitUntilAsync(() => !host.IsLoading);
+        await HeadlessAvalonia.WaitUntilAsync(() =>
+            !host.IsLoading && string.Equals(host.Message, "Loading…", StringComparison.Ordinal));
+        Assert.False(host.IsLoading);
         Assert.Equal("Loading…", host.Message);
     }
 
@@ -66,7 +68,9 @@ public class AvaloniaLoadingOverlayServiceTests
 
         service.EmergencyRelease();
 
-        await HeadlessAvalonia.WaitUntilAsync(() => !host.IsLoading);
+        await HeadlessAvalonia.WaitUntilAsync(() =>
+            !host.IsLoading && host.MainContentEnabled && host.CancelTokenCalls == 1 && host.ResetUiCalls == 1 &&
+            string.Equals(host.Message, "Loading…", StringComparison.Ordinal));
         Assert.True(host.MainContentEnabled);
         Assert.Equal(1, host.CancelTokenCalls);
         Assert.Equal(1, host.ResetUiCalls);
@@ -76,7 +80,8 @@ public class AvaloniaLoadingOverlayServiceTests
         service.SetLoadingState(true, "Again");
         await HeadlessAvalonia.WaitUntilAsync(() => host.IsLoading);
         service.SetLoadingState(false);
-        await HeadlessAvalonia.WaitUntilAsync(() => !host.IsLoading);
+        await HeadlessAvalonia.WaitUntilAsync(() =>
+            !host.IsLoading && string.Equals(host.Message, "Loading…", StringComparison.Ordinal));
     }
 }
 

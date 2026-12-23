@@ -172,14 +172,22 @@ public class MainViewModelOverlayButtonTests : IDisposable
     /// </summary>
     private async Task WaitForOverlayToSettleAsync()
     {
-        var previousCount = -1;
-        for (var attempt = 0; attempt < 100; attempt++)
+        var previousCount = _loadingHost.States.Count;
+        var stablePolls = 0;
+        for (var attempt = 0; attempt < 200; attempt++)
         {
-            var currentCount = _loadingHost.States.Count;
-            if (currentCount == previousCount && !_loadingHost.IsLoading) return;
-
-            previousCount = currentCount;
             await Task.Delay(10);
+            var currentCount = _loadingHost.States.Count;
+            if (currentCount == previousCount && !_loadingHost.IsLoading)
+            {
+                stablePolls++;
+                if (stablePolls >= 10) return;
+            }
+            else
+            {
+                stablePolls = 0;
+                previousCount = currentCount;
+            }
         }
     }
 
