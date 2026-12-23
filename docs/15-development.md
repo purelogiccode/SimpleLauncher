@@ -322,14 +322,18 @@ script renames it to `SimpleLauncher.exe`.
   there is no process-wide mutable API-key state. Windows receive their dependencies (including an
   injected `IServiceProvider` where child dialogs are created) through constructors; the only
   remaining `App.ServiceProvider` fallbacks are XAML converter/markup-extension lookups.
-  Application services and view models (including `LauncherService` and `MainViewModel`) receive
-  `ILogger` through DI; Core static helpers accept optional `ILogger` seams and
-  `ArchitectureGuardTests.CoreSourcesDoNotUseStaticSerilogLogger` forbids direct `Log.*` calls in
-  `SimpleLauncher.Core`. Static `Log.Logger` remains only in some Avalonia UI/bootstrap code and
-  the Serilog bootstrap itself.
+  Application windows, services, and view models (including `LauncherService`, `MainWindow`, and
+  `MainViewModel`) receive `ILogger` through DI; Core static helpers accept optional `ILogger`
+  seams. `ArchitectureGuardTests.CoreSourcesDoNotUseStaticSerilogLogger` forbids direct `Log.*`
+  calls in `SimpleLauncher.Core`, and
+  `AvaloniaSourcesDoNotUseStaticSerilogLoggerOutsideCompositionAndStaticUiHelpers` keeps static
+  `Log.*` confined to the Serilog bootstrap/composition root and the small allowlist of static
+  XAML-boundary bitmap/theme helpers.
 - `ArchitectureGuardTests` protects key boundaries: `SimpleLauncher.Core` cannot reference or
-  import UI frameworks, `SimpleLauncher.Diagnostics` has no project references, and `#if WINDOWS`
-  in Core is restricted to approved platform-adapter files.
+  import UI frameworks, `SimpleLauncher.Diagnostics` has no project references, `#if WINDOWS` is
+  restricted to approved platform-adapter/composition files in both Core and the Avalonia app,
+  `UnifiedSettingsDatabase` calls stay behind `IAppDataStore`, and `App.ServiceProvider` lookups
+  stay limited to XAML boundaries.
 
 ## Versioning
 

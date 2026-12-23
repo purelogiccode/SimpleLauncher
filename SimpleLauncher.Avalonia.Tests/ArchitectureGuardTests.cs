@@ -105,6 +105,41 @@ public class ArchitectureGuardTests
     }
 
     [Fact]
+    public void AvaloniaWindowsConditionalCompilationIsConfinedToPlatformAdaptersAndComposition()
+    {
+        var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Composition/AvaloniaServiceRegistration.cs",
+            "Composition/StartupOrchestrator.cs",
+            "Services/ContextMenus/AvaloniaContextMenuFunctions.cs",
+            "Services/ContextMenus/AvaloniaContextMenuService.cs",
+            "Services/GamePad/GamepadNavigationService.cs",
+            "Services/GameScan/IconExtractor.cs",
+            "Services/GameScan/ScanSteamGames.cs",
+            "Services/TakeScreenshot/AvaloniaActiveWindowScreenshotService.cs",
+            "Services/TakeScreenshot/AvaloniaGlobalHotkeyService.cs",
+            "Services/TakeScreenshot/AvaloniaWindowCapture.cs",
+            "Services/TakeScreenshot/WindowScreenshot.cs"
+        };
+
+        var appRoot = GetRepositoryFilePath("SimpleLauncher.Avalonia");
+        var windowsIf = new Regex(@"^\s*#if\b[^\r\n]*\bWINDOWS\b", RegexOptions.Multiline,
+            TimeSpan.FromSeconds(1));
+
+        var violations = Directory.EnumerateFiles(appRoot, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}",
+                StringComparison.Ordinal) &&
+                           !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}",
+                               StringComparison.Ordinal))
+            .Where(path => windowsIf.IsMatch(File.ReadAllText(path)))
+            .Select(path => Path.GetRelativePath(appRoot, path).Replace('\\', '/'))
+            .Where(relativePath => !allowed.Contains(relativePath))
+            .ToList();
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
     public void AvaloniaServiceRegistration_BuildsAValidDependencyGraph()
     {
         var services = new ServiceCollection();

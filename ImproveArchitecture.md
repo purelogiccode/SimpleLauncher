@@ -123,7 +123,7 @@ Status markers:
 
 - [x] Add tests/guards that Core does not reference UI projects/frameworks or import UI namespaces, and that Diagnostics has no project references (`ArchitectureGuardTests`).
 - [ ] Add tests/guards that production services do not use static `Log.Logger` directly. *(Progress: `ArchitectureGuardTests.CoreSourcesDoNotUseStaticSerilogLogger` guards all Core sources; `AvaloniaSourcesDoNotUseStaticSerilogLoggerOutsideCompositionAndStaticUiHelpers` guards the Avalonia app outside the approved composition-root and static XAML-helper allowlist.)*
-- [x] Add tests/guards limiting `#if WINDOWS` in Core to approved platform adapter files (`ArchitectureGuardTests`).
+- [x] Add tests/guards limiting `#if WINDOWS` in Core to approved platform adapter files (`ArchitectureGuardTests`; extended with `AvaloniaWindowsConditionalCompilationIsConfinedToPlatformAdaptersAndComposition` for the Avalonia app).
 - [x] Use injectable `TimeProvider` in `LaunchSession` for play-time measurement (`LaunchSessionTests` uses a test clock).
 - [ ] Add tests/guards for use of injectable time/clock abstractions in remaining timing-sensitive domain seams instead of `DateTime.Now`/`UtcNow`/`Task.Delay`.
 - [ ] Add contract tests for launch strategies, persistence migrations, file formats, and store/Frontend import readers.
