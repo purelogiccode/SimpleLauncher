@@ -151,14 +151,17 @@ public class CleanSimpleLauncherFolderService : ICleanSimpleLauncherFolderServic
     ];
 
     private readonly IDeleteFilesService _deleteFilesService;
+    private readonly ILogger? _logger;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="CleanSimpleLauncherFolderService" /> class.
     /// </summary>
     /// <param name="deleteFilesService">The service used to delete files and directories.</param>
-    public CleanSimpleLauncherFolderService(IDeleteFilesService deleteFilesService)
+    /// <param name="logger">Optional logger for diagnostic messages (injected by DI in production).</param>
+    public CleanSimpleLauncherFolderService(IDeleteFilesService deleteFilesService, ILogger? logger = null)
     {
         _deleteFilesService = deleteFilesService;
+        _logger = logger;
     }
 
     /// <summary>
@@ -208,7 +211,7 @@ public class CleanSimpleLauncherFolderService : ICleanSimpleLauncherFolderServic
             default:
                 // Unknown architectures (e.g. X86) have no arch-specific files to
                 // clean; no-op instead of aborting startup cleanup (CORE-31).
-                Log.Debug(
+                _logger?.Debug(
                     $"[CleanSimpleLauncherFolderService] No arch-specific files to clean for {currentArchitecture}.");
                 return;
         }
@@ -231,7 +234,7 @@ public class CleanSimpleLauncherFolderService : ICleanSimpleLauncherFolderServic
             default:
                 // Unknown architectures (e.g. X86) have no arch-specific folders to
                 // clean; no-op instead of aborting startup cleanup (CORE-31).
-                Log.Debug(
+                _logger?.Debug(
                     $"[CleanSimpleLauncherFolderService] No arch-specific folders to clean for {currentArchitecture}.");
                 return;
         }

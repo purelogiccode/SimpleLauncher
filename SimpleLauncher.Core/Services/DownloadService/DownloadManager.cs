@@ -233,7 +233,7 @@ public class DownloadManager : IDisposable
         }
         catch (ObjectDisposedException ex)
         {
-            Log.Debug(ex, "Object was already disposed; continuing shutdown");
+            _logger.Debug(ex, "Object was already disposed; continuing shutdown");
         }
 
         oldCts?.Dispose();
@@ -738,7 +738,7 @@ public class DownloadManager : IDisposable
     ///     Runs an external process with an argument list (never a shell string) and returns
     ///     its exit code and captured output. A timeout kills the process and reports -1.
     /// </summary>
-    private static async Task<(int ExitCode, string StandardOutput, string StandardError)> RunProcessAsync(
+    private async Task<(int ExitCode, string StandardOutput, string StandardError)> RunProcessAsync(
         string fileName, IReadOnlyList<string> arguments, TimeSpan timeout)
     {
         var startInfo = new ProcessStartInfo
@@ -773,7 +773,7 @@ public class DownloadManager : IDisposable
             }
             catch (Exception ex)
             {
-                Log.Debug($"[DownloadManager] process.Kill() failed: {ex.Message}");
+                _logger.Debug($"[DownloadManager] process.Kill() failed: {ex.Message}");
             }
 
             return (-1, await standardOutputTask, $"timed out after {timeout.TotalSeconds:N0}s");

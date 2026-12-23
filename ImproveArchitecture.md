@@ -47,7 +47,7 @@ Status markers:
 - [x] Extract shutdown/cleanup from `App.axaml.cs` into `Composition/ShutdownCoordinator.cs`.
 - [x] Extract Serilog/bug-sink setup into `Composition/AppLogging.cs` and launch-language parsing into `Composition/StartupArguments.cs`.
 - [x] Enable and maintain `ValidateOnBuild` and `ValidateScopes` so DI misconfiguration fails at startup (added `ArchitectureGuardTests.AvaloniaServiceRegistration_BuildsAValidDependencyGraph`; removed the dead `DataFileLocation` registration it caught).
-- [ ] Replace static `Log.Logger` usage in Core and services with injected `ILogger` instances.
+- [ ] Replace static `Log.Logger` usage in Core and services with injected `ILogger` instances (progress: removed from `DownloadManager`, `CleanSimpleLauncherFolderService`, `RetroAchievementsEmulatorConfiguratorService`, and `WindowsCredentialProtector`; remaining static utilities such as `PathHelper`, `UnifiedSettingsDatabase`, and legacy `DeleteFiles` still need a logger seam).
 - [ ] Remove or isolate static mutable state such as `AppConstants.InitializeApiKey(...)`; load values through options/services once at startup.
 - [ ] Make statics safe for tests: avoid process-wide state that forces test collections to serialize.
 
@@ -122,7 +122,7 @@ Status markers:
 ## 10. Add architecture fitness tests and documentation guards
 
 - [x] Add tests/guards that Core does not reference UI projects/frameworks or import UI namespaces, and that Diagnostics has no project references (`ArchitectureGuardTests`).
-- [ ] Add tests/guards that production services do not use static `Log.Logger` directly.
+- [ ] Add tests/guards that production services do not use static `Log.Logger` directly. *(Deferred until the remaining static utility classes get an injected logger seam.)*
 - [x] Add tests/guards limiting `#if WINDOWS` in Core to approved platform adapter files (`ArchitectureGuardTests`).
 - [x] Use injectable `TimeProvider` in `LaunchSession` for play-time measurement (`LaunchSessionTests` uses a test clock).
 - [ ] Add tests/guards for use of injectable time/clock abstractions in remaining timing-sensitive domain seams instead of `DateTime.Now`/`UtcNow`/`Task.Delay`.

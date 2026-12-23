@@ -17,10 +17,20 @@ namespace SimpleLauncher.Core.Services.PlatformServices;
 /// </remarks>
 public class WindowsCredentialProtector : ICredentialProtector
 {
+    private readonly ILogger? _logger;
 #if WINDOWS
     private static readonly byte[] Entropy = "SimpleLauncher.Salt"u8.ToArray();
 #endif
     private static bool _warnedPortableFallback;
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="WindowsCredentialProtector" /> class.
+    /// </summary>
+    /// <param name="logger">Optional logger for the portable-fallback notice.</param>
+    public WindowsCredentialProtector(ILogger? logger = null)
+    {
+        _logger = logger;
+    }
 
     /// <summary>Encrypts the specified plaintext using DPAPI (or the portable fallback on Linux).</summary>
     /// <param name="plaintext">The plaintext string to protect.</param>
@@ -76,24 +86,24 @@ public class WindowsCredentialProtector : ICredentialProtector
         }
     }
 
-    private static string PortableProtect(string plaintext)
+    private string PortableProtect(string plaintext)
     {
         WarnPortableFallback();
         return Convert.ToBase64String(Encoding.UTF8.GetBytes(plaintext));
     }
 
-    private static string PortableUnprotect(string protectedData)
+    private string PortableUnprotect(string protectedData)
     {
         WarnPortableFallback();
         return Encoding.UTF8.GetString(Convert.FromBase64String(protectedData));
     }
 
-    private static void WarnPortableFallback()
+    private void WarnPortableFallback()
     {
         if (_warnedPortableFallback) return;
 
         _warnedPortableFallback = true;
-        Log.Information(
+        _logger?.Information(
             "DPAPI is not available on this platform; RetroAchievements credentials are stored obfuscated (Base64) instead of encrypted");
     }
 }

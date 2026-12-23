@@ -107,7 +107,7 @@ public class RetroAchievementsEmulatorConfiguratorService : IRetroAchievementsEm
 
             // Encrypt the token using DuckStation's logic
             var encryptedToken =
-                EncryptDuckStationToken.EncryptDuckStationTokenMethod(token, username, isPortable, Log.Logger);
+                EncryptDuckStationToken.EncryptDuckStationTokenMethod(token, username, isPortable, _logger);
 
             // Validate encryption succeeded
             if (string.IsNullOrEmpty(encryptedToken))
