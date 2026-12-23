@@ -238,11 +238,15 @@ public class MountZipFiles : IMountZipFiles
         _logger.Debug($"[MountZipFiles] WorkingDirectory: {psiMount.WorkingDirectory}");
 
         Process? mountProcess = null;
-        var mountProcessId = -1;
+        await using var resources = new AsyncResourceScope(logErrors);
+        var mountState = new ZipMountState();
+        resources.Add("mounted ZIP process", () =>
+            ReleaseMountedZipAsync(resolvedZipFilePath, mountState, mountDriveRootForChecks, logErrors));
 
         try
         {
             mountProcess = new Process();
+            mountState.Process = mountProcess;
             mountProcess.StartInfo = psiMount;
             mountProcess.EnableRaisingEvents = true;
 
@@ -251,7 +255,8 @@ public class MountZipFiles : IMountZipFiles
             if (!processStarted)
                 throw new InvalidOperationException($"Failed to start the {_zipMountExecutableName} process.");
 
-            mountProcessId = mountProcess.Id;
+            var mountProcessId = mountProcess.Id;
+            mountState.ProcessId = mountProcessId;
             _logger.Debug($"[MountZipFiles] {_zipMountExecutableName} process started (ID: {mountProcessId}).");
 
             await WaitForMountedDriveAsync(mountProcess, mountProcessId, mountDriveRootForChecks);
@@ -311,100 +316,6 @@ public class MountZipFiles : IMountZipFiles
             // Notify user
             await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync(
                 GetMountProcessExitCodeOrNull(mountProcess));
-        }
-        finally
-        {
-            _logger.Debug(
-                $"[MountZipFiles] Entering finally block for {resolvedZipFilePath}. Mount Process ID: {mountProcessId}");
-            if (mountProcess != null && mountProcessId != -1 && !mountProcess.HasExited)
-            {
-                _logger.Debug(
-                    $"[MountZipFiles] Attempting to unmount by terminating {_zipMountExecutableName} (ID: {mountProcessId}).");
-                try
-                {
-                    mountProcess.Kill(true);
-                    _logger.Debug(
-                        $"[MountZipFiles] Kill signal sent to {_zipMountExecutableName} (ID: {mountProcessId}). Waiting for process to exit (up to 20s).");
-                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-                    try
-                    {
-                        await mountProcess.WaitForExitAsync(cts.Token);
-                    }
-                    catch (TaskCanceledException)
-                    {
-                        _logger.Debug(
-                            $"[MountZipFiles] Timeout (10s) waiting for {_zipMountExecutableName} (ID: {mountProcessId}) to exit after Kill.");
-                    }
-
-                    if (mountProcess.HasExited)
-                    {
-                        _logger.Debug(
-                            $"[MountZipFiles] {_zipMountExecutableName} (ID: {mountProcessId}) terminated. Exit code: {mountProcess.ExitCode.ToString(CultureInfo.InvariantCulture)}.");
-                    }
-                    else
-                    {
-                        _logger.Debug(
-                            $"[MountZipFiles] {_zipMountExecutableName} (ID: {mountProcessId}) did NOT terminate after Kill signal and 10s wait.");
-                    }
-                }
-                catch (InvalidOperationException ioEx)
-                {
-                    if (ioEx.Message.Contains("process has already exited", StringComparison.OrdinalIgnoreCase) ||
-                        ioEx.Message.Contains("No process is associated", StringComparison.OrdinalIgnoreCase))
-                    {
-                        _logger.Debug(
-                            $"[MountZipFiles] {_zipMountExecutableName} (ID: {mountProcessId}) already exited or no process associated: {ioEx.Message}");
-                    }
-                    else
-                    {
-                        _logger.Debug(
-                            $"[MountZipFiles] InvalidOperationException while terminating {_zipMountExecutableName} (ID: {mountProcessId}): {ioEx}");
-
-                        // Notify developer
-                        logErrors.Error(ioEx,
-                            $"Unexpected InvalidOperationException during {_zipMountExecutableName} termination.");
-                    }
-                }
-                catch (Exception termEx)
-                {
-                    _logger.Debug(
-                        $"[MountZipFiles] Exception while terminating {_zipMountExecutableName} (ID: {mountProcessId}): {termEx}");
-
-                    // Notify developer
-                    logErrors.Error(termEx,
-                        $"Failed to terminate {_zipMountExecutableName} (ID: {mountProcessId}) for unmounting.");
-                }
-            }
-            else if (mountProcessId != -1)
-            {
-                var exitCodeStr =
-                    GetMountProcessExitCodeOrNull(mountProcess)?.ToString(CultureInfo.InvariantCulture) ?? "N/A";
-                _logger.Debug(
-                    $"[MountZipFiles] {_zipMountExecutableName} (ID: {mountProcessId}) had already exited or was not running when finally cleanup was attempted. Exit code likely {exitCodeStr}.");
-            }
-            else
-            {
-                _logger.Debug(
-                    $"[MountZipFiles] {_zipMountExecutableName} process was not started successfully (ID: {mountProcessId}). No termination needed.");
-            }
-
-            mountProcess?.Dispose();
-
-            await Task.Delay(2000);
-            // Use mountDriveRootForChecks for Directory.Exists
-            if (Directory.Exists(mountDriveRootForChecks))
-            {
-                _logger.Debug(
-                    $"[MountZipFiles] WARNING: Drive {mountDriveRootForChecks} still exists after attempting to unmount. {_zipMountExecutableName} might not have unmounted correctly or is still running.");
-            }
-            else
-            {
-                _logger.Debug(
-                    $"[MountZipFiles] Drive {mountDriveRootForChecks} successfully unmounted (or was not detected).");
-            }
-
-            // Safety net: ensure all SimpleZipDrive processes are killed
-            KillAllSimpleZipDriveProcesses(logErrors);
         }
     }
 
@@ -520,17 +431,22 @@ public class MountZipFiles : IMountZipFiles
         _logger.Debug($"[MountZipFiles] WorkingDirectory: {psiMount.WorkingDirectory}");
 
         Process? mountProcess = null;
-        var mountProcessId = -1;
+        await using var resources = new AsyncResourceScope(logErrors);
+        var mountState = new ZipMountState();
+        resources.Add("mounted ZIP process", () =>
+            ReleaseMountedZipAsync(resolvedZipFilePath, mountState, mountDriveRootForChecks, logErrors));
 
         try
         {
             mountProcess = new Process { StartInfo = psiMount, EnableRaisingEvents = true };
+            mountState.Process = mountProcess;
 
             _logger.Debug($"[MountZipFiles] Starting {_zipMountExecutableName} process...");
             if (!mountProcess.Start())
                 throw new InvalidOperationException($"Failed to start the {_zipMountExecutableName} process.");
 
-            mountProcessId = mountProcess.Id;
+            var mountProcessId = mountProcess.Id;
+            mountState.ProcessId = mountProcessId;
             _logger.Debug($"[MountZipFiles] {_zipMountExecutableName} process started (ID: {mountProcessId}).");
 
             await WaitForMountedDriveAsync(mountProcess, mountProcessId, mountDriveRootForChecks);
@@ -575,80 +491,6 @@ public class MountZipFiles : IMountZipFiles
             // Notify user
             await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync(
                 GetMountProcessExitCodeOrNull(mountProcess));
-        }
-        finally
-        {
-            _logger.Debug(
-                $"[MountZipFiles] Entering finally block for {resolvedZipFilePath}. Mount Process ID: {mountProcessId}");
-            if (mountProcess != null && mountProcessId != -1 && !mountProcess.HasExited)
-            {
-                _logger.Debug(
-                    $"[MountZipFiles] Attempting to unmount by terminating {_zipMountExecutableName} (ID: {mountProcessId}).");
-                try
-                {
-                    mountProcess.Kill(true);
-                    _logger.Debug(
-                        $"[MountZipFiles] Kill signal sent to {_zipMountExecutableName} (ID: {mountProcessId}). Waiting for process to exit (up to 20s).");
-                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-                    try
-                    {
-                        await mountProcess.WaitForExitAsync(cts.Token);
-                    }
-                    catch (TaskCanceledException)
-                    {
-                        _logger.Debug(
-                            $"[MountZipFiles] Timeout (10s) waiting for {_zipMountExecutableName} (ID: {mountProcessId}) to exit after Kill.");
-                    }
-
-                    if (mountProcess.HasExited)
-                    {
-                        _logger.Debug(
-                            $"[MountZipFiles] {_zipMountExecutableName} (ID: {mountProcessId}) terminated. Exit code: {mountProcess.ExitCode.ToString(CultureInfo.InvariantCulture)}.");
-                    }
-                    else
-                    {
-                        _logger.Debug(
-                            $"[MountZipFiles] {_zipMountExecutableName} (ID: {mountProcessId}) did NOT terminate after Kill signal and 10s wait.");
-                    }
-                }
-                catch (Exception termEx)
-                {
-                    _logger.Debug(
-                        $"[MountZipFiles] Exception while terminating {_zipMountExecutableName} (ID: {mountProcessId}): {termEx}");
-
-                    // Notify developer
-                    logErrors.Error(termEx,
-                        $"Failed to terminate {_zipMountExecutableName} (ID: {mountProcessId}) for unmounting.");
-                }
-            }
-            else if (mountProcessId != -1)
-            {
-                var exitCodeStr =
-                    GetMountProcessExitCodeOrNull(mountProcess)?.ToString(CultureInfo.InvariantCulture) ?? "N/A";
-                _logger.Debug(
-                    $"[MountZipFiles] {_zipMountExecutableName} (ID: {mountProcessId}) had already exited or was not running when finally cleanup was attempted. Exit code likely {exitCodeStr}.");
-            }
-            else
-            {
-                _logger.Debug(
-                    $"[MountZipFiles] {_zipMountExecutableName} process was not started successfully (ID: {mountProcessId}). No termination needed.");
-            }
-
-            mountProcess?.Dispose();
-
-            await Task.Delay(2000);
-            if (Directory.Exists(mountDriveRootForChecks))
-            {
-                _logger.Debug(
-                    $"[MountZipFiles] WARNING: Drive {mountDriveRootForChecks} still exists after attempting to unmount.");
-            }
-            else
-            {
-                _logger.Debug($"[MountZipFiles] Drive {mountDriveRootForChecks} successfully unmounted.");
-            }
-
-            // Safety net: ensure all SimpleZipDrive processes are killed
-            KillAllSimpleZipDriveProcesses(logErrors);
         }
     }
 
@@ -763,17 +605,22 @@ public class MountZipFiles : IMountZipFiles
         _logger.Debug($"[MountZipFiles] WorkingDirectory: {psiMount.WorkingDirectory}");
 
         Process? mountProcess = null;
-        var mountProcessId = -1;
+        await using var resources = new AsyncResourceScope(logErrors);
+        var mountState = new ZipMountState();
+        resources.Add("mounted ZIP process", () =>
+            ReleaseMountedZipAsync(resolvedZipFilePath, mountState, mountDriveRootForChecks, logErrors));
 
         try
         {
             mountProcess = new Process { StartInfo = psiMount, EnableRaisingEvents = true };
+            mountState.Process = mountProcess;
 
             _logger.Debug($"[MountZipFiles] Starting {_zipMountExecutableName} process...");
             if (!mountProcess.Start())
                 throw new InvalidOperationException($"Failed to start the {_zipMountExecutableName} process.");
 
-            mountProcessId = mountProcess.Id;
+            var mountProcessId = mountProcess.Id;
+            mountState.ProcessId = mountProcessId;
             _logger.Debug($"[MountZipFiles] {_zipMountExecutableName} process started (ID: {mountProcessId}).");
 
             await WaitForMountedDriveAsync(mountProcess, mountProcessId, mountDriveRootForChecks);
@@ -813,80 +660,6 @@ public class MountZipFiles : IMountZipFiles
             // Notify user
             await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync(
                 GetMountProcessExitCodeOrNull(mountProcess));
-        }
-        finally
-        {
-            _logger.Debug(
-                $"[MountZipFiles] Entering finally block for {resolvedZipFilePath}. Mount Process ID: {mountProcessId}");
-            if (mountProcess != null && mountProcessId != -1 && !mountProcess.HasExited)
-            {
-                _logger.Debug(
-                    $"[MountZipFiles] Attempting to unmount by terminating {_zipMountExecutableName} (ID: {mountProcessId}).");
-                try
-                {
-                    mountProcess.Kill(true);
-                    _logger.Debug(
-                        $"[MountZipFiles] Kill signal sent to {_zipMountExecutableName} (ID: {mountProcessId}). Waiting for process to exit (up to 20s).");
-                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-                    try
-                    {
-                        await mountProcess.WaitForExitAsync(cts.Token);
-                    }
-                    catch (TaskCanceledException)
-                    {
-                        _logger.Debug(
-                            $"[MountZipFiles] Timeout (10s) waiting for {_zipMountExecutableName} (ID: {mountProcessId}) to exit after Kill.");
-                    }
-
-                    if (mountProcess.HasExited)
-                    {
-                        _logger.Debug(
-                            $"[MountZipFiles] {_zipMountExecutableName} (ID: {mountProcessId}) terminated. Exit code: {mountProcess.ExitCode.ToString(CultureInfo.InvariantCulture)}.");
-                    }
-                    else
-                    {
-                        _logger.Debug(
-                            $"[MountZipFiles] {_zipMountExecutableName} (ID: {mountProcessId}) did NOT terminate after Kill signal and 10s wait.");
-                    }
-                }
-                catch (Exception termEx)
-                {
-                    _logger.Debug(
-                        $"[MountZipFiles] Exception while terminating {_zipMountExecutableName} (ID: {mountProcessId}): {termEx}");
-
-                    // Notify developer
-                    logErrors.Error(termEx,
-                        $"Failed to terminate {_zipMountExecutableName} (ID: {mountProcessId}) for unmounting.");
-                }
-            }
-            else if (mountProcessId != -1)
-            {
-                var exitCodeStr =
-                    GetMountProcessExitCodeOrNull(mountProcess)?.ToString(CultureInfo.InvariantCulture) ?? "N/A";
-                _logger.Debug(
-                    $"[MountZipFiles] {_zipMountExecutableName} (ID: {mountProcessId}) had already exited or was not running when finally cleanup was attempted. Exit code likely {exitCodeStr}.");
-            }
-            else
-            {
-                _logger.Debug(
-                    $"[MountZipFiles] {_zipMountExecutableName} process was not started successfully (ID: {mountProcessId}). No termination needed.");
-            }
-
-            mountProcess?.Dispose();
-
-            await Task.Delay(2000);
-            if (Directory.Exists(mountDriveRootForChecks))
-            {
-                _logger.Debug(
-                    $"[MountZipFiles] WARNING: Drive {mountDriveRootForChecks} still exists after attempting to unmount.");
-            }
-            else
-            {
-                _logger.Debug($"[MountZipFiles] Drive {mountDriveRootForChecks} successfully unmounted.");
-            }
-
-            // Safety net: ensure all SimpleZipDrive processes are killed
-            KillAllSimpleZipDriveProcesses(logErrors);
         }
     }
 
@@ -1260,6 +1033,110 @@ public class MountZipFiles : IMountZipFiles
         {
             await FuseMountHelper.ReleaseAsync(mountProcess, mountPoint, _logger);
         }
+    }
+
+    private sealed class ZipMountState
+    {
+        public Process? Process { get; set; }
+        public int ProcessId { get; set; } = -1;
+    }
+
+    /// <summary>
+    ///     Releases a ZIP mount process, waits briefly for the virtual drive to disappear, and
+    ///     kills any leftover SimpleZipDrive processes as a safety net.
+    /// </summary>
+    private async ValueTask ReleaseMountedZipAsync(string resolvedZipFilePath, ZipMountState state,
+        string mountDriveRootForChecks, ILogger logErrors)
+    {
+        var mountProcess = state.Process;
+        var mountProcessId = state.ProcessId;
+
+        _logger.Debug(
+            $"[MountZipFiles] Entering cleanup for {resolvedZipFilePath}. Mount Process ID: {mountProcessId}");
+
+        if (mountProcess != null && mountProcessId != -1 && !mountProcess.HasExited)
+        {
+            _logger.Debug(
+                $"[MountZipFiles] Attempting to unmount by terminating {_zipMountExecutableName} (ID: {mountProcessId}).");
+            try
+            {
+                mountProcess.Kill(true);
+                _logger.Debug(
+                    $"[MountZipFiles] Kill signal sent to {_zipMountExecutableName} (ID: {mountProcessId}). Waiting for process to exit (up to 20s).");
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                try
+                {
+                    await mountProcess.WaitForExitAsync(cts.Token);
+                }
+                catch (TaskCanceledException)
+                {
+                    _logger.Debug(
+                        $"[MountZipFiles] Timeout (10s) waiting for {_zipMountExecutableName} (ID: {mountProcessId}) to exit after Kill.");
+                }
+
+                if (mountProcess.HasExited)
+                {
+                    _logger.Debug(
+                        $"[MountZipFiles] {_zipMountExecutableName} (ID: {mountProcessId}) terminated. Exit code: {mountProcess.ExitCode.ToString(CultureInfo.InvariantCulture)}.");
+                }
+                else
+                {
+                    _logger.Debug(
+                        $"[MountZipFiles] {_zipMountExecutableName} (ID: {mountProcessId}) did NOT terminate after Kill signal and 10s wait.");
+                }
+            }
+            catch (InvalidOperationException ioEx)
+            {
+                if (ioEx.Message.Contains("process has already exited", StringComparison.OrdinalIgnoreCase) ||
+                    ioEx.Message.Contains("No process is associated", StringComparison.OrdinalIgnoreCase))
+                {
+                    _logger.Debug(
+                        $"[MountZipFiles] {_zipMountExecutableName} (ID: {mountProcessId}) already exited or no process associated: {ioEx.Message}");
+                }
+                else
+                {
+                    _logger.Debug(
+                        $"[MountZipFiles] InvalidOperationException while terminating {_zipMountExecutableName} (ID: {mountProcessId}): {ioEx}");
+                    logErrors.Error(ioEx,
+                        $"Unexpected InvalidOperationException during {_zipMountExecutableName} termination.");
+                }
+            }
+            catch (Exception termEx)
+            {
+                _logger.Debug(
+                    $"[MountZipFiles] Exception while terminating {_zipMountExecutableName} (ID: {mountProcessId}): {termEx}");
+                logErrors.Error(termEx,
+                    $"Failed to terminate {_zipMountExecutableName} (ID: {mountProcessId}) for unmounting.");
+            }
+        }
+        else if (mountProcessId != -1)
+        {
+            var exitCodeStr =
+                GetMountProcessExitCodeOrNull(mountProcess)?.ToString(CultureInfo.InvariantCulture) ?? "N/A";
+            _logger.Debug(
+                $"[MountZipFiles] {_zipMountExecutableName} (ID: {mountProcessId}) had already exited or was not running when cleanup was attempted. Exit code likely {exitCodeStr}.");
+        }
+        else
+        {
+            _logger.Debug(
+                $"[MountZipFiles] {_zipMountExecutableName} process was not started successfully (ID: {mountProcessId}). No termination needed.");
+        }
+
+        mountProcess?.Dispose();
+
+        await Task.Delay(2000);
+        if (Directory.Exists(mountDriveRootForChecks))
+        {
+            _logger.Debug(
+                $"[MountZipFiles] WARNING: Drive {mountDriveRootForChecks} still exists after attempting to unmount. {_zipMountExecutableName} might not have unmounted correctly or is still running.");
+        }
+        else
+        {
+            _logger.Debug($"[MountZipFiles] Drive {mountDriveRootForChecks} successfully unmounted.");
+        }
+
+        // Safety net: ensure all SimpleZipDrive processes are killed
+        KillAllSimpleZipDriveProcesses(logErrors);
     }
 
     /// <summary>

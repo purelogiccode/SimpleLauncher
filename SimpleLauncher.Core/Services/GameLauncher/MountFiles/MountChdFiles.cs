@@ -233,13 +233,16 @@ public class MountChdFiles : IMountChdFiles
         _logger.Debug($"[MountChdFiles] WorkingDirectory: {psiMount.WorkingDirectory}");
 
         Process? mountProcess = null;
-        var mountProcessId = -1;
-        string? driveRoot = null;
         var errorOutput = new ConcurrentQueue<string>();
+        await using var resources = new AsyncResourceScope(logErrors);
+        var mountState = new ChdMountState();
+        resources.Add("mounted CHD process", () =>
+            ReleaseMountedChdProcessAsync(resolvedChdFilePath, mountState, logErrors));
 
         try
         {
             mountProcess = new Process { StartInfo = psiMount, EnableRaisingEvents = true };
+            mountState.Process = mountProcess;
 
             _logger.Debug("[MountChdFiles] Starting CHDMounter process...");
             if (!mountProcess.Start()) throw new InvalidOperationException("Failed to start the CHDMounter process.");
@@ -251,7 +254,8 @@ public class MountChdFiles : IMountChdFiles
             };
             mountProcess.BeginErrorReadLine();
 
-            mountProcessId = mountProcess.Id;
+            var mountProcessId = mountProcess.Id;
+            mountState.ProcessId = mountProcessId;
             _logger.Debug($"[MountChdFiles] CHDMounter process started (ID: {mountProcessId}).");
 
             var chdFileName = Path.GetFileName(resolvedChdFilePath);
@@ -271,7 +275,8 @@ public class MountChdFiles : IMountChdFiles
                 return;
             }
 
-            driveRoot = $"{drive.Value}:\\";
+            var driveRoot = $"{drive.Value}:\\";
+            mountState.DriveRoot = driveRoot;
             _logger.Debug(
                 $"[MountChdFiles] CHD mounted successfully on drive {drive.Value}:. Searching for game file...");
 
@@ -303,85 +308,6 @@ public class MountChdFiles : IMountChdFiles
             logErrors.Error(ex, contextMessage);
 
             await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
-        }
-        finally
-        {
-            _logger.Debug(
-                $"[MountChdFiles] Entering finally block for {resolvedChdFilePath}. Mount Process ID: {mountProcessId}");
-            if (mountProcess != null && mountProcessId != -1 && !mountProcess.HasExited)
-            {
-                _logger.Debug(
-                    $"[MountChdFiles] Attempting to unmount by terminating CHDMounter (ID: {mountProcessId}).");
-                try
-                {
-                    mountProcess.Kill(true);
-                    _logger.Debug(
-                        $"[MountChdFiles] Kill signal sent to CHDMounter (ID: {mountProcessId}). Waiting for process to exit (up to 20s).");
-                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-                    try
-                    {
-                        await mountProcess.WaitForExitAsync(cts.Token);
-                    }
-                    catch (TaskCanceledException)
-                    {
-                        _logger.Debug(
-                            $"[MountChdFiles] Timeout (10s) waiting for CHDMounter (ID: {mountProcessId}) to exit after Kill.");
-                    }
-
-                    if (mountProcess.HasExited)
-                    {
-                        _logger.Debug(
-                            $"[MountChdFiles] CHDMounter (ID: {mountProcessId}) terminated. Exit code: {mountProcess.ExitCode.ToString(CultureInfo.InvariantCulture)}.");
-                    }
-                    else
-                    {
-                        _logger.Debug(
-                            $"[MountChdFiles] CHDMounter (ID: {mountProcessId}) did NOT terminate after Kill signal and 10s wait.");
-                    }
-                }
-                catch (InvalidOperationException ioEx)
-                {
-                    if (ioEx.Message.Contains("process has already exited", StringComparison.OrdinalIgnoreCase) ||
-                        ioEx.Message.Contains("No process is associated", StringComparison.OrdinalIgnoreCase))
-                    {
-                        _logger.Debug(
-                            $"[MountChdFiles] CHDMounter (ID: {mountProcessId}) already exited: {ioEx.Message}");
-                    }
-                    else
-                    {
-                        _logger.Debug(
-                            $"[MountChdFiles] InvalidOperationException while terminating CHDMounter (ID: {mountProcessId}): {ioEx}");
-                        logErrors.Error(ioEx, "Unexpected InvalidOperationException during CHDMounter termination");
-                    }
-                }
-                catch (Exception termEx)
-                {
-                    _logger.Debug(
-                        $"[MountChdFiles] Exception while terminating CHDMounter (ID: {mountProcessId}): {termEx}");
-                    logErrors.Error(termEx, $"Failed to terminate CHDMounter (ID: {mountProcessId}) for unmounting.");
-                }
-            }
-            else if (mountProcessId != -1)
-            {
-                var exitCodeStr = mountProcess is { HasExited: true }
-                    ? mountProcess.ExitCode.ToString(CultureInfo.InvariantCulture)
-                    : "N/A";
-                _logger.Debug(
-                    $"[MountChdFiles] CHDMounter (ID: {mountProcessId}) had already exited. Exit code likely {exitCodeStr}.");
-            }
-            else
-            {
-                _logger.Debug(
-                    "[MountChdFiles] CHDMounter process was not started successfully. No termination needed");
-            }
-
-            mountProcess?.Dispose();
-
-            await Task.Delay(2000);
-            if (Directory.Exists(driveRoot))
-                _logger.Debug($"[MountChdFiles] WARNING: Drive {driveRoot} still exists after attempting to unmount.");
-            else
-                _logger.Debug($"[MountChdFiles] Drive {driveRoot} successfully unmounted.");
         }
     }
 
@@ -462,13 +388,16 @@ public class MountChdFiles : IMountChdFiles
         _logger.Debug($"[MountChdFiles] WorkingDirectory: {psiMount.WorkingDirectory}");
 
         Process? mountProcess = null;
-        var mountProcessId = -1;
-        string? driveRoot = null;
         var errorOutput = new ConcurrentQueue<string>();
+        await using var resources = new AsyncResourceScope(logErrors);
+        var mountState = new ChdMountState();
+        resources.Add("mounted CHD process", () =>
+            ReleaseMountedChdProcessAsync(resolvedChdFilePath, mountState, logErrors));
 
         try
         {
             mountProcess = new Process { StartInfo = psiMount, EnableRaisingEvents = true };
+            mountState.Process = mountProcess;
 
             _logger.Debug("[MountChdFiles] Starting CHDMounter process...");
             if (!mountProcess.Start()) throw new InvalidOperationException("Failed to start the CHDMounter process.");
@@ -480,7 +409,8 @@ public class MountChdFiles : IMountChdFiles
             };
             mountProcess.BeginErrorReadLine();
 
-            mountProcessId = mountProcess.Id;
+            var mountProcessId = mountProcess.Id;
+            mountState.ProcessId = mountProcessId;
             _logger.Debug($"[MountChdFiles] CHDMounter process started (ID: {mountProcessId}).");
 
             var chdFileName = Path.GetFileName(resolvedChdFilePath);
@@ -500,7 +430,8 @@ public class MountChdFiles : IMountChdFiles
                 return;
             }
 
-            driveRoot = $"{drive.Value}:\\";
+            var driveRoot = $"{drive.Value}:\\";
+            mountState.DriveRoot = driveRoot;
             _logger.Debug(
                 $"[MountChdFiles] CHD mounted successfully on drive {drive.Value}:. Searching for game file...");
 
@@ -532,85 +463,6 @@ public class MountChdFiles : IMountChdFiles
             logErrors.Error(ex, contextMessage);
 
             await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
-        }
-        finally
-        {
-            _logger.Debug(
-                $"[MountChdFiles] Entering finally block for {resolvedChdFilePath}. Mount Process ID: {mountProcessId}");
-            if (mountProcess != null && mountProcessId != -1 && !mountProcess.HasExited)
-            {
-                _logger.Debug(
-                    $"[MountChdFiles] Attempting to unmount by terminating CHDMounter (ID: {mountProcessId}).");
-                try
-                {
-                    mountProcess.Kill(true);
-                    _logger.Debug(
-                        $"[MountChdFiles] Kill signal sent to CHDMounter (ID: {mountProcessId}). Waiting for process to exit (up to 20s).");
-                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-                    try
-                    {
-                        await mountProcess.WaitForExitAsync(cts.Token);
-                    }
-                    catch (TaskCanceledException)
-                    {
-                        _logger.Debug(
-                            $"[MountChdFiles] Timeout (10s) waiting for CHDMounter (ID: {mountProcessId}) to exit after Kill.");
-                    }
-
-                    if (mountProcess.HasExited)
-                    {
-                        _logger.Debug(
-                            $"[MountChdFiles] CHDMounter (ID: {mountProcessId}) terminated. Exit code: {mountProcess.ExitCode.ToString(CultureInfo.InvariantCulture)}.");
-                    }
-                    else
-                    {
-                        _logger.Debug(
-                            $"[MountChdFiles] CHDMounter (ID: {mountProcessId}) did NOT terminate after Kill signal and 10s wait.");
-                    }
-                }
-                catch (InvalidOperationException ioEx)
-                {
-                    if (ioEx.Message.Contains("process has already exited", StringComparison.OrdinalIgnoreCase) ||
-                        ioEx.Message.Contains("No process is associated", StringComparison.OrdinalIgnoreCase))
-                    {
-                        _logger.Debug(
-                            $"[MountChdFiles] CHDMounter (ID: {mountProcessId}) already exited: {ioEx.Message}");
-                    }
-                    else
-                    {
-                        _logger.Debug(
-                            $"[MountChdFiles] InvalidOperationException while terminating CHDMounter (ID: {mountProcessId}): {ioEx}");
-                        logErrors.Error(ioEx, "Unexpected InvalidOperationException during CHDMounter termination");
-                    }
-                }
-                catch (Exception termEx)
-                {
-                    _logger.Debug(
-                        $"[MountChdFiles] Exception while terminating CHDMounter (ID: {mountProcessId}): {termEx}");
-                    logErrors.Error(termEx, $"Failed to terminate CHDMounter (ID: {mountProcessId}) for unmounting.");
-                }
-            }
-            else if (mountProcessId != -1)
-            {
-                var exitCodeStr = mountProcess is { HasExited: true }
-                    ? mountProcess.ExitCode.ToString(CultureInfo.InvariantCulture)
-                    : "N/A";
-                _logger.Debug(
-                    $"[MountChdFiles] CHDMounter (ID: {mountProcessId}) had already exited. Exit code likely {exitCodeStr}.");
-            }
-            else
-            {
-                _logger.Debug(
-                    "[MountChdFiles] CHDMounter process was not started successfully. No termination needed");
-            }
-
-            mountProcess?.Dispose();
-
-            await Task.Delay(2000);
-            if (Directory.Exists(driveRoot))
-                _logger.Debug($"[MountChdFiles] WARNING: Drive {driveRoot} still exists after attempting to unmount.");
-            else
-                _logger.Debug($"[MountChdFiles] Drive {driveRoot} successfully unmounted.");
         }
     }
 
@@ -1154,6 +1006,102 @@ public class MountChdFiles : IMountChdFiles
 
         if (Directory.Exists(directory))
             _logger.Debug($"[MountChdFiles] Could not remove the temporary mount point '{directory}'.");
+    }
+
+    private sealed class ChdMountState
+    {
+        public Process? Process { get; set; }
+        public int ProcessId { get; set; } = -1;
+        public string? DriveRoot { get; set; }
+    }
+
+    /// <summary>
+    ///     Terminates a CHDMounter process after a game-loading mount, waits briefly for the
+    ///     virtual drive to disappear, and disposes the process handle.
+    /// </summary>
+    private async ValueTask ReleaseMountedChdProcessAsync(string resolvedChdFilePath, ChdMountState state,
+        ILogger logErrors)
+    {
+        var mountProcess = state.Process;
+        var mountProcessId = state.ProcessId;
+        var driveRoot = state.DriveRoot;
+
+        _logger.Debug(
+            $"[MountChdFiles] Entering cleanup for {resolvedChdFilePath}. Mount Process ID: {mountProcessId}");
+        if (mountProcess != null && mountProcessId != -1 && !mountProcess.HasExited)
+        {
+            _logger.Debug(
+                $"[MountChdFiles] Attempting to unmount by terminating CHDMounter (ID: {mountProcessId}).");
+            try
+            {
+                mountProcess.Kill(true);
+                _logger.Debug(
+                    $"[MountChdFiles] Kill signal sent to CHDMounter (ID: {mountProcessId}). Waiting for process to exit (up to 20s).");
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                try
+                {
+                    await mountProcess.WaitForExitAsync(cts.Token);
+                }
+                catch (TaskCanceledException)
+                {
+                    _logger.Debug(
+                        $"[MountChdFiles] Timeout (10s) waiting for CHDMounter (ID: {mountProcessId}) to exit after Kill.");
+                }
+
+                if (mountProcess.HasExited)
+                {
+                    _logger.Debug(
+                        $"[MountChdFiles] CHDMounter (ID: {mountProcessId}) terminated. Exit code: {mountProcess.ExitCode.ToString(CultureInfo.InvariantCulture)}.");
+                }
+                else
+                {
+                    _logger.Debug(
+                        $"[MountChdFiles] CHDMounter (ID: {mountProcessId}) did NOT terminate after Kill signal and 10s wait.");
+                }
+            }
+            catch (InvalidOperationException ioEx)
+            {
+                if (ioEx.Message.Contains("process has already exited", StringComparison.OrdinalIgnoreCase) ||
+                    ioEx.Message.Contains("No process is associated", StringComparison.OrdinalIgnoreCase))
+                {
+                    _logger.Debug(
+                        $"[MountChdFiles] CHDMounter (ID: {mountProcessId}) already exited: {ioEx.Message}");
+                }
+                else
+                {
+                    _logger.Debug(
+                        $"[MountChdFiles] InvalidOperationException while terminating CHDMounter (ID: {mountProcessId}): {ioEx}");
+                    logErrors.Error(ioEx, "Unexpected InvalidOperationException during CHDMounter termination");
+                }
+            }
+            catch (Exception termEx)
+            {
+                _logger.Debug(
+                    $"[MountChdFiles] Exception while terminating CHDMounter (ID: {mountProcessId}): {termEx}");
+                logErrors.Error(termEx, $"Failed to terminate CHDMounter (ID: {mountProcessId}) for unmounting.");
+            }
+        }
+        else if (mountProcessId != -1)
+        {
+            var exitCodeStr = mountProcess is { HasExited: true }
+                ? mountProcess.ExitCode.ToString(CultureInfo.InvariantCulture)
+                : "N/A";
+            _logger.Debug(
+                $"[MountChdFiles] CHDMounter (ID: {mountProcessId}) had already exited. Exit code likely {exitCodeStr}.");
+        }
+        else
+        {
+            _logger.Debug(
+                "[MountChdFiles] CHDMounter process was not started successfully. No termination needed");
+        }
+
+        mountProcess?.Dispose();
+
+        await Task.Delay(2000);
+        if (Directory.Exists(driveRoot))
+            _logger.Debug($"[MountChdFiles] WARNING: Drive {driveRoot} still exists after attempting to unmount.");
+        else
+            _logger.Debug($"[MountChdFiles] Drive {driveRoot} successfully unmounted.");
     }
 
     private string? FindGameFile(string driveRoot, ILogger logErrors)

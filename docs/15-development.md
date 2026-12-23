@@ -283,7 +283,8 @@ script renames it to `SimpleLauncher.exe`.
   `App.axaml.cs` keeps single-instance handling, lifetime wiring, and global exception handlers.
   Fire-and-forget startup work is tracked by Core's `BackgroundTaskTracker` and cancelled/drained
   during shutdown; `LaunchSession` owns launch timing (`TimeProvider`) and cleanup resources via
-  `AsyncResourceScope` (conversion strategies and DOSBox/ISO flows register temp artifacts there).
+  `AsyncResourceScope` (conversion strategies, DOSBox/ISO flows, and CHD/ZIP mount processes
+  register cleanup there instead of duplicating `try/finally` release blocks).
   Bounded waits use Core's cancellable `PollingHelper` (`PollResult` with timeout/abort outcomes)
   instead of hand-rolled delay loops in the mount services.
 - `ArchitectureGuardTests` protects key boundaries: `SimpleLauncher.Core` cannot reference or
