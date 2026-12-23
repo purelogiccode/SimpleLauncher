@@ -118,5 +118,32 @@ public class ArchitectureGuardTests
         });
 
         Assert.NotNull(provider);
+        Assert.NotNull(provider.GetRequiredService<SimpleLauncher.Core.Services.IApiKeyProvider>());
+    }
+
+    [Fact]
+    public void AppServiceProviderLookupsAreLimitedToXamlBoundaries()
+    {
+        var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Converters/BooleanToFavoriteStatusConverter.cs",
+            "Converters/ConsoleToCardHeightConverter.cs",
+            "Extensions/TranslateExtension.cs"
+        };
+        var appRoot = GetRepositoryFilePath("SimpleLauncher.Avalonia");
+        var lookup = new Regex(@"\bApp\.ServiceProvider\b", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+
+        var violations = Directory.EnumerateFiles(appRoot, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}",
+                StringComparison.Ordinal) &&
+                           !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}",
+                               StringComparison.Ordinal))
+            .Where(path => File.ReadLines(path).Any(line =>
+                !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && lookup.IsMatch(line)))
+            .Select(path => Path.GetRelativePath(appRoot, path).Replace('\\', '/'))
+            .Where(relativePath => !allowed.Contains(relativePath))
+            .ToList();
+
+        Assert.Empty(violations);
     }
 }
