@@ -68,7 +68,7 @@ public static class UnifiedSettingsDatabase
     ///     unusable for this session and the caller must fall back to the legacy files.
     /// </summary>
     /// <returns>True when the unified database can be used in this process.</returns>
-    public static bool IsNativeLibraryAvailable()
+    public static bool IsNativeLibraryAvailable(ILogger? logger = null)
     {
         lock (NativeLibraryLock)
         {
@@ -91,7 +91,7 @@ public static class UnifiedSettingsDatabase
                 // Expected environment condition (blocked/missing native library): Information
                 // keeps it out of the bug-report API and the app keeps working with the
                 // legacy files.
-                Log.Information(ex,
+                logger?.Information(ex,
                     "[UnifiedSettings] The native SQLite library could not be loaded; the unified database is disabled for this session and the legacy files are used instead");
             }
 
@@ -142,7 +142,7 @@ public static class UnifiedSettingsDatabase
     ///     because the extracted app folder is always writable there. Tests redirect via
     ///     <see cref="DatabasePathOverride" />.
     /// </summary>
-    public static string GetDatabasePath()
+    public static string GetDatabasePath(ILogger? logger = null)
     {
         if (DatabasePathOverride is not null)
             return DatabasePathOverride;
@@ -150,7 +150,7 @@ public static class UnifiedSettingsDatabase
         return ResolveDatabasePath(
             AppDomain.CurrentDomain.BaseDirectory,
             AppDataPaths.SimpleLauncherDataFolder,
-            OperatingSystem.IsWindows());
+            OperatingSystem.IsWindows(), logger);
     }
 
     /// <summary>
@@ -158,20 +158,20 @@ public static class UnifiedSettingsDatabase
     ///     it. A transient read failure (lock, I/O, antivirus) must never permanently destroy
     ///     the user's favorites/play history/settings.
     /// </summary>
-    public static void TryPreserveUnreadableDatabase()
+    public static void TryPreserveUnreadableDatabase(ILogger? logger = null)
     {
         try
         {
-            var path = GetDatabasePath();
+            var path = GetDatabasePath(logger);
             if (!File.Exists(path)) return;
 
             var backupPath = $"{path}.corrupt-{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}";
             File.Copy(path, backupPath, false);
-            Log.Information("Preserved the unreadable settings database as {BackupPath}", backupPath);
+            logger?.Information("Preserved the unreadable settings database as {BackupPath}", backupPath);
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "Could not preserve the unreadable settings database");
+            logger?.Debug(ex, "Could not preserve the unreadable settings database");
         }
     }
 
@@ -181,8 +181,10 @@ public static class UnifiedSettingsDatabase
     /// <param name="baseDirectory">The application (exe) folder used for portable mode.</param>
     /// <param name="appDataFolder">The per-user data folder (LocalAppData or XDG data dir) folder.</param>
     /// <param name="isWindows">Whether the current platform is Windows.</param>
+    /// <param name="logger">Optional logger for directory-writability diagnostics.</param>
     /// <returns>The absolute path of the database file to use.</returns>
-    internal static string ResolveDatabasePath(string baseDirectory, string appDataFolder, bool isWindows)
+    internal static string ResolveDatabasePath(string baseDirectory, string appDataFolder, bool isWindows,
+        ILogger? logger = null)
     {
         var portablePath = Path.Combine(baseDirectory, DatabaseFileName);
         var appDataPath = Path.Combine(appDataFolder, DatabaseFileName);
@@ -204,10 +206,10 @@ public static class UnifiedSettingsDatabase
         if (!isWindows)
             return appDataPath;
 
-        return IsDirectoryWritable(baseDirectory) ? portablePath : appDataPath;
+        return IsDirectoryWritable(baseDirectory, logger) ? portablePath : appDataPath;
     }
 
-    private static bool IsDirectoryWritable(string directoryPath)
+    private static bool IsDirectoryWritable(string directoryPath, ILogger? logger = null)
     {
         try
         {
@@ -221,7 +223,7 @@ public static class UnifiedSettingsDatabase
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "[UnifiedSettings] IsDirectoryWritable failed for '{Path}'", directoryPath);
+            logger?.Debug(ex, "[UnifiedSettings] IsDirectoryWritable failed for '{Path}'", directoryPath);
             return false;
         }
     }
@@ -284,9 +286,9 @@ public static class UnifiedSettingsDatabase
     ///     creation, no read-only-attribute clearing). Returns null when the file is
     ///     missing, unreadable or not a settings database.
     /// </summary>
-    internal static int? TryGetSchemaVersion(string path)
+    internal static int? TryGetSchemaVersion(string path, ILogger? logger = null)
     {
-        return GetFileState(path, out var schemaVersion, out _)
+        return GetFileState(path, out var schemaVersion, out _, logger)
             is DatabaseFileState.Valid or DatabaseFileState.NewerSchema
             ? schemaVersion
             : null;
@@ -296,7 +298,8 @@ public static class UnifiedSettingsDatabase
     ///     Classifies the database file with a single read-only probe. <paramref name="readError" />
     ///     carries the exception when the state is <see cref="DatabaseFileState.Unreadable" />.
     /// </summary>
-    internal static DatabaseFileState GetFileState(string path, out int? schemaVersion, out Exception? readError)
+    internal static DatabaseFileState GetFileState(string path, out int? schemaVersion, out Exception? readError,
+        ILogger? logger = null)
     {
         schemaVersion = null;
         readError = null;
@@ -336,7 +339,7 @@ public static class UnifiedSettingsDatabase
             // Locks, sharing violations and I/O failures are transient. Do NOT classify
             // them as corruption: the caller must leave the user's file untouched.
             readError = ex;
-            Log.Debug(ex, "[UnifiedSettings] Database is currently unreadable for '{Path}'", path);
+            logger?.Debug(ex, "[UnifiedSettings] Database is currently unreadable for '{Path}'", path);
             return DatabaseFileState.Unreadable;
         }
     }
@@ -349,16 +352,16 @@ public static class UnifiedSettingsDatabase
     ///     (migration leaves legacy files for the next launch; runtime saves keep state
     ///     in memory) instead of wiping the newer build's data.
     /// </summary>
-    public static void EnsureCreated(string? dbPath = null)
+    public static void EnsureCreated(string? dbPath = null, ILogger? logger = null)
     {
-        var path = dbPath ?? GetDatabasePath();
+        var path = dbPath ?? GetDatabasePath(logger);
         var folder = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(folder) && !Directory.Exists(folder))
             Directory.CreateDirectory(folder);
 
         if (File.Exists(path))
         {
-            switch (GetFileState(path, out var storedVersion, out var readError))
+            switch (GetFileState(path, out var storedVersion, out var readError, logger))
             {
                 case DatabaseFileState.Unreadable:
                     // A transient lock/sharing/I/O failure is NOT corruption. Throwing an
@@ -371,21 +374,21 @@ public static class UnifiedSettingsDatabase
                         readError);
 
                 case DatabaseFileState.Corrupt:
-                    QuarantineCorruptDatabase(path);
+                    QuarantineCorruptDatabase(path, logger);
                     break;
 
                 case DatabaseFileState.NewerSchema:
                     // Running an older build against a newer database (a downgrade) is an expected
                     // environment condition, not a bug — Information keeps it out of the bug-report
                     // API while the exception tells callers to fail safe.
-                    Log.Information(
+                    logger?.Information(
                         "[UnifiedSettings] Database '{Path}' uses schema version {Version}, newer than this build (version {Current}). Leaving it untouched; upgrade the app to use it.",
                         path, storedVersion, CurrentSchemaVersion);
                     throw new NewerSchemaVersionException(path, storedVersion!.Value, CurrentSchemaVersion);
             }
         }
 
-        using var connection = CreateOpenConnection(path);
+        using var connection = CreateOpenConnection(path, logger);
         using var transaction = connection.BeginTransaction();
 
         ExecuteNonQuery(connection, transaction, """
@@ -496,7 +499,7 @@ public static class UnifiedSettingsDatabase
         return connection;
     }
 
-    internal static SqliteConnection CreateOpenConnection(string path)
+    internal static SqliteConnection CreateOpenConnection(string path, ILogger? logger = null)
     {
         // A settings.dat carrying the Windows read-only attribute (e.g. after a copy,
         // sync or restore that preserved it) makes SQLite fail with SQLITE_READONLY
@@ -504,7 +507,7 @@ public static class UnifiedSettingsDatabase
         // it. Clear the attribute (best effort) before opening so reads and writes work.
         // NOTE: only write paths use this method; pure reads use OpenReadConnection
         // and never clear user attributes.
-        ClearReadOnlyAttributes(path);
+        ClearReadOnlyAttributes(path, logger);
 
         var connectionString = new SqliteConnectionStringBuilder
         {
@@ -733,7 +736,7 @@ public static class UnifiedSettingsDatabase
     ///     SQLite reports <c>SQLITE_READONLY</c> when the file attribute is set, which would
     ///     otherwise make every settings save fail until the user fixes the attribute by hand.
     /// </summary>
-    internal static void ClearReadOnlyAttributes(string path)
+    internal static void ClearReadOnlyAttributes(string path, ILogger? logger = null)
     {
         foreach (var candidate in new[] { path, path + "-wal", path + "-shm", path + "-journal" })
         {
@@ -744,16 +747,16 @@ public static class UnifiedSettingsDatabase
                 if ((attributes & FileAttributes.ReadOnly) == FileAttributes.None) continue;
 
                 File.SetAttributes(candidate, attributes & ~FileAttributes.ReadOnly);
-                Log.Information("[UnifiedSettings] Cleared the read-only attribute on '{Path}'", candidate);
+                logger?.Information("[UnifiedSettings] Cleared the read-only attribute on '{Path}'", candidate);
             }
             catch (Exception ex)
             {
-                Log.Debug(ex, "[UnifiedSettings] Failed to clear the read-only attribute on '{Path}'", candidate);
+                logger?.Debug(ex, "[UnifiedSettings] Failed to clear the read-only attribute on '{Path}'", candidate);
             }
         }
     }
 
-    private static void QuarantineCorruptDatabase(string path)
+    private static void QuarantineCorruptDatabase(string path, ILogger? logger = null)
     {
         try
         {
@@ -762,7 +765,7 @@ public static class UnifiedSettingsDatabase
             File.Move(path, backup);
             // A corrupt database may leave -wal/-shm/-journal siblings behind; they
             // would poison the recreated database, so remove them as well.
-            DeleteJournalSiblings(path);
+            DeleteJournalSiblings(path, logger);
 
             if (File.Exists(path))
                 throw new IOException($"The corrupt database '{path}' could not be moved (still locked).");
@@ -770,21 +773,21 @@ public static class UnifiedSettingsDatabase
             // A corrupt user database is an expected user-data condition, not an app defect:
             // the recovery (moving it aside) succeeds and a fresh database is created, so this
             // stays at Information and never reaches the bug-report API (bug 71090).
-            Log.Information("[UnifiedSettings] Quarantined corrupt database '{Path}' to '{Backup}'", path, backup);
+            logger?.Information("[UnifiedSettings] Quarantined corrupt database '{Path}' to '{Backup}'", path, backup);
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "[UnifiedSettings] Failed to quarantine corrupt database '{Path}'", path);
+            logger?.Debug(ex, "[UnifiedSettings] Failed to quarantine corrupt database '{Path}'", path);
             try
             {
                 File.Delete(path);
             }
             catch (Exception deleteEx)
             {
-                Log.Debug(deleteEx, "[UnifiedSettings] Failed to delete corrupt database '{Path}'", path);
+                logger?.Debug(deleteEx, "[UnifiedSettings] Failed to delete corrupt database '{Path}'", path);
             }
 
-            DeleteJournalSiblings(path);
+            DeleteJournalSiblings(path, logger);
 
             if (File.Exists(path))
             {
@@ -795,7 +798,7 @@ public static class UnifiedSettingsDatabase
     }
 
     /// <summary>Deletes SQLite journal siblings (-wal/-shm/-journal) next to a database path (best effort).</summary>
-    internal static void DeleteJournalSiblings(string path)
+    internal static void DeleteJournalSiblings(string path, ILogger? logger = null)
     {
         foreach (var suffix in new[] { "-wal", "-shm", "-journal" })
         {
@@ -807,7 +810,7 @@ public static class UnifiedSettingsDatabase
             }
             catch (Exception ex)
             {
-                Log.Debug(ex, "[UnifiedSettings] Failed to delete journal sibling '{Path}'", path + suffix);
+                logger?.Debug(ex, "[UnifiedSettings] Failed to delete journal sibling '{Path}'", path + suffix);
             }
         }
     }

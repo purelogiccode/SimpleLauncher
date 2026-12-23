@@ -80,7 +80,7 @@ internal partial class PlayHistoryManager
                 .ToList();
         }
 
-        UnifiedSettingsDatabase.EnsureCreated();
+        UnifiedSettingsDatabase.EnsureCreated(logger: _logger);
         UnifiedSettingsDatabase.SavePlayHistory(snapshot);
     }
 
@@ -106,7 +106,7 @@ internal partial class PlayHistoryManager
                 databaseLoadFailed = true;
                 logErrors?.Information(ex,
                     "Error loading play history from the unified database; keeping the database untouched");
-                UnifiedSettingsDatabase.TryPreserveUnreadableDatabase();
+                UnifiedSettingsDatabase.TryPreserveUnreadableDatabase(logErrors);
             }
         }
         else if (!File.Exists(FilePath))
@@ -115,7 +115,7 @@ internal partial class PlayHistoryManager
             // database instead of a legacy playhistory.dat.
             try
             {
-                UnifiedSettingsDatabase.EnsureCreated();
+                UnifiedSettingsDatabase.EnsureCreated(logger: logErrors);
                 var fresh = new PlayHistoryManager { _logger = logErrors };
                 fresh.SaveToDatabase();
                 return fresh;

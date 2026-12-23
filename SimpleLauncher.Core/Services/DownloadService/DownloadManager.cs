@@ -383,7 +383,7 @@ public class DownloadManager : IDisposable
                     if (IsUserCancellation)
                     {
                         // A user cancel must not leave the partial download behind (BUG-07).
-                        await DeleteFiles.TryDeleteFileAsync(downloadFilePath);
+                        await DeleteFiles.TryDeleteFileAsync(downloadFilePath, _logger);
                         return null;
                     }
 
@@ -394,14 +394,14 @@ public class DownloadManager : IDisposable
                         ex.Message.Contains("being used by another process", StringComparison.OrdinalIgnoreCase))
                     {
                         IsFileLockedDuringDownload = true;
-                        await DeleteFiles.TryDeleteFileAsync(downloadFilePath);
+                        await DeleteFiles.TryDeleteFileAsync(downloadFilePath, _logger);
                         return null;
                     }
 
                     currentRetry++;
 
                     // Cleanup partial file before retry
-                    await DeleteFiles.TryDeleteFileAsync(downloadFilePath);
+                    await DeleteFiles.TryDeleteFileAsync(downloadFilePath, _logger);
 
                     if (currentRetry > RetryMaxAttempts)
                     {
@@ -426,7 +426,7 @@ public class DownloadManager : IDisposable
                     catch (OperationCanceledException)
                     {
                         // A cancel during the retry delay must not leave the partial file.
-                        await DeleteFiles.TryDeleteFileAsync(downloadFilePath);
+                        await DeleteFiles.TryDeleteFileAsync(downloadFilePath, _logger);
                         return null;
                     }
                 }
@@ -435,7 +435,7 @@ public class DownloadManager : IDisposable
             // Every attempt either failed or ended cleanly with fewer bytes than the
             // server declared (truncated response). Never leave that partial file behind
             // in the shared temp folder.
-            await DeleteFiles.TryDeleteFileAsync(downloadFilePath);
+            await DeleteFiles.TryDeleteFileAsync(downloadFilePath, _logger);
             return null;
         }
         finally

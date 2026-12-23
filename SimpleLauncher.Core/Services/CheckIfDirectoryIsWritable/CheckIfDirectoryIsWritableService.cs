@@ -28,7 +28,7 @@ public static class CheckIfDirectoryIsWritableService
                 fs.Close();
             }
 
-            DeleteFiles.TryDeleteFile(testFile);
+            DeleteFiles.TryDeleteFile(testFile, logErrors);
 
             return true;
         }

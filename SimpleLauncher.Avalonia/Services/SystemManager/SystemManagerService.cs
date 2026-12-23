@@ -509,7 +509,7 @@ internal class SystemManagerService
                 {
                     lock (XmlLock)
                     {
-                        UnifiedSettingsDatabase.EnsureCreated(dbPathOverride);
+                        UnifiedSettingsDatabase.EnsureCreated(dbPathOverride, logErrors);
                         var identifier = originalSystemName ?? systemName;
 
                         // Legacy parity: when updating an existing system through this path,
@@ -517,7 +517,7 @@ internal class SystemManagerService
                         // only sets them when absent).
                         var stored = UnifiedSettingsDatabase.LoadSystems(dbPathOverride);
                         if (stored.TryGetValue(identifier, out var existingJson) &&
-                            SystemConfigStore.Deserialize(identifier, existingJson) is { } existing)
+                            SystemConfigStore.Deserialize(identifier, existingJson, logErrors) is { } existing)
                         {
                             groupByFolder = existing.GroupByFolder;
                             disableRecursiveSearch = existing.DisableRecursiveSearch;

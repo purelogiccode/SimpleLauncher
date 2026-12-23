@@ -11,9 +11,6 @@ using SimpleLauncher.Avalonia.Interfaces;
 // ReSharper disable once RedundantUsingDirective
 using SimpleLauncher.Avalonia.Models;
 using SimpleLauncher.Avalonia.Services;
-#if WINDOWS
-using WindowScreenshot = SimpleLauncher.Avalonia.Services.TakeScreenshot.WindowScreenshot;
-#endif
 using SimpleLauncher.Avalonia.Services.AvaloniaServices;
 using SimpleLauncher.Avalonia.Services.ContextMenus;
 using SimpleLauncher.Avalonia.Services.DisplaySystemInfo;
@@ -531,7 +528,6 @@ internal static class AvaloniaServiceRegistration
         services.AddSingleton<AvaloniaTrayIconManager>();
 #if WINDOWS
         // F8 global hotkey + active-window screenshot: Windows-only (net11.0-windows TFM)
-        WindowScreenshot.Initialize(Log.Logger);
         services.AddSingleton<AvaloniaGlobalHotkeyService>();
         services.AddSingleton<AvaloniaActiveWindowScreenshotService>();
 #endif

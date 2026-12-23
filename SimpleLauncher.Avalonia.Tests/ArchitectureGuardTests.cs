@@ -122,6 +122,28 @@ public class ArchitectureGuardTests
     }
 
     [Fact]
+    public void CoreSourcesDoNotUseStaticSerilogLogger()
+    {
+        var coreRoot = GetRepositoryFilePath("SimpleLauncher.Core");
+        var staticLog = new Regex(@"\bLog\.(?:Logger|Debug|Information|Warning|Error|Fatal)\b",
+            RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+
+        var violations = Directory.EnumerateFiles(coreRoot, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}",
+                StringComparison.Ordinal) &&
+                           !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}",
+                               StringComparison.Ordinal))
+            .SelectMany(path => File.ReadLines(path)
+                .Select((line, index) => (Path: path, LineNumber: index + 1, Line: line)))
+            .Where(entry => staticLog.IsMatch(entry.Line))
+            .Select(entry =>
+                $"{Path.GetRelativePath(coreRoot, entry.Path).Replace('\\', '/')}:{entry.LineNumber}")
+            .ToList();
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
     public void AppServiceProviderLookupsAreLimitedToXamlBoundaries()
     {
         var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

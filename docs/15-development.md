@@ -292,8 +292,10 @@ script renames it to `SimpleLauncher.exe`.
   injected `IServiceProvider` where child dialogs are created) through constructors; the only
   remaining `App.ServiceProvider` fallbacks are XAML converter/markup-extension lookups.
   Application services and view models (including `LauncherService` and `MainViewModel`) receive
-  `ILogger` through DI; static `Log.Logger` remains confined to low-level static utility helpers
-  and the Serilog bootstrap itself.
+  `ILogger` through DI; Core static helpers accept optional `ILogger` seams and
+  `ArchitectureGuardTests.CoreSourcesDoNotUseStaticSerilogLogger` forbids direct `Log.*` calls in
+  `SimpleLauncher.Core`. Static `Log.Logger` remains only in some Avalonia UI/bootstrap code and
+  the Serilog bootstrap itself.
 - `ArchitectureGuardTests` protects key boundaries: `SimpleLauncher.Core` cannot reference or
   import UI frameworks, `SimpleLauncher.Diagnostics` has no project references, and `#if WINDOWS`
   in Core is restricted to approved platform-adapter files.

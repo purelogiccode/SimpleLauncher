@@ -64,7 +64,7 @@ internal class AvaloniaGameFileLoadingOrchestrator
         }
 
         var rootFolders = system.SystemFolders
-            .Select(PathHelper.ResolveRelativeToAppDirectory)
+            .Select(static path => PathHelper.ResolveRelativeToAppDirectory(path))
             .Where(static path => !string.IsNullOrEmpty(path))
             .Select(path => EnsureTrailingSlash(path!))
             .ToHashSet(pathComparer);

@@ -13,16 +13,6 @@ namespace SimpleLauncher.Avalonia.Services.TakeScreenshot;
 /// </summary>
 internal static partial class WindowScreenshot
 {
-    private static ILogger? _logger;
-
-    private static ILogger Logger => _logger ?? Log.Logger;
-
-    /// <summary>Initializes the WindowScreenshot with a debug logger instance.</summary>
-    public static void Initialize(ILogger logger)
-    {
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-    }
-
     /// <summary>Gets the bounding rectangle of a window including its borders.</summary>
     [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -53,15 +43,17 @@ internal static partial class WindowScreenshot
     /// </summary>
     /// <param name="hWnd">Handle to the window.</param>
     /// <param name="clientRectangle">The rectangle of the client area in screen coordinates.</param>
+    /// <param name="logger">Optional logger for diagnostics.</param>
     /// <returns>True if the client area was successfully retrieved, false otherwise.</returns>
-    public static bool GetClientAreaRect(IntPtr hWnd, out WindowScreenshotModel.Rectangle clientRectangle)
+    public static bool GetClientAreaRect(IntPtr hWnd, out WindowScreenshotModel.Rectangle clientRectangle,
+        ILogger? logger = null)
     {
         clientRectangle = new WindowScreenshotModel.Rectangle();
 
         // Check if the window is minimized (iconic)
         if (IsIconic(hWnd))
         {
-            Logger.Debug($"[WindowScreenshot] Window {hWnd} is iconic (minimized). Cannot get client area.");
+            logger?.Debug($"[WindowScreenshot] Window {hWnd} is iconic (minimized). Cannot get client area.");
             return false; // Indicate failure for minimized windows
         }
 
@@ -72,7 +64,7 @@ internal static partial class WindowScreenshot
         var clientTopLeft = new WindowScreenshotModel.Point { X = localClientRect.Left, Y = localClientRect.Top };
         if (!ClientToScreen(hWnd, ref clientTopLeft))
         {
-            Logger.Debug($"[WindowScreenshot] ClientToScreen failed for window {hWnd}.");
+            logger?.Debug($"[WindowScreenshot] ClientToScreen failed for window {hWnd}.");
             return false;
         }
 

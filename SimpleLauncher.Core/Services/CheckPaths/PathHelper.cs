@@ -257,7 +257,7 @@ public static partial class PathHelper
                 if (systemFolders is { Count: > 0 })
                 {
                     var resolvedFolders = systemFolders
-                        .Select(ResolveRelativeToAppDirectory)
+                        .Select(static folder => ResolveRelativeToAppDirectory(folder))
                         .Where(static resolved => !string.IsNullOrEmpty(resolved))
                         .Select(SanitizePathToken)
                         .ToList();
@@ -361,8 +361,9 @@ public static partial class PathHelper
     ///     placeholder.
     /// </summary>
     /// <param name="path">The path to resolve.</param>
+    /// <param name="logger">Optional logger for path-resolution diagnostics.</param>
     /// <returns>The full resolved path, or null if the path could not be resolved.</returns>
-    public static string? ResolveRelativeToAppDirectory(string? path)
+    public static string? ResolveRelativeToAppDirectory(string? path, ILogger? logger = null)
     {
         if (string.IsNullOrWhiteSpace(path) || path.Length > MaxPathLength) return null;
 
@@ -429,7 +430,7 @@ public static partial class PathHelper
             if (mustStayInAppDirectory &&
                 !IsPathContainedInBaseFolder(fullPath, containmentBase))
             {
-                Log.Debug(
+                logger?.Debug(
                     $"[PathHelper] Rejected path '{path}': resolves outside the base directory.");
                 return null;
             }
@@ -438,7 +439,7 @@ public static partial class PathHelper
         }
         catch (Exception ex)
         {
-            Log.Debug($"[PathHelper] Error resolving path '{path}' relative to app directory: {ex.Message}");
+            logger?.Debug($"[PathHelper] Error resolving path '{path}' relative to app directory: {ex.Message}");
             return null;
         }
     }
@@ -643,8 +644,9 @@ public static partial class PathHelper
     /// </summary>
     /// <param name="systemFolders">The list of system folders to search.</param>
     /// <param name="fileName">The name of the file to find.</param>
+    /// <param name="logger">Optional logger for recursive-search diagnostics.</param>
     /// <returns>The full path of the found file, or null if it was not found.</returns>
-    public static string? FindFileInSystemFolders(IList<string>? systemFolders, string? fileName)
+    public static string? FindFileInSystemFolders(IList<string>? systemFolders, string? fileName, ILogger? logger = null)
     {
         if (systemFolders == null || systemFolders.Count == 0 || string.IsNullOrEmpty(fileName)) return null;
 
@@ -684,7 +686,7 @@ public static partial class PathHelper
             }
             catch (Exception ex)
             {
-                Log.Debug(
+                logger?.Debug(
                     $"[PathHelper] Error searching subfolders of '{resolvedFolder}' for '{fileName}': {ex.Message}");
             }
         }
@@ -729,8 +731,9 @@ public static partial class PathHelper
     ///     Resolves the given folder path and returns it if the directory exists.
     /// </summary>
     /// <param name="folderPath">The folder path to resolve and validate.</param>
+    /// <param name="logger">Optional logger for resolution diagnostics.</param>
     /// <returns>The resolved existing directory path, or null if it does not exist.</returns>
-    public static string? TryGetExistingDirectory(string? folderPath)
+    public static string? TryGetExistingDirectory(string? folderPath, ILogger? logger = null)
     {
         if (string.IsNullOrWhiteSpace(folderPath)) return null;
 
@@ -741,7 +744,7 @@ public static partial class PathHelper
         }
         catch (Exception ex)
         {
-            Log.Debug($"[PathHelper] Error resolving '{folderPath}': {ex.Message}");
+            logger?.Debug($"[PathHelper] Error resolving '{folderPath}': {ex.Message}");
         }
 
         return null;
@@ -752,8 +755,9 @@ public static partial class PathHelper
     ///     which makes it impossible to create a directory at that path.
     /// </summary>
     /// <param name="path">The path that should become a directory.</param>
+    /// <param name="logger">Optional logger for inspection diagnostics.</param>
     /// <returns>True when an existing file blocks directory creation; false otherwise.</returns>
-    public static bool IsPathBlockedByFile(string? path)
+    public static bool IsPathBlockedByFile(string? path, ILogger? logger = null)
     {
         if (string.IsNullOrWhiteSpace(path)) return false;
 
@@ -773,7 +777,7 @@ public static partial class PathHelper
         }
         catch (Exception ex)
         {
-            Log.Debug($"[PathHelper] Error inspecting '{path}': {ex.Message}");
+            logger?.Debug($"[PathHelper] Error inspecting '{path}': {ex.Message}");
         }
 
         return false;
@@ -784,8 +788,9 @@ public static partial class PathHelper
     ///     name.
     /// </summary>
     /// <param name="filePath">The file path to find.</param>
+    /// <param name="logger">Optional logger for normalization-search diagnostics.</param>
     /// <returns>The path of the matching file or directory, or null if none was found.</returns>
-    public static string? TryFindFileWithNormalizedPath(string? filePath)
+    public static string? TryFindFileWithNormalizedPath(string? filePath, ILogger? logger = null)
     {
         if (string.IsNullOrWhiteSpace(filePath)) return null;
 
@@ -831,7 +836,7 @@ public static partial class PathHelper
         }
         catch (Exception ex)
         {
-            Log.Debug($"[PathHelper] Error during normalization search: {ex.Message}");
+            logger?.Debug($"[PathHelper] Error during normalization search: {ex.Message}");
         }
 
         return null;

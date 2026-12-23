@@ -14,7 +14,7 @@ public static class DeleteFiles
     /// <summary>
     ///     Synchronous version for backward compatibility. Use TryDeleteFileAsync in async contexts.
     /// </summary>
-    public static void TryDeleteFile(string filePath)
+    public static void TryDeleteFile(string filePath, ILogger? logger = null)
     {
         if (string.IsNullOrEmpty(filePath)) return;
 
@@ -43,7 +43,7 @@ public static class DeleteFiles
                 {
                     // Log final failure after retries
                     // Notify developer
-                    Log.Debug(
+                    logger?.Debug(
                         $"[DeleteFiles] Failed to delete file '{longPath}' after {MaxDeleteRetries} retries: {ex.Message}");
 
                     return; // Exit after logging final failure
@@ -71,7 +71,7 @@ public static class DeleteFiles
                 // If this is the last attempt, log final failure
                 if (i == MaxDeleteRetries - 1)
                 {
-                    Log.Debug(
+                    logger?.Debug(
                         $"[DeleteFiles] Failed to delete file '{longPath}' after {MaxDeleteRetries} retries (permissions): {ex.Message}");
 
                     return;
@@ -82,7 +82,7 @@ public static class DeleteFiles
             }
             catch (Exception ex)
             {
-                Log.Debug(
+                logger?.Debug(
                     $"[DeleteFiles] Attempt {i + 1}/{MaxDeleteRetries}: Unexpected error deleting file '{longPath}': {ex.Message}");
 
                 return;
@@ -93,7 +93,7 @@ public static class DeleteFiles
     /// <summary>
     ///     Async version for use in async contexts to avoid blocking.
     /// </summary>
-    public static async Task TryDeleteFileAsync(string filePath)
+    public static async Task TryDeleteFileAsync(string filePath, ILogger? logger = null)
     {
         if (string.IsNullOrEmpty(filePath)) return;
 
@@ -120,7 +120,7 @@ public static class DeleteFiles
                 // If this is the last attempt, re-throw or log final failure
                 if (i == MaxDeleteRetries - 1)
                 {
-                    Log.Debug(
+                    logger?.Debug(
                         $"[DeleteFiles] Failed to delete file '{longPath}' after {MaxDeleteRetries} retries: {ex.Message}");
 
                     return; // Exit after logging final failure
@@ -148,7 +148,7 @@ public static class DeleteFiles
                 // If this is the last attempt, log final failure
                 if (i == MaxDeleteRetries - 1)
                 {
-                    Log.Debug(
+                    logger?.Debug(
                         $"[DeleteFiles] Failed to delete file '{longPath}' after {MaxDeleteRetries} retries (permissions): {ex.Message}");
 
                     return;
@@ -159,7 +159,7 @@ public static class DeleteFiles
             }
             catch (Exception ex)
             {
-                Log.Debug(
+                logger?.Debug(
                     $"[DeleteFiles] Attempt {i + 1}/{MaxDeleteRetries}: Unexpected error deleting file '{longPath}': {ex.Message}");
 
                 return;

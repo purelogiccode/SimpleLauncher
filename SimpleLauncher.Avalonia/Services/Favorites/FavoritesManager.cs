@@ -67,7 +67,7 @@ internal partial class FavoritesManager
                 .ToList();
         }
 
-        UnifiedSettingsDatabase.EnsureCreated();
+        UnifiedSettingsDatabase.EnsureCreated(logger: _logger);
         UnifiedSettingsDatabase.SaveFavorites(snapshot);
     }
 
@@ -93,7 +93,7 @@ internal partial class FavoritesManager
                 databaseLoadFailed = true;
                 logErrors?.Information(ex,
                     "Error loading favorites from the unified database; keeping the database untouched");
-                UnifiedSettingsDatabase.TryPreserveUnreadableDatabase();
+                UnifiedSettingsDatabase.TryPreserveUnreadableDatabase(logErrors);
             }
         }
         else if (!File.Exists(DatFilePath))
@@ -102,7 +102,7 @@ internal partial class FavoritesManager
             // database instead of a legacy favorites.dat.
             try
             {
-                UnifiedSettingsDatabase.EnsureCreated();
+                UnifiedSettingsDatabase.EnsureCreated(logger: logErrors);
                 var fresh = new FavoritesManager { _logger = logErrors };
                 fresh.SaveToDatabase();
                 return fresh;

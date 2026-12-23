@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
 using Microsoft.Extensions.Configuration;
@@ -432,10 +432,10 @@ public class SettingsManagerService : IDisposable
         // A blocked/missing native SQLite library disables the unified database for this
         // session (bugs 71022-71040): read the legacy settings.xml / defaults instead of
         // failing every read and save, and never report an expected environment condition.
-        if (UseUnifiedDatabase && UnifiedSettingsDatabase.IsNativeLibraryAvailable())
+        if (UseUnifiedDatabase && UnifiedSettingsDatabase.IsNativeLibraryAvailable(_logger))
         {
             var dbPath = UnifiedSettingsDatabase.GetDatabasePath();
-            var state = UnifiedSettingsDatabase.GetFileState(dbPath, out _, out var readError);
+            var state = UnifiedSettingsDatabase.GetFileState(dbPath, out _, out var readError, _logger);
 
             if (state == UnifiedSettingsDatabase.DatabaseFileState.Valid)
             {
@@ -935,7 +935,7 @@ public class SettingsManagerService : IDisposable
         // The unified database is skipped when the native SQLite library cannot be loaded
         // (bugs 71022-71040): fall through to the legacy settings.xml path so this session's
         // settings still persist instead of being lost on every save.
-        if (snapshot.UseUnifiedDatabase && UnifiedSettingsDatabase.IsNativeLibraryAvailable())
+        if (snapshot.UseUnifiedDatabase && UnifiedSettingsDatabase.IsNativeLibraryAvailable(_logger))
         {
             if (_databaseUnavailable)
             {
@@ -1345,127 +1345,127 @@ public class SettingsManagerService : IDisposable
         try
         {
             if (configs.TryGetValue("Ares", out var ares) &&
-                EmulatorSettingsJson.Deserialize<AresSettings>(ares) is { } aresV)
+                EmulatorSettingsJson.Deserialize<AresSettings>(ares, _logger) is { } aresV)
             {
                 Ares.CopyFrom(aresV);
             }
 
             if (configs.TryGetValue("Azahar", out var azahar) &&
-                EmulatorSettingsJson.Deserialize<AzaharSettings>(azahar) is { } azaharV)
+                EmulatorSettingsJson.Deserialize<AzaharSettings>(azahar, _logger) is { } azaharV)
             {
                 Azahar.CopyFrom(azaharV);
             }
 
             if (configs.TryGetValue("Blastem", out var blastem) &&
-                EmulatorSettingsJson.Deserialize<BlastemSettings>(blastem) is { } blastemV)
+                EmulatorSettingsJson.Deserialize<BlastemSettings>(blastem, _logger) is { } blastemV)
             {
                 Blastem.CopyFrom(blastemV);
             }
 
             if (configs.TryGetValue("Cemu", out var cemu) &&
-                EmulatorSettingsJson.Deserialize<CemuSettings>(cemu) is { } cemuV)
+                EmulatorSettingsJson.Deserialize<CemuSettings>(cemu, _logger) is { } cemuV)
             {
                 Cemu.CopyFrom(cemuV);
             }
 
             if (configs.TryGetValue("Daphne", out var daphne) &&
-                EmulatorSettingsJson.Deserialize<DaphneSettings>(daphne) is { } daphneV)
+                EmulatorSettingsJson.Deserialize<DaphneSettings>(daphne, _logger) is { } daphneV)
             {
                 Daphne.CopyFrom(daphneV);
             }
 
             if (configs.TryGetValue("Dolphin", out var dolphin) &&
-                EmulatorSettingsJson.Deserialize<DolphinSettings>(dolphin) is { } dolphinV)
+                EmulatorSettingsJson.Deserialize<DolphinSettings>(dolphin, _logger) is { } dolphinV)
             {
                 Dolphin.CopyFrom(dolphinV);
             }
 
             if (configs.TryGetValue("DuckStation", out var duckStation) &&
-                EmulatorSettingsJson.Deserialize<DuckStationSettings>(duckStation) is { } duckStationV)
+                EmulatorSettingsJson.Deserialize<DuckStationSettings>(duckStation, _logger) is { } duckStationV)
             {
                 DuckStation.CopyFrom(duckStationV);
             }
 
             if (configs.TryGetValue("Flycast", out var flycast) &&
-                EmulatorSettingsJson.Deserialize<FlycastSettings>(flycast) is { } flycastV)
+                EmulatorSettingsJson.Deserialize<FlycastSettings>(flycast, _logger) is { } flycastV)
             {
                 Flycast.CopyFrom(flycastV);
             }
 
             if (configs.TryGetValue("Mame", out var mame) &&
-                EmulatorSettingsJson.Deserialize<MameSettings>(mame) is { } mameV)
+                EmulatorSettingsJson.Deserialize<MameSettings>(mame, _logger) is { } mameV)
             {
                 Mame.CopyFrom(mameV);
             }
 
             if (configs.TryGetValue("Mednafen", out var mednafen) &&
-                EmulatorSettingsJson.Deserialize<MednafenSettings>(mednafen) is { } mednafenV)
+                EmulatorSettingsJson.Deserialize<MednafenSettings>(mednafen, _logger) is { } mednafenV)
             {
                 Mednafen.CopyFrom(mednafenV);
             }
 
             if (configs.TryGetValue("Mesen", out var mesen) &&
-                EmulatorSettingsJson.Deserialize<MesenSettings>(mesen) is { } mesenV)
+                EmulatorSettingsJson.Deserialize<MesenSettings>(mesen, _logger) is { } mesenV)
             {
                 Mesen.CopyFrom(mesenV);
             }
 
             if (configs.TryGetValue("Pcsx2", out var pcsx2) &&
-                EmulatorSettingsJson.Deserialize<Pcsx2Settings>(pcsx2) is { } pcsx2V)
+                EmulatorSettingsJson.Deserialize<Pcsx2Settings>(pcsx2, _logger) is { } pcsx2V)
             {
                 Pcsx2.CopyFrom(pcsx2V);
             }
 
             if (configs.TryGetValue("Raine", out var raine) &&
-                EmulatorSettingsJson.Deserialize<RaineSettings>(raine) is { } raineV)
+                EmulatorSettingsJson.Deserialize<RaineSettings>(raine, _logger) is { } raineV)
             {
                 Raine.CopyFrom(raineV);
             }
 
             if (configs.TryGetValue("Redream", out var redream) &&
-                EmulatorSettingsJson.Deserialize<RedreamSettings>(redream) is { } redreamV)
+                EmulatorSettingsJson.Deserialize<RedreamSettings>(redream, _logger) is { } redreamV)
             {
                 Redream.CopyFrom(redreamV);
             }
 
             if (configs.TryGetValue("RetroArch", out var retroArch) &&
-                EmulatorSettingsJson.Deserialize<RetroArchSettings>(retroArch) is { } retroArchV)
+                EmulatorSettingsJson.Deserialize<RetroArchSettings>(retroArch, _logger) is { } retroArchV)
             {
                 RetroArch.CopyFrom(retroArchV);
             }
 
             if (configs.TryGetValue("Rpcs3", out var rpcs3) &&
-                EmulatorSettingsJson.Deserialize<Rpcs3Settings>(rpcs3) is { } rpcs3V)
+                EmulatorSettingsJson.Deserialize<Rpcs3Settings>(rpcs3, _logger) is { } rpcs3V)
             {
                 Rpcs3.CopyFrom(rpcs3V);
             }
 
             if (configs.TryGetValue("SegaModel2", out var segaModel2) &&
-                EmulatorSettingsJson.Deserialize<SegaModel2Settings>(segaModel2) is { } segaModel2V)
+                EmulatorSettingsJson.Deserialize<SegaModel2Settings>(segaModel2, _logger) is { } segaModel2V)
             {
                 SegaModel2.CopyFrom(segaModel2V);
             }
 
             if (configs.TryGetValue("Stella", out var stella) &&
-                EmulatorSettingsJson.Deserialize<StellaSettings>(stella) is { } stellaV)
+                EmulatorSettingsJson.Deserialize<StellaSettings>(stella, _logger) is { } stellaV)
             {
                 Stella.CopyFrom(stellaV);
             }
 
             if (configs.TryGetValue("Supermodel", out var supermodel) &&
-                EmulatorSettingsJson.Deserialize<SupermodelSettings>(supermodel) is { } supermodelV)
+                EmulatorSettingsJson.Deserialize<SupermodelSettings>(supermodel, _logger) is { } supermodelV)
             {
                 Supermodel.CopyFrom(supermodelV);
             }
 
             if (configs.TryGetValue("Xenia", out var xenia) &&
-                EmulatorSettingsJson.Deserialize<XeniaSettings>(xenia) is { } xeniaV)
+                EmulatorSettingsJson.Deserialize<XeniaSettings>(xenia, _logger) is { } xeniaV)
             {
                 Xenia.CopyFrom(xeniaV);
             }
 
             if (configs.TryGetValue("Yumir", out var yumir) &&
-                EmulatorSettingsJson.Deserialize<YumirSettings>(yumir) is { } yumirV)
+                EmulatorSettingsJson.Deserialize<YumirSettings>(yumir, _logger) is { } yumirV)
             {
                 Yumir.CopyFrom(yumirV);
             }
@@ -1521,7 +1521,7 @@ public class SettingsManagerService : IDisposable
     /// <summary>Loads all settings from the unified database (creates it when missing).</summary>
     public void LoadFromDatabase(string? dbPath = null)
     {
-        UnifiedSettingsDatabase.EnsureCreated(dbPath);
+        UnifiedSettingsDatabase.EnsureCreated(dbPath, _logger);
         var app = UnifiedSettingsDatabase.LoadAppSettings(dbPath);
         var emulators = UnifiedSettingsDatabase.LoadEmulatorConfigs(dbPath);
         var playTimes = UnifiedSettingsDatabase.LoadSystemPlayTimes(dbPath);
@@ -1558,7 +1558,7 @@ public class SettingsManagerService : IDisposable
         var emulators = ExportEmulatorSettings();
         var playTimes = ExportSystemPlayTimes();
 
-        UnifiedSettingsDatabase.EnsureCreated(dbPath);
+        UnifiedSettingsDatabase.EnsureCreated(dbPath, _logger);
         UnifiedSettingsDatabase.SaveAppSettings(app, dbPath);
         UnifiedSettingsDatabase.SaveAllEmulatorConfigs(emulators, dbPath);
         UnifiedSettingsDatabase.SaveSystemPlayTimes(playTimes, dbPath);

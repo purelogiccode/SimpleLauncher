@@ -115,7 +115,7 @@ public static class SystemConfigStore
     /// <summary>
     ///     Deserializes a system config. Returns null when the blob is corrupt (callers skip the entry and log).
     /// </summary>
-    public static SystemManagerConfig? Deserialize(string systemName, string json)
+    public static SystemManagerConfig? Deserialize(string systemName, string json, ILogger? logger = null)
     {
         try
         {
@@ -154,7 +154,7 @@ public static class SystemConfigStore
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "[UnifiedSettings] Skipping corrupt system entry '{System}'", systemName);
+            logger?.Debug(ex, "[UnifiedSettings] Skipping corrupt system entry '{System}'", systemName);
             return null;
         }
     }

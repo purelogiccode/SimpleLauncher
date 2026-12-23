@@ -105,7 +105,7 @@ public class EmulatorSettingsJsonTests
             .Single(candidate => string.Equals(candidate.Name,
                                      nameof(EmulatorSettingsJson.Deserialize), StringComparison.Ordinal) &&
                                  candidate.IsGenericMethodDefinition);
-        return method.MakeGenericMethod(type).Invoke(null, [json]);
+        return method.MakeGenericMethod(type).Invoke(null, [json, null]);
     }
 
     private static IEnumerable<System.Reflection.PropertyInfo> WritableProperties(Type type)

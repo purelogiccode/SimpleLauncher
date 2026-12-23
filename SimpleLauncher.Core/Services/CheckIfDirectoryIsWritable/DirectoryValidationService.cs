@@ -38,7 +38,7 @@ public class DirectoryValidationService : IDirectoryValidationService
                 fs.Close();
             }
 
-            DeleteFiles.TryDeleteFile(testFile);
+            DeleteFiles.TryDeleteFile(testFile, _logger);
 
             return true;
         }

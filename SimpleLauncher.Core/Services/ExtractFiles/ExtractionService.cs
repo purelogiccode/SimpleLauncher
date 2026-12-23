@@ -364,7 +364,7 @@ public class ExtractionService : IExtractionService
                 }
             });
 
-            if (File.Exists(extractionTrackingFile)) await DeleteFiles.TryDeleteFileAsync(extractionTrackingFile);
+            if (File.Exists(extractionTrackingFile)) await DeleteFiles.TryDeleteFileAsync(extractionTrackingFile, _logger);
 
             return true;
         }
@@ -389,7 +389,7 @@ public class ExtractionService : IExtractionService
                     _logger.Debug($"[ExtractionService] 7za fallback extraction succeeded for: {archivePath}");
                     var extractionTrackingFile = Path.Combine(resolvedDestinationFolder, ".extraction_in_progress");
                     if (File.Exists(extractionTrackingFile))
-                        await DeleteFiles.TryDeleteFileAsync(extractionTrackingFile);
+                        await DeleteFiles.TryDeleteFileAsync(extractionTrackingFile, _logger);
 
                     return true;
                 }
@@ -410,7 +410,7 @@ public class ExtractionService : IExtractionService
                         try
                         {
                             if (File.Exists(extractedFile))
-                                await DeleteFiles.TryDeleteFileAsync(extractedFile);
+                                await DeleteFiles.TryDeleteFileAsync(extractedFile, _logger);
                         }
                         catch (Exception cleanupEx)
                         {
@@ -420,7 +420,7 @@ public class ExtractionService : IExtractionService
 
                     var extractionTrackingFile = Path.Combine(resolvedDestinationFolder, ".extraction_in_progress");
                     if (File.Exists(extractionTrackingFile))
-                        await DeleteFiles.TryDeleteFileAsync(extractionTrackingFile);
+                        await DeleteFiles.TryDeleteFileAsync(extractionTrackingFile, _logger);
                 }
                 catch (Exception cleanupEx)
                 {

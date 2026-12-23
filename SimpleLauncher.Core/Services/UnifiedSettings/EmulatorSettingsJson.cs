@@ -25,7 +25,7 @@ public static class EmulatorSettingsJson
     ///     Deserializes an emulator settings object. Returns null when the blob is corrupt
     ///     (callers keep the defaults and log).
     /// </summary>
-    public static T? Deserialize<T>(string json) where T : class
+    public static T? Deserialize<T>(string json, ILogger? logger = null) where T : class
     {
         try
         {
@@ -33,7 +33,7 @@ public static class EmulatorSettingsJson
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "[UnifiedSettings] Skipping corrupt emulator settings for '{Type}'", typeof(T).Name);
+            logger?.Debug(ex, "[UnifiedSettings] Skipping corrupt emulator settings for '{Type}'", typeof(T).Name);
             return null;
         }
     }

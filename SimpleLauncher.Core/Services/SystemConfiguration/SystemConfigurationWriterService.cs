@@ -56,7 +56,7 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
     /// </summary>
     public async Task SaveSystemAsync(ISystemManager systemConfig, string? originalSystemName = null)
     {
-        if (UseUnifiedDatabase && UnifiedSettingsDatabase.IsNativeLibraryAvailable())
+        if (UseUnifiedDatabase && UnifiedSettingsDatabase.IsNativeLibraryAvailable(_logger))
         {
             await Task.Run(() =>
             {
@@ -64,7 +64,7 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
                 {
                     try
                     {
-                        UnifiedSettingsDatabase.EnsureCreated();
+                        UnifiedSettingsDatabase.EnsureCreated(null, _logger);
                         var config = ToSystemManagerConfig(systemConfig);
 
                         // Handle renames with a single UPDATE. Deleting the old key first and
@@ -230,7 +230,7 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
     /// </summary>
     public async Task DeleteSystemAsync(string systemName)
     {
-        if (UseUnifiedDatabase && UnifiedSettingsDatabase.IsNativeLibraryAvailable())
+        if (UseUnifiedDatabase && UnifiedSettingsDatabase.IsNativeLibraryAvailable(_logger))
         {
             await Task.Run(() =>
             {
@@ -238,7 +238,7 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
                 {
                     try
                     {
-                        UnifiedSettingsDatabase.EnsureCreated();
+                        UnifiedSettingsDatabase.EnsureCreated(null, _logger);
                         UnifiedSettingsDatabase.DeleteSystem(systemName);
                     }
                     catch (Exception ex)
@@ -339,7 +339,7 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
     /// </summary>
     public bool SystemExists(string systemName)
     {
-        if (UseUnifiedDatabase && UnifiedSettingsDatabase.IsNativeLibraryAvailable())
+        if (UseUnifiedDatabase && UnifiedSettingsDatabase.IsNativeLibraryAvailable(_logger))
         {
             lock (XmlLock)
             {

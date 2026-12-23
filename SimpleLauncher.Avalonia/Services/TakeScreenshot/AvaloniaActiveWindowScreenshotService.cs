@@ -63,7 +63,7 @@ internal sealed partial class AvaloniaActiveWindowScreenshotService
                 return Task.CompletedTask;
             }
 
-            if (!WindowScreenshot.GetClientAreaRect(hWnd, out var clientRect))
+            if (!WindowScreenshot.GetClientAreaRect(hWnd, out var clientRect, _logger))
             {
                 if (!WindowScreenshot.GetWindowRect(hWnd, out rectangle))
                 {

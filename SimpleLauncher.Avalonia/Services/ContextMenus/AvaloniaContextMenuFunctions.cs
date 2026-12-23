@@ -719,7 +719,7 @@ internal class AvaloniaContextMenuFunctions(
         }
 
         // Try to get the client area dimensions; fall back to the full window dimensions
-        if (!AvaloniaWindowScreenshot.GetClientAreaRect(hWnd, out var rectangle)
+        if (!AvaloniaWindowScreenshot.GetClientAreaRect(hWnd, out var rectangle, _logErrors)
             && !AvaloniaWindowScreenshot.GetWindowRect(hWnd, out rectangle))
             throw new InvalidOperationException("Failed to retrieve window dimensions.");
 
@@ -767,7 +767,7 @@ internal class AvaloniaContextMenuFunctions(
         {
             try
             {
-                await DeleteFiles.TryDeleteFileAsync(context.FilePath);
+                await DeleteFiles.TryDeleteFileAsync(context.FilePath, _logErrors);
 
                 // TryDeleteFileAsync intentionally swallows locked/read-only failures.
                 // Reporting success while the file is still on disk removes the user's
@@ -775,7 +775,7 @@ internal class AvaloniaContextMenuFunctions(
                 if (File.Exists(context.FilePath))
                 {
                     _logErrors.Information(
-                        "[ContextMenu] Could not delete game file '{FilePath}' (still exists after retries)",
+                        "[ContextMenu] Could not delete game file '{FilePath}' (still exists after retries, _logErrors)",
                         context.FilePath);
                     await _messageBox.FileCouldNotBeDeletedMessageBoxAsync(context.FileNameWithExtension);
                     await RefreshCurrentGameListAsync(context);
@@ -839,7 +839,7 @@ internal class AvaloniaContextMenuFunctions(
 
             if (isGameCover && existedBefore)
             {
-                await DeleteFiles.TryDeleteFileAsync(coverPath);
+                await DeleteFiles.TryDeleteFileAsync(coverPath, _logErrors);
             }
 
             await Task.Delay(400);
