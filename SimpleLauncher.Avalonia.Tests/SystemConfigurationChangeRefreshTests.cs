@@ -191,7 +191,7 @@ public sealed class SystemConfigurationChangeRefreshTests : IDisposable
             new PlayHistoryManager(),
             new Mock<Stats>(new Mock<IHttpClientFactory>().Object, config, logger).Object,
             new Mock<GamePadController>(messageBox.Object, config, logger).Object,
-            new LocalizationService());
+            new LocalizationService(), logger);
     }
 
     public void Dispose()

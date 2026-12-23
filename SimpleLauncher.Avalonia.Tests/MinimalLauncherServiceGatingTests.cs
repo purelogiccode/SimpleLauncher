@@ -81,7 +81,7 @@ public class MinimalLauncherServiceGatingTests : IDisposable
             new PlayHistoryManager(),
             new Mock<Stats>(new Mock<IHttpClientFactory>().Object, config, logger).Object,
             new Mock<GamePadController>(_messageBox.Object, config, logger).Object,
-            new Services.LocalizationService());
+            new Services.LocalizationService(), logger);
     }
 
     private static Emulator CreateEmulator(string name)

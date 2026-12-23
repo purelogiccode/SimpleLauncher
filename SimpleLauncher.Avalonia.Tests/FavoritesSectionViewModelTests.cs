@@ -154,7 +154,7 @@ public class FavoritesSectionViewModelTests : IDisposable
             new PlayHistoryManager(),
             new Mock<Stats>(new Mock<IHttpClientFactory>().Object, config, logger).Object,
             new Mock<GamePadController>(messageBox.Object, config, logger).Object,
-            new LocalizationService());
+            new LocalizationService(), logger);
     }
 
     private static FavoritesManager CreateManager(params Favorite[] favorites)

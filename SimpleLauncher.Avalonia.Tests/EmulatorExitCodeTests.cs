@@ -15,8 +15,7 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     bug, so it must be logged at Information level (never Warning+, which reaches the
 ///     bug-report sink). Bugs 67748/67749 filed reports for a RetroArch AppImage that died
 ///     with exit code 135 before producing any output. The user-facing dialogs are unchanged.
-///     The analysis logs through the static Serilog sink, so the tests install a recording
-///     sink and filter by message text (no other test emits these messages).
+///     The tests inject a recording logger into the launcher instead of mutating global state.
 /// </summary>
 public class EmulatorExitCodeTests
 {
@@ -28,34 +27,26 @@ public class EmulatorExitCodeTests
     public async Task RetroArchUnclassifiedExit135LogsInformationNeverWarningOrError()
     {
         var sink = new ListSink();
-        var previous = Log.Logger;
-        Log.Logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
-        try
+        var logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
+        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var service = CreateService(messageBox.Object, logger);
+        var emulator = new Emulator
         {
-            var messageBox = new Mock<IMessageBoxLibraryService>();
-            var service = CreateService(messageBox.Object);
-            var emulator = new Emulator
-            {
-                EmulatorName = "RetroArch",
-                EmulatorLocation = "/home/vm/SimpleLauncher/emulators/RetroArch/RetroArch-Linux-x86_64.AppImage",
-                ReceiveANotificationOnEmulatorError = false
-            };
+            EmulatorName = "RetroArch",
+            EmulatorLocation = "/home/vm/SimpleLauncher/emulators/RetroArch/RetroArch-Linux-x86_64.AppImage",
+            ReceiveANotificationOnEmulatorError = false
+        };
 
-            await InvokeAnalyzeProcessExitAsync(service, 135, "",
-                "Setting $HOME to /home/vm/SimpleLauncher/emulators/RetroArch/RetroArch-Linux-x86_64.AppImage.home",
-                "/home/vm/SimpleLauncher/emulators/RetroArch/RetroArch-Linux-x86_64.AppImage",
-                "-L cores/snes9x_libretro.so -f game.zip", "RetroArch",
-                "/home/vm/SimpleLauncher/emulators/RetroArch", emulator);
+        await InvokeAnalyzeProcessExitAsync(service, 135, "",
+            "Setting $HOME to /home/vm/SimpleLauncher/emulators/RetroArch/RetroArch-Linux-x86_64.AppImage.home",
+            "/home/vm/SimpleLauncher/emulators/RetroArch/RetroArch-Linux-x86_64.AppImage",
+            "-L cores/snes9x_libretro.so -f game.zip", "RetroArch",
+            "/home/vm/SimpleLauncher/emulators/RetroArch", emulator);
 
-            var relevant = sink.EventsMatching("RetroArch parameter issue.");
-            Assert.Single(relevant);
-            Assert.Equal(LogEventLevel.Information, relevant[0].Level);
-            messageBox.Verify(m => m.RetroArchParameterIssueMessageBoxAsync(It.IsAny<string>()), Times.Never);
-        }
-        finally
-        {
-            Log.Logger = previous;
-        }
+        var relevant = sink.EventsMatching("RetroArch parameter issue.");
+        Assert.Single(relevant);
+        Assert.Equal(LogEventLevel.Information, relevant[0].Level);
+        messageBox.Verify(m => m.RetroArchParameterIssueMessageBoxAsync(It.IsAny<string>()), Times.Never);
     }
 
     /// <summary>
@@ -66,36 +57,28 @@ public class EmulatorExitCodeTests
     public async Task GenericUnclassifiedExitLogsInformationNeverWarningOrError()
     {
         var sink = new ListSink();
-        var previous = Log.Logger;
-        Log.Logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
-        try
+        var logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
+        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var service = CreateService(messageBox.Object, logger);
+        var emulator = new Emulator
         {
-            var messageBox = new Mock<IMessageBoxLibraryService>();
-            var service = CreateService(messageBox.Object);
-            var emulator = new Emulator
-            {
-                EmulatorName = "Dolphin",
-                EmulatorLocation = "/home/vm/SimpleLauncher/emulators/Dolphin/dolphin",
-                ReceiveANotificationOnEmulatorError = false
-            };
+            EmulatorName = "Dolphin",
+            EmulatorLocation = "/home/vm/SimpleLauncher/emulators/Dolphin/dolphin",
+            ReceiveANotificationOnEmulatorError = false
+        };
 
-            await InvokeAnalyzeProcessExitAsync(service, 135, "some output", "",
-                "/home/vm/SimpleLauncher/emulators/Dolphin/dolphin", "game.iso", "Dolphin",
-                "/home/vm/SimpleLauncher/emulators/Dolphin", emulator);
+        await InvokeAnalyzeProcessExitAsync(service, 135, "some output", "",
+            "/home/vm/SimpleLauncher/emulators/Dolphin/dolphin", "game.iso", "Dolphin",
+            "/home/vm/SimpleLauncher/emulators/Dolphin", emulator);
 
-            var relevant = sink.EventsMatching("Emulator exited with error.");
-            Assert.Single(relevant);
-            Assert.Equal(LogEventLevel.Information, relevant[0].Level);
-            messageBox.Verify(m => m.CouldNotLaunchGameMessageBoxAsync(It.IsAny<string>()), Times.Never);
-        }
-        finally
-        {
-            Log.Logger = previous;
-        }
+        var relevant = sink.EventsMatching("Emulator exited with error.");
+        Assert.Single(relevant);
+        Assert.Equal(LogEventLevel.Information, relevant[0].Level);
+        messageBox.Verify(m => m.CouldNotLaunchGameMessageBoxAsync(It.IsAny<string>()), Times.Never);
     }
 
     /// <summary>
-    ///     Verifies that exit code 1113 (ERROR_NO_UNICODE_TRANSLATION — the emulator
+    ///     Verifies that exit code 1113 (ERROR_NO_UNICODE_TRANSLATION - the emulator
     ///     could not convert a Unicode ROM path to its ANSI code page, bug 67583) is
     ///     classified as an expected path/environment condition: its dedicated branch
     ///     logs at Information, never Warning/Error.
@@ -104,38 +87,30 @@ public class EmulatorExitCodeTests
     public async Task UnicodePathConversionExit1113LogsInformationNeverWarningOrError()
     {
         var sink = new ListSink();
-        var previous = Log.Logger;
-        Log.Logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
-        try
+        var logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
+        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var service = CreateService(messageBox.Object, logger);
+        var emulator = new Emulator
         {
-            var messageBox = new Mock<IMessageBoxLibraryService>();
-            var service = CreateService(messageBox.Object);
-            var emulator = new Emulator
-            {
-                EmulatorName = "Ymir",
-                EmulatorLocation = @"D:\Emulators\Saturn\ymir-sdl3.exe",
-                ReceiveANotificationOnEmulatorError = false
-            };
+            EmulatorName = "Ymir",
+            EmulatorLocation = @"D:\Emulators\Saturn\ymir-sdl3.exe",
+            ReceiveANotificationOnEmulatorError = false
+        };
 
-            await InvokeAnalyzeProcessExitAsync(service, 1113, "",
-                "System error: No mapping for the Unicode character exists in the target multi-byte code page.",
-                @"D:\Emulators\Saturn\ymir-sdl3.exe",
-                "\"D:\\ROMS\\Dの食卓\\Dの食卓Disc1.cue\"", "Ymir", @"D:\Emulators\Saturn", emulator);
+        await InvokeAnalyzeProcessExitAsync(service, 1113, "",
+            "System error: No mapping for the Unicode character exists in the target multi-byte code page.",
+            @"D:\Emulators\Saturn\ymir-sdl3.exe",
+            "\"D:\\ROMS\\D???\\D???Disc1.cue\"", "Ymir", @"D:\Emulators\Saturn", emulator);
 
-            var relevant = sink.EventsMatching("Emulator Unicode/ANSI path conversion error.");
-            Assert.Single(relevant);
-            Assert.Equal(LogEventLevel.Information, relevant[0].Level);
-            messageBox.Verify(m => m.CouldNotLaunchGameMessageBoxAsync(It.IsAny<string>()), Times.Never);
-        }
-        finally
-        {
-            Log.Logger = previous;
-        }
+        var relevant = sink.EventsMatching("Emulator Unicode/ANSI path conversion error.");
+        Assert.Single(relevant);
+        Assert.Equal(LogEventLevel.Information, relevant[0].Level);
+        messageBox.Verify(m => m.CouldNotLaunchGameMessageBoxAsync(It.IsAny<string>()), Times.Never);
     }
 
     /// <summary>
     ///     Bugs 67522/67529: MAME echoing a full ROM path as the system name logs the
-    ///     dedicated parameter hint and the unknown-system error, both at Information —
+    ///     dedicated parameter hint and the unknown-system error, both at Information -
     ///     never Warning/Error (notifications disabled: dialogs are covered by the WPF
     ///     suite, this pins the log classification).
     /// </summary>
@@ -143,44 +118,36 @@ public class EmulatorExitCodeTests
     public async Task MameUnknownSystemWithFullPath_LogsParameterHintAtInformation()
     {
         var sink = new ListSink();
-        var previous = Log.Logger;
-        Log.Logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
-        try
+        var logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
+        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var service = CreateService(messageBox.Object, logger);
+        var emulator = new Emulator
         {
-            var messageBox = new Mock<IMessageBoxLibraryService>();
-            var service = CreateService(messageBox.Object);
-            var emulator = new Emulator
-            {
-                EmulatorName = "MAME",
-                EmulatorLocation = @"D:\MAME\mame.exe",
-                ReceiveANotificationOnEmulatorError = false
-            };
+            EmulatorName = "MAME",
+            EmulatorLocation = @"D:\MAME\mame.exe",
+            ReceiveANotificationOnEmulatorError = false
+        };
 
-            var mameError =
-                "Unknown system 'J:\\ROMS [Mame]\\MAME 0.289 ROMs (merged)\\a1cass.zip'\n" +
-                "\"J:\\ROMS [Mame]\\MAME 0.289 ROMs (merged)\\a1cass.zip\" approximately matches the following\n" +
-                "supported machines (best match first):\n" +
-                "roma2             Mephisto Roma II";
+        var mameError =
+            "Unknown system 'J:\\ROMS [Mame]\\MAME 0.289 ROMs (merged)\\a1cass.zip'\n" +
+            "\"J:\\ROMS [Mame]\\MAME 0.289 ROMs (merged)\\a1cass.zip\" approximately matches the following\n" +
+            "supported machines (best match first):\n" +
+            "roma2             Mephisto Roma II";
 
-            await InvokeAnalyzeProcessExitAsync(service, 5, "", mameError,
-                @"D:\MAME\mame.exe", "-rompath \"J:\\roms\" \"J:\\roms\\a1cass.zip\"",
-                "MAME", @"D:\MAME", emulator);
+        await InvokeAnalyzeProcessExitAsync(service, 5, "", mameError,
+            @"D:\MAME\mame.exe", "-rompath \"J:\\roms\" \"J:\\roms\\a1cass.zip\"",
+            "MAME", @"D:\MAME", emulator);
 
-            var hints = sink.EventsMatching("[MAME Parameter Hint]");
-            Assert.Single(hints);
-            Assert.Equal(LogEventLevel.Information, hints[0].Level);
+        var hints = sink.EventsMatching("[MAME Parameter Hint]");
+        Assert.Single(hints);
+        Assert.Equal(LogEventLevel.Information, hints[0].Level);
 
-            var unknownSystem = sink.EventsMatching("MAME Unknown system error.");
-            Assert.Single(unknownSystem);
-            Assert.Equal(LogEventLevel.Information, unknownSystem[0].Level);
+        var unknownSystem = sink.EventsMatching("MAME Unknown system error.");
+        Assert.Single(unknownSystem);
+        Assert.Equal(LogEventLevel.Information, unknownSystem[0].Level);
 
-            Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
-            messageBox.Verify(m => m.CouldNotLaunchGameMessageBoxAsync(It.IsAny<string>()), Times.Never);
-        }
-        finally
-        {
-            Log.Logger = previous;
-        }
+        Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
+        messageBox.Verify(m => m.CouldNotLaunchGameMessageBoxAsync(It.IsAny<string>()), Times.Never);
     }
 
     /// <summary>
@@ -203,7 +170,7 @@ public class EmulatorExitCodeTests
 
     /// <summary>
     ///     A bare machine name that MAME simply does not know (wrong ROM-set name)
-    ///     gets no path hint — that is a ROM-set problem, not a parameter problem.
+    ///     gets no path hint - that is a ROM-set problem, not a parameter problem.
     /// </summary>
     [Fact]
     public void DiagnoseMameFullPathArgument_BareName_ReturnsNull()
@@ -219,10 +186,10 @@ public class EmulatorExitCodeTests
         return (string?)method.Invoke(null, [combinedOutput]);
     }
 
-    private static LauncherService CreateService(IMessageBoxLibraryService messageBox)
+    private static LauncherService CreateService(IMessageBoxLibraryService messageBox, ILogger logger)
     {
         return new LauncherService(messageBox, [], new ConfigurationBuilder().Build(), null!, null!, null!,
-            null!, null!, null!, [], null!, null!, null!, null!);
+            null!, null!, null!, [], null!, null!, null!, null!, logger);
     }
 
     private static Task InvokeAnalyzeProcessExitAsync(LauncherService service, int exitCode, string stdout,

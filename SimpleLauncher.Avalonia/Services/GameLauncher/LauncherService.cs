@@ -38,6 +38,7 @@ internal class LauncherService : ILauncherService
     private readonly GamePadController _gamePadController;
     private readonly IEnumerable<ILaunchStrategy> _launchStrategies;
     private readonly LocalizationService _localization;
+    private readonly ILogger _logger;
     private readonly IMessageBoxLibraryService _messageBox;
     private readonly IMountChdFiles _mountChdFiles;
     private readonly IMountXisoFiles _mountXisoFiles;
@@ -60,9 +61,11 @@ internal class LauncherService : ILauncherService
         PlayHistoryManager playHistoryManager,
         Stats stats,
         GamePadController gamePadController,
-        LocalizationService localization)
+        LocalizationService localization,
+        ILogger logger)
     {
         _messageBox = messageBox;
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _configHandlers = configHandlers;
         _configuration = configuration;
         _extractionService = extractionService;
@@ -118,7 +121,7 @@ internal class LauncherService : ILauncherService
         var session = _currentLaunch.Value;
         if (session is null)
         {
-            session = new LaunchSession(Log.Logger);
+            session = new LaunchSession(_logger);
             _currentLaunch.Value = session;
         }
 
@@ -162,7 +165,7 @@ internal class LauncherService : ILauncherService
         var ownsLaunchSession = launchSession is null;
         if (launchSession is null)
         {
-            launchSession = new LaunchSession(Log.Logger);
+            launchSession = new LaunchSession(_logger);
             _currentLaunch.Value = launchSession;
         }
 
@@ -222,21 +225,21 @@ internal class LauncherService : ILauncherService
                                 await _mountZipFiles.MountZipFileAndLoadEbootBinAsync(
                                     resolvedFilePath, selectedSystemManager.SystemName, emulatorName,
                                     selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters,
-                                    windowContext, logPath, this, Log.Logger, _messageBox);
+                                    windowContext, logPath, this, _logger, _messageBox);
                             }
                             else if (isScummVm)
                             {
                                 await _mountZipFiles.MountZipFileAndLoadWithScummVmAsync(
                                     resolvedFilePath, selectedSystemManager.SystemName, emulatorName,
                                     selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters,
-                                    logPath, Log.Logger, _messageBox, this);
+                                    logPath, _logger, _messageBox, this);
                             }
                             else
                             {
                                 await _mountZipFiles.MountZipFileAndSearchForFileToLoadAsync(
                                     resolvedFilePath, selectedSystemManager.SystemName, emulatorName,
                                     selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters,
-                                    windowContext, logPath, this, Log.Logger, _messageBox);
+                                    windowContext, logPath, this, _logger, _messageBox);
                             }
                         }
                         finally
@@ -309,7 +312,7 @@ internal class LauncherService : ILauncherService
                         try
                         {
                             var mountedXiso = await _mountXisoFiles.MountAsync(
-                                resolvedFilePath, Log.Logger, _messageBox);
+                                resolvedFilePath, _logger, _messageBox);
                             launchSession.AddResource("XISO mount", mountedXiso);
                             if (mountedXiso.IsMounted)
                             {
@@ -345,9 +348,9 @@ internal class LauncherService : ILauncherService
                         try
                         {
                             var consoleAlias = _mountChdFiles.GetConsoleAliasFromSystemName(
-                                selectedSystemManager.SystemName, emulatorName, emulatorLocation, Log.Logger);
+                                selectedSystemManager.SystemName, emulatorName, emulatorLocation, _logger);
                             var mountedChd = await _mountChdFiles.MountAsync(
-                                resolvedFilePath, consoleAlias, Log.Logger, _messageBox);
+                                resolvedFilePath, consoleAlias, _logger, _messageBox);
                             launchSession.AddResource("CHD mount", mountedChd);
 
                             if (!mountedChd.IsMounted)
@@ -361,7 +364,7 @@ internal class LauncherService : ILauncherService
                             {
                                 // Expected condition (unsupported input; user already gets UI feedback):
                                 // not a bug, keep it out of the bug report service.
-                                Log.Information("No game file found in mounted CHD for emulator '{Emulator}'",
+                                _logger.Information("No game file found in mounted CHD for emulator '{Emulator}'",
                                     emulatorName);
                                 await _messageBox.CustomErrorMessageBoxAsync(
                                     "No suitable game file was found inside the mounted CHD image.",
@@ -392,7 +395,7 @@ internal class LauncherService : ILauncherService
                                    emulatorLocation.Contains("ootake.exe", StringComparison.OrdinalIgnoreCase);
             if (isOotakeEmulator && actualExtension is ".chd" or ".bin" or ".cue" or ".iso")
             {
-                Log.Information(
+                _logger.Information(
                     "Ootake does not support CHD/ISO/CUE-BIN image files. Launch blocked. File: {Path}",
                     actualFilePath);
                 await _messageBox.OotakeDoesNotSupportImageFilesMessageBoxAsync();
@@ -403,7 +406,7 @@ internal class LauncherService : ILauncherService
                 .Contains("geolith_libretro", StringComparison.OrdinalIgnoreCase);
             if (isGeolithCore && actualExtension is ".zip" or ".7z" or ".rar")
             {
-                Log.Information(
+                _logger.Information(
                     "The Geolith libretro core only supports NEO files. Launch blocked. File: {Path}",
                     actualFilePath);
                 await _messageBox.GeolithDoesNotSupportCompressedFilesMessageBoxAsync();
@@ -423,10 +426,10 @@ internal class LauncherService : ILauncherService
 
             if (isRetroArch && !PathHelper.ContainsStandaloneFlag(launchParameters, "-L"))
             {
-                Log.Debug(
+                _logger.Debug(
                     "[LaunchRegularEmulatorAsync] RetroArch parameter should contain -L. Parameter field: {Parameters}",
                     launchParameters);
-                Log.Information(
+                _logger.Information(
                     "[LaunchRegularEmulatorAsync] RetroArch parameter should contain -L. Parameter field: {Parameters}",
                     launchParameters);
                 await _messageBox.CustomErrorMessageBoxAsync(
@@ -441,10 +444,10 @@ internal class LauncherService : ILauncherService
             // WPF parity: block when isXemu and parameters don't contain -dvd_path for ANY file
             if (isXemu && !launchParameters.Contains("-dvd_path", StringComparison.OrdinalIgnoreCase))
             {
-                Log.Debug(
+                _logger.Debug(
                     "[LaunchRegularEmulatorAsync] Xemu parameter should contain '-dvd_path'. Parameter field: {Parameters}",
                     launchParameters);
-                Log.Information(
+                _logger.Information(
                     "[LaunchRegularEmulatorAsync] Xemu parameter should contain '-dvd_path'. Parameter field: {Parameters}",
                     launchParameters);
                 await _messageBox.CustomErrorMessageBoxAsync(
@@ -465,8 +468,8 @@ internal class LauncherService : ILauncherService
 
             if (string.IsNullOrWhiteSpace(emulatorPath))
             {
-                Log.Debug("EmulatorLocation is null or empty for emulator '{Emulator}'.", emulatorName);
-                Log.Information("EmulatorLocation is null or empty for emulator '{Emulator}'.", emulatorName);
+                _logger.Debug("EmulatorLocation is null or empty for emulator '{Emulator}'.", emulatorName);
+                _logger.Information("EmulatorLocation is null or empty for emulator '{Emulator}'.", emulatorName);
                 await _messageBox.CustomErrorMessageBoxAsync(
                     _localization.GetString("Noemulatorpathconfigured", "No emulator path configured."),
                     _localization.GetString("LaunchErrorTitle", "Launch Error"));
@@ -482,7 +485,7 @@ internal class LauncherService : ILauncherService
                 var normalizedEmulatorPath = PathHelper.TryFindFileWithNormalizedPath(resolvedEmulatorPath);
                 if (!string.IsNullOrEmpty(normalizedEmulatorPath))
                 {
-                    Log.Debug("[LaunchRegularEmulatorAsync] Found emulator using Unicode normalization: {Path}",
+                    _logger.Debug("[LaunchRegularEmulatorAsync] Found emulator using Unicode normalization: {Path}",
                         normalizedEmulatorPath);
                     resolvedEmulatorPath = normalizedEmulatorPath;
                 }
@@ -508,8 +511,8 @@ internal class LauncherService : ILauncherService
                 }
 
                 // Expected user condition (emulator moved/deleted/unconfigured) — Information level.
-                Log.Debug("[LaunchRegularEmulatorAsync] Error: {Message}", msg);
-                Log.Information(msg);
+                _logger.Debug("[LaunchRegularEmulatorAsync] Error: {Message}", msg);
+                _logger.Information(msg);
 
                 // Direct, actionable message with the configured path (WPF parity)
                 await _messageBox.EmulatorExecutableNotFoundMessageBoxAsync(emulatorPath);
@@ -527,9 +530,9 @@ internal class LauncherService : ILauncherService
             if (string.IsNullOrEmpty(resolvedEmulatorFolderPath) ||
                 !Directory.Exists(PathHelper.GetLongPath(resolvedEmulatorFolderPath)))
             {
-                Log.Information("Could not determine emulator folder path from executable path: '{EmulatorPath}'",
+                _logger.Information("Could not determine emulator folder path from executable path: '{EmulatorPath}'",
                     resolvedEmulatorPath);
-                Log.Debug("Could not determine emulator folder path from executable path: '{EmulatorPath}'",
+                _logger.Debug("Could not determine emulator folder path from executable path: '{EmulatorPath}'",
                     resolvedEmulatorPath);
             }
 
@@ -574,7 +577,7 @@ internal class LauncherService : ILauncherService
                 if ((isMame || isRaine) && !isNeoGeoCd)
                 {
                     // MAME/Raine: stripped path call — launch by ROM name
-                    Log.Debug("Stripped path call detected. Launching: {RomName}", romName);
+                    _logger.Debug("Stripped path call detected. Launching: {RomName}", romName);
                     arguments = $"{trimmedParameters}{space}{QuoteArgument(romName)}";
                 }
                 else
@@ -584,11 +587,11 @@ internal class LauncherService : ILauncherService
                 }
             }
 
-            Log.Debug("LaunchRegularEmulatorAsync:\n\n");
-            Log.Debug("Program Location: {ProgramLocation}", resolvedEmulatorPath);
-            Log.Debug("Arguments: {Arguments}", arguments);
-            Log.Debug("Working Directory: {WorkingDirectory}", resolvedEmulatorFolderPath);
-            Log.Debug("File to launch: {FileToLaunch}", actualFilePath);
+            _logger.Debug("LaunchRegularEmulatorAsync:\n\n");
+            _logger.Debug("Program Location: {ProgramLocation}", resolvedEmulatorPath);
+            _logger.Debug("Arguments: {Arguments}", arguments);
+            _logger.Debug("Working Directory: {WorkingDirectory}", resolvedEmulatorFolderPath);
+            _logger.Debug("File to launch: {FileToLaunch}", actualFilePath);
 
             Exception? launchException = null;
             var stderrOutput = "";
@@ -678,7 +681,7 @@ internal class LauncherService : ILauncherService
                     {
                         await _messageBox.ApplicationControlPolicyBlockedMessageBoxAsync();
                         // Expected user-environment condition (OS policy blocks the emulator): not a bug.
-                        Log.Information(win32Ex, "Application control policy blocked launching emulator");
+                        _logger.Information(win32Ex, "Application control policy blocked launching emulator");
                         return;
                     }
                     else if (CheckApplicationControlPolicyService.IsBlockedByAntivirus(win32Ex))
@@ -688,35 +691,35 @@ internal class LauncherService : ILauncherService
                         // security dialog explains that the OS blocked the file, and the AI
                         // parameter fix cannot help with an OS-level block.
                         await _messageBox.ApplicationControlPolicyBlockedMessageBoxAsync();
-                        Log.Information(win32Ex, "Antivirus software blocked launching emulator");
+                        _logger.Information(win32Ex, "Antivirus software blocked launching emulator");
                         return;
                     }
                     else if (CheckApplicationControlPolicyService.IsElevationRequired(win32Ex))
                     {
                         await _messageBox.ElevationRequiredMessageBoxAsync();
                         // Expected user-environment condition (the emulator requires admin rights): not a bug.
-                        Log.Information(win32Ex, "Elevation required to launch emulator");
+                        _logger.Information(win32Ex, "Elevation required to launch emulator");
                         return;
                     }
                     else if (CheckApplicationControlPolicyService.IsOperationCanceledByUser(win32Ex))
                     {
                         // User cancelled the operation (e.g., clicked Cancel on the UAC
                         // prompt) — do nothing and don't offer the AI fix.
-                        Log.Information(win32Ex, "User cancelled the emulator launch (UAC prompt)");
+                        _logger.Information(win32Ex, "User cancelled the emulator launch (UAC prompt)");
                         return;
                     }
                     else if (CheckApplicationControlPolicyService.IsInvalidExecutableFormat(win32Ex))
                     {
                         // Expected user-error condition (the file is not a valid executable for
                         // this OS platform): not a bug, don't log as error or offer the AI fix.
-                        Log.Information(win32Ex, "Invalid executable format launching emulator");
+                        _logger.Information(win32Ex, "Invalid executable format launching emulator");
                         await _messageBox.InvalidExecutableFileMessageBoxAsync();
                         return;
                     }
                 }
 
                 // Genuinely unexpected launch failure: report it (and offer the AI fix).
-                Log.Error(launchException, "Failed to launch emulator process {EmulatorPath}",
+                _logger.Error(launchException, "Failed to launch emulator process {EmulatorPath}",
                     resolvedEmulatorPath);
                 await _messageBox.CouldNotLaunchGameMessageBoxAsync(LogFilePath());
 
@@ -730,7 +733,7 @@ internal class LauncherService : ILauncherService
             // ── Post-exit error analysis (ported from the WPF GameLauncherService) ──
             if (!string.IsNullOrWhiteSpace(stderrOutput))
             {
-                Log.Debug("Emulator stderr for {Emulator}: {Stderr}", emulatorName,
+                _logger.Debug("Emulator stderr for {Emulator}: {Stderr}", emulatorName,
                     stderrOutput.Length > 2000 ? stderrOutput[..2000] : stderrOutput);
             }
 
@@ -776,7 +779,7 @@ internal class LauncherService : ILauncherService
         ILoadingState? loadingStateProvider)
     {
         // 1. Create Context
-        await using var launchSession = new LaunchSession(Log.Logger);
+        await using var launchSession = new LaunchSession(_logger);
         _currentLaunch.Value = launchSession;
 
         var context = new LaunchContext
@@ -805,7 +808,7 @@ internal class LauncherService : ILauncherService
                 context.SystemManagerService.Emulators.Count == 0 ||
                 context.EmulatorManager == null)
             {
-                Log.Warning("SystemManagerService or Emulators is null/empty when attempting to launch");
+                _logger.Warning("SystemManagerService or Emulators is null/empty when attempting to launch");
                 await _messageBox.ThereWasAnErrorLaunchingThisGameMessageBoxAsync(LogFilePath());
                 return;
             }
@@ -827,7 +830,7 @@ internal class LauncherService : ILauncherService
                 {
                     if (!await configHandler.HandleConfigurationAsync(context))
                     {
-                        Log.Information("Emulator config handler {Handler} aborted launch for {Emulator}",
+                        _logger.Information("Emulator config handler {Handler} aborted launch for {Emulator}",
                             configHandler.GetType().Name, context.EmulatorName);
                         return;
                     }
@@ -852,7 +855,7 @@ internal class LauncherService : ILauncherService
                 var strategy = _launchStrategies.FirstOrDefault(s => s.IsMatch(context));
                 if (strategy == null)
                 {
-                    Log.Warning(
+                    _logger.Warning(
                         "No launch strategy found for the context: SystemName='{System}', EmulatorName='{Emulator}', FilePath='{Path}'",
                         context.SystemName, context.EmulatorName, context.FilePath);
                     await _messageBox.ThereWasAnErrorLaunchingThisGameMessageBoxAsync(LogFilePath());
@@ -886,7 +889,7 @@ internal class LauncherService : ILauncherService
                                   $"EmulatorName: '{context.EmulatorName ?? "null"}'\n" +
                                   $"FilePath: '{context.FilePath ?? "null"}'\n" +
                                   $"ResolvedFilePath: '{context.ResolvedFilePath ?? "null"}'";
-            Log.Error(ex, detailedMessage);
+            _logger.Error(ex, detailedMessage);
             await _messageBox.CouldNotLaunchGameMessageBoxAsync(LogFilePath());
         }
         finally
@@ -899,7 +902,7 @@ internal class LauncherService : ILauncherService
     {
         if (string.IsNullOrWhiteSpace(context.ResolvedFilePath))
         {
-            Log.Warning("Resolved file path is empty");
+            _logger.Warning("Resolved file path is empty");
             await _messageBox.FilePathIsInvalidMessageBoxAsync(LogFilePath());
             return false;
         }
@@ -927,7 +930,7 @@ internal class LauncherService : ILauncherService
             {
                 fileExists = true;
                 context.ResolvedFilePath = normalizedPath;
-                Log.Debug("[ValidateContextAsync] Found file using Unicode normalization: {Path}", normalizedPath);
+                _logger.Debug("[ValidateContextAsync] Found file using Unicode normalization: {Path}", normalizedPath);
             }
         }
 
@@ -951,7 +954,7 @@ internal class LauncherService : ILauncherService
 
             // Expected condition: the game entry is stale (file deleted/moved since the list
             // was loaded) and the user is already notified via the message box — not a bug report.
-            Log.Information(new FileNotFoundException(msg), msg);
+            _logger.Information(new FileNotFoundException(msg), msg);
             await _messageBox.FilePathIsInvalidMessageBoxAsync(LogFilePath());
             return false;
         }
@@ -961,7 +964,7 @@ internal class LauncherService : ILauncherService
         // investigation but does not block the launch.
         if (standardFileExists != longFileExists || standardDirExists != longDirExists)
         {
-            Log.Debug(
+            _logger.Debug(
                 "Path validation mismatch detected:\n" +
                 "  Original Path: {Original}\n" +
                 "  Resolved Path: {Resolved}\n" +
@@ -973,7 +976,7 @@ internal class LauncherService : ILauncherService
                 context.FilePath, standardPath, longPath, normalizedPath ?? "N/A",
                 standardFileExists, longFileExists, standardDirExists, longDirExists);
 
-            Log.Error(
+            _logger.Error(
                 "Path validation mismatch detected:\n" +
                 "  Original Path: {Original}\n" +
                 "  Resolved Path: {Resolved}\n" +
@@ -988,7 +991,7 @@ internal class LauncherService : ILauncherService
 
         if (string.IsNullOrWhiteSpace(context.EmulatorName))
         {
-            Log.Warning("Emulator name is empty");
+            _logger.Warning("Emulator name is empty");
             await _messageBox.CouldNotLaunchGameMessageBoxAsync(LogFilePath());
             return false;
         }
@@ -1028,7 +1031,7 @@ internal class LauncherService : ILauncherService
     /// </summary>
     private async Task RunShellScriptAsync(string scriptPath)
     {
-        Log.Debug("RunShellScriptAsync: {ScriptPath}", scriptPath);
+        _logger.Debug("RunShellScriptAsync: {ScriptPath}", scriptPath);
         try
         {
             await Task.Run(() =>
@@ -1044,7 +1047,7 @@ internal class LauncherService : ILauncherService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            Log.Information(ex, "Unable to launch shell shortcut: {ScriptPath}", scriptPath);
+            _logger.Information(ex, "Unable to launch shell shortcut: {ScriptPath}", scriptPath);
             await _messageBox.CouldNotLaunchGameMessageBoxAsync(LogFilePath());
         }
     }
@@ -1085,14 +1088,14 @@ internal class LauncherService : ILauncherService
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "Batch file validation could not complete for {Path}", resolvedFilePath);
+            _logger.Debug(ex, "Batch file validation could not complete for {Path}", resolvedFilePath);
             invalidPaths = [];
         }
 
         if (invalidPaths.Count > 0)
         {
             // Expected user condition (broken/moved paths referenced by the .bat) — Information level.
-            Log.Information("Batch file references {Count} missing path(s): {Paths}",
+            _logger.Information("Batch file references {Count} missing path(s): {Paths}",
                 invalidPaths.Count, string.Join("; ", invalidPaths));
             var shouldContinue = await _messageBox.BatchFilePathsMissingMessageBoxAsync(invalidPaths);
             if (!shouldContinue) return;
@@ -1102,7 +1105,7 @@ internal class LauncherService : ILauncherService
         if (!string.IsNullOrEmpty(batchWorkingDirectory) && !Directory.Exists(batchWorkingDirectory))
         {
             // Expected user condition (batch file folder moved/deleted) — Information level (WPF parity).
-            Log.Information("The working directory for the batch file does not exist: {WorkingDirectory}",
+            _logger.Information("The working directory for the batch file does not exist: {WorkingDirectory}",
                 batchWorkingDirectory);
             if (selectedEmulatorManager.ReceiveANotificationOnEmulatorError)
             {
@@ -1113,9 +1116,9 @@ internal class LauncherService : ILauncherService
             return;
         }
 
-        Log.Debug("RunBatchFileAsync:\n\n");
-        Log.Debug("Command: {Command}", resolvedFilePath);
-        Log.Debug("Working Directory: {WorkingDirectory}\n", batchWorkingDirectory);
+        _logger.Debug("RunBatchFileAsync:\n\n");
+        _logger.Debug("Command: {Command}", resolvedFilePath);
+        _logger.Debug("Working Directory: {WorkingDirectory}\n", batchWorkingDirectory);
 
         Exception? error = null;
         var timedOut = false;
@@ -1146,12 +1149,12 @@ internal class LauncherService : ILauncherService
                         // Kill the whole tree (WPF parity): children would otherwise keep
                         // running and lock the files the batch file started.
                         process.Kill(true);
-                        Log.Information("Batch file timed out after 5 minutes and was killed: {Path}",
+                        _logger.Information("Batch file timed out after 5 minutes and was killed: {Path}",
                             resolvedFilePath);
                     }
                     catch (Exception killEx)
                     {
-                        Log.Debug(killEx, "Failed to kill timed-out batch file {Path}", resolvedFilePath);
+                        _logger.Debug(killEx, "Failed to kill timed-out batch file {Path}", resolvedFilePath);
                     }
 
                     timedOut = true;
@@ -1163,7 +1166,7 @@ internal class LauncherService : ILauncherService
                     // Expected user condition (the batch file's emulator/tool failed, e.g. an
                     // incomplete ROM set) — Information level so it is never reported as a bug.
                     // The user still gets the error toast/status below.
-                    Log.Information("Batch file exited with code {ExitCode}: {Path}", process.ExitCode,
+                    _logger.Information("Batch file exited with code {ExitCode}: {Path}", process.ExitCode,
                         resolvedFilePath);
                     LogBatchFileContentsOnError(resolvedFilePath);
                     failureReason = $"Exit code: {process.ExitCode}";
@@ -1184,40 +1187,40 @@ internal class LauncherService : ILauncherService
                     // through to the generic Error log below — that reported them as bugs.
                     if (CheckApplicationControlPolicyService.IsApplicationControlPolicyBlocked(win32Ex))
                     {
-                        Log.Information(win32Ex, "Application control policy blocked launching batch file");
+                        _logger.Information(win32Ex, "Application control policy blocked launching batch file");
                         error = ex;
                         return;
                     }
 
                     if (CheckApplicationControlPolicyService.IsBlockedByAntivirus(win32Ex))
                     {
-                        Log.Information(win32Ex, "Antivirus software blocked launching batch file");
+                        _logger.Information(win32Ex, "Antivirus software blocked launching batch file");
                         error = ex;
                         return;
                     }
 
                     if (CheckApplicationControlPolicyService.IsElevationRequired(win32Ex))
                     {
-                        Log.Information(win32Ex, "Elevation required to launch batch file");
+                        _logger.Information(win32Ex, "Elevation required to launch batch file");
                         error = ex;
                         return;
                     }
 
                     if (CheckApplicationControlPolicyService.IsOperationCanceledByUser(win32Ex))
                     {
-                        Log.Information(win32Ex, "User cancelled launching batch file (UAC prompt)");
+                        _logger.Information(win32Ex, "User cancelled launching batch file (UAC prompt)");
                         return;
                     }
 
                     if (CheckApplicationControlPolicyService.IsInvalidExecutableFormat(win32Ex))
                     {
-                        Log.Information(win32Ex, "Invalid executable format: {Path}", resolvedFilePath);
+                        _logger.Information(win32Ex, "Invalid executable format: {Path}", resolvedFilePath);
                         error = ex;
                         return;
                     }
                 }
 
-                Log.Error(ex, "Failed to launch {Path}", resolvedFilePath);
+                _logger.Error(ex, "Failed to launch {Path}", resolvedFilePath);
                 LogBatchFileContentsOnError(resolvedFilePath);
                 error = ex;
             }
@@ -1292,7 +1295,7 @@ internal class LauncherService : ILauncherService
                              (OperatingSystem.IsWindows() && File.Exists(PathHelper.GetLongPath(resolvedFilePath)));
         if (!shortcutExists)
         {
-            Log.Information("Shortcut file not found: {Path}", resolvedFilePath);
+            _logger.Information("Shortcut file not found: {Path}", resolvedFilePath);
             await _messageBox.CustomErrorMessageBoxAsync($"Shortcut file not found: {resolvedFilePath}",
                 _localization.GetString("LaunchErrorTitle", "Launch Error"));
             return;
@@ -1304,7 +1307,7 @@ internal class LauncherService : ILauncherService
             targetUrl = ExtractUrlFromShortcutFile(resolvedFilePath);
             if (string.IsNullOrWhiteSpace(targetUrl))
             {
-                Log.Information("Invalid .url file format or missing URL in: {Path}", resolvedFilePath);
+                _logger.Information("Invalid .url file format or missing URL in: {Path}", resolvedFilePath);
                 await _messageBox.CustomErrorMessageBoxAsync($"Invalid .url file: {resolvedFilePath}",
                     _localization.GetString("LaunchErrorTitle", "Launch Error"));
                 return;
@@ -1319,7 +1322,7 @@ internal class LauncherService : ILauncherService
                 var protocol = targetUrl[..protocolIndex];
                 if (!IsProtocolRegistered(protocol))
                 {
-                    Log.Information(
+                    _logger.Information(
                         "Protocol handler '{Protocol}' is not registered. Cannot launch: {Url}",
                         protocol, targetUrl);
                     await _messageBox.ProtocolHandlerNotRegisteredMessageBoxAsync(protocol);
@@ -1330,12 +1333,12 @@ internal class LauncherService : ILauncherService
 
         if (targetUrl is not null)
         {
-            Log.Debug("LaunchShortcutFileAsync (.URL): Shortcut File: {ShortcutFile}, Target URL: {TargetUrl}",
+            _logger.Debug("LaunchShortcutFileAsync (.URL): Shortcut File: {ShortcutFile}, Target URL: {TargetUrl}",
                 resolvedFilePath, targetUrl);
         }
         else
         {
-            Log.Debug(
+            _logger.Debug(
                 "LaunchShortcutFileAsync (.LNK): Shortcut File: {ShortcutFile}, Working Directory: {WorkingDirectory}",
                 resolvedFilePath, Path.GetDirectoryName(resolvedFilePath) ?? AppDomain.CurrentDomain.BaseDirectory);
         }
@@ -1382,40 +1385,40 @@ internal class LauncherService : ILauncherService
                 {
                     if (CheckApplicationControlPolicyService.IsApplicationControlPolicyBlocked(win32Ex))
                     {
-                        Log.Information(win32Ex, "Application control policy blocked launching shortcut file");
+                        _logger.Information(win32Ex, "Application control policy blocked launching shortcut file");
                         error = ex;
                         return;
                     }
 
                     if (CheckApplicationControlPolicyService.IsBlockedByAntivirus(win32Ex))
                     {
-                        Log.Information(win32Ex, "Antivirus software blocked launching shortcut file");
+                        _logger.Information(win32Ex, "Antivirus software blocked launching shortcut file");
                         error = ex;
                         return;
                     }
 
                     if (CheckApplicationControlPolicyService.IsElevationRequired(win32Ex))
                     {
-                        Log.Information(win32Ex, "Elevation required to launch shortcut file");
+                        _logger.Information(win32Ex, "Elevation required to launch shortcut file");
                         error = ex;
                         return;
                     }
 
                     if (CheckApplicationControlPolicyService.IsOperationCanceledByUser(win32Ex))
                     {
-                        Log.Information(win32Ex, "User cancelled launching shortcut file (UAC prompt)");
+                        _logger.Information(win32Ex, "User cancelled launching shortcut file (UAC prompt)");
                         return;
                     }
 
                     if (CheckApplicationControlPolicyService.IsInvalidExecutableFormat(win32Ex))
                     {
-                        Log.Information(win32Ex, "Invalid executable format: {Path}", resolvedFilePath);
+                        _logger.Information(win32Ex, "Invalid executable format: {Path}", resolvedFilePath);
                         error = ex;
                         return;
                     }
                 }
 
-                Log.Error(ex, "Failed to launch {Path}", resolvedFilePath);
+                _logger.Error(ex, "Failed to launch {Path}", resolvedFilePath);
                 error = ex;
             }
         });
@@ -1430,9 +1433,9 @@ internal class LauncherService : ILauncherService
         IWindowContext windowContext)
     {
         var startTime = DateTime.Now;
-        Log.Debug("LaunchExecutableAsync:\n\n");
-        Log.Debug("Executable File: {ExecutableFile}", resolvedFilePath);
-        Log.Debug("Working Directory: {WorkingDirectory}\n", Path.GetDirectoryName(resolvedFilePath) ?? "");
+        _logger.Debug("LaunchExecutableAsync:\n\n");
+        _logger.Debug("Executable File: {ExecutableFile}", resolvedFilePath);
+        _logger.Debug("Working Directory: {WorkingDirectory}\n", Path.GetDirectoryName(resolvedFilePath) ?? "");
         Exception? error = null;
         await Task.Run(() =>
         {
@@ -1452,7 +1455,7 @@ internal class LauncherService : ILauncherService
                 if (process.ExitCode != 0 && !IsInEmulatorsToSkipList(selectedEmulatorManager.EmulatorName))
                     // Expected user condition (the launched executable failed) — Information level
                     // so it is never reported as a bug.
-                    Log.Information("Executable exited with code {ExitCode}: {Path}", process.ExitCode,
+                    _logger.Information("Executable exited with code {ExitCode}: {Path}", process.ExitCode,
                         resolvedFilePath);
             }
             catch (Exception ex)
@@ -1463,40 +1466,40 @@ internal class LauncherService : ILauncherService
                 {
                     if (CheckApplicationControlPolicyService.IsApplicationControlPolicyBlocked(win32Ex))
                     {
-                        Log.Information(win32Ex, "Application control policy blocked launching executable");
+                        _logger.Information(win32Ex, "Application control policy blocked launching executable");
                         error = ex;
                         return;
                     }
 
                     if (CheckApplicationControlPolicyService.IsBlockedByAntivirus(win32Ex))
                     {
-                        Log.Information(win32Ex, "Antivirus software blocked launching executable");
+                        _logger.Information(win32Ex, "Antivirus software blocked launching executable");
                         error = ex;
                         return;
                     }
 
                     if (CheckApplicationControlPolicyService.IsElevationRequired(win32Ex))
                     {
-                        Log.Information(win32Ex, "Elevation required to launch executable");
+                        _logger.Information(win32Ex, "Elevation required to launch executable");
                         error = ex;
                         return;
                     }
 
                     if (CheckApplicationControlPolicyService.IsOperationCanceledByUser(win32Ex))
                     {
-                        Log.Information(win32Ex, "User cancelled launching executable (UAC prompt)");
+                        _logger.Information(win32Ex, "User cancelled launching executable (UAC prompt)");
                         return;
                     }
 
                     if (CheckApplicationControlPolicyService.IsInvalidExecutableFormat(win32Ex))
                     {
-                        Log.Information(win32Ex, "Invalid executable format: {Path}", resolvedFilePath);
+                        _logger.Information(win32Ex, "Invalid executable format: {Path}", resolvedFilePath);
                         error = ex;
                         return;
                     }
                 }
 
-                Log.Error(ex, "Failed to launch {Path}", resolvedFilePath);
+                _logger.Error(ex, "Failed to launch {Path}", resolvedFilePath);
                 error = ex;
             }
         });
@@ -1526,7 +1529,7 @@ internal class LauncherService : ILauncherService
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error updating system play time in settings");
+            _logger.Error(ex, "Error updating system play time in settings");
         }
 
         // WPF parity: show "Playtime: h:mm:ss" toast and clear the status bar.
@@ -1548,7 +1551,7 @@ internal class LauncherService : ILauncherService
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error updating play history");
+            _logger.Error(ex, "Error updating play history");
         }
 
         // Report to stats API (fire-and-forget)
@@ -1629,7 +1632,7 @@ internal class LauncherService : ILauncherService
         // Skip error checking for known problematic emulators
         if (IsInEmulatorsToSkipList(emulatorName) || IsInEmulatorsToSkipList(Path.GetFileName(emulatorPath)))
         {
-            Log.Information(
+            _logger.Information(
                 "User just ran {Emulator}. Simple Launcher does not track error codes for this emulator.\n" +
                 "Exit code: {ExitCode}, Emulator: {EmulatorPath}, Parameters: {Arguments}",
                 emulatorName, exitCode, emulatorPath, arguments);
@@ -1645,7 +1648,7 @@ internal class LauncherService : ILauncherService
             // Information (not Warning): an emulator-side crash is an expected
             // condition, never a bug — keeps it out of the bug report service.
             case MemoryAccessViolation:
-                Log.Information(
+                _logger.Information(
                     "Memory access violation error running the emulator.\n" +
                     "Exit code: {ExitCode}, Emulator: {EmulatorPath}, Parameters: {Arguments}\n" +
                     "Stdout: {Stdout}\nStderr: {Stderr}",
@@ -1653,7 +1656,7 @@ internal class LauncherService : ILauncherService
                 return;
             // DEP violation — log only, no user notification
             case DepViolation:
-                Log.Information("Data Execution Prevention (DEP) violation error running the emulator.\n" +
+                _logger.Information("Data Execution Prevention (DEP) violation error running the emulator.\n" +
                                 "Exit code: {ExitCode}, Emulator: {EmulatorPath}, Parameters: {Arguments}\n" +
                                 "Stdout: {Stdout}\nStderr: {Stderr}",
                     exitCode, emulatorPath, arguments, stdout, stderr);
@@ -1667,7 +1670,7 @@ internal class LauncherService : ILauncherService
         // same handling as a native access violation — Information only, never a bug report.
         if (combinedOutput.Contains("Access violation", StringComparison.OrdinalIgnoreCase))
         {
-            Log.Information("Memory access violation error running the emulator.\n" +
+            _logger.Information("Memory access violation error running the emulator.\n" +
                             "Exit code: {ExitCode}, Emulator: {EmulatorPath}, Parameters: {Arguments}\n" +
                             "Stdout: {Stdout}\nStderr: {Stderr}",
                 exitCode, emulatorPath, arguments, stdout, stderr);
@@ -1677,7 +1680,7 @@ internal class LauncherService : ILauncherService
         // Ignore RetroArch "File open/read error" — not actionable
         if (combinedOutput.Contains("File open/read error", StringComparison.OrdinalIgnoreCase))
         {
-            Log.Debug("Ignored exit code {ExitCode} due to 'File open/read error' in output", exitCode);
+            _logger.Debug("Ignored exit code {ExitCode} due to 'File open/read error' in output", exitCode);
             return;
         }
 
@@ -1695,8 +1698,8 @@ internal class LauncherService : ILauncherService
                 combinedOutput.Contains("mkdir(", StringComparison.OrdinalIgnoreCase) &&
                 combinedOutput.Contains("Permission denied", StringComparison.OrdinalIgnoreCase):
             {
-                Log.Debug("RetroArch mkdir permission denied due to special characters in path");
-                Log.Warning(
+                _logger.Debug("RetroArch mkdir permission denied due to special characters in path");
+                _logger.Warning(
                     "RetroArch special characters error.\n" +
                     "Exit code: {ExitCode}, Emulator: {EmulatorPath}, Parameters: {Arguments}\n" +
                     "Stdout: {Stdout}\nStderr: {Stderr}",
@@ -1715,13 +1718,13 @@ internal class LauncherService : ILauncherService
             // RetroArch generic parameter issues
             case true:
             {
-                Log.Debug("RetroArch parameter issues detected");
+                _logger.Debug("RetroArch parameter issues detected");
                 // An emulator the app launched successfully but which then died is an
                 // emulator-side/environment outcome, not an app bug (bugs 67748/67749:
                 // the RetroArch AppImage died with exit code 135 before producing output) —
                 // Information only, so it never files a bug report. The user-facing
                 // parameter-issue dialog and AI fix flow below are unchanged.
-                Log.Information(
+                _logger.Information(
                     "RetroArch parameter issue.\n" +
                     "Exit code: {ExitCode}, Emulator: {EmulatorPath}, Parameters: {Arguments}\n" +
                     "Stdout: {Stdout}\nStderr: {Stderr}",
@@ -1746,8 +1749,8 @@ internal class LauncherService : ILauncherService
                 combinedOutput.Contains("WRONG LENGTH", StringComparison.OrdinalIgnoreCase) ||
                 combinedOutput.Contains("Required files are missing", StringComparison.OrdinalIgnoreCase):
             {
-                Log.Debug("MAME ROM set error detected");
-                Log.Information("MAME ROM set error.\n" +
+                _logger.Debug("MAME ROM set error detected");
+                _logger.Information("MAME ROM set error.\n" +
                                 "Exit code: {ExitCode}, Emulator: {EmulatorPath}, Parameters: {Arguments}\n" +
                                 "Stdout: {Stdout}\nStderr: {Stderr}",
                     exitCode, emulatorPath, arguments, stdout, stderr);
@@ -1767,7 +1770,7 @@ internal class LauncherService : ILauncherService
                 combinedOutput.Contains("Unknown system", StringComparison.OrdinalIgnoreCase) ||
                 combinedOutput.Contains("approximately matches the following", StringComparison.OrdinalIgnoreCase):
             {
-                Log.Debug("MAME Unknown system error detected");
+                _logger.Debug("MAME Unknown system error detected");
 
                 // MAME echoes the unresolved argument (bugs 67522/67529): when it contains a
                 // directory separator the user passed a full ROM path instead of the bare
@@ -1776,9 +1779,9 @@ internal class LauncherService : ILauncherService
                 // grounded in the actual failure instead of the config alone.
                 var mameDiagnosis = DiagnoseMameFullPathArgument(combinedOutput);
                 if (mameDiagnosis != null)
-                    Log.Information("[MAME Parameter Hint] {Hint}", mameDiagnosis);
+                    _logger.Information("[MAME Parameter Hint] {Hint}", mameDiagnosis);
 
-                Log.Information("MAME Unknown system error.\n" +
+                _logger.Information("MAME Unknown system error.\n" +
                                 "Exit code: {ExitCode}, Emulator: {EmulatorPath}, Parameters: {Arguments}\n" +
                                 "Stdout: {Stdout}\nStderr: {Stderr}", exitCode, emulatorPath, arguments, stdout,
                     stderr);
@@ -1800,8 +1803,8 @@ internal class LauncherService : ILauncherService
                 combinedOutput.Contains("Unable to load image", StringComparison.OrdinalIgnoreCase) ||
                 combinedOutput.Contains("No such file or directory", StringComparison.OrdinalIgnoreCase):
             {
-                Log.Debug("MAME Unable to load image error detected");
-                Log.Information("MAME Unable to load image error.\n" +
+                _logger.Debug("MAME Unable to load image error detected");
+                _logger.Information("MAME Unable to load image error.\n" +
                                 "Exit code: {ExitCode}, Emulator: {EmulatorPath}, Parameters: {Arguments}\n" +
                                 "Stdout: {Stdout}\nStderr: {Stderr}",
                     exitCode, emulatorPath, arguments, stdout, stderr);
@@ -1820,9 +1823,9 @@ internal class LauncherService : ILauncherService
             case true when
                 stderr.Contains("Warning: unknown option in INI", StringComparison.OrdinalIgnoreCase):
             {
-                Log.Debug("MAME unknown option in INI detected. Attempting to restore mame.ini from sample");
-                var restored = MameConfigurationService.RestoreMameIniFromSample(emulatorPath, Log.Logger);
-                Log.Debug(restored
+                _logger.Debug("MAME unknown option in INI detected. Attempting to restore mame.ini from sample");
+                var restored = MameConfigurationService.RestoreMameIniFromSample(emulatorPath, _logger);
+                _logger.Debug(restored
                     ? "mame.ini restored successfully. User should retry"
                     : "Failed to restore mame.ini from sample");
 
@@ -1840,8 +1843,8 @@ internal class LauncherService : ILauncherService
             (combinedOutput.Contains("SELFDecrypter", StringComparison.OrdinalIgnoreCase) ||
              combinedOutput.Contains("Reached the end of the file", StringComparison.OrdinalIgnoreCase)))
         {
-            Log.Debug("RPCS3 corrupt game dump error detected");
-            Log.Information("RPCS3 corrupt game dump error.\n" +
+            _logger.Debug("RPCS3 corrupt game dump error detected");
+            _logger.Information("RPCS3 corrupt game dump error.\n" +
                             "Exit code: {ExitCode}, Emulator: {EmulatorPath}, Parameters: {Arguments}\n" +
                             "Stdout: {Stdout}\nStderr: {Stderr}",
                 exitCode, emulatorPath, arguments, stdout, stderr);
@@ -1862,8 +1865,8 @@ internal class LauncherService : ILauncherService
         if (isRpcs3 &&
             combinedOutput.Contains("Log file open failed", StringComparison.OrdinalIgnoreCase))
         {
-            Log.Debug("RPCS3 log file open error detected");
-            Log.Information("RPCS3 log file open error.\n" +
+            _logger.Debug("RPCS3 log file open error detected");
+            _logger.Information("RPCS3 log file open error.\n" +
                             "Exit code: {ExitCode}, Emulator: {EmulatorPath}, Parameters: {Arguments}\n" +
                             "Stdout: {Stdout}\nStderr: {Stderr}",
                 exitCode, emulatorPath, arguments, stdout, stderr);
@@ -1884,8 +1887,8 @@ internal class LauncherService : ILauncherService
         const int statusDllNotFound = -1073741515;
         if (exitCode == statusDllNotFound)
         {
-            Log.Debug("Emulator missing system DLL error detected for {Emulator}", emulatorName);
-            Log.Information(
+            _logger.Debug("Emulator missing system DLL error detected for {Emulator}", emulatorName);
+            _logger.Information(
                 "Emulator missing system DLL error.\n" +
                 "Exit code: {ExitCode}, Emulator: {EmulatorPath}, Parameters: {Arguments}\n" +
                 "Stdout: {Stdout}\nStderr: {Stderr}",
@@ -1910,8 +1913,8 @@ internal class LauncherService : ILauncherService
             (stdout + "\n" + stderr).Contains("No mapping for the Unicode character",
                 StringComparison.OrdinalIgnoreCase))
         {
-            Log.Debug("Emulator Unicode/ANSI path conversion error detected for {Emulator}", emulatorName);
-            Log.Information(
+            _logger.Debug("Emulator Unicode/ANSI path conversion error detected for {Emulator}", emulatorName);
+            _logger.Information(
                 "Emulator Unicode/ANSI path conversion error.\n" +
                 "Exit code: {ExitCode}, Emulator: {EmulatorPath}, Parameters: {Arguments}\n" +
                 "Stdout: {Stdout}\nStderr: {Stderr}",
@@ -1929,8 +1932,8 @@ internal class LauncherService : ILauncherService
         // successfully but died on its own (environment, signal, bad content — not an
         // app bug), so Information only, never a bug report. The user-facing
         // could-not-launch dialog and AI fix flow below are unchanged.
-        Log.Debug("Exit code {ExitCode} detected for {Emulator}", exitCode, emulatorName);
-        Log.Information(
+        _logger.Debug("Exit code {ExitCode} detected for {Emulator}", exitCode, emulatorName);
+        _logger.Information(
             "Emulator exited with error.\n" +
             "Exit code: {ExitCode}, Emulator: {EmulatorPath}, Parameters: {Arguments}\n" +
             "Stdout: {Stdout}\nStderr: {Stderr}",
@@ -2084,16 +2087,16 @@ internal class LauncherService : ILauncherService
     ///     Locates the launchable file inside a mounted CHD drive for the given emulator
     ///     (mirror of the WPF ChdMountStrategy file selection).
     /// </summary>
-    private static string? FindGameFileInMountedChd(string mountedPath, ChdGameFileKind kind)
+    private string? FindGameFileInMountedChd(string mountedPath, ChdGameFileKind kind)
     {
         return kind switch
         {
-            ChdGameFileKind.EbootBin => FindEbootBin.FindEbootBinRecursive(mountedPath, Log.Logger, Log.Logger),
-            ChdGameFileKind.DefaultXex => FindDefaultXex.Find(mountedPath, Log.Logger),
-            ChdGameFileKind.ImageIso => FindImageIso.Find(mountedPath, Log.Logger),
-            ChdGameFileKind.DefaultXbe => FindDefaultXbe.Find(mountedPath, Log.Logger),
-            ChdGameFileKind.BinFile => FindBinFile.Find(mountedPath, Log.Logger),
-            ChdGameFileKind.CueFile => FindCueFile.Find(mountedPath, Log.Logger),
+            ChdGameFileKind.EbootBin => FindEbootBin.FindEbootBinRecursive(mountedPath, _logger, _logger),
+            ChdGameFileKind.DefaultXex => FindDefaultXex.Find(mountedPath, _logger),
+            ChdGameFileKind.ImageIso => FindImageIso.Find(mountedPath, _logger),
+            ChdGameFileKind.DefaultXbe => FindDefaultXbe.Find(mountedPath, _logger),
+            ChdGameFileKind.BinFile => FindBinFile.Find(mountedPath, _logger),
+            ChdGameFileKind.CueFile => FindCueFile.Find(mountedPath, _logger),
             _ => null
         };
     }
@@ -2112,27 +2115,27 @@ internal class LauncherService : ILauncherService
         CueFile
     }
 
-    private static void LogBatchFileContentsOnError(string batchFilePath)
+    private void LogBatchFileContentsOnError(string batchFilePath)
     {
         try
         {
             if (File.Exists(batchFilePath))
             {
                 var contents = File.ReadAllText(batchFilePath);
-                Log.Debug("Batch file contents for '{BatchFilePath}':\n{Contents}", batchFilePath, contents);
-                Log.Debug("End of batch file contents");
+                _logger.Debug("Batch file contents for '{BatchFilePath}':\n{Contents}", batchFilePath, contents);
+                _logger.Debug("End of batch file contents");
             }
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "Could not read batch file contents for logging: {BatchFilePath}", batchFilePath);
+            _logger.Debug(ex, "Could not read batch file contents for logging: {BatchFilePath}", batchFilePath);
         }
     }
 
     /// <summary>
     ///     Extracts the URL from a .url internet shortcut file (URL=... line).
     /// </summary>
-    private static string? ExtractUrlFromShortcutFile(string shortcutPath)
+    private string? ExtractUrlFromShortcutFile(string shortcutPath)
     {
         try
         {
@@ -2144,7 +2147,7 @@ internal class LauncherService : ILauncherService
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "Failed to read .url shortcut {Path}", shortcutPath);
+            _logger.Debug(ex, "Failed to read .url shortcut {Path}", shortcutPath);
         }
 
         return null;
@@ -2156,7 +2159,7 @@ internal class LauncherService : ILauncherService
     ///     Callers must guard with <see cref="OperatingSystem.IsWindows()" />.
     /// </summary>
     [SupportedOSPlatform("windows")]
-    private static bool IsProtocolRegistered(string protocol)
+    private bool IsProtocolRegistered(string protocol)
     {
         if (string.IsNullOrEmpty(protocol)) return false;
 
@@ -2166,7 +2169,7 @@ internal class LauncherService : ILauncherService
             using var protocolKey = Registry.ClassesRoot.OpenSubKey(protocol.ToLowerInvariant());
             if (protocolKey == null)
             {
-                Log.Debug("[IsProtocolRegistered] Protocol key '{Protocol}' not found in HKEY_CLASSES_ROOT",
+                _logger.Debug("[IsProtocolRegistered] Protocol key '{Protocol}' not found in HKEY_CLASSES_ROOT",
                     protocol.ToLowerInvariant());
                 return false;
             }
@@ -2175,7 +2178,7 @@ internal class LauncherService : ILauncherService
             using var shellOpenCommandKey = protocolKey.OpenSubKey(@"shell\open\command");
             if (shellOpenCommandKey == null)
             {
-                Log.Debug(@"[IsProtocolRegistered] 'shell\open\command' subkey not found for protocol '{Protocol}'.",
+                _logger.Debug(@"[IsProtocolRegistered] 'shell\open\command' subkey not found for protocol '{Protocol}'.",
                     protocol.ToLowerInvariant());
                 return false;
             }
@@ -2183,19 +2186,19 @@ internal class LauncherService : ILauncherService
             var command = shellOpenCommandKey.GetValue(null) as string;
             if (string.IsNullOrWhiteSpace(command))
             {
-                Log.Debug("[IsProtocolRegistered] Command handler is empty for protocol '{Protocol}'",
+                _logger.Debug("[IsProtocolRegistered] Command handler is empty for protocol '{Protocol}'",
                     protocol.ToLowerInvariant());
                 return false;
             }
 
-            Log.Debug("[IsProtocolRegistered] Protocol '{Protocol}' is registered with command: '{Command}'",
+            _logger.Debug("[IsProtocolRegistered] Protocol '{Protocol}' is registered with command: '{Command}'",
                 protocol.ToLowerInvariant(), command);
             return true;
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Error checking if protocol '{Protocol}' is registered", protocol);
-            Log.Debug(ex, "[IsProtocolRegistered] Error checking protocol '{Protocol}':", protocol);
+            _logger.Error(ex, "Error checking if protocol '{Protocol}' is registered", protocol);
+            _logger.Debug(ex, "[IsProtocolRegistered] Error checking protocol '{Protocol}':", protocol);
             return false;
         }
     }
