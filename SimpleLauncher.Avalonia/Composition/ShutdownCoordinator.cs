@@ -3,6 +3,7 @@ using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Avalonia.Services.TrayIcon;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.GamePad;
+using SimpleLauncher.Core.Services.Lifecycle;
 
 namespace SimpleLauncher.Avalonia.Composition;
 
@@ -28,6 +29,20 @@ internal sealed class ShutdownCoordinator
     /// </summary>
     internal void Shutdown()
     {
+        try
+        {
+            var backgroundTasks = _services?.GetService<BackgroundTaskTracker>();
+            if (backgroundTasks is not null &&
+                !backgroundTasks.CancelAndWait(TimeSpan.FromSeconds(5)))
+            {
+                Log.Debug("Background tasks did not finish within the shutdown timeout");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "Error canceling background tasks on shutdown");
+        }
+
         try
         {
             _services?.GetService<AvaloniaTrayIconManager>()?.Dispose();

@@ -42,6 +42,7 @@ using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services;
 using SimpleLauncher.Core.Services.CheckForFileLock;
 using SimpleLauncher.Core.Services.CleanAndDeleteFiles;
+using SimpleLauncher.Core.Services.Lifecycle;
 using SimpleLauncher.Core.Services.Converters;
 using SimpleLauncher.Core.Services.DownloadService;
 using SimpleLauncher.Core.Services.EasyMode;
@@ -182,6 +183,7 @@ internal static class AvaloniaServiceRegistration
 
         // ── Core services (from SimpleLauncher.Core) ──
         services.AddSingleton<InputSanitizerService>();
+        services.AddSingleton<BackgroundTaskTracker>();
         // Register the SAME instance wired to Serilog (see OnFrameworkInitializationCompleted)
         // so DI consumers share one sink instead of an uninitialized dead instance.
         if (bugReportSink is not null) services.AddSingleton(bugReportSink);

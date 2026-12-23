@@ -15,6 +15,7 @@ using SimpleLauncher.Avalonia.Services.UsageStats;
 // ReSharper disable once RedundantUsingDirective
 using SimpleLauncher.Avalonia.Views;
 using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Services.Lifecycle;
 using SimpleLauncher.Core.Services.SettingsManager;
 using BugReportApiSink = SimpleLauncher.Core.Services.DebugAndBugReport.BugReportApiSink;
 #if WINDOWS
@@ -107,7 +108,7 @@ internal sealed class StartupOrchestrator
         try
         {
             var cleanupService = _services.GetRequiredService<ICleanSimpleLauncherFolderService>();
-            _ = Task.Run(() =>
+            _services.GetRequiredService<BackgroundTaskTracker>().Run("SimpleLauncher folder cleanup", _ =>
             {
                 try
                 {
@@ -118,6 +119,8 @@ internal sealed class StartupOrchestrator
                 {
                     Log.Error(ex, "Failed to cleanup trash in SimpleLauncher folder");
                 }
+
+                return Task.CompletedTask;
             });
         }
         catch (Exception ex)
@@ -207,7 +210,8 @@ internal sealed class StartupOrchestrator
                 mainWindow.SetNextPageButtonEnabled(false);
             };
 
-            _ = RunStartupTasksAsync(lifecycle);
+            _services.GetRequiredService<BackgroundTaskTracker>().Run("Startup tasks",
+                _ => RunStartupTasksAsync(lifecycle));
         }
         catch (Exception ex)
         {
@@ -283,7 +287,8 @@ internal sealed class StartupOrchestrator
             Log.Error(ex, "Failed to run the startup initialization tasks");
         }
 
-        _ = Task.Run(async () =>
+        var backgroundTasks = _services.GetRequiredService<BackgroundTaskTracker>();
+        backgroundTasks.Run("Usage stats reporting", async _ =>
         {
             try
             {
@@ -296,7 +301,7 @@ internal sealed class StartupOrchestrator
         });
 
         // Call ApplicationStats API on startup (WPF parity)
-        _ = Task.Run(async () =>
+        backgroundTasks.Run("ApplicationStats startup call", async _ =>
         {
             try
             {

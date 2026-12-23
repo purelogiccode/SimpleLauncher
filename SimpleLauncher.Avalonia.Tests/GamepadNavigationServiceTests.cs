@@ -115,6 +115,7 @@ public class GamepadNavigationServiceTests
                 menuRequests++;
                 return true;
             });
+            service.ActiveTargetProvider = () => w;
             return w;
         });
 
@@ -163,6 +164,7 @@ public class GamepadNavigationServiceTests
             var w = new Window { Width = 420, Height = 320, Content = viewer };
             w.Show();
             service.Attach(w, () => false);
+            service.ActiveTargetProvider = () => w;
             panel.Children[0].Focus();
             Dispatcher.UIThread.RunJobs();
             return w;
@@ -199,6 +201,7 @@ public class GamepadNavigationServiceTests
                 menuRequests++;
                 return true;
             });
+            service.ActiveTargetProvider = () => window;
             mainButton.Focus();
             return window;
         });
@@ -293,6 +296,7 @@ public class GamepadNavigationServiceTests
             };
             w.Show();
             navigationService.Attach(w, openContextMenu ?? (() => false));
+            navigationService.ActiveTargetProvider = () => w;
             return w;
         });
 

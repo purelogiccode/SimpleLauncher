@@ -281,6 +281,8 @@ script renames it to `SimpleLauncher.exe`.
   registrations; `AppLogging` configures Serilog, `StartupOrchestrator` runs post-DI startup,
   `StartupArguments` parses language arguments, and `ShutdownCoordinator` runs ordered cleanup.
   `App.axaml.cs` keeps single-instance handling, lifetime wiring, and global exception handlers.
+  Fire-and-forget startup work is tracked by Core's `BackgroundTaskTracker` and cancelled/drained
+  during shutdown.
 - `ArchitectureGuardTests` protects key boundaries: `SimpleLauncher.Core` cannot reference or
   import UI frameworks, `SimpleLauncher.Diagnostics` has no project references, and `#if WINDOWS`
   in Core is restricted to approved platform-adapter files.

@@ -104,7 +104,7 @@ Status markers:
 
 - [ ] Pass `CancellationToken` through all long-running async operations.
 - [ ] Add an operation/generation scope for loads and UI refreshes so stale async work cannot overwrite newer state.
-- [ ] Track fire-and-forget work through a background-task service so shutdown can cancel and drain it.
+- [x] Track startup/background fire-and-forget work through `BackgroundTaskTracker` so shutdown cancels and drains it (`BackgroundTaskTrackerTests`; used by `StartupOrchestrator` and `ShutdownCoordinator`).
 - [ ] Keep explicit UI dispatch boundaries (`IDispatcherService`) and never block the UI thread.
 - [ ] Audit `Thread.Sleep`/`Task.Delay` usage and replace polling delays with cancellable waits/timeouts where practical.
 - [ ] Keep ownership rules for background threads explicit (for example audio playback) and ensure `Dispose` never joins a blocked thread.
@@ -153,7 +153,7 @@ Status markers:
 - [x] Implement `AsyncResourceScope` and adopt it in the main `LauncherService` cleanup.
 - [ ] Layer a `LaunchSession` abstraction on top of `AsyncResourceScope` and adopt it in remaining strategies/mount services.
 - [x] Introduce `OperationResult` and boundary-based logging/classification in stats/ApplicationStats; remaining flows can adopt it incrementally.
-- [ ] Add cancellation, generation scopes, and tracked background work.
+- [x] Add tracked background work (`BackgroundTaskTracker`) with shutdown cancellation/drain; retain existing generation scopes and expand cancellation coverage incrementally.
 - [ ] Consolidate persistence and migrations behind `IAppDataStore`.
 - [ ] Add race/failure/crash-recovery tests around launch, mounts, and storage.
 
