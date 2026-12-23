@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Sockets;
-using System.Reflection;
 using System.Text;
 using Microsoft.Extensions.Configuration;
 using Moq;
@@ -14,8 +13,7 @@ namespace SimpleLauncher.Avalonia.Tests;
 
 /// <summary>
 ///     This collection must never run in parallel with other test classes: its tests
-///     mutate the static <see cref="App.ServiceProvider" /> (installed via reflection),
-///     which leaks across test classes while the static lives.
+///     mutate the process-wide API key initialized by <see cref="AppConstants" />.
 /// </summary>
 [CollectionDefinition(nameof(NetworkFailureLogging), DisableParallelization = true)]
 public sealed class NetworkFailureLogging;
@@ -41,12 +39,6 @@ public class ApplicationStatsNetworkFailureTests
         httpClientFactory.Setup(factory => factory.CreateClient(It.IsAny<string>()))
             .Returns(() => new HttpClient(new DnsFailureHandler()));
 
-        var serviceProvider = new Mock<IServiceProvider>();
-        serviceProvider.Setup(provider => provider.GetService(typeof(IHttpClientFactory)))
-            .Returns(httpClientFactory.Object);
-        serviceProvider.Setup(provider => provider.GetService(typeof(ILogger))).Returns(logger);
-        SetAppServiceProvider(serviceProvider.Object);
-
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
             {
@@ -54,17 +46,10 @@ public class ApplicationStatsNetworkFailureTests
             })
             .Build();
 
-        try
-        {
-            await ApplicationStats.CallApplicationStatsAsync(configuration, logger);
+        await ApplicationStats.CallApplicationStatsAsync(configuration, logger, httpClientFactory.Object);
 
-            Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
-            Assert.Contains(sink.Events, static e => e.Level == LogEventLevel.Information);
-        }
-        finally
-        {
-            SetAppServiceProvider(null!);
-        }
+        Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
+        Assert.Contains(sink.Events, static e => e.Level == LogEventLevel.Information);
     }
 
     [Fact]
@@ -202,15 +187,6 @@ public class ApplicationStatsNetworkFailureTests
         Assert.Contains("CallType: emulator", message, StringComparison.Ordinal);
         Assert.Contains("EmulatorName: Openmsx", message, StringComparison.Ordinal);
         Assert.DoesNotContain("API request failed.", message, StringComparison.Ordinal);
-    }
-
-    private static void SetAppServiceProvider(IServiceProvider? provider)
-    {
-        var property = typeof(App).GetProperty(nameof(App.ServiceProvider), BindingFlags.Static | BindingFlags.Public);
-        Assert.NotNull(property);
-        var setter = property.GetSetMethod(true);
-        Assert.NotNull(setter);
-        setter.Invoke(null, [provider]);
     }
 
     private static string EncodeApiKey(string apiKey)

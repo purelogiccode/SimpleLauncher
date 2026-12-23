@@ -4,20 +4,14 @@
         <OutputType>WinExe</OutputType>
         <TargetFramework>net11.0-windows</TargetFramework>
         <UseWPF>true</UseWPF>
-        <LangVersion>15</LangVersion>
-        <Nullable>enable</Nullable>
-
-        <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
 
-        <CopyDocumentationFileToOutputDirectory>false</CopyDocumentationFileToOutputDirectory>
+
         <ApplicationIcon>icon\file.ico</ApplicationIcon>
-        <Company>PureLogicCode.com</Company>
         <IsPackable>false</IsPackable>
         <AssemblyVersion>1.1.0</AssemblyVersion>
         <FileVersion>1.1.0</FileVersion>
         <Version>1.1.0</Version>
-        <NeutralLanguage>en</NeutralLanguage>
     </PropertyGroup>
 
     <ItemGroup>
@@ -29,23 +23,23 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Meziantou.Analyzer" Version="3.0.362">
+        <PackageReference Include="Meziantou.Analyzer">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="MessagePack" Version="4.1.2" />
-        <PackageReference Include="MessagePack.Annotations" Version="4.1.2" />
+        <PackageReference Include="MessagePack" />
+        <PackageReference Include="MessagePack.Annotations" />
         <!-- MessagePack 4 ships its own source generator/analyzer; the standalone
              MessagePackAnalyzer 3.1.12 could not load its types against 4.0.0 and broke
              `jb inspectcode` on the whole solution. -->
-        <PackageReference Include="Roslynator.Analyzers" Version="5.1.0">
+        <PackageReference Include="Roslynator.Analyzers">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="Serilog" Version="4.4.2" />
-        <PackageReference Include="Serilog.Sinks.Async" Version="2.2.0" />
-        <PackageReference Include="Serilog.Sinks.Debug" Version="3.0.1" />
-        <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
+        <PackageReference Include="Serilog" />
+        <PackageReference Include="Serilog.Sinks.Async" />
+        <PackageReference Include="Serilog.Sinks.Debug" />
+        <PackageReference Include="Serilog.Sinks.File" />
     </ItemGroup>
 
 </Project>

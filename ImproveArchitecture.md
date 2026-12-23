@@ -1,0 +1,165 @@
+# Simple Launcher — Architecture Improvement Plan
+
+Goal: make Simple Launcher more reliable, easier to test, and easier to maintain without a risky big-bang rewrite.
+
+Status markers:
+
+- `[x]` already in place / preserve
+- `[ ]` improvement to implement
+
+## Current strengths to preserve
+
+- [x] Keep `SimpleLauncher.Core` as the home for shared, mostly UI-agnostic business logic.
+- [x] Keep `SimpleLauncher.Diagnostics` as the shared logging and bug-report layer.
+- [x] Keep named `HttpClient` registrations with explicit timeout/resilience configuration.
+- [x] Keep strategy-based launching (`ILaunchStrategy`) and scanner/import interfaces.
+- [x] Keep shared localization packs with key-parity tests.
+- [x] Keep the bug-report policy: expected user/environment conditions at `Information`, genuine defects at `Warning`+.
+- [x] Keep the fast `SimpleLauncher.Avalonia.Tests` suite and the separated slow suite.
+- [x] Keep existing accessibility, version consistency, localization, and regression guards.
+
+## 1. Centralize build and dependency metadata
+
+- [x] Add `Directory.Packages.props` and enable Central Package Management so each NuGet package has one version for the solution (the frozen WPF reference opts out and keeps its original package set).
+- [x] Remove duplicate `Version` attributes from individual active `.csproj` files and reference central package versions.
+- [x] Add `Directory.Build.props` for shared build settings: nullable, language version, common properties, documentation generation, neutral language.
+- [ ] Centralize the canonical application version in one imported props file instead of duplicating it across Avalonia, Core, Diagnostics, Updater, and manifests. *(Deferred: `AGENTS.md` designates `SimpleLauncher.Avalonia.csproj` as the canonical source consumed by packaging scripts and `VersionConsistencyTests`; moving it requires coordinated script/test migration.)*
+- [x] Keep version-consistency tests as a safety net while the canonical version remains in `SimpleLauncher.Avalonia.csproj`.
+- [x] Pin the .NET SDK in `global.json` so local and CI builds use the same toolchain.
+- [x] Review shared/duplicated analyzer settings so warnings are enforced consistently across projects.
+
+## 2. Retire the frozen WPF reference from the active tree
+
+- [ ] Move the frozen `SimpleLauncher/` WPF reference app and `SimpleLauncher.Wpf.Reference.sln` to an archive branch/tag or a separate reference repository.
+- [ ] Stop Dependabot, analysis, and contributor attention from being spent on the frozen WPF project.
+- [ ] Remove duplicated WPF-only infrastructure from the active tree once archived, including the legacy `SimpleLauncher.Tests` / `SimpleLauncher.SlowTests` remnants if still present and unused.
+- [ ] Update architecture and project documentation to describe the Avalonia app as the single shipped application.
+- [ ] Ensure migration notes clearly record where the frozen WPF reference can be found.
+
+## 3. Replace ambient/static dependencies with explicit injection
+
+- [ ] Reduce direct `App.ServiceProvider` lookups (currently ~95 in `SimpleLauncher.Avalonia`) by injecting dependencies through constructors.
+- [x] Remove service-locator dependencies from `ApplicationStats`, `SoundConfigurationWindow`/`SoundConfigurationViewModel`, and `AboutWindow` via constructor injection.
+- [ ] Allow service-locator access only in the composition root or unavoidable UI/view-creation boundaries.
+- [x] Extract dependency registration from `App.axaml.cs` into `Composition/AvaloniaServiceRegistration.cs`.
+- [ ] Extract remaining startup sequencing from `App.axaml.cs` into a `StartupOrchestrator` with ordered, testable steps.
+- [ ] Extract shutdown/cleanup from `App.axaml.cs` into a `ShutdownCoordinator` that cancels and drains tracked work deterministically.
+- [ ] Enable and maintain `ValidateOnBuild` and consider `ValidateScopes` so DI misconfiguration fails at startup.
+- [ ] Replace static `Log.Logger` usage in Core and services with injected `ILogger` instances.
+- [ ] Remove or isolate static mutable state such as `AppConstants.InitializeApiKey(...)`; load values through options/services once at startup.
+- [ ] Make statics safe for tests: avoid process-wide state that forces test collections to serialize.
+
+## 4. Break up the largest components
+
+- [ ] Reduce `MainWindow.axaml.cs` (~3,350 lines) by moving user flows and UI orchestration into feature coordinators/ViewModels; keep the view focused on layout, bindings, and window lifecycle.
+- [ ] Reduce `MainViewModel` (~2,000 lines) by splitting feature-specific state and commands.
+- [ ] Split `LauncherService` (~2,100 lines) into launch preparation, process launch, post-launch handling, and error/dialog coordination.
+- [ ] Split `MountZipFiles` (~1,600 lines) into archive inspection, extracted/mounted path resolution, process orchestration, and cleanup.
+- [ ] Split `SettingsManagerService` (~1,400 lines) around settings access, migration/fallback, and persistence concerns.
+- [ ] Split large UI files such as `EditSystemWindow.axaml.cs` and `AvaloniaCheckForUpdatesService` by responsibility.
+- [ ] Replace the huge per-message `IMessageBoxLibraryService` contract (~1,600 lines) with a smaller localization/dialog abstraction using message keys/templates and arguments.
+- [ ] Move localized message templates into the existing JSON localization packs so messages can change without changing interfaces and implementations.
+- [ ] Keep `MessageBoxLibraryService` implementations small UI adapters rather than message catalogs.
+- [ ] Introduce feature folders/modules inside Core as internal boundaries; make `internal` the default and expose only contracts needed by the app and tests.
+
+## 5. Add an explicit launch-session and resource lifecycle
+
+- [ ] Introduce a `LaunchSession` / `ResourceScope` abstraction that owns mounts, temporary extraction folders, child processes, conversions, and cleanup actions.
+- [ ] Register cleanup actions in reverse order and make session disposal idempotent.
+- [ ] Implement cancellation-aware `IAsyncDisposable` for launch sessions.
+- [ ] Refactor launch strategies and mount services to create/use a session instead of coordinating cleanup manually in multiple places.
+- [ ] Ensure mount/launch failures, early process exits, and cancellation always release resources.
+- [ ] Replace ad-hoc polling loops with a shared cancellable wait/poll helper with explicit timeouts.
+- [ ] Add tests for common failure races: mount timeout, missing file in mount, process start failure, early process exit, cancellation during extraction/conversion.
+- [ ] Keep platform differences out of session ownership rules; platforms provide adapters, the session owns the lifecycle.
+
+## 6. Make outcome and error classification explicit
+
+- [ ] Introduce Core-level result/outcome types such as `OperationResult` / `Result<T>` with categories like `Success`, `UserError`, `EnvironmentUnavailable`, `ExternalServiceFailure`, `UnexpectedBug`.
+- [ ] Return operation outcomes from launch, mount, scan, download, update, import, and config-injection flows.
+- [ ] Log once at the operation boundary based on the outcome category instead of choosing `Information` vs `Error` ad hoc at each call site.
+- [ ] Keep exceptions for truly exceptional defects; use expected outcomes for user/environment problems.
+- [ ] Preserve the existing bug-report contract and full environment/inner-exception reporting in `SimpleLauncher.Diagnostics`.
+- [ ] Add tests asserting outcome categories rather than depending only on log-level side effects.
+- [ ] Audit existing `catch (Exception)` blocks and ensure expected conditions cannot accidentally become bug reports.
+
+## 7. Make persistence a single, versioned boundary
+
+- [ ] Define a small `IAppDataStore`/repository layer for settings, systems, favorites, play history, and related user data.
+- [ ] Standardize on SQLite-backed persistence with explicit schema version and migration steps.
+- [ ] Keep legacy imports/migrations isolated behind dedicated migrators and test them independently.
+- [ ] Centralize atomic file writes (temp file + replace/rename, backup, retry) in one helper instead of repeating patterns.
+- [ ] Avoid wrapping every `System.IO` call globally, but route all durable app-data writes through the storage boundary.
+- [ ] Keep file-format parsers/writers (XML, JSON, MessagePack, SQLite) behind interfaces so features do not depend on storage details.
+- [ ] Add migration, backup, and crash-recovery tests for upgrades from legacy formats.
+- [ ] Review direct `File.*` / `Directory.*` usage (~760 / ~440 call sites) and classify which should move behind storage/path/tool abstractions versus remain local UI/domain operations.
+
+## 8. Tighten async, concurrency, and background-work ownership
+
+- [ ] Pass `CancellationToken` through all long-running async operations.
+- [ ] Add an operation/generation scope for loads and UI refreshes so stale async work cannot overwrite newer state.
+- [ ] Track fire-and-forget work through a background-task service so shutdown can cancel and drain it.
+- [ ] Keep explicit UI dispatch boundaries (`IDispatcherService`) and never block the UI thread.
+- [ ] Audit `Thread.Sleep`/`Task.Delay` usage and replace polling delays with cancellable waits/timeouts where practical.
+- [ ] Keep ownership rules for background threads explicit (for example audio playback) and ensure `Dispose` never joins a blocked thread.
+- [ ] Add tests for cancellation, shutdown with in-flight work, and stale-load suppression.
+
+## 9. Separate platform adapters cleanly
+
+- [ ] Keep platform-neutral domain contracts in Core and move platform-specific behavior behind adapters for Windows, Linux, and macOS.
+- [ ] Extract adapters for process launching, filesystem/mount behavior, audio, gamepad input, credential protection, hotkeys, screenshots, and store scanning.
+- [ ] Prefer capability checks (`IPlatformCapabilities` or feature interfaces) over `#if WINDOWS` in business services.
+- [ ] Confine `#if WINDOWS` to platform adapter implementation files where possible.
+- [ ] Review Core’s Windows-oriented dependencies (`SharpDX`, `ProtectedData`, Windows-only audio packages) and isolate them in platform-specific projects or conditional adapter assemblies if the split remains worthwhile.
+- [ ] Keep cross-platform tests able to run against fake/in-memory platform adapters.
+
+## 10. Add architecture fitness tests and documentation guards
+
+- [x] Add tests/guards that Core does not reference UI projects/frameworks or import UI namespaces, and that Diagnostics has no project references (`ArchitectureGuardTests`).
+- [ ] Add tests/guards that production services do not use static `Log.Logger` directly.
+- [x] Add tests/guards limiting `#if WINDOWS` in Core to approved platform adapter files (`ArchitectureGuardTests`).
+- [ ] Add tests/guards for use of injectable time/clock abstractions in timing-sensitive domain seams instead of `DateTime.Now`/`UtcNow`/`Task.Delay`.
+- [ ] Add contract tests for launch strategies, persistence migrations, file formats, and store/Frontend import readers.
+- [ ] Keep headless Avalonia smoke tests and extend them around dialogs, loading overlays, and shutdown paths.
+- [ ] Update architecture docs whenever project boundaries, DI ownership, or persistence formats change so documentation does not drift behind the code.
+
+## Suggested delivery order
+
+### Phase 1 — Low-risk housekeeping and clarity
+
+- [x] Introduce `Directory.Packages.props` and `Directory.Build.props`.
+- [ ] Centralize version metadata. *(Deferred pending packaging-script/test migration; see section 1.)*
+- [ ] Archive/remove the frozen WPF reference from the active tree.
+- [ ] Update architecture and project docs to match the Avalonia-first reality.
+- [ ] Make `internal` the default for Core types not needed externally.
+
+### Phase 2 — Composition and structure
+
+- [ ] Extract `AppHost`/`StartupOrchestrator`/`ShutdownCoordinator` from `App.axaml.cs`.
+- [x] Extract `AvaloniaServiceRegistration` from `App.axaml.cs`.
+- [ ] Remove new uses of `App.ServiceProvider` and inject dependencies through constructors (in progress; initial services migrated).
+- [ ] Introduce the keyed localization/dialog service and begin shrinking `IMessageBoxLibraryService`.
+- [ ] Split the largest services and views along the responsibilities listed above.
+
+### Phase 3 — Reliability core
+
+- [ ] Implement `LaunchSession` / `ResourceScope`.
+- [ ] Introduce `OperationResult` and boundary-based logging/classification.
+- [ ] Add cancellation, generation scopes, and tracked background work.
+- [ ] Consolidate persistence and migrations behind `IAppDataStore`.
+- [ ] Add race/failure/crash-recovery tests around launch, mounts, and storage.
+
+### Phase 4 — Platform and long-term guards
+
+- [ ] Extract platform adapters and remove scattered `#if WINDOWS` from business logic.
+- [ ] Add architecture fitness tests.
+- [ ] Review remaining oversized files and duplicated logic against the new boundaries.
+- [ ] Keep dependency upgrades centralized and CI warning-clean with `jb inspectcode`.
+
+## Explicit non-goals / cautions
+
+- [ ] Do not attempt a full rewrite of the application into a new architecture.
+- [ ] Do not add abstractions for every framework API; introduce seams where testing, platform variance, resource lifetime, or reliability actually requires them.
+- [ ] Do not split Core into many micro-projects unless package/target/platform boundaries justify the overhead.
+- [ ] Do not loosen existing regression, accessibility, localization, version, or bug-report classification guards during refactoring.
+- [ ] Refactor incrementally behind passing builds and tests; keep each change reviewable.

@@ -3,24 +3,17 @@
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
         <TargetFramework>net11.0-windows</TargetFramework>
-        <ImplicitUsings>enable</ImplicitUsings>
-        <Nullable>enable</Nullable>
-
-        <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
 
-        <CopyDocumentationFileToOutputDirectory>false</CopyDocumentationFileToOutputDirectory>
-        <LangVersion>15</LangVersion>
+
         <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
         <UseWPF>true</UseWPF>
         <ApplicationIcon>icon\icon.ico</ApplicationIcon>
         <IsPackable>false</IsPackable>
         <AssemblyVersion>1.0.0</AssemblyVersion>
         <FileVersion>1.0.0</FileVersion>
-        <NeutralLanguage>en</NeutralLanguage>
         <DebugType>embedded</DebugType>
         <DebugSymbols>true</DebugSymbols>
-        <Company>PureLogicCode.com</Company>
     </PropertyGroup>
 
     <ItemGroup>
@@ -32,19 +25,19 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Meziantou.Analyzer" Version="3.0.362">
+        <PackageReference Include="Meziantou.Analyzer">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="MessagePack" Version="4.1.2" />
-        <PackageReference Include="Roslynator.Analyzers" Version="5.1.0">
+        <PackageReference Include="MessagePack" />
+        <PackageReference Include="Roslynator.Analyzers">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="Serilog" Version="4.4.2" />
-        <PackageReference Include="Serilog.Sinks.Async" Version="2.2.0" />
-        <PackageReference Include="Serilog.Sinks.Debug" Version="3.0.1" />
-        <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
+        <PackageReference Include="Serilog" />
+        <PackageReference Include="Serilog.Sinks.Async" />
+        <PackageReference Include="Serilog.Sinks.Debug" />
+        <PackageReference Include="Serilog.Sinks.File" />
     </ItemGroup>
 
 </Project>

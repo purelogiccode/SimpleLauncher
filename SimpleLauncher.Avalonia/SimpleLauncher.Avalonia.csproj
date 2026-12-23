@@ -3,16 +3,9 @@
         <TargetFrameworks>net11.0;net11.0-windows</TargetFrameworks>
         <RuntimeFrameworkVersion>11.0.0</RuntimeFrameworkVersion>
         <OutputType>WinExe</OutputType>
-        <ImplicitUsings>enable</ImplicitUsings>
         <IsPackable>false</IsPackable>
-        <Company>PureLogicCode.com</Company>
         <Product>Simple Launcher</Product>
-        <LangVersion>15</LangVersion>
-        <Nullable>enable</Nullable>
-        <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
-        <CopyDocumentationFileToOutputDirectory>false</CopyDocumentationFileToOutputDirectory>
-        <NeutralLanguage>en</NeutralLanguage>
         <RuntimeIdentifiers Condition="'$(TargetFramework)' == 'net11.0-windows'">win-x64;win-arm64</RuntimeIdentifiers>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <DebugType>embedded</DebugType>
@@ -91,35 +84,35 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-        <PackageReference Include="Meziantou.Analyzer" Version="3.0.362">
+        <PackageReference Include="CommunityToolkit.Mvvm" />
+        <PackageReference Include="Meziantou.Analyzer">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="Microsoft.Extensions.Configuration" Version="11.0.1" />
-        <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="11.0.1" />
-        <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="11.0.1" />
-        <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
-        <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.1" />
-        <PackageReference Include="Roslynator.Analyzers" Version="5.1.0">
+        <PackageReference Include="Microsoft.Extensions.Configuration" />
+        <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
+        <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+        <PackageReference Include="Microsoft.Extensions.Http" />
+        <PackageReference Include="Roslynator.Analyzers">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="Serilog" Version="4.4.2" />
-        <PackageReference Include="Serilog.Sinks.Async" Version="2.2.0" />
-        <PackageReference Include="Serilog.Sinks.Debug" Version="3.0.1" />
-        <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
+        <PackageReference Include="Serilog" />
+        <PackageReference Include="Serilog.Sinks.Async" />
+        <PackageReference Include="Serilog.Sinks.Debug" />
+        <PackageReference Include="Serilog.Sinks.File" />
         <!-- Avalonia 12.1.2; the References/Avalonia-12.1.1 tree is an older source snapshot -->
-        <PackageReference Include="Avalonia" Version="12.2.2" />
-        <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
-        <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
-        <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
+        <PackageReference Include="Avalonia" />
+        <PackageReference Include="Avalonia.Desktop" />
+        <PackageReference Include="Avalonia.Themes.Fluent" />
+        <PackageReference Include="Avalonia.Controls.DataGrid" />
         <!-- Official Avalonia virtualization panels (MIT). VirtualizingWrapPanel keeps the
              game-grid ListBox virtualization while preserving list-item accessibility. -->
-        <PackageReference Include="Avalonia.Labs.Panels" Version="12.2.0" />
+        <PackageReference Include="Avalonia.Labs.Panels" />
         <!-- Markdown.Avalonia 12.x is required for Avalonia 12 — 11.0.3 crashes with
              MissingMethodException (DynamicResourceExtension.ProvideValue) at XAML load -->
-        <PackageReference Include="Markdown.Avalonia" Version="12.0.2" />
+        <PackageReference Include="Markdown.Avalonia" />
         <!-- Windows-only screenshot capture (net11.0-windows TFM only; the net11.0 Linux TFM
              must not pull this in — System.Drawing.Common is Windows-only) -->
     </ItemGroup>
@@ -545,7 +538,7 @@
                           Private="false" />
     </ItemGroup>
     <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-windows'">
-      <PackageReference Include="System.Drawing.Common" Version="11.0.1" />
+      <PackageReference Include="System.Drawing.Common" />
     </ItemGroup>
 
     <!-- ── Staging path for the app payload's copy of the updater ──

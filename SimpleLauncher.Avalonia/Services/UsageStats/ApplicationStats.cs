@@ -4,7 +4,6 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using SimpleLauncher.Core;
 using SimpleLauncher.Core.Services;
 
@@ -17,7 +16,8 @@ namespace SimpleLauncher.Avalonia.Services.UsageStats;
 internal static class ApplicationStats
 {
     /// <summary>Asynchronously sends application version statistics to the remote API.</summary>
-    public static async Task CallApplicationStatsAsync(IConfiguration configuration, ILogger logErrors)
+    public static async Task CallApplicationStatsAsync(IConfiguration configuration, ILogger logErrors,
+        IHttpClientFactory httpClientFactory)
     {
         try
         {
@@ -26,7 +26,6 @@ internal static class ApplicationStats
                            "https://www.purelogiccode.com/ApplicationStats/stats";
             var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.0.0";
 
-            var httpClientFactory = App.ServiceProvider.GetRequiredService<IHttpClientFactory>();
             using var client = httpClientFactory.CreateClient("StatsClient");
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
 

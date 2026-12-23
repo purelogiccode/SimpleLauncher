@@ -1,0 +1,103 @@
+using System.Reflection;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+
+namespace SimpleLauncher.Avalonia.Tests;
+
+/// <summary>
+///     Lightweight architecture fitness tests that keep the main project boundaries explicit.
+/// </summary>
+public class ArchitectureGuardTests
+{
+    private static string GetRepositoryFilePath(string relativePath)
+    {
+        var assemblyLocation = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+        if (assemblyLocation == null)
+            throw new InvalidOperationException("Could not determine executing assembly location.");
+
+        var path = Path.Combine(assemblyLocation, "..", "..", "..", "..", relativePath);
+        return Path.GetFullPath(path);
+    }
+
+    private static XDocument LoadProject(string relativePath)
+    {
+        var path = GetRepositoryFilePath(relativePath);
+        Assert.True(File.Exists(path), $"{relativePath} not found at {path}");
+        return XDocument.Load(path);
+    }
+
+    [Fact]
+    public void CoreDoesNotReferenceUiProjectsOrFrameworks()
+    {
+        var project = LoadProject(Path.Combine("SimpleLauncher.Core", "SimpleLauncher.Core.csproj"));
+
+        var projectReferences = project.Descendants("ProjectReference")
+            .Select(element => (string?)element.Attribute("Include") ?? string.Empty)
+            .ToList();
+        Assert.DoesNotContain(projectReferences,
+            reference => reference.Contains("Avalonia", StringComparison.OrdinalIgnoreCase) ||
+                         reference.Contains("SimpleLauncher\\SimpleLauncher", StringComparison.OrdinalIgnoreCase));
+
+        var packageReferences = project.Descendants("PackageReference")
+            .Select(element => (string?)element.Attribute("Include") ?? string.Empty)
+            .ToList();
+        Assert.DoesNotContain(packageReferences,
+            package => package.StartsWith("Avalonia", StringComparison.OrdinalIgnoreCase) ||
+                       package.StartsWith("MahApps", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void CoreSourcesDoNotImportUiFrameworks()
+    {
+        var coreRoot = GetRepositoryFilePath("SimpleLauncher.Core");
+        var uiUsing = new Regex(@"^\s*using\s+(?:Avalonia|System\.Windows)\b", RegexOptions.Multiline,
+            TimeSpan.FromSeconds(1));
+
+        var violations = Directory.EnumerateFiles(coreRoot, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}",
+                StringComparison.Ordinal) &&
+                           !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}",
+                               StringComparison.Ordinal))
+            .Where(path => uiUsing.IsMatch(File.ReadAllText(path)))
+            .Select(path => Path.GetRelativePath(coreRoot, path))
+            .ToList();
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void DiagnosticsHasNoProjectReferences()
+    {
+        var project = LoadProject(Path.Combine("SimpleLauncher.Diagnostics", "SimpleLauncher.Diagnostics.csproj"));
+        Assert.Empty(project.Descendants("ProjectReference"));
+    }
+
+    [Fact]
+    public void WindowsConditionalCompilationInCoreIsConfinedToPlatformAdapters()
+    {
+        var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Services/GamePad/GamePadController.cs",
+            "Services/GamePad/SdlGamepadBackend.cs",
+            "Services/PlatformServices/WindowsCredentialProtector.cs",
+            "Services/PlaySound/PlaySoundEffects.cs",
+            "Services/TakeScreenshot/WindowManager.cs"
+        };
+
+        var coreRoot = GetRepositoryFilePath("SimpleLauncher.Core");
+        var windowsIf = new Regex(@"^\s*#if\b[^\r\n]*\bWINDOWS\b", RegexOptions.Multiline,
+            TimeSpan.FromSeconds(1));
+
+        var violations = Directory.EnumerateFiles(coreRoot, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}",
+                StringComparison.Ordinal) &&
+                           !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}",
+                               StringComparison.Ordinal))
+            .Where(path => windowsIf.IsMatch(File.ReadAllText(path)))
+            .Select(path => Path.GetRelativePath(coreRoot, path).Replace('\\', '/'))
+            .Where(relativePath => !allowed.Contains(relativePath))
+            .ToList();
+
+        Assert.Empty(violations);
+    }
+}

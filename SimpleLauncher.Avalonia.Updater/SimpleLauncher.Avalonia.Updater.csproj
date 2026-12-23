@@ -9,21 +9,14 @@
         <RuntimeFrameworkVersion>11.0.0</RuntimeFrameworkVersion>
         <!-- The single updater ships as Updater.exe; it also migrates legacy WPF installs. -->
         <AssemblyName>Updater</AssemblyName>
-        <Nullable>enable</Nullable>
-        <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
-        <CopyDocumentationFileToOutputDirectory>false</CopyDocumentationFileToOutputDirectory>
-        <ImplicitUsings>enable</ImplicitUsings>
         <AssemblyVersion>5.9.7</AssemblyVersion>
         <FileVersion>5.9.7</FileVersion>
         <Version>5.9.7</Version>
         <IsPackable>false</IsPackable>
-        <LangVersion>15</LangVersion>
         <ApplicationIcon>icon\icon.ico</ApplicationIcon>
-        <NeutralLanguage>en</NeutralLanguage>
         <DebugType>embedded</DebugType>
         <DebugSymbols>true</DebugSymbols>
-        <Company>PureLogicCode.com</Company>
         <Product>Simple Launcher Updater</Product>
         <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
         <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
@@ -49,22 +42,22 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Meziantou.Analyzer" Version="3.0.362">
+        <PackageReference Include="Meziantou.Analyzer">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="Roslynator.Analyzers" Version="5.1.0">
+        <PackageReference Include="Roslynator.Analyzers">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="Serilog" Version="4.4.2" />
-        <PackageReference Include="Serilog.Sinks.Async" Version="2.2.0" />
-        <PackageReference Include="Serilog.Sinks.Debug" Version="3.0.1" />
-        <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
-        <PackageReference Include="SharpCompress" Version="1.0.0" />
-        <PackageReference Include="Avalonia" Version="12.2.2" />
-        <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
-        <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+        <PackageReference Include="Serilog" />
+        <PackageReference Include="Serilog.Sinks.Async" />
+        <PackageReference Include="Serilog.Sinks.Debug" />
+        <PackageReference Include="Serilog.Sinks.File" />
+        <PackageReference Include="SharpCompress" />
+        <PackageReference Include="Avalonia" />
+        <PackageReference Include="Avalonia.Desktop" />
+        <PackageReference Include="Avalonia.Themes.Fluent" />
     </ItemGroup>
 
 </Project>

@@ -12,14 +12,17 @@ namespace SimpleLauncher.Avalonia.Tests;
 public class SoundConfigurationViewModelTests
 {
     private static SoundConfigurationViewModel CreateVm(out Mock<IMessageBoxLibraryService> messageBox,
-        out SettingsManagerService settings)
+        out SettingsManagerService settings, out Mock<IFilePickerService> filePicker)
     {
         messageBox = TestDependencies.MessageBox();
         settings = TestDependencies.Settings(messageBox: messageBox);
         settings.EnableNotificationSound = false;
+        filePicker = new Mock<IFilePickerService>();
+        filePicker.Setup(f => f.OpenFileAsync(It.IsAny<string>(), It.IsAny<string>()))
+            .ReturnsAsync((string?)null);
         var playSound = TestDependencies.PlaySound(settings);
         var vm = new SoundConfigurationViewModel(settings, playSound, TestDependencies.Logger().Object,
-            messageBox.Object, TestDependencies.ResourceProvider().Object);
+            messageBox.Object, TestDependencies.ResourceProvider().Object, filePicker.Object);
         return vm;
     }
 
@@ -32,7 +35,8 @@ public class SoundConfigurationViewModelTests
         settings.CustomNotificationSoundFile = "click.mp3";
 
         var vm = new SoundConfigurationViewModel(settings, TestDependencies.PlaySound(settings),
-            TestDependencies.Logger().Object, messageBox.Object, TestDependencies.ResourceProvider().Object);
+            TestDependencies.Logger().Object, messageBox.Object, TestDependencies.ResourceProvider().Object,
+            new Mock<IFilePickerService>().Object);
 
         Assert.True(vm.EnableNotificationSound);
         Assert.Equal("click.mp3", vm.NotificationSoundFile);
@@ -42,7 +46,7 @@ public class SoundConfigurationViewModelTests
     [Fact]
     public void TogglingEnableSound_SyncsSoundControlsEnabled()
     {
-        var vm = CreateVm(out _, out _);
+        var vm = CreateVm(out _, out _, out _);
         vm.EnableNotificationSound = true;
         Assert.True(vm.IsSoundControlsEnabled);
 
@@ -53,7 +57,7 @@ public class SoundConfigurationViewModelTests
     [Fact]
     public async Task PlayCurrentSound_Disabled_ShowsNotificationDisabledMessage()
     {
-        var vm = CreateVm(out var messageBox, out _);
+        var vm = CreateVm(out var messageBox, out _, out _);
 
         await vm.PlayCurrentSoundCommand.ExecuteAsync(null);
 
@@ -64,7 +68,7 @@ public class SoundConfigurationViewModelTests
     [Fact]
     public async Task PlayCurrentSound_EnabledWithoutFile_ShowsNoSoundSelectedMessage()
     {
-        var vm = CreateVm(out var messageBox, out _);
+        var vm = CreateVm(out var messageBox, out _, out _);
         vm.EnableNotificationSound = true;
         vm.NotificationSoundFile = "";
 
@@ -77,7 +81,7 @@ public class SoundConfigurationViewModelTests
     [Fact]
     public void ResetToDefault_EnablesAndRestoresDefaultSound()
     {
-        var vm = CreateVm(out _, out _);
+        var vm = CreateVm(out _, out _, out _);
         vm.EnableNotificationSound = false;
         vm.NotificationSoundFile = "";
 
@@ -90,7 +94,7 @@ public class SoundConfigurationViewModelTests
     [Fact]
     public async Task Save_PersistsSettingsAndRaisesSaveCompleted()
     {
-        var vm = CreateVm(out var messageBox, out var settings);
+        var vm = CreateVm(out var messageBox, out var settings, out _);
         vm.EnableNotificationSound = true;
         vm.NotificationSoundFile = "custom.mp3";
         var saved = false;
@@ -107,7 +111,7 @@ public class SoundConfigurationViewModelTests
     [Fact]
     public async Task ChooseSoundFile_NullPick_DoesNothing()
     {
-        var vm = CreateVm(out _, out _);
+        var vm = CreateVm(out _, out _, out _);
         vm.NotificationSoundFile = "before.mp3";
 
         await vm.ChooseSoundFileCommand.ExecuteAsync(null);
@@ -118,7 +122,7 @@ public class SoundConfigurationViewModelTests
     [Fact]
     public async Task ChooseSoundFile_CopiesFileIntoAudioFolder()
     {
-        var vm = CreateVm(out _, out _);
+        var vm = CreateVm(out _, out _, out var filePicker);
         var sourceFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "test-audio-src-file.mp3");
         File.WriteAllText(sourceFile, "mp3-bytes");
 
@@ -127,7 +131,8 @@ public class SoundConfigurationViewModelTests
         File.Delete(copiedFile);
         try
         {
-            vm.RequestSoundFilePath = () => Task.FromResult<string?>(sourceFile);
+            filePicker.Setup(f => f.OpenFileAsync(It.IsAny<string>(), It.IsAny<string>()))
+                .ReturnsAsync(sourceFile);
 
             await vm.ChooseSoundFileCommand.ExecuteAsync(null);
 
@@ -160,7 +165,7 @@ public class SoundConfigurationViewModelTests
     [Fact]
     public void Cancel_RaisesCloseRequested()
     {
-        var vm = CreateVm(out _, out _);
+        var vm = CreateVm(out _, out _, out _);
         var closed = false;
         vm.CloseRequested += (_, _) => closed = true;
 

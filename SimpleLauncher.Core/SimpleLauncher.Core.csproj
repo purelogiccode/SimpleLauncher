@@ -1,18 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <TargetFrameworks>net11.0;net11.0-windows</TargetFrameworks>
-        <ImplicitUsings>enable</ImplicitUsings>
         <IsPackable>true</IsPackable>
-        <Company>PureLogicCode.com</Company>
         <Product>Simple Launcher Core</Product>
-        <LangVersion>15</LangVersion>
-        <Nullable>enable</Nullable>
-        <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
-        <CopyDocumentationFileToOutputDirectory>false</CopyDocumentationFileToOutputDirectory>
         <!-- SDL2's generated bindings (Hexa.NET.SDL2) expose native pointers. -->
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-        <NeutralLanguage>en</NeutralLanguage>
         <DebugType>embedded</DebugType>
         <DebugSymbols>true</DebugSymbols>
         <RepositoryUrl>https://github.com/purelogiccode/SimpleLauncher</RepositoryUrl>
@@ -34,51 +27,51 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="CHDSharp" Version="1.7.9" />
-        <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-        <PackageReference Include="InputSimulatorCore" Version="1.0.5" />
-        <PackageReference Include="LiteDB" Version="5.0.21" />
-        <PackageReference Include="Meziantou.Analyzer" Version="3.0.362">
+        <PackageReference Include="CHDSharp" />
+        <PackageReference Include="CommunityToolkit.Mvvm" />
+        <PackageReference Include="InputSimulatorCore" />
+        <PackageReference Include="LiteDB" />
+        <PackageReference Include="Meziantou.Analyzer">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="MessagePack" Version="4.1.2" />
-        <PackageReference Include="NAudio.Alsa" Version="3.4.0" />
-        <PackageReference Include="NAudio.SoundFile" Version="3.4.0" />
-        <PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.101">
+        <PackageReference Include="MessagePack" />
+        <PackageReference Include="NAudio.Alsa" />
+        <PackageReference Include="NAudio.SoundFile" />
+        <PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
-        <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="11.0.1" />
-        <PackageReference Include="Microsoft.Extensions.Configuration" Version="11.0.1" />
-        <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="11.0.1" />
-        <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="11.0.1" />
-        <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
-        <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.1" />
-        <PackageReference Include="Microsoft.Extensions.Http.Resilience" Version="11.1.0" />
-        <PackageReference Include="NAudio.Core" Version="3.4.0" />
-        <PackageReference Include="NAudio.Wasapi" Version="22.0.0" />
-        <PackageReference Include="PBPSharp" Version="1.1.10" />
-        <PackageReference Include="Roslynator.Analyzers" Version="5.1.0">
+        <PackageReference Include="Microsoft.Data.Sqlite" />
+        <PackageReference Include="Microsoft.Extensions.Caching.Memory" />
+        <PackageReference Include="Microsoft.Extensions.Configuration" />
+        <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
+        <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+        <PackageReference Include="Microsoft.Extensions.Http" />
+        <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
+        <PackageReference Include="NAudio.Core" />
+        <PackageReference Include="NAudio.Wasapi" />
+        <PackageReference Include="PBPSharp" />
+        <PackageReference Include="Roslynator.Analyzers">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="SharpCompress" Version="1.0.0" />
-        <PackageReference Include="SourceGear.sqlite3" Version="3.55.0" />
-        <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
-        <PackageReference Include="Tomlyn" Version="2.11.6" />
-        <PackageReference Include="Serilog" Version="4.4.2" />
-        <PackageReference Include="Serilog.Sinks.Async" Version="2.2.0" />
-        <PackageReference Include="Serilog.Sinks.Debug" Version="3.0.1" />
-        <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
-        <PackageReference Include="YamlDotNet" Version="18.1.2" />
+        <PackageReference Include="SharpCompress" />
+        <PackageReference Include="SourceGear.sqlite3" />
+        <PackageReference Include="System.Security.Cryptography.ProtectedData" />
+        <PackageReference Include="Tomlyn" />
+        <PackageReference Include="Serilog" />
+        <PackageReference Include="Serilog.Sinks.Async" />
+        <PackageReference Include="Serilog.Sinks.Debug" />
+        <PackageReference Include="Serilog.Sinks.File" />
+        <PackageReference Include="YamlDotNet" />
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="SharpDX" Version="4.2.0" />
-        <PackageReference Include="SharpDX.DirectInput" Version="4.2.0" />
-        <PackageReference Include="SharpDX.XInput" Version="4.2.0" />
+        <PackageReference Include="SharpDX" />
+        <PackageReference Include="SharpDX.DirectInput" />
+        <PackageReference Include="SharpDX.XInput" />
     </ItemGroup>
 
     <ItemGroup>
@@ -100,7 +93,7 @@
          linux/osx/win RIDs (Windows keeps the SharpDX/XInput path, so it is not referenced
          there and no SDL2 payload ships in the Windows release). -->
     <ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">
-        <PackageReference Include="Hexa.NET.SDL2" Version="1.2.17" />
+        <PackageReference Include="Hexa.NET.SDL2" />
     </ItemGroup>
 
     <!-- Managed MP3 decoding (NLayer.NAudioSupport plugs NLayer into NAudio's
@@ -109,11 +102,11 @@
          Foundation is unavailable (N/KN editions without the Media Feature Pack, bug
          67862-67879). -->
     <ItemGroup>
-        <PackageReference Include="NLayer" Version="3.1.1" />
-        <PackageReference Include="NLayer.NAudioSupport" Version="3.1.1" />
+        <PackageReference Include="NLayer" />
+        <PackageReference Include="NLayer.NAudioSupport" />
     </ItemGroup>
     <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-windows'">
-      <PackageReference Include="NAudio.WinMM" Version="3.4.0" />
+      <PackageReference Include="NAudio.WinMM" />
     </ItemGroup>
 
     <!-- net11.0 is the Linux/macOS TFM; the WINDOWS symbol is defined only for

@@ -13,6 +13,7 @@ internal partial class SoundConfigurationViewModel : ObservableObject
 {
     private const string DefaultNotificationSound = "click.mp3";
     private static readonly string AudioFolderPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "audio");
+    private readonly IFilePickerService _filePicker;
     private readonly ILogger _logger;
     private readonly IMessageBoxLibraryService _messageBox;
     private readonly PlaySoundEffects _playSoundEffects;
@@ -30,21 +31,21 @@ internal partial class SoundConfigurationViewModel : ObservableObject
     /// <param name="logErrors">The logger for recording errors.</param>
     /// <param name="messageBox">The message box service for displaying dialogs.</param>
     /// <param name="resourceProvider">The resource provider for localized strings.</param>
+    /// <param name="filePicker">The file picker used to choose a notification sound.</param>
     public SoundConfigurationViewModel(SettingsManagerService settings, PlaySoundEffects playSoundEffects,
-        ILogger logErrors, IMessageBoxLibraryService messageBox, IResourceProvider resourceProvider)
+        ILogger logErrors, IMessageBoxLibraryService messageBox, IResourceProvider resourceProvider,
+        IFilePickerService filePicker)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _playSoundEffects = playSoundEffects ?? throw new ArgumentNullException(nameof(playSoundEffects));
         _logger = logErrors ?? throw new ArgumentNullException(nameof(logErrors));
         _messageBox = messageBox;
+        _filePicker = filePicker ?? throw new ArgumentNullException(nameof(filePicker));
         _ = resourceProvider;
         EnableNotificationSound = _settings.EnableNotificationSound;
         NotificationSoundFile = _settings.CustomNotificationSoundFile;
         IsSoundControlsEnabled = EnableNotificationSound;
     }
-
-    /// <summary>Event raised to request a sound file path from the view.</summary>
-    public Func<Task<string?>>? RequestSoundFilePath { get; set; }
 
     /// <summary>Event raised when settings have been saved.</summary>
     public event EventHandler SaveCompleted = null!;
@@ -60,7 +61,8 @@ internal partial class SoundConfigurationViewModel : ObservableObject
     [RelayCommand]
     private async Task ChooseSoundFileAsync()
     {
-        var sourceFilePath = RequestSoundFilePath is { } request ? await request() : null;
+        var sourceFilePath = await _filePicker.OpenFileAsync("Select Notification Sound File",
+            "MP3 files (*.mp3)|*.mp3|All files (*.*)|*.*");
         if (string.IsNullOrEmpty(sourceFilePath)) return;
 
         try

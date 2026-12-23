@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Microsoft.Extensions.DependencyInjection;
 using SimpleLauncher.Avalonia.ViewModels;
 
 namespace SimpleLauncher.Avalonia;
@@ -13,7 +12,8 @@ internal partial class AboutWindow : Window
     ///     Initializes a new instance of the <see cref="AboutWindow" /> class.
     /// </summary>
     /// <param name="viewModel">The view model providing about-window logic.</param>
-    public AboutWindow(AboutViewModel viewModel)
+    /// <param name="updateHistoryWindow">The window showing the update history.</param>
+    public AboutWindow(AboutViewModel viewModel, UpdateHistoryWindow updateHistoryWindow)
     {
         InitializeComponent();
 
@@ -22,7 +22,6 @@ internal partial class AboutWindow : Window
         {
             try
             {
-                var updateHistoryWindow = App.ServiceProvider.GetRequiredService<UpdateHistoryWindow>();
                 await updateHistoryWindow.ShowDialog(this);
             }
             catch (Exception ex)

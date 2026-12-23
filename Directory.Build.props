@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <Company>PureLogicCode.com</Company>
+    <LangVersion>15</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <CopyDocumentationFileToOutputDirectory>false</CopyDocumentationFileToOutputDirectory>
+    <NeutralLanguage>en</NeutralLanguage>
+  </PropertyGroup>
+</Project>

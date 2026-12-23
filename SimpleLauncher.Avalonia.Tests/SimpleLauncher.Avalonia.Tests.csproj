@@ -3,11 +3,9 @@
     <PropertyGroup>
         <!-- net11.0 (not -windows): the suite runs on Windows AND Linux CI runners -->
         <TargetFramework>net11.0</TargetFramework>
-        <ImplicitUsings>enable</ImplicitUsings>
         <IsPackable>false</IsPackable>
         <IsTestProject>true</IsTestProject>
-        <Nullable>enable</Nullable>
-        <LangVersion>15</LangVersion>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
         <NoWarn>NU1903;xUnit1026</NoWarn>
         <AssemblyVersion>5.9.7</AssemblyVersion>
         <FileVersion>5.9.7</FileVersion>
@@ -15,23 +13,23 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Meziantou.Analyzer" Version="3.0.362">
+        <PackageReference Include="Meziantou.Analyzer">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
-        <PackageReference Include="Roslynator.Analyzers" Version="5.1.0">
+        <PackageReference Include="Microsoft.NET.Test.Sdk" />
+        <PackageReference Include="Roslynator.Analyzers">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="xunit" Version="2.9.3" />
-        <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
+        <PackageReference Include="xunit" />
+        <PackageReference Include="xunit.runner.visualstudio">
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
             <PrivateAssets>all</PrivateAssets>
         </PackageReference>
-        <PackageReference Include="Moq" Version="4.21.0" />
+        <PackageReference Include="Moq" />
         <!-- Headless Avalonia platform: enables Bitmap/TrayIcon/Dispatcher tests without a display -->
-        <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
+        <PackageReference Include="Avalonia.Headless" />
     </ItemGroup>
 
     <ItemGroup>

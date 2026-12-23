@@ -1,7 +1,5 @@
 using Avalonia.Controls;
-using Microsoft.Extensions.DependencyInjection;
 using SimpleLauncher.Avalonia.ViewModels;
-using SimpleLauncher.Core.Interfaces;
 
 namespace SimpleLauncher.Avalonia;
 
@@ -24,13 +22,11 @@ internal partial class SoundConfigurationWindow : Window
 
         viewModel.SaveCompleted += _saveCompletedHandler;
         viewModel.CloseRequested += OnCloseRequested;
-        viewModel.RequestSoundFilePath += OnRequestSoundFilePathAsync;
 
         Closing += (_, _) =>
         {
             viewModel.SaveCompleted -= _saveCompletedHandler;
             viewModel.CloseRequested -= OnCloseRequested;
-            viewModel.RequestSoundFilePath -= OnRequestSoundFilePathAsync;
         };
 
         DataContext = viewModel;
@@ -39,12 +35,5 @@ internal partial class SoundConfigurationWindow : Window
     private void OnCloseRequested(object? sender, EventArgs e)
     {
         Close();
-    }
-
-    private static async Task<string?> OnRequestSoundFilePathAsync()
-    {
-        var filePicker = App.ServiceProvider.GetRequiredService<IFilePickerService>();
-        return await filePicker.OpenFileAsync("Select Notification Sound File",
-            "MP3 files (*.mp3)|*.mp3|All files (*.*)|*.*");
     }
 }
