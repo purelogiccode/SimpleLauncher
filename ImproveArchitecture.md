@@ -53,7 +53,7 @@ Status markers:
 
 ## 4. Break up the largest components
 
-- [ ] Reduce `MainWindow.axaml.cs` (~3,350 lines) by moving user flows and UI orchestration into feature coordinators/ViewModels; keep the view focused on layout, bindings, and window lifecycle.
+- [ ] Reduce `MainWindow.axaml.cs` (~3,350 lines) by moving user flows and UI orchestration into feature coordinators/ViewModels; keep the view focused on layout, bindings, and window lifecycle. *(Progress: extracted atomic window-bounds persistence into `WindowBoundsStore` with tests and DI registration.)*
 - [ ] Reduce `MainViewModel` (~2,000 lines) by splitting feature-specific state and commands.
 - [ ] Split `LauncherService` (~2,100 lines) into launch preparation, process launch, post-launch handling, and error/dialog coordination.
 - [ ] Split `MountZipFiles` (~1,600 lines) into archive inspection, extracted/mounted path resolution, process orchestration, and cleanup.
@@ -95,7 +95,7 @@ Status markers:
 - [x] SQLite-backed persistence already has explicit schema versioning (`UnifiedSettingsDatabase.CurrentSchemaVersion`) and in-place structural migrations with newer-schema protection.
 - [x] Legacy imports/migrations are isolated behind dedicated migrators (`AvaloniaLegacyMigrator`/`WpfLegacyMigrator`) with regression coverage.
 - [x] Centralize atomic file writes (unique temp file + retrying replace, encoding/lines/bytes support) in `SimpleLauncher.Core/Services/FileSystem/AtomicFileWriter.cs`; migrated store/scan writers, MAME config injection, RA hash store, and cover-cache writes.
-- [ ] Avoid wrapping every `System.IO` call globally, but route remaining durable app-data writes through the storage boundary.
+- [ ] Avoid wrapping every `System.IO` call globally, but route remaining durable app-data writes through the storage boundary. *(Progress: window-bounds persistence now uses `WindowBoundsStore` backed by Core `AtomicFileWriter`, with round-trip/corrupt-file tests.)*
 - [ ] Keep file-format parsers/writers (XML, JSON, MessagePack, SQLite) behind interfaces so features do not depend on storage details.
 - [ ] Add migration, backup, and crash-recovery tests for upgrades from legacy formats.
 - [ ] Review remaining direct `File.*` / `Directory.*` usage and classify which should move behind storage/path/tool abstractions versus remain local UI/domain operations. *(Initial classification done: shared atomic writer moved to Core and adopted by MAME config, RA hash store, and cover cache.)*

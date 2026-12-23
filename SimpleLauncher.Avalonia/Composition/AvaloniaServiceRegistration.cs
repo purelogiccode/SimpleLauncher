@@ -34,6 +34,7 @@ using SimpleLauncher.Core.Services.CoverCatalog;
 using SimpleLauncher.Avalonia.Services.TrayIcon;
 using SimpleLauncher.Avalonia.Services.UIReset;
 using SimpleLauncher.Avalonia.Services.UpdateStatusBar;
+using SimpleLauncher.Avalonia.Services.WindowBounds;
 using SimpleLauncher.Avalonia.ViewModels;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services;
@@ -175,6 +176,7 @@ internal static class AvaloniaServiceRegistration
         // ── Host services (implement Core interfaces) ──
         services.AddSingleton<IDispatcherService, AvaloniaDispatcherService>();
         services.AddSingleton<IFilePickerService, AvaloniaFilePickerService>();
+        services.AddSingleton<WindowBoundsStore>();
         services.AddSingleton<IResourceProvider, AvaloniaResourceProvider>();
         services.AddSingleton<IWindowContext, AvaloniaWindowContext>();
         services.AddSingleton<IApplicationLifetime, AvaloniaApplicationLifetime>();

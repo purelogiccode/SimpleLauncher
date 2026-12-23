@@ -284,7 +284,9 @@ script renames it to `SimpleLauncher.exe`.
   Fire-and-forget startup work is tracked by Core's `BackgroundTaskTracker` and cancelled/drained
   during shutdown; `LaunchSession` owns launch timing (`TimeProvider`) and cleanup resources via
   `AsyncResourceScope` (conversion strategies, DOSBox/ISO flows, and CHD/ZIP mount processes
-  register cleanup there instead of duplicating `try/finally` release blocks).
+  register cleanup there instead of duplicating `try/finally` release blocks). Main-window
+  bounds persistence lives in `WindowBoundsStore` and is written atomically through Core's
+  `AtomicFileWriter`.
   Bounded waits use Core's cancellable `PollingHelper` (`PollResult` with timeout/abort outcomes)
   instead of hand-rolled delay loops in the mount services. Remote-service credentials come from
   the immutable `IApiKeyProvider` (`ApiKeyProvider`, registered in DI) decoded from configuration;

@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
-using System.Text.Json;
 using SimpleLauncher.Diagnostics;
 using Avalonia;
 using Avalonia.Automation;
@@ -32,6 +31,7 @@ using SimpleLauncher.Avalonia.Services.SystemManager;
 using SimpleLauncher.Avalonia.Services.SystemSelectionOrchestrator;
 using SimpleLauncher.Avalonia.Services.Theme;
 using SimpleLauncher.Avalonia.Services.UIReset;
+using SimpleLauncher.Avalonia.Services.WindowBounds;
 using SimpleLauncher.Avalonia.ViewModels;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
@@ -49,10 +49,6 @@ namespace SimpleLauncher.Avalonia;
 /// </summary>
 internal partial class MainWindow : Window, IPaginationHost
 {
-    // Bounds persistence (separate file from the WPF app)
-    private static readonly string BoundsFilePath = Path.Combine(
-        AppDataPaths.SimpleLauncherDataFolder, "window_bounds_avalonia.json");
-
     // Decoded system icons keyed by path + decode width + last-write time. The system
     // grid is rebuilt after Edit/Delete and when returning to the selection screen;
     // re-decoding every icon each time made that rebuild needlessly slow.
@@ -85,6 +81,7 @@ internal partial class MainWindow : Window, IPaginationHost
     private readonly Action _showGamesFilterChangedHandler;
     private readonly System.ComponentModel.PropertyChangedEventHandler _viewModelPropertyChangedHandler;
     private readonly UiResetService _uiResetService;
+    private readonly WindowBoundsStore _windowBoundsStore;
     private readonly MainViewModel _viewModel;
     private bool _openedInitialized;
     private bool _systemCountsStarted;
@@ -112,6 +109,7 @@ internal partial class MainWindow : Window, IPaginationHost
         AvaloniaLoadingOverlayService loadingOverlay,
         AvaloniaQuitSimpleLauncher quitSimpleLauncher,
         AvaloniaStartupInitializationService startupInitializationService,
+        WindowBoundsStore windowBoundsStore,
         IServiceProvider serviceProvider)
     {
         var ctorSw = Stopwatch.StartNew();
@@ -132,6 +130,7 @@ internal partial class MainWindow : Window, IPaginationHost
         _loadingOverlay = loadingOverlay;
         _quitSimpleLauncher = quitSimpleLauncher;
         _startupInitializationService = startupInitializationService;
+        _windowBoundsStore = windowBoundsStore;
         FavoritesSection = favoritesSection;
         PlayHistorySection = playHistorySection;
         GlobalSearchSection = globalSearchSection;
@@ -870,48 +869,35 @@ internal partial class MainWindow : Window, IPaginationHost
 
     private void SaveBounds()
     {
-        try
+        var data = new WindowBoundsData
         {
-            var dir = Path.GetDirectoryName(BoundsFilePath);
-            if (dir is not null) Directory.CreateDirectory(dir);
+            // Only Normal/Maximized are persisted: exiting via minimize-to-tray would
+            // otherwise save "Minimized" and the next launch could start hidden.
+            State = WindowState == WindowState.Maximized
+                ? nameof(WindowState.Maximized)
+                : nameof(WindowState.Normal)
+        };
 
-            var data = new WindowBoundsData
-            {
-                // Only Normal/Maximized are persisted: exiting via minimize-to-tray would
-                // otherwise save "Minimized" and the next launch could start hidden.
-                State = WindowState == WindowState.Maximized
-                    ? nameof(WindowState.Maximized)
-                    : nameof(WindowState.Normal)
-            };
-
-            if (WindowState == WindowState.Normal)
-            {
-                data.Left = Position.X;
-                data.Top = Position.Y;
-                data.Width = Width;
-                data.Height = Height;
-            }
-
-            File.WriteAllText(BoundsFilePath, JsonSerializer.Serialize(data));
-        }
-        catch (Exception ex)
+        if (WindowState == WindowState.Normal)
         {
-            Log.Debug(ex, "Failed to save window bounds");
+            data.Left = Position.X;
+            data.Top = Position.Y;
+            data.Width = Width;
+            data.Height = Height;
         }
+
+        _windowBoundsStore.Save(data);
     }
 
     private void RestoreWindowBounds()
     {
         try
         {
-            if (!File.Exists(BoundsFilePath)) return;
+            var data = _windowBoundsStore.Load();
+            if (data is null) return;
 
-            var json = File.ReadAllText(BoundsFilePath);
-            var data = JsonSerializer.Deserialize<WindowBoundsData>(json);
             switch (data)
             {
-                case null:
-                    return;
                 case { Left: not null, Top: not null, Width: not null, Height: not null }:
                 {
                     // Only restore when the saved top-left corner is still on some screen
@@ -942,15 +928,6 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             Log.Debug(ex, "Failed to restore window bounds");
         }
-    }
-
-    private sealed class WindowBoundsData
-    {
-        public double? Left { get; set; }
-        public double? Top { get; set; }
-        public double? Width { get; set; }
-        public double? Height { get; set; }
-        public string? State { get; set; }
     }
 
     #endregion
