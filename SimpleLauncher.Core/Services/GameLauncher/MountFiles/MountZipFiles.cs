@@ -6,6 +6,7 @@ using SharpCompress.Archives;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.BundledTools;
+using SimpleLauncher.Core.Services.Lifecycle;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
 
 namespace SimpleLauncher.Core.Services.GameLauncher.MountFiles;
@@ -253,55 +254,7 @@ public class MountZipFiles : IMountZipFiles
             mountProcessId = mountProcess.Id;
             _logger.Debug($"[MountZipFiles] {_zipMountExecutableName} process started (ID: {mountProcessId}).");
 
-            // Polling mechanism to wait for the mount to complete.
-            var mountSuccessful = false;
-            var timeout = TimeSpan.FromMinutes(1); // 1-minute timeout for zip mounting
-            var pollInterval = TimeSpan.FromMilliseconds(500);
-            var stopwatch = Stopwatch.StartNew();
-
-            _logger.Debug(
-                $"[MountZipFiles] Polling for drive '{mountDriveRootForChecks}' to appear (timeout: {timeout.TotalSeconds}s)...");
-
-            while (stopwatch.Elapsed < timeout)
-            {
-                if (Directory.Exists(mountDriveRootForChecks))
-                {
-                    mountSuccessful = true;
-                    _logger.Debug(
-                        $"[MountZipFiles] Found drive '{mountDriveRootForChecks}' after {stopwatch.Elapsed.TotalSeconds:F1} seconds.");
-                    break;
-                }
-
-                if (mountProcess.HasExited)
-                {
-                    var exitCode = mountProcess.ExitCode;
-                    _logger.Debug(
-                        $"[MountZipFiles] Mount process {_zipMountExecutableName} (ID: {mountProcessId}) exited prematurely during polling. Exit Code: {exitCode}.");
-                    break;
-                }
-
-                await Task.Delay(pollInterval);
-            }
-
-            stopwatch.Stop();
-
-            if (!mountSuccessful)
-            {
-                if (mountProcess.HasExited)
-                {
-                    var exitCode = mountProcess.ExitCode;
-                    var reason = GetExitCodeReason(exitCode);
-                    _logger.Debug(
-                        $"[MountZipFiles] Mount check failed. Drive {mountDriveRootForChecks} not found. The process exited with code {exitCode} ({reason}).");
-                    throw new InvalidOperationException(
-                        $"Failed to mount ZIP. {_zipMountExecutableName} exited with code {exitCode} ({reason}).");
-                }
-
-                _logger.Debug(
-                    $"[MountZipFiles] Mount check failed. Drive {mountDriveRootForChecks} not found. The process was still running after timeout. Check the console window of {_zipMountExecutableName} for details.");
-                throw new TimeoutException(
-                    $"Failed to mount ZIP. Drive {mountDriveRootForChecks} not found after timeout.");
-            }
+            await WaitForMountedDriveAsync(mountProcess, mountProcessId, mountDriveRootForChecks);
 
             _logger.Debug($"[MountZipFiles] Drive {mountDriveRootForChecks} detected. Searching for EBOOT.BIN...");
 
@@ -580,55 +533,7 @@ public class MountZipFiles : IMountZipFiles
             mountProcessId = mountProcess.Id;
             _logger.Debug($"[MountZipFiles] {_zipMountExecutableName} process started (ID: {mountProcessId}).");
 
-            // Polling mechanism to wait for the mount to complete.
-            var mountSuccessful = false;
-            var timeout = TimeSpan.FromMinutes(1);
-            var pollInterval = TimeSpan.FromMilliseconds(500);
-            var stopwatch = Stopwatch.StartNew();
-
-            _logger.Debug(
-                $"[MountZipFiles] Polling for drive '{mountDriveRootForChecks}' to appear (timeout: {timeout.TotalSeconds}s)...");
-
-            while (stopwatch.Elapsed < timeout)
-            {
-                if (Directory.Exists(mountDriveRootForChecks))
-                {
-                    mountSuccessful = true;
-                    _logger.Debug(
-                        $"[MountZipFiles] Found drive '{mountDriveRootForChecks}' after {stopwatch.Elapsed.TotalSeconds:F1} seconds.");
-                    break;
-                }
-
-                if (mountProcess.HasExited)
-                {
-                    var exitCode = mountProcess.ExitCode;
-                    _logger.Debug(
-                        $"[MountZipFiles] Mount process {_zipMountExecutableName} (ID: {mountProcessId}) exited prematurely during polling. Exit Code: {exitCode}.");
-                    break;
-                }
-
-                await Task.Delay(pollInterval);
-            }
-
-            stopwatch.Stop();
-
-            if (!mountSuccessful)
-            {
-                if (mountProcess.HasExited)
-                {
-                    var exitCode = mountProcess.ExitCode;
-                    var reason = GetExitCodeReason(exitCode);
-                    _logger.Debug(
-                        $"[MountZipFiles] Mount check failed. Drive {mountDriveRootForChecks} not found. The process exited with code {exitCode} ({reason}).");
-                    throw new InvalidOperationException(
-                        $"Failed to mount ZIP. {_zipMountExecutableName} exited with code {exitCode} ({reason}).");
-                }
-
-                _logger.Debug(
-                    $"[MountZipFiles] Mount check failed. Drive {mountDriveRootForChecks} not found. The process was still running after timeout. Check the console window of {_zipMountExecutableName} for details.");
-                throw new TimeoutException(
-                    $"Failed to mount ZIP. Drive {mountDriveRootForChecks} not found after timeout.");
-            }
+            await WaitForMountedDriveAsync(mountProcess, mountProcessId, mountDriveRootForChecks);
 
             _logger.Debug($"[MountZipFiles] Drive {mountDriveRootForChecks} detected. Searching for nested file...");
             var fileToLoad = FindNestedFile(mountDriveRootForChecks, logErrors);
@@ -871,55 +776,7 @@ public class MountZipFiles : IMountZipFiles
             mountProcessId = mountProcess.Id;
             _logger.Debug($"[MountZipFiles] {_zipMountExecutableName} process started (ID: {mountProcessId}).");
 
-            // Polling mechanism to wait for the mount to complete.
-            var mountSuccessful = false;
-            var timeout = TimeSpan.FromMinutes(1);
-            var pollInterval = TimeSpan.FromMilliseconds(500);
-            var stopwatch = Stopwatch.StartNew();
-
-            _logger.Debug(
-                $"[MountZipFiles] Polling for drive '{mountDriveRootForChecks}' to appear (timeout: {timeout.TotalSeconds}s)...");
-
-            while (stopwatch.Elapsed < timeout)
-            {
-                if (Directory.Exists(mountDriveRootForChecks))
-                {
-                    mountSuccessful = true;
-                    _logger.Debug(
-                        $"[MountZipFiles] Found drive '{mountDriveRootForChecks}' after {stopwatch.Elapsed.TotalSeconds:F1} seconds.");
-                    break;
-                }
-
-                if (mountProcess.HasExited)
-                {
-                    var exitCode = mountProcess.ExitCode;
-                    _logger.Debug(
-                        $"[MountZipFiles] Mount process {_zipMountExecutableName} (ID: {mountProcessId}) exited prematurely during polling. Exit Code: {exitCode}.");
-                    break;
-                }
-
-                await Task.Delay(pollInterval);
-            }
-
-            stopwatch.Stop();
-
-            if (!mountSuccessful)
-            {
-                if (mountProcess.HasExited)
-                {
-                    var exitCode = mountProcess.ExitCode;
-                    var reason = GetExitCodeReason(exitCode);
-                    _logger.Debug(
-                        $"[MountZipFiles] Mount check failed. Drive {mountDriveRootForChecks} not found. The process exited with code {exitCode} ({reason}).");
-                    throw new InvalidOperationException(
-                        $"Failed to mount ZIP. {_zipMountExecutableName} exited with code {exitCode} ({reason}).");
-                }
-
-                _logger.Debug(
-                    $"[MountZipFiles] Mount check failed. Drive {mountDriveRootForChecks} not found. The process was still running after timeout. Check the console window of {_zipMountExecutableName} for details.");
-                throw new TimeoutException(
-                    $"Failed to mount ZIP. Drive {mountDriveRootForChecks} not found after timeout.");
-            }
+            await WaitForMountedDriveAsync(mountProcess, mountProcessId, mountDriveRootForChecks);
 
             _logger.Debug(
                 $"[MountZipFiles] Drive {mountDriveRootForChecks} detected. Proceeding to launch with {selectedEmulatorName}.");
@@ -1406,6 +1263,55 @@ public class MountZipFiles : IMountZipFiles
     }
 
     /// <summary>
+    ///     Waits for the mounted ZIP virtual drive to appear, failing fast when the mount
+    ///     process exits and throwing a timeout when the drive never shows up.
+    /// </summary>
+    private async Task WaitForMountedDriveAsync(Process mountProcess, int mountProcessId,
+        string mountDriveRootForChecks)
+    {
+        var timeout = TimeSpan.FromMinutes(1);
+        var pollInterval = TimeSpan.FromMilliseconds(500);
+
+        _logger.Debug(
+            $"[MountZipFiles] Polling for drive '{mountDriveRootForChecks}' to appear (timeout: {timeout.TotalSeconds:F0}s)...");
+
+        var result = await PollingHelper.WaitUntilAsync(
+            () => Directory.Exists(mountDriveRootForChecks),
+            timeout,
+            pollInterval,
+            abortCondition: () => mountProcess.HasExited);
+
+        if (result.Succeeded)
+        {
+            _logger.Debug(
+                $"[MountZipFiles] Found drive '{mountDriveRootForChecks}' after {result.Elapsed.TotalSeconds:F1} seconds.");
+            return;
+        }
+
+        if (result.Aborted)
+        {
+            var exitCode = mountProcess.ExitCode;
+            _logger.Debug(
+                $"[MountZipFiles] Mount process {_zipMountExecutableName} (ID: {mountProcessId}) exited prematurely during polling. Exit Code: {exitCode}.");
+        }
+
+        if (mountProcess.HasExited)
+        {
+            var exitCode = mountProcess.ExitCode;
+            var reason = GetExitCodeReason(exitCode);
+            _logger.Debug(
+                $"[MountZipFiles] Mount check failed. Drive {mountDriveRootForChecks} not found. The process exited with code {exitCode} ({reason}).");
+            throw new InvalidOperationException(
+                $"Failed to mount ZIP. {_zipMountExecutableName} exited with code {exitCode} ({reason}).");
+        }
+
+        _logger.Debug(
+            $"[MountZipFiles] Mount check failed. Drive {mountDriveRootForChecks} not found. The process was still running after timeout. Check the console window of {_zipMountExecutableName} for details.");
+        throw new TimeoutException(
+            $"Failed to mount ZIP. Drive {mountDriveRootForChecks} not found after timeout.");
+    }
+
+    /// <summary>
     ///     Waits for the mounted virtual drive to expose EBOOT.BIN. SimpleZipDrive can create
     ///     the drive letter before its directory tree is ready, and PS3 archives often wrap
     ///     <c>PS3_GAME</c> in a title folder; retry the bounded walk instead of failing on
@@ -1413,18 +1319,18 @@ public class MountZipFiles : IMountZipFiles
     /// </summary>
     private async Task<string?> WaitForEbootBinAsync(string mountRoot, Process? mountProcess, ILogger logErrors)
     {
-        var timeout = TimeSpan.FromSeconds(20);
-        var stopwatch = Stopwatch.StartNew();
-        while (stopwatch.Elapsed < timeout)
-        {
-            var ebootBinPath = FindEbootBin.FindEbootBinRecursive(mountRoot, logErrors, _logger);
-            if (!string.IsNullOrEmpty(ebootBinPath)) return ebootBinPath;
+        string? ebootBinPath = null;
+        var result = await PollingHelper.WaitUntilAsync(
+            () =>
+            {
+                ebootBinPath = FindEbootBin.FindEbootBinRecursive(mountRoot, logErrors, _logger);
+                return !string.IsNullOrEmpty(ebootBinPath);
+            },
+            TimeSpan.FromSeconds(20),
+            TimeSpan.FromMilliseconds(500),
+            abortCondition: () => mountProcess is { HasExited: true });
 
-            if (mountProcess is { HasExited: true }) return null;
-            await Task.Delay(500);
-        }
-
-        return null;
+        return result.Succeeded ? ebootBinPath : null;
     }
 
     /// <summary>

@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.BundledTools;
+using SimpleLauncher.Core.Services.Lifecycle;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
 
 namespace SimpleLauncher.Core.Services.GameLauncher.MountFiles;
@@ -886,51 +887,55 @@ public class MountChdFiles : IMountChdFiles
     {
         const int maxRetries = 240;
         const int pollIntervalMs = 500;
-        var retryCount = 0;
+        var timeout = TimeSpan.FromMilliseconds(maxRetries * pollIntervalMs);
+        char? detectedDrive = null;
 
         _logger.Debug(
-            $"[MountChdFiles.WaitForDriveMountAndDetectAsync] Polling for new drive to appear for '{chdFileName}' (max {maxRetries * pollIntervalMs / 1000}s)...");
+            $"[MountChdFiles.WaitForDriveMountAndDetectAsync] Polling for new drive to appear for '{chdFileName}' (max {timeout.TotalSeconds:F0}s)...");
 
-        while (retryCount < maxRetries)
+        var result = await PollingHelper.WaitUntilAsync(
+            () =>
+            {
+                var currentDrives = GetCurrentDriveLetters();
+                var newDrives = currentDrives.Except(existingDrives).ToList();
+                if (newDrives.Count == 0) return false;
+                detectedDrive = newDrives[0];
+                return true;
+            },
+            timeout,
+            TimeSpan.FromMilliseconds(pollIntervalMs),
+            abortCondition: () => mountProcess.HasExited);
+
+        if (result.Succeeded && detectedDrive is { } drive)
         {
-            var currentDrives = GetCurrentDriveLetters();
-            var newDrives = currentDrives.Except(existingDrives).ToList();
+            _logger.Debug(
+                $"[MountChdFiles.WaitForDriveMountAndDetectAsync] Found new drive '{drive}:' after {result.Elapsed.TotalSeconds:F1} seconds. Mount successful!");
+            return (true, drive, null);
+        }
 
-            if (newDrives.Count > 0)
+        if (result.Aborted)
+        {
+            var exitCode = mountProcess.ExitCode;
+            var contextMessage = exitCode == -1073741515
+                ? $"Failed to mount CHD. The CHDMounter tool exited prematurely with code {exitCode} (STATUS_DLL_NOT_FOUND). This indicates that the Dokan library is not installed."
+                : $"Failed to mount CHD. The CHDMounter tool exited prematurely with code {exitCode}.";
+
+            if (errorOutput is { Count: > 0 })
             {
-                var detectedDrive = newDrives[0];
-                _logger.Debug(
-                    $"[MountChdFiles.WaitForDriveMountAndDetectAsync] Found new drive '{detectedDrive}:' after {retryCount * pollIntervalMs / 1000.0:F1} seconds. Mount successful!");
-                return (true, detectedDrive, null);
+                contextMessage += "\n\n=== CHDMounter error output ===\n" +
+                                  string.Join(Environment.NewLine, errorOutput);
             }
 
-            if (mountProcess.HasExited)
-            {
-                var exitCode = mountProcess.ExitCode;
-                var contextMessage = exitCode == -1073741515
-                    ? $"Failed to mount CHD. The CHDMounter tool exited prematurely with code {exitCode} (STATUS_DLL_NOT_FOUND). This indicates that the Dokan library is not installed."
-                    : $"Failed to mount CHD. The CHDMounter tool exited prematurely with code {exitCode}.";
-
-                if (errorOutput is { Count: > 0 })
-                {
-                    contextMessage += "\n\n=== CHDMounter error output ===\n" +
-                                      string.Join(Environment.NewLine, errorOutput);
-                }
-
-                _logger.Debug(
-                    $"[MountChdFiles.WaitForDriveMountAndDetectAsync] CHDMounter process (ID: {processId}) exited prematurely during polling. {contextMessage}");
-                // Expected condition (mount failed; user already gets UI feedback): not a bug,
-                // keep it out of the bug report service.
-                logErrors.Information(contextMessage);
-                return (false, null, exitCode);
-            }
-
-            retryCount++;
-            await Task.Delay(pollIntervalMs);
+            _logger.Debug(
+                $"[MountChdFiles.WaitForDriveMountAndDetectAsync] CHDMounter process (ID: {processId}) exited prematurely during polling. {contextMessage}");
+            // Expected condition (mount failed; user already gets UI feedback): not a bug,
+            // keep it out of the bug report service.
+            logErrors.Information(contextMessage);
+            return (false, null, exitCode);
         }
 
         _logger.Debug(
-            $"[MountChdFiles.WaitForDriveMountAndDetectAsync] Timed out waiting for new drive after {maxRetries * pollIntervalMs / 1000} seconds.");
+            $"[MountChdFiles.WaitForDriveMountAndDetectAsync] Timed out waiting for new drive after {timeout.TotalSeconds:F0} seconds.");
         var timeoutContextMessage = $"Timed out waiting for the CHD to mount '{chdFileName}'. No new drive detected.";
 
         if (errorOutput is { Count: > 0 })
@@ -1067,41 +1072,43 @@ public class MountChdFiles : IMountChdFiles
     {
         const int maxRetries = 60;
         const int pollIntervalMs = 500;
+        var timeout = TimeSpan.FromMilliseconds(maxRetries * pollIntervalMs);
 
         _logger.Debug(
-            $"[MountChdFiles.WaitForFuseMountAndDetectAsync] Polling for the FUSE mount at '{mountPoint}' for '{chdFileName}' (max {maxRetries * pollIntervalMs / 1000}s)...");
+            $"[MountChdFiles.WaitForFuseMountAndDetectAsync] Polling for the FUSE mount at '{mountPoint}' for '{chdFileName}' (max {timeout.TotalSeconds:F0}s)...");
 
-        for (var retryCount = 0; retryCount < maxRetries; retryCount++)
+        var result = await PollingHelper.WaitUntilAsync(
+            () => IsFuseMountReady(mountPoint),
+            timeout,
+            TimeSpan.FromMilliseconds(pollIntervalMs),
+            abortCondition: () => mountProcess.HasExited);
+
+        if (result.Succeeded)
         {
-            if (IsFuseMountReady(mountPoint))
+            _logger.Debug(
+                $"[MountChdFiles.WaitForFuseMountAndDetectAsync] FUSE mount is ready after {result.Elapsed.TotalSeconds:F1} seconds.");
+            return (true, null);
+        }
+
+        if (result.Aborted)
+        {
+            var exitCode = mountProcess.ExitCode;
+            var contextMessage =
+                $"Failed to mount CHD. The CHDMounter tool exited prematurely with code {exitCode} " +
+                "(FUSE device or .NET runtime unavailable).";
+
+            if (errorOutput is { Count: > 0 })
             {
-                _logger.Debug(
-                    $"[MountChdFiles.WaitForFuseMountAndDetectAsync] FUSE mount is ready after {retryCount * pollIntervalMs / 1000.0:F1} seconds.");
-                return (true, null);
+                contextMessage += "\n\n=== CHDMounter error output ===\n" +
+                                  string.Join(Environment.NewLine, errorOutput);
             }
 
-            if (mountProcess.HasExited)
-            {
-                var exitCode = mountProcess.ExitCode;
-                var contextMessage =
-                    $"Failed to mount CHD. The CHDMounter tool exited prematurely with code {exitCode} " +
-                    "(FUSE device or .NET runtime unavailable).";
-
-                if (errorOutput is { Count: > 0 })
-                {
-                    contextMessage += "\n\n=== CHDMounter error output ===\n" +
-                                      string.Join(Environment.NewLine, errorOutput);
-                }
-
-                _logger.Debug(
-                    $"[MountChdFiles.WaitForFuseMountAndDetectAsync] CHDMounter process (ID: {processId}) exited prematurely during polling. {contextMessage}");
-                // Expected user-environment condition (the caller falls back to the managed
-                // conversion): not a bug.
-                logErrors.Information(contextMessage);
-                return (false, exitCode);
-            }
-
-            await Task.Delay(pollIntervalMs);
+            _logger.Debug(
+                $"[MountChdFiles.WaitForFuseMountAndDetectAsync] CHDMounter process (ID: {processId}) exited prematurely during polling. {contextMessage}");
+            // Expected user-environment condition (the caller falls back to the managed
+            // conversion): not a bug.
+            logErrors.Information(contextMessage);
+            return (false, exitCode);
         }
 
         var timeoutContextMessage = $"Timed out waiting for the CHD to mount '{chdFileName}' at '{mountPoint}'.";

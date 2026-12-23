@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using SimpleLauncher.Core.Services.BundledTools;
+using SimpleLauncher.Core.Services.Lifecycle;
 
 namespace SimpleLauncher.Core.Services.GameLauncher.MountFiles;
 
@@ -89,23 +90,25 @@ internal static class FuseMountHelper
         Process process, string toolDisplayName, string sourceFileName, ILogger logErrors,
         ConcurrentQueue<string> errorOutput)
     {
-        for (var attempt = 0; attempt < MountTimeoutAttempts; attempt++)
+        var timeout = TimeSpan.FromMilliseconds(MountTimeoutAttempts * MountPollIntervalMs);
+        var result = await PollingHelper.WaitUntilAsync(
+            () => IsFuseMountReady(mountPoint, expectedEntryName),
+            timeout,
+            TimeSpan.FromMilliseconds(MountPollIntervalMs),
+            abortCondition: () => process.HasExited);
+
+        if (result.Succeeded)
         {
-            if (IsFuseMountReady(mountPoint, expectedEntryName))
-            {
-                logErrors.Debug(
-                    $"[FuseMountHelper] {toolDisplayName} mount ready after {attempt * MountPollIntervalMs / 1000.0:F1} seconds ('{sourceFileName}').");
-                return true;
-            }
+            logErrors.Debug(
+                $"[FuseMountHelper] {toolDisplayName} mount ready after {result.Elapsed.TotalSeconds:F1} seconds ('{sourceFileName}').");
+            return true;
+        }
 
-            if (process.HasExited)
-            {
-                logErrors.Information(DescribeFailure(toolDisplayName, sourceFileName,
-                    $"exited prematurely with code {process.ExitCode}", errorOutput));
-                return false;
-            }
-
-            await Task.Delay(MountPollIntervalMs);
+        if (result.Aborted)
+        {
+            logErrors.Information(DescribeFailure(toolDisplayName, sourceFileName,
+                $"exited prematurely with code {process.ExitCode}", errorOutput));
+            return false;
         }
 
         logErrors.Information(DescribeFailure(toolDisplayName, sourceFileName,

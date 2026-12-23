@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.BundledTools;
+using SimpleLauncher.Core.Services.Lifecycle;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
 
 namespace SimpleLauncher.Core.Services.GameLauncher.MountFiles;
@@ -321,61 +322,55 @@ public class MountXisoFiles : IMountXisoFiles
     {
         const int maxRetries = 240;
         const int pollIntervalMs = 500;
-        var retryCount = 0;
+        var timeout = TimeSpan.FromMilliseconds(maxRetries * pollIntervalMs);
 
         _logger.Debug(
-            $"[MountXisoFiles.WaitForDriveMountAsync] Polling for '{defaultXbePath}' to appear (max {maxRetries * pollIntervalMs / 1000}s)...");
+            $"[MountXisoFiles.WaitForDriveMountAsync] Polling for '{defaultXbePath}' to appear (max {timeout.TotalSeconds:F0}s)...");
 
-        while (retryCount < maxRetries)
+        var result = await PollingHelper.WaitUntilAsync(
+            () => File.Exists(defaultXbePath),
+            timeout,
+            TimeSpan.FromMilliseconds(pollIntervalMs),
+            abortCondition: () => mountProcess.HasExited);
+
+        if (result.Succeeded)
         {
-            if (File.Exists(defaultXbePath))
+            _logger.Debug(
+                $"[MountXisoFiles.WaitForDriveMountAsync] Found '{defaultXbePath}' after {result.Elapsed.TotalSeconds:F1} seconds. Mount successful!");
+            return new MountWaitResult(true, null);
+        }
+
+        if (result.Aborted)
+        {
+            var exitCode = mountProcess.ExitCode;
+
+            // Parameterless WaitForExit also waits for the asynchronous output event
+            // handlers to deliver the remaining lines, so the diagnostics below include
+            // the tool's final error message instead of a partially drained buffer.
+            try
             {
-                _logger.Debug(
-                    $"[MountXisoFiles.WaitForDriveMountAsync] Found '{defaultXbePath}' after {retryCount * pollIntervalMs / 1000.0:F1} seconds. Mount successful!");
-                return new MountWaitResult(true, null);
+                mountProcess.WaitForExit();
+            }
+            catch (InvalidOperationException)
+            {
+                // The process object has no live handle; use whatever was captured.
             }
 
-            if (Directory.Exists(driveRoot))
-            {
-                _logger.Debug(
-                    $"[MountXisoFiles.WaitForDriveMountAsync] {driveRoot} drive exists after {retryCount * pollIntervalMs / 1000.0:F1} seconds, but '{defaultXbePath}' not found. Continuing to poll...");
-            }
+            var diagnostics = FormatToolDiagnostics(stdoutBuffer, stderrBuffer, outputLock);
+            _logger.Debug(
+                $"[MountXisoFiles.WaitForDriveMountAsync] Mount process {toolName} (ID: {processId}) exited prematurely during polling. Exit Code: {exitCode}.{diagnostics}");
+            var contextMessage =
+                $"Failed to mount ISO. The mounting tool '{toolName}' exited prematurely with code {exitCode}.{diagnostics}";
 
-            if (mountProcess.HasExited)
-            {
-                var exitCode = mountProcess.ExitCode;
-
-                // Parameterless WaitForExit also waits for the asynchronous output event
-                // handlers to deliver the remaining lines, so the diagnostics below include
-                // the tool's final error message instead of a partially drained buffer.
-                try
-                {
-                    mountProcess.WaitForExit();
-                }
-                catch (InvalidOperationException)
-                {
-                    // The process object has no live handle; use whatever was captured.
-                }
-
-                var diagnostics = FormatToolDiagnostics(stdoutBuffer, stderrBuffer, outputLock);
-                _logger.Debug(
-                    $"[MountXisoFiles.WaitForDriveMountAsync] Mount process {toolName} (ID: {processId}) exited prematurely during polling. Exit Code: {exitCode}.{diagnostics}");
-                var contextMessage =
-                    $"Failed to mount ISO. The mounting tool '{toolName}' exited prematurely with code {exitCode}.{diagnostics}";
-
-                // Expected user/environment condition (invalid or unsupported image, missing
-                // Dokan, busy drive letter): Information level so it is never bug-reported.
-                logErrors.Information(contextMessage);
-                return new MountWaitResult(false, exitCode);
-            }
-
-            retryCount++;
-            await Task.Delay(pollIntervalMs);
+            // Expected user/environment condition (invalid or unsupported image, missing
+            // Dokan, busy drive letter): Information level so it is never bug-reported.
+            logErrors.Information(contextMessage);
+            return new MountWaitResult(false, exitCode);
         }
 
         var timeoutDiagnostics = FormatToolDiagnostics(stdoutBuffer, stderrBuffer, outputLock);
         _logger.Debug(
-            $"[MountXisoFiles.WaitForDriveMountAsync] Timed out waiting for '{defaultXbePath}' after {maxRetries * pollIntervalMs / 1000} seconds.{timeoutDiagnostics}");
+            $"[MountXisoFiles.WaitForDriveMountAsync] Timed out waiting for '{defaultXbePath}' after {timeout.TotalSeconds:F0} seconds.{timeoutDiagnostics}");
         var timeoutContextMessage =
             $"Timed out waiting for the ISO to mount to '{driveRoot}'.{timeoutDiagnostics}";
 
