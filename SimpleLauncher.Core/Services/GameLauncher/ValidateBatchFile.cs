@@ -12,7 +12,9 @@ public partial class ValidateBatchFile
     /// <summary>
     ///     Reads a batch file and returns a list of quoted paths that do not exist on disk.
     /// </summary>
-    public static IList<string> ValidateBatchFileContents(string batchFilePath)
+    /// <param name="batchFilePath">The batch file to inspect.</param>
+    /// <param name="logger">Optional logger for read-failure diagnostics.</param>
+    public static IList<string> ValidateBatchFileContents(string batchFilePath, ILogger? logger = null)
     {
         var missingPaths = new List<string>();
 
@@ -43,7 +45,7 @@ public partial class ValidateBatchFile
         }
         catch (Exception ex)
         {
-            Log.Debug($"[ValidateBatchFile] ValidateBatchFileContents failed: {ex.Message}");
+            logger?.Debug($"[ValidateBatchFile] ValidateBatchFileContents failed: {ex.Message}");
         }
 
         return missingPaths;
@@ -52,7 +54,9 @@ public partial class ValidateBatchFile
     /// <summary>
     ///     Parses quoted strings from a batch file and returns those that look like paths but do not exist.
     /// </summary>
-    public static IList<string> FindInvalidQuotedPathsSimple(string batchFilePath)
+    /// <param name="batchFilePath">The batch file to inspect.</param>
+    /// <param name="logger">Optional logger for read-failure diagnostics.</param>
+    public static IList<string> FindInvalidQuotedPathsSimple(string batchFilePath, ILogger? logger = null)
     {
         var invalidPaths = new List<string>();
 
@@ -97,7 +101,7 @@ public partial class ValidateBatchFile
         }
         catch (Exception ex)
         {
-            Log.Debug($"[ValidateBatchFile] FindInvalidQuotedPathsSimple failed: {ex.Message}");
+            logger?.Debug($"[ValidateBatchFile] FindInvalidQuotedPathsSimple failed: {ex.Message}");
         }
 
         return invalidPaths;

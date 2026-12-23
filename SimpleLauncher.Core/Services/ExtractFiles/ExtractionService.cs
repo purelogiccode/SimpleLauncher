@@ -232,7 +232,7 @@ public class ExtractionService : IExtractionService
 
             await Task.Run(async () =>
             {
-                using var openedArchive = OpenArchive(archivePath);
+                using var openedArchive = OpenArchive(archivePath, _logger);
                 var archive = openedArchive.Archive;
                 var entries = archive.Entries.ToList();
 
@@ -630,7 +630,7 @@ public class ExtractionService : IExtractionService
 
             await Task.Run(() =>
             {
-                using var openedArchive = OpenArchive(archivePath);
+                using var openedArchive = OpenArchive(archivePath, _logger);
                 var archive = openedArchive.Archive;
 
                 // First, validate for path traversal before extracting
@@ -804,23 +804,24 @@ public class ExtractionService : IExtractionService
     ///     not the nested Tar), so the compressed layer is decompressed to a seekable
     ///     temporary file first; the returned handle deletes that file when disposed.
     /// </summary>
-    private static ArchiveHandle OpenArchive(string archivePath)
+    private static ArchiveHandle OpenArchive(string archivePath, ILogger logger)
     {
         if (IsTarGzArchivePath(archivePath))
         {
             return OpenCompressedTarArchive(archivePath,
-                static input => new GZipStream(input, CompressionMode.Decompress));
+                static input => new GZipStream(input, CompressionMode.Decompress), logger);
         }
 
         if (IsTarXzArchivePath(archivePath))
         {
-            return OpenCompressedTarArchive(archivePath, static input => new XZStream(input));
+            return OpenCompressedTarArchive(archivePath, static input => new XZStream(input), logger);
         }
 
-        return new ArchiveHandle(ArchiveFactory.Open(archivePath), null);
+        return new ArchiveHandle(ArchiveFactory.Open(archivePath), null, logger);
     }
 
-    private static ArchiveHandle OpenCompressedTarArchive(string archivePath, Func<Stream, Stream> decompressor)
+    private static ArchiveHandle OpenCompressedTarArchive(string archivePath, Func<Stream, Stream> decompressor,
+        ILogger logger)
     {
         var temporaryTarPath = Path.Combine(Path.GetTempPath(), $"sl-tar-{Guid.NewGuid():N}.tar");
         try
@@ -832,16 +833,16 @@ public class ExtractionService : IExtractionService
                 decompressedStream.CopyTo(outputStream);
             }
 
-            return new ArchiveHandle(TarArchive.Open(temporaryTarPath), temporaryTarPath);
+            return new ArchiveHandle(TarArchive.Open(temporaryTarPath), temporaryTarPath, logger);
         }
         catch
         {
-            DeleteTemporaryTarFile(temporaryTarPath);
+            DeleteTemporaryTarFile(temporaryTarPath, logger);
             throw;
         }
     }
 
-    private static void DeleteTemporaryTarFile(string temporaryTarPath)
+    private static void DeleteTemporaryTarFile(string temporaryTarPath, ILogger logger)
     {
         try
         {
@@ -849,7 +850,7 @@ public class ExtractionService : IExtractionService
         }
         catch (Exception ex)
         {
-            Log.Debug($"[ExtractionService] Could not delete temporary tar file {temporaryTarPath}: {ex.Message}");
+            logger.Debug($"[ExtractionService] Could not delete temporary tar file {temporaryTarPath}: {ex.Message}");
         }
     }
 
@@ -857,7 +858,7 @@ public class ExtractionService : IExtractionService
     ///     Wraps an open <see cref="IArchive" /> together with the temporary decompressed tar
     ///     file (if any) created for .tar.gz/.tgz archives, deleting it on dispose.
     /// </summary>
-    private sealed class ArchiveHandle(IArchive archive, string? temporaryTarPath) : IDisposable
+    private sealed class ArchiveHandle(IArchive archive, string? temporaryTarPath, ILogger logger) : IDisposable
     {
         private readonly string? _temporaryTarPath = temporaryTarPath;
         public IArchive Archive { get; } = archive;
@@ -866,7 +867,7 @@ public class ExtractionService : IExtractionService
         {
             Archive.Dispose();
 
-            if (_temporaryTarPath != null) DeleteTemporaryTarFile(_temporaryTarPath);
+            if (_temporaryTarPath != null) DeleteTemporaryTarFile(_temporaryTarPath, logger);
         }
     }
 
@@ -1002,7 +1003,7 @@ public class ExtractionService : IExtractionService
                 }
                 catch (Exception ex)
                 {
-                    Log.Debug($"[ExtractionService] process.Kill() failed: {ex.Message}");
+                    _logger.Debug($"[ExtractionService] process.Kill() failed: {ex.Message}");
                 }
 
                 return false;

@@ -114,7 +114,7 @@ public class SettingsManagerService : IDisposable
         _credentialProtector = credentialProtector;
         _messageBox = messageBox!;
         UseUnifiedDatabase = useUnifiedDatabase;
-        _fileLocation = new DataFileLocation(SettingsFilePathOverride ?? DefaultSettingsFilePath);
+        _fileLocation = new DataFileLocation(SettingsFilePathOverride ?? DefaultSettingsFilePath, _logger);
 
         VideoUrl = configuration.GetValue<string>("Urls:YouTubeSearch") ??
                    "https://www.youtube.com/results?search_query=";

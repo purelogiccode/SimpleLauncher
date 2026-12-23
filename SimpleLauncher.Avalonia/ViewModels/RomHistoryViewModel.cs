@@ -89,7 +89,7 @@ internal partial class RomHistoryViewModel : ObservableObject
             }
 
             var entry = await Task.Run(() =>
-                RomHistoryLoader.FindEntry(historyXmlFilePath, _romName));
+                RomHistoryLoader.FindEntry(historyXmlFilePath, _romName, _logger));
 
             RomNameText = _romName;
             RomDescriptionText = _searchTerm;

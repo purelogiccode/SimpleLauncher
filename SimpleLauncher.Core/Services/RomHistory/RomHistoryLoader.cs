@@ -16,14 +16,15 @@ public static class RomHistoryLoader
     /// </summary>
     /// <param name="historyFilePath">Full path to the history.xml file.</param>
     /// <param name="romName">The ROM name to search for.</param>
+    /// <param name="logger">Optional logger for fallback/read-failure diagnostics.</param>
     /// <returns>The matching <see cref="XElement" /> entry, or <c>null</c> if not found.</returns>
-    public static XElement? FindEntry(string historyFilePath, string romName)
+    public static XElement? FindEntry(string historyFilePath, string romName, ILogger? logger = null)
     {
         var datFilePath = Path.ChangeExtension(historyFilePath, ".dat");
 
         // A .dat deleted between the check and the read, or a corrupt one, must fall
-        // back to XML instead of throwing to the UI (CORE-29). A successful read —
-        // even with no match — returns directly so a miss doesn't pay for a full
+        // back to XML instead of throwing to the UI (CORE-29). A successful read -
+        // even with no match - returns directly so a miss doesn't pay for a full
         // XML parse.
         if (File.Exists(datFilePath))
         {
@@ -33,7 +34,8 @@ public static class RomHistoryLoader
             }
             catch (Exception ex)
             {
-                Log.Debug($"[RomHistoryLoader] Failed to read '{datFilePath}', falling back to XML: {ex.Message}");
+                logger?.Debug(
+                    $"[RomHistoryLoader] Failed to read '{datFilePath}', falling back to XML: {ex.Message}");
             }
         }
 
@@ -44,7 +46,7 @@ public static class RomHistoryLoader
         catch (Exception ex)
         {
             // Missing or unreadable XML means "no entry", not an exception for the UI (CORE-29).
-            Log.Debug($"[RomHistoryLoader] Failed to read '{historyFilePath}': {ex.Message}");
+            logger?.Debug($"[RomHistoryLoader] Failed to read '{historyFilePath}': {ex.Message}");
             return null;
         }
     }

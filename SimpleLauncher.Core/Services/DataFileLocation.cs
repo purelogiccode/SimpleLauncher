@@ -11,14 +11,17 @@ namespace SimpleLauncher.Core.Services;
 public sealed class DataFileLocation
 {
     private readonly string _fileName;
+    private readonly ILogger? _logger;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="DataFileLocation" /> class using the given file name.
     /// </summary>
     /// <param name="fileName">The name of the data file.</param>
-    public DataFileLocation(string fileName)
+    /// <param name="logger">Optional logger for fallback and directory-probe diagnostics.</param>
+    public DataFileLocation(string fileName, ILogger? logger = null)
     {
         _fileName = fileName;
+        _logger = logger;
         var portablePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, _fileName);
         Initialize(portablePath);
     }
@@ -29,8 +32,11 @@ public sealed class DataFileLocation
     /// <param name="configuration">The application configuration containing the data file path setting.</param>
     /// <param name="configKey">The configuration key that holds the data file path.</param>
     /// <param name="defaultFileName">The default file name used when no path is configured.</param>
-    public DataFileLocation(IConfiguration configuration, string configKey, string defaultFileName)
+    /// <param name="logger">Optional logger for fallback and directory-probe diagnostics.</param>
+    public DataFileLocation(IConfiguration configuration, string configKey, string defaultFileName,
+        ILogger? logger = null)
     {
+        _logger = logger;
         var configuredPath = configuration.GetValue<string>(configKey) ?? defaultFileName;
 
         // The configured value can contain a folder (e.g. %BASEFOLDER%\system.xml) and callers
@@ -154,12 +160,12 @@ public sealed class DataFileLocation
         }
         catch (Exception ex)
         {
-            Log.Debug($"[DataFileLocation] TryFallbackToLocalAppData failed: {ex.Message}");
+            _logger?.Debug($"[DataFileLocation] TryFallbackToLocalAppData failed: {ex.Message}");
             return false;
         }
     }
 
-    private static bool IsDirectoryWritable(string directoryPath)
+    private bool IsDirectoryWritable(string directoryPath)
     {
         try
         {
@@ -173,12 +179,12 @@ public sealed class DataFileLocation
         }
         catch (Exception ex)
         {
-            Log.Debug($"[DataFileLocation] IsDirectoryWritable failed for '{directoryPath}': {ex.Message}");
+            _logger?.Debug($"[DataFileLocation] IsDirectoryWritable failed for '{directoryPath}': {ex.Message}");
             return false;
         }
     }
 
-    private static void EnsureDirectoryExists(string path)
+    private void EnsureDirectoryExists(string path)
     {
         try
         {
@@ -187,7 +193,7 @@ public sealed class DataFileLocation
         }
         catch (Exception ex)
         {
-            Log.Debug($"[DataFileLocation] EnsureDirectoryExists failed for '{path}': {ex.Message}");
+            _logger?.Debug($"[DataFileLocation] EnsureDirectoryExists failed for '{path}': {ex.Message}");
         }
     }
 }

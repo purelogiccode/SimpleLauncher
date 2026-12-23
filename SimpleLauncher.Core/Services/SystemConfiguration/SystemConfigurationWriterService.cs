@@ -46,7 +46,7 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
         _configuration = configuration;
         _logger = logErrors;
         UseUnifiedDatabase = useUnifiedDatabase;
-        _fileLocation = new DataFileLocation(configuration, "SystemXmlPath", "system.xml");
+        _fileLocation = new DataFileLocation(configuration, "SystemXmlPath", "system.xml", _logger);
     }
 
     /// <summary>

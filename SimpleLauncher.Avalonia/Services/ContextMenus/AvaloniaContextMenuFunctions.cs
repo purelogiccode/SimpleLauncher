@@ -3,6 +3,7 @@ using SimpleLauncher.Avalonia.Services.TakeScreenshot;
 using AvaloniaWindowScreenshot = SimpleLauncher.Avalonia.Services.TakeScreenshot.WindowScreenshot;
 // WindowManager is compiled out of the Linux/macOS assembly (LB-12), so the alias is too.
 using CoreWindowManager = SimpleLauncher.Core.Services.TakeScreenshot.WindowManager;
+using SimpleLauncher.Core.Services.Lifecycle;
 #endif
 using System.ComponentModel;
 using System.Diagnostics;
@@ -682,43 +683,25 @@ internal class AvaloniaContextMenuFunctions(
         // Minimum wait time to process startup
         await Task.Delay(2000);
 
-        // Poll for new windows
-        var maxWaitTime = TimeSpan.FromSeconds(30); // Max 30 seconds
-        var pollInterval = TimeSpan.FromMilliseconds(500); // Poll every 500ms
-        var stopwatch = Stopwatch.StartNew();
-        var newWindowDetected = false;
+        // Poll for new windows with a bounded wait
+        var maxWaitTime = TimeSpan.FromSeconds(30);
+        var pollInterval = TimeSpan.FromMilliseconds(500);
+        var result = await PollingHelper.WaitUntilAsync(
+            () => CoreWindowManager.GetOpenWindows().Count > initialCount,
+            maxWaitTime,
+            pollInterval);
 
-        while (stopwatch.Elapsed < maxWaitTime && !newWindowDetected)
-        {
-            await Task.Delay(pollInterval);
-
-            var currentCount = CoreWindowManager.GetOpenWindows().Count;
-            if (currentCount > initialCount)
-            {
-                // New window(s) appeared - assume game/emulator launched
-                _logErrors.Debug(
-                    $"[Screenshot] New window detected. Current count: {currentCount} (initial: {initialCount})");
-                newWindowDetected = true;
-                break;
-            }
-
-            if (stopwatch.Elapsed.TotalSeconds % 5 < pollInterval.TotalMilliseconds / 1000.0)
-            {
-                _logErrors.Debug(
-                    $"[Screenshot] Polling... Elapsed: {stopwatch.Elapsed.TotalSeconds:F1}s / {maxWaitTime.TotalSeconds}s");
-            }
-        }
-
-        stopwatch.Stop();
-
-        if (!newWindowDetected)
+        if (!result.Succeeded)
         {
             // Timeout - no new windows appeared
             _logErrors.Debug(
-                $"[Screenshot] Timeout after {stopwatch.Elapsed.TotalSeconds:F1}s. No new windows detected.");
+                $"[Screenshot] Timeout after {result.Elapsed.TotalSeconds:F1}s. No new windows detected.");
             await _messageBox.GameLaunchTimeoutMessageBoxAsync();
             return;
         }
+
+        _logErrors.Debug(
+            $"[Screenshot] New window detected after {result.Elapsed.TotalSeconds:F1}s (initial window count: {initialCount}).");
 
         // Proceed with window selection
         var openWindows = CoreWindowManager.GetOpenWindows();

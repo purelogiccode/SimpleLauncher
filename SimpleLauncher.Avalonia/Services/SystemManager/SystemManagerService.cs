@@ -573,7 +573,8 @@ internal class SystemManagerService
             {
                 lock (XmlLock)
                 {
-                    var fileLocation = new DataFileLocation(configuration, "SystemXmlPath", "system.xml");
+                    var fileLocation = new DataFileLocation(configuration, "SystemXmlPath", "system.xml",
+                        logErrors);
                     var systemXmlPath = fileLocation.FilePath;
                     XDocument xmlDoc;
 

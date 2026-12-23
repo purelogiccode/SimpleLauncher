@@ -66,7 +66,7 @@ public class PlaySoundEffects : IPlaySoundEffects, IDisposable
     ///     tests substitute a reader whose Dispose() throws to prove that a failing NAudio
     ///     cleanup (e.g. acmStreamClose) is swallowed instead of escaping to the dispatcher.
     /// </summary>
-    internal Func<string, WaveStream> ReaderFactory { get; set; } = CreateReader;
+    internal Func<string, WaveStream> ReaderFactory { get; set; }
 
     /// <summary>
     ///     Test seam: when false, the NAudio <see cref="PlayerFactory" />/<see cref="ReaderFactory" />
@@ -82,6 +82,7 @@ public class PlaySoundEffects : IPlaySoundEffects, IDisposable
     {
         _settingsManager = settings ?? throw new ArgumentNullException(nameof(settings));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        ReaderFactory = soundPath => CreateReader(soundPath, _logger);
     }
 
     /// <summary>
@@ -353,7 +354,7 @@ public class PlaySoundEffects : IPlaySoundEffects, IDisposable
     ///     sounds play without any system packages; other formats use the system libsndfile
     ///     through <see cref="SoundFileReader" />.
     /// </summary>
-    internal static WaveStream CreateReader(string soundPath)
+    internal static WaveStream CreateReader(string soundPath, ILogger? logger = null)
     {
 #if WINDOWS
         try
@@ -366,7 +367,7 @@ public class PlaySoundEffects : IPlaySoundEffects, IDisposable
             if (extension.Equals(".mp3", StringComparison.OrdinalIgnoreCase) ||
                 extension.Equals(".wav", StringComparison.OrdinalIgnoreCase))
             {
-                Log.Debug(
+                logger?.Debug(
                     $"[PlaySoundEffects] Media Foundation is unavailable ({ex.Message}); falling back to the managed '{extension}' decoder.");
                 return CreateManagedReader(soundPath);
             }
