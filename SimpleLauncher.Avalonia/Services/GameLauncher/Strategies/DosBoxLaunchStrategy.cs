@@ -56,7 +56,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
     /// </summary>
     public DosBoxLaunchStrategy(IExtractionService extractionService, IConfiguration configuration,
         IMessageBoxLibraryService messageBox, IMountChdFiles mountChdFiles, IMountIsoFiles mountIsoFiles,
-        IDiscConverter discConverter, ILogger logger)
+        IDiscConverter discConverter, ILogger logger, IServiceProvider? serviceProvider = null)
     {
         _extractionService = extractionService;
         _configuration = configuration;
@@ -65,6 +65,16 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
         _mountIsoFiles = mountIsoFiles;
         _discConverter = discConverter;
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _serviceProvider = serviceProvider;
+    }
+
+    private readonly IServiceProvider? _serviceProvider;
+
+    private T Resolve<T>() where T : notnull
+    {
+        var provider = _serviceProvider ??
+                       throw new InvalidOperationException("Service provider is not available.");
+        return provider.GetRequiredService<T>();
     }
 
     /// <inheritdoc />
@@ -184,7 +194,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                     }
                     else
                     {
-                        var dialog = App.ServiceProvider.GetRequiredService<DosBoxFileSelectionWindow>();
+                        var dialog = Resolve<DosBoxFileSelectionWindow>();
                         dialog.Initialize(gameFiles, workingDir);
                         await dialog.ShowDialog(owner);
 
@@ -422,7 +432,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                         break;
                     }
 
-                    var dialog = App.ServiceProvider.GetRequiredService<DosBoxFileSelectionWindow>();
+                    var dialog = Resolve<DosBoxFileSelectionWindow>();
                     dialog.Initialize(gameFiles, mountPath);
                     await dialog.ShowDialog(owner);
 
@@ -646,7 +656,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
             }
             else
             {
-                var dialog = App.ServiceProvider.GetRequiredService<DosBoxFileSelectionWindow>();
+                var dialog = Resolve<DosBoxFileSelectionWindow>();
                 dialog.Initialize(gameFiles, mountPath);
                 await dialog.ShowDialog(owner);
 
@@ -804,7 +814,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
     ///     (auto-selects when there is only one, or when no owner window is available). Returns
     ///     the image-relative path ('/'-separated) of the selected file, or null on cancel.
     /// </summary>
-    private static async Task<string?> SelectGameFileFromImageAsync(LaunchContext context, List<string> gameFiles)
+    private async Task<string?> SelectGameFileFromImageAsync(LaunchContext context, List<string> gameFiles)
     {
         if (gameFiles.Count == 1)
         {
@@ -825,7 +835,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
         // The listing is image-relative; give the dialog a DOS-style root so it can display
         // relative folder names and return the selected image-relative path.
         const string imageRoot = "d:/";
-        var dialog = App.ServiceProvider.GetRequiredService<DosBoxFileSelectionWindow>();
+        var dialog = Resolve<DosBoxFileSelectionWindow>();
         dialog.Initialize(gameFiles.Select(file => imageRoot + file).ToList(), imageRoot);
         await dialog.ShowDialog(owner);
 

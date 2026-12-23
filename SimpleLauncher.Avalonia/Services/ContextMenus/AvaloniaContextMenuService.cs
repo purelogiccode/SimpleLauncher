@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
-using Microsoft.Extensions.DependencyInjection;
 using SimpleLauncher.Avalonia.Models;
 using SimpleLauncher.Avalonia.ViewModels;
 using SimpleLauncher.Core.Interfaces;
@@ -21,17 +20,20 @@ internal class AvaloniaContextMenuService
     private readonly LocalizationService _localization;
     private readonly ILogger _logger;
     private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IRetroAchievementsHasherTool _raHasherTool;
 
     public AvaloniaContextMenuService(
         LocalizationService localization,
         ILogger logger,
         IMessageBoxLibraryService messageBox,
-        AvaloniaContextMenuFunctions functions)
+        AvaloniaContextMenuFunctions functions,
+        IRetroAchievementsHasherTool raHasherTool)
     {
         _localization = localization;
         _logger = logger;
         _messageBox = messageBox;
         _functions = functions;
+        _raHasherTool = raHasherTool;
     }
 
     /// <summary>
@@ -331,8 +333,7 @@ internal class AvaloniaContextMenuService
     {
         try
         {
-            var hasherTool = App.ServiceProvider.GetRequiredService<IRetroAchievementsHasherTool>();
-            var isSupported = hasherTool.IsSystemSupportedForHashing(context.SelectedSystemName);
+            var isSupported = _raHasherTool.IsSystemSupportedForHashing(context.SelectedSystemName);
             if (!isSupported)
             {
                 _logger.Debug(

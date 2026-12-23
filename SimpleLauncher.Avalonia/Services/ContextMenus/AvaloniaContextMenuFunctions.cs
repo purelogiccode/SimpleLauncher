@@ -30,7 +30,8 @@ internal class AvaloniaContextMenuFunctions(
     IMameDataService mameData,
     IConfiguration configuration,
     IFindCoverImageService findCoverImage,
-    LocalizationService localization)
+    LocalizationService localization,
+    IServiceProvider? serviceProvider = null)
 {
     private readonly IConfiguration _configuration = configuration;
     private readonly IFindCoverImageService _findCoverImage = findCoverImage;
@@ -39,15 +40,23 @@ internal class AvaloniaContextMenuFunctions(
     private readonly IMameDataService _mameData = mameData;
     private readonly IMessageBoxLibraryService _messageBox = messageBox;
     private readonly PlaySoundEffects _playSoundEffects = playSoundEffects;
+    private readonly IServiceProvider? _serviceProvider = serviceProvider;
+
+    private T Resolve<T>() where T : notnull
+    {
+        var provider = _serviceProvider ??
+                       throw new InvalidOperationException("Service provider is not available.");
+        return provider.GetRequiredService<T>();
+    }
 
     private RetroAchievementsManager RaManager =>
-        field ??= App.ServiceProvider.GetRequiredService<RetroAchievementsManager>();
+        field ??= Resolve<RetroAchievementsManager>();
 
     private IRetroAchievementsHasherTool RaHasherTool =>
-        field ??= App.ServiceProvider.GetRequiredService<IRetroAchievementsHasherTool>();
+        field ??= Resolve<IRetroAchievementsHasherTool>();
 
     private IRetroAchievementsSystemMatcher RaSystemMatcher => field ??=
-        App.ServiceProvider.GetRequiredService<IRetroAchievementsSystemMatcher>();
+        Resolve<IRetroAchievementsSystemMatcher>();
 
     private string GetStatus(string key, string fallback)
     {
@@ -263,7 +272,7 @@ internal class AvaloniaContextMenuFunctions(
 
         try
         {
-            var historyWindow = App.ServiceProvider.GetRequiredService<RomHistoryWindow>();
+            var historyWindow = Resolve<RomHistoryWindow>();
             historyWindow.Initialize(romName, context.SelectedSystemName, searchTerm);
             historyWindow.Show(context.OwnerWindow);
 
@@ -304,7 +313,7 @@ internal class AvaloniaContextMenuFunctions(
                 await _messageBox.AddRaLoginMessageBoxAsync();
                 _playSoundEffects.PlayNotificationSound();
 
-                var raSettingsWindow = App.ServiceProvider.GetRequiredService<RetroAchievementsSettingsWindow>();
+                var raSettingsWindow = Resolve<RetroAchievementsSettingsWindow>();
                 await raSettingsWindow.ShowDialog(context.OwnerWindow);
 
                 // If user didn't save credentials, or saved empty ones, return
@@ -333,7 +342,7 @@ internal class AvaloniaContextMenuFunctions(
                     _playSoundEffects.PlayNotificationSound();
                     context.MainViewModel.StatusText =
                         GetStatus("OpeningRetroAchievements", "Opening RetroAchievements...");
-                    var retroAchievementsWindow = App.ServiceProvider.GetRequiredService<RetroAchievementsWindow>();
+                    var retroAchievementsWindow = Resolve<RetroAchievementsWindow>();
                     retroAchievementsWindow.Show(context.OwnerWindow);
                 }
 
@@ -373,7 +382,7 @@ internal class AvaloniaContextMenuFunctions(
                     _playSoundEffects.PlayNotificationSound();
                     context.MainViewModel.StatusText =
                         GetStatus("OpeningRetroAchievements", "Opening RetroAchievements...");
-                    var retroAchievementsWindow = App.ServiceProvider.GetRequiredService<RetroAchievementsWindow>();
+                    var retroAchievementsWindow = Resolve<RetroAchievementsWindow>();
                     retroAchievementsWindow.Show(context.OwnerWindow);
                 }
 
@@ -419,7 +428,7 @@ internal class AvaloniaContextMenuFunctions(
                         _playSoundEffects.PlayNotificationSound();
                         context.MainViewModel.StatusText =
                             GetStatus("OpeningRetroAchievements", "Opening RetroAchievements...");
-                        var retroAchievementsWindow = App.ServiceProvider.GetRequiredService<RetroAchievementsWindow>();
+                        var retroAchievementsWindow = Resolve<RetroAchievementsWindow>();
                         retroAchievementsWindow.Show(context.OwnerWindow);
                     }
                 }
@@ -441,7 +450,7 @@ internal class AvaloniaContextMenuFunctions(
                 _logErrors.Debug(
                     $"[RA Service] Found match for hash: {hash} -> {matchedGame.Title} (ID: {matchedGame.Id})");
 
-                var achievementsWindow = App.ServiceProvider.GetRequiredService<RetroAchievementsForAGameWindow>();
+                var achievementsWindow = Resolve<RetroAchievementsForAGameWindow>();
                 achievementsWindow.Initialize(matchedGame.Id, context.FileNameWithoutExtension);
                 achievementsWindow.Show(context.OwnerWindow);
             }
@@ -455,7 +464,7 @@ internal class AvaloniaContextMenuFunctions(
                     _playSoundEffects.PlayNotificationSound();
                     context.MainViewModel.StatusText =
                         GetStatus("OpeningRetroAchievements", "Opening RetroAchievements...");
-                    var retroAchievementsWindow = App.ServiceProvider.GetRequiredService<RetroAchievementsWindow>();
+                    var retroAchievementsWindow = Resolve<RetroAchievementsWindow>();
                     retroAchievementsWindow.Show(context.OwnerWindow);
                 }
             }
@@ -500,7 +509,7 @@ internal class AvaloniaContextMenuFunctions(
             _logErrors.Debug("[ContextMenu] Opening cover image '{ImagePath}' for '{File}'", foundImagePath,
                 context.FileNameWithoutExtension);
 
-            var imageViewerWindow = App.ServiceProvider.GetRequiredService<ImageViewerWindow>();
+            var imageViewerWindow = Resolve<ImageViewerWindow>();
             imageViewerWindow.LoadImagePath(foundImagePath);
             imageViewerWindow.Show(context.OwnerWindow);
         }
@@ -713,7 +722,7 @@ internal class AvaloniaContextMenuFunctions(
 
         // Proceed with window selection
         var openWindows = CoreWindowManager.GetOpenWindows();
-        var dialog = App.ServiceProvider.GetRequiredService<WindowSelectionDialogWindow>();
+        var dialog = Resolve<WindowSelectionDialogWindow>();
         dialog.Initialize(openWindows);
         if (!await dialog.ShowDialog<bool>(context.OwnerWindow) || dialog.SelectedWindowHandle == IntPtr.Zero) return;
 
@@ -757,7 +766,7 @@ internal class AvaloniaContextMenuFunctions(
 
         // Wait, then show the flash effect
         await Task.Delay(1000);
-        var flashWindow = App.ServiceProvider.GetRequiredService<FlashOverlayWindow>();
+        var flashWindow = Resolve<FlashOverlayWindow>();
         await flashWindow.ShowFlashAsync();
 
         // Reload the current Game List
@@ -951,7 +960,7 @@ internal class AvaloniaContextMenuFunctions(
             _logErrors.Debug("[ContextMenu] Opening image '{ImagePath}' for '{File}'", imagePath,
                 context.FileNameWithoutExtension);
 
-            var imageViewerWindow = App.ServiceProvider.GetRequiredService<ImageViewerWindow>();
+            var imageViewerWindow = Resolve<ImageViewerWindow>();
             imageViewerWindow.LoadImagePath(imagePath);
             imageViewerWindow.Show(context.OwnerWindow);
             return;

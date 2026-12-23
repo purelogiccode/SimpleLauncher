@@ -39,8 +39,8 @@ Status markers:
 
 ## 3. Replace ambient/static dependencies with explicit injection
 
-- [ ] Reduce direct `App.ServiceProvider` lookups (currently ~92 in `SimpleLauncher.Avalonia`) by injecting dependencies through constructors.
-- [x] Remove service-locator dependencies from `ApplicationStats`, `SoundConfigurationWindow`/`SoundConfigurationViewModel`, `AboutWindow`, `AvaloniaCheckForUpdatesService` (injected `IServiceProvider`), and two localization lookups in `MessageBoxLibraryService`.
+- [ ] Reduce direct `App.ServiceProvider` lookups (down from ~98 to ~21 in `SimpleLauncher.Avalonia`, mostly UI windows/converters; two are comments) by injecting dependencies through constructors.
+- [x] Remove service-locator dependencies from `ApplicationStats`, `SoundConfigurationWindow`/`SoundConfigurationViewModel`, `AboutWindow`, `AvaloniaCheckForUpdatesService` (injected `IServiceProvider`), `MessageBoxLibraryService`, `MainWindow`, `GameDetailWindow`, `AvaloniaContextMenuFunctions`, `AvaloniaContextMenuService`, `DosBoxLaunchStrategy`, and two localization lookups in `MessageBoxLibraryService`.
 - [ ] Allow service-locator access only in the composition root or unavoidable UI/view-creation boundaries.
 - [x] Extract dependency registration from `App.axaml.cs` into `Composition/AvaloniaServiceRegistration.cs`.
 - [ ] Extract remaining startup sequencing from `App.axaml.cs` into a `StartupOrchestrator` with ordered, testable steps.
@@ -141,7 +141,7 @@ Status markers:
 
 - [ ] Extract `AppHost`/`StartupOrchestrator`/`ShutdownCoordinator` from `App.axaml.cs`.
 - [x] Extract `AvaloniaServiceRegistration` from `App.axaml.cs`.
-- [ ] Remove new uses of `App.ServiceProvider` and inject dependencies through constructors (in progress; initial services migrated).
+- [x] Remove new uses of `App.ServiceProvider` and inject dependencies through constructors (majority migrated; remaining uses are UI window/converters boundaries and two comments).
 - [ ] Introduce the keyed localization/dialog service and begin shrinking `IMessageBoxLibraryService`.
 - [ ] Split the largest services and views along the responsibilities listed above.
 

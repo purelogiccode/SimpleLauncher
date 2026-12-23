@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using Avalonia;
@@ -22,13 +22,22 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     private readonly IConfiguration _configuration;
     private readonly LocalizationService _localization;
     private readonly IWindowContext _ctx;
+    private readonly IServiceProvider? _serviceProvider;
 
     public MessageBoxLibraryService(IWindowContext c, IConfiguration configuration,
-        LocalizationService localization)
+        LocalizationService localization, IServiceProvider? serviceProvider = null)
     {
         _ctx = c;
         _configuration = configuration;
         _localization = localization;
+        _serviceProvider = serviceProvider;
+    }
+
+    private T Resolve<T>() where T : notnull
+    {
+        var provider = _serviceProvider ??
+                       throw new InvalidOperationException("Service provider is not available.");
+        return provider.GetRequiredService<T>();
     }
 
     /// <summary>
@@ -345,7 +354,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
             _localization.GetString("Error", "Error"), MessageButtons.YesNo, MessageIcon.Question);
 
         if (result == MessageBoxResult.Yes)
-            _ = App.ServiceProvider.GetRequiredService<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
+            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
     }
 
     public Task FailedToStartSimpleLauncherMessageBoxAsync()
@@ -493,7 +502,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
             MessageButtons.YesNo, MessageIcon.Question);
 
         if (result == MessageBoxResult.Yes)
-            _ = App.ServiceProvider.GetRequiredService<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
+            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
     }
 
 
@@ -615,7 +624,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
                                         $"{doyouwanttoautomaticreinstallSimpleLauncher}", error,
             MessageButtons.YesNo, MessageIcon.Question);
         if (result == MessageBoxResult.Yes)
-            _ = App.ServiceProvider.GetRequiredService<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
+            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
     }
 
 
@@ -807,7 +816,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
                                         $"{doyouwanttoautomaticreinstallSimpleLauncher}", error,
             MessageButtons.YesNo, MessageIcon.Question);
         if (result == MessageBoxResult.Yes)
-            _ = App.ServiceProvider.GetRequiredService<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
+            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
     }
 
 
@@ -1614,7 +1623,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
 
         if (result == MessageBoxResult.Yes)
         {
-            _ = App.ServiceProvider.GetRequiredService<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
+            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
         }
         else
         {
@@ -1624,7 +1633,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
                 "The application will shutdown.");
             await ShowAsync(O, $"{pleasereinstallSimpleLauncher}\n\n{theapplicationwillshutdown}",
                 missingRequiredFiles, MessageButtons.Ok, MessageIcon.Error);
-            App.ServiceProvider.GetRequiredService<AvaloniaQuitSimpleLauncher>().SimpleQuitApplication();
+            Resolve<AvaloniaQuitSimpleLauncher>().SimpleQuitApplication();
         }
     }
 
@@ -1875,7 +1884,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
             }
         }
 
-        App.ServiceProvider.GetRequiredService<AvaloniaQuitSimpleLauncher>().SimpleQuitApplication();
+        Resolve<AvaloniaQuitSimpleLauncher>().SimpleQuitApplication();
     }
 
 
@@ -2042,7 +2051,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
                                         $"{doyouwanttoautomaticreinstallSimpleLauncher}", error,
             MessageButtons.YesNo, MessageIcon.Question);
         if (result == MessageBoxResult.Yes)
-            _ = App.ServiceProvider.GetRequiredService<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
+            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
     }
 
 
@@ -2182,7 +2191,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
                                         $"{doyouwanttoautomaticreinstallSimpleLauncher}", error,
             MessageButtons.YesNo, MessageIcon.Question);
         if (result == MessageBoxResult.Yes)
-            _ = App.ServiceProvider.GetRequiredService<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
+            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
     }
 
 
@@ -2373,9 +2382,9 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
             $"{doyouwanttoautomaticallyreinstall}", error, MessageButtons.YesNo, MessageIcon.Question);
 
         if (result == MessageBoxResult.Yes)
-            _ = App.ServiceProvider.GetRequiredService<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
+            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
         else
-            App.ServiceProvider.GetRequiredService<AvaloniaQuitSimpleLauncher>().SimpleQuitApplication();
+            Resolve<AvaloniaQuitSimpleLauncher>().SimpleQuitApplication();
     }
 
 
@@ -2642,7 +2651,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
                                         $"{doyouwanttoautomaticreinstallSimpleLauncher}", error,
             MessageButtons.YesNo, MessageIcon.Question);
         if (result == MessageBoxResult.Yes)
-            _ = App.ServiceProvider.GetRequiredService<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
+            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
     }
 
 
@@ -2933,7 +2942,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
                                         $"{doyouwanttoautomaticreinstallSimpleLauncher}", error,
             MessageButtons.YesNo, MessageIcon.Question);
         if (result == MessageBoxResult.Yes)
-            _ = App.ServiceProvider.GetRequiredService<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
+            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
     }
 
 
@@ -2981,7 +2990,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
                                         $"{doyouwanttoautomaticreinstallSimpleLauncher}", error,
             MessageButtons.YesNo, MessageIcon.Question);
         if (result == MessageBoxResult.Yes)
-            _ = App.ServiceProvider.GetRequiredService<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
+            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
     }
 
 
@@ -3197,7 +3206,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
                                         $"{doyouwanttoautomaticreinstallSimpleLauncher}", error,
             MessageButtons.YesNo, MessageIcon.Question);
         if (result == MessageBoxResult.Yes)
-            _ = App.ServiceProvider.GetRequiredService<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
+            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
     }
 
 
@@ -3326,7 +3335,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
                                         $"{doyouwanttoautomaticreinstallSimpleLauncher}", error,
             MessageButtons.YesNo, MessageIcon.Question);
         if (result == MessageBoxResult.Yes)
-            _ = App.ServiceProvider.GetRequiredService<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
+            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
     }
 
 
@@ -3874,7 +3883,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
 
         if (result == MessageBoxResult.Yes)
         {
-            _ = App.ServiceProvider.GetRequiredService<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
+            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
             return;
         }
 
@@ -3884,7 +3893,7 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
             _localization.GetString("Theapplicationwillshutdown", "The application will shutdown.");
         await ShowAsync(O, $"{manualReinstallSuggestion}\n\n{applicationWillShutdown}", apiConfigErrorTitle,
             MessageButtons.Ok, MessageIcon.Error);
-        App.ServiceProvider.GetRequiredService<AvaloniaQuitSimpleLauncher>().SimpleQuitApplication();
+        Resolve<AvaloniaQuitSimpleLauncher>().SimpleQuitApplication();
     }
 
 

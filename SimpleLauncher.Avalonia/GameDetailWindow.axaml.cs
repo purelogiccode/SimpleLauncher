@@ -18,18 +18,21 @@ internal partial class GameDetailWindow : Window
     private readonly LocalizationService _localization;
     private readonly MainViewModel _mainViewModel;
     private readonly MameDataService? _mameData;
+    private readonly IServiceProvider? _serviceProvider;
 
-    public GameDetailWindow(GameCardViewModel game, MainViewModel mainViewModel)
+    public GameDetailWindow(GameCardViewModel game, MainViewModel mainViewModel,
+        IServiceProvider? serviceProvider = null)
     {
         InitializeComponent();
 
         _game = game;
         _mainViewModel = mainViewModel;
+        _serviceProvider = serviceProvider;
         DataContext = game;
 
         try
         {
-            _mameData = App.ServiceProvider.GetRequiredService<MameDataService>();
+            _mameData = Resolve<MameDataService>();
         }
         catch (Exception ex)
         {
@@ -39,7 +42,7 @@ internal partial class GameDetailWindow : Window
 
         try
         {
-            _localization = App.ServiceProvider.GetRequiredService<LocalizationService>();
+            _localization = Resolve<LocalizationService>();
         }
         catch (Exception ex)
         {
@@ -49,6 +52,13 @@ internal partial class GameDetailWindow : Window
 
         UpdateFavoriteButton();
         LoadDescription();
+    }
+
+    private T Resolve<T>() where T : notnull
+    {
+        var provider = _serviceProvider ??
+                       throw new InvalidOperationException("Service provider is not available.");
+        return provider.GetRequiredService<T>();
     }
 
     private void LoadDescription()
@@ -111,7 +121,7 @@ internal partial class GameDetailWindow : Window
         {
             if (string.IsNullOrEmpty(_game.CoverPath) || !File.Exists(_game.CoverPath)) return;
 
-            var viewer = App.ServiceProvider.GetRequiredService<ImageViewerWindow>();
+            var viewer = Resolve<ImageViewerWindow>();
             viewer.LoadImagePath(_game.CoverPath);
             await viewer.ShowDialog(this);
         }

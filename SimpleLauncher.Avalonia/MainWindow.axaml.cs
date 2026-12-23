@@ -74,6 +74,7 @@ internal partial class MainWindow : Window, IPaginationHost
     private readonly PlaySoundEffects _playSound;
     private readonly EventHandler<PointerWheelEventArgs> _pointerWheelChangedHandler;
     private readonly AvaloniaQuitSimpleLauncher _quitSimpleLauncher;
+    private readonly IServiceProvider _serviceProvider;
     private readonly SettingsManagerService _settings;
     private readonly AvaloniaStartupInitializationService _startupInitializationService;
     private readonly SystemManagerService _systemManagerService;
@@ -110,9 +111,11 @@ internal partial class MainWindow : Window, IPaginationHost
         AvaloniaContextMenuService contextMenuService,
         AvaloniaLoadingOverlayService loadingOverlay,
         AvaloniaQuitSimpleLauncher quitSimpleLauncher,
-        AvaloniaStartupInitializationService startupInitializationService)
+        AvaloniaStartupInitializationService startupInitializationService,
+        IServiceProvider serviceProvider)
     {
         var ctorSw = Stopwatch.StartNew();
+        _serviceProvider = serviceProvider;
         _viewModel = viewModel;
         _systemManagerService = systemManagerService;
         _settings = settings;
@@ -262,7 +265,7 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             try
             {
-                var scanner = App.ServiceProvider?.GetService<IRetroAchievementsHashScanner>();
+                var scanner = _serviceProvider?.GetService<IRetroAchievementsHashScanner>();
                 if (scanner is not null) _ = scanner.CancelScanAndWaitAsync(TimeSpan.FromSeconds(10));
             }
             catch (Exception ex)
@@ -293,9 +296,9 @@ internal partial class MainWindow : Window, IPaginationHost
 
                 _fileWatcher.StopWatching();
 
-                if (App.ServiceProvider?.GetService<IMountChdFiles>() is { } mountChdFiles)
+                if (_serviceProvider?.GetService<IMountChdFiles>() is { } mountChdFiles)
                     mountChdFiles.KillAllChdMounterProcesses(Log.Logger);
-                if (App.ServiceProvider?.GetService<IMountZipFiles>() is { } mountZipFiles)
+                if (_serviceProvider?.GetService<IMountZipFiles>() is { } mountZipFiles)
                     mountZipFiles.KillAllSimpleZipDriveProcesses(Log.Logger);
             }
             catch (Exception ex)
@@ -536,7 +539,7 @@ internal partial class MainWindow : Window, IPaginationHost
             // The main window may have been minimized to the tray while the store scan was
             // running, which hides it; ShowDialog would then throw "Cannot show window with
             // non-visible owner" (bug 70742), so the helper falls back to a standalone window.
-            var wizard = App.ServiceProvider.GetRequiredService<FirstRunWizardWindow>();
+            var wizard = _serviceProvider.GetRequiredService<FirstRunWizardWindow>();
             if (await DialogWindowHelper.ShowDialogAsync(this, wizard) && wizard.SystemAdded)
                 // The wizard embeds Easy Mode for the Add System step; refresh the grid/sidebar
                 // when a system was actually saved (Skip/Finish without adding leaves it untouched).
@@ -725,7 +728,7 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             Log.Information("Opening Easy Mode window");
 
-            var easyModeWindow = App.ServiceProvider.GetRequiredService<EasyModeWindow>();
+            var easyModeWindow = _serviceProvider.GetRequiredService<EasyModeWindow>();
             // Avalonia ShowDialog returns immediately without a nested pump — must await it
             // before reading the result (otherwise the SystemAdded refresh below never runs).
             await easyModeWindow.ShowDialog(this);
@@ -750,7 +753,7 @@ internal partial class MainWindow : Window, IPaginationHost
 
     private void OpenInjectWindow<T>(Action<T> initialize) where T : Window
     {
-        var win = App.ServiceProvider.GetRequiredService<T>();
+        var win = _serviceProvider.GetRequiredService<T>();
         initialize(win);
 
         // Observed fire-and-forget: dialog faults must never go unobserved (AV-07).
@@ -1191,7 +1194,7 @@ internal partial class MainWindow : Window, IPaginationHost
         catch (Exception ex)
         {
             Log.Error(ex, "Error in RandomGameButton_Click");
-            var messageBox = App.ServiceProvider.GetRequiredService<IMessageBoxLibraryService>();
+            var messageBox = _serviceProvider.GetRequiredService<IMessageBoxLibraryService>();
             await messageBox.ErrorMessageBoxAsync();
         }
     }
@@ -1543,7 +1546,7 @@ internal partial class MainWindow : Window, IPaginationHost
         catch (Exception ex)
         {
             Log.Error(ex, "Error in the method SearchBox_KeyDown");
-            var messageBox = App.ServiceProvider.GetRequiredService<IMessageBoxLibraryService>();
+            var messageBox = _serviceProvider.GetRequiredService<IMessageBoxLibraryService>();
             await messageBox.MainWindowSearchEngineErrorMessageBoxAsync();
         }
     }
@@ -1561,7 +1564,7 @@ internal partial class MainWindow : Window, IPaginationHost
         catch (Exception ex)
         {
             Log.Error(ex, "Error in the method SearchButton_Click");
-            var messageBox = App.ServiceProvider.GetRequiredService<IMessageBoxLibraryService>();
+            var messageBox = _serviceProvider.GetRequiredService<IMessageBoxLibraryService>();
             await messageBox.MainWindowSearchEngineErrorMessageBoxAsync();
         }
         finally
@@ -1845,7 +1848,7 @@ internal partial class MainWindow : Window, IPaginationHost
         GameCardViewModel? card = null,
         string? fileNameWithExtensionOverride = null, Action? onFavoriteRemoved = null)
     {
-        var sp = App.ServiceProvider;
+        var sp = _serviceProvider;
         var fileNameWithExtension = fileNameWithExtensionOverride ?? Path.GetFileName(filePath);
         var safeFilePath = filePath ?? "";
         // Group-by-folder cards pass a directory; their FileName already has the folder
@@ -1949,7 +1952,7 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             if (string.IsNullOrEmpty(game.SystemName)) return;
 
-            var factory = App.ServiceProvider.GetRequiredService<Func<string?, EditSystemWindow>>();
+            var factory = _serviceProvider.GetRequiredService<Func<string?, EditSystemWindow>>();
             var editWindow = factory(game.SystemName);
             await editWindow.ShowDialog(this);
 
@@ -1987,7 +1990,7 @@ internal partial class MainWindow : Window, IPaginationHost
         // GameDetailWindow takes per-game constructor arguments (game + main VM),
         // so it is created manually — DI cannot resolve it. Sync signature required by
         // the Action delegate; faults are observed via continuation (AV-07).
-        var window = new GameDetailWindow(game, _viewModel);
+        var window = new GameDetailWindow(game, _viewModel, _serviceProvider);
         window.ShowDialog(this).ContinueWith(t =>
         {
             if (t.IsFaulted) Log.Error(t.Exception, "Error in GameDetail dialog");
@@ -2233,7 +2236,7 @@ internal partial class MainWindow : Window, IPaginationHost
             return;
         }
 
-        var raWindow = App.ServiceProvider.GetRequiredService<RetroAchievementsWindow>();
+        var raWindow = _serviceProvider.GetRequiredService<RetroAchievementsWindow>();
         _retroAchievementsWindow = raWindow;
         raWindow.Closed += (_, _) =>
         {
@@ -2354,7 +2357,7 @@ internal partial class MainWindow : Window, IPaginationHost
 
             // WPF parity: LanguageMenuService.ChangeLanguageAsync restarts the app so
             // the new language applies everywhere (not just the partial live apply).
-            var messageBox = App.ServiceProvider.GetRequiredService<IMessageBoxLibraryService>();
+            var messageBox = _serviceProvider.GetRequiredService<IMessageBoxLibraryService>();
             await _quitSimpleLauncher.RestartApplicationAsync(messageBox);
         }
         catch (Exception ex)
@@ -2467,7 +2470,7 @@ internal partial class MainWindow : Window, IPaginationHost
 
             if (page is 1000 or 10000 or 1000000)
             {
-                var messageBox = App.ServiceProvider.GetRequiredService<IMessageBoxLibraryService>();
+                var messageBox = _serviceProvider.GetRequiredService<IMessageBoxLibraryService>();
                 var confirmation = await messageBox.WarnUserAboutMemoryConsumptionMessageBoxAsync();
                 if (confirmation != MessageBoxResult.Yes)
                 {
@@ -2667,7 +2670,7 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             Log.Information("Opening link settings window");
 
-            var window = App.ServiceProvider.GetRequiredService<SetLinksWindow>();
+            var window = _serviceProvider.GetRequiredService<SetLinksWindow>();
             await window.ShowDialog(this);
         }
         catch (Exception ex)
@@ -2682,7 +2685,7 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             Log.Information("Opening gamepad dead zone settings window");
 
-            var window = App.ServiceProvider.GetRequiredService<SetGamepadDeadZoneWindow>();
+            var window = _serviceProvider.GetRequiredService<SetGamepadDeadZoneWindow>();
             await window.ShowDialog(this);
 
             // Apply the new dead zone values to the running controller
@@ -2712,7 +2715,7 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             Log.Information("Opening fuzzy matching settings window");
 
-            var window = App.ServiceProvider.GetRequiredService<SetFuzzyMatchingWindow>();
+            var window = _serviceProvider.GetRequiredService<SetFuzzyMatchingWindow>();
             await window.ShowDialog(this);
 
             // WPF parity: a changed threshold only takes effect on the next library scan.
@@ -2736,7 +2739,7 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             Log.Information("Opening sound configuration window");
 
-            var window = App.ServiceProvider.GetRequiredService<SoundConfigurationWindow>();
+            var window = _serviceProvider.GetRequiredService<SoundConfigurationWindow>();
             await window.ShowDialog(this);
         }
         catch (Exception ex)
@@ -2751,7 +2754,7 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             Log.Information("Opening image pack downloader window");
 
-            var window = App.ServiceProvider.GetRequiredService<DownloadImagePackWindow>();
+            var window = _serviceProvider.GetRequiredService<DownloadImagePackWindow>();
             await window.ShowDialog(this);
         }
         catch (Exception ex)
@@ -2789,7 +2792,7 @@ internal partial class MainWindow : Window, IPaginationHost
             }
 
             var loadingOrchestrator =
-                App.ServiceProvider.GetRequiredService<AvaloniaGameFileLoadingOrchestrator>();
+                _serviceProvider.GetRequiredService<AvaloniaGameFileLoadingOrchestrator>();
             var gameFiles = await Task.Run(() => loadingOrchestrator.GetGameFiles(system));
             if (gameFiles.Count == 0)
             {
@@ -2798,7 +2801,7 @@ internal partial class MainWindow : Window, IPaginationHost
                 return;
             }
 
-            var service = App.ServiceProvider.GetRequiredService<CoverCatalogDownloadService>();
+            var service = _serviceProvider.GetRequiredService<CoverCatalogDownloadService>();
             var progress = new Progress<CoverDownloadProgress>(progressUpdate =>
             {
                 if (!showProgress.Value) return;
@@ -2878,7 +2881,7 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             Log.Information("Opening global statistics window");
 
-            var window = App.ServiceProvider.GetRequiredService<GlobalStatsWindow>();
+            var window = _serviceProvider.GetRequiredService<GlobalStatsWindow>();
             window.Initialize(_systemManagerService.LoadSystems());
             // WPF parity: the stats window is modeless and can stay open while the
             // library is used (ShowDialog blocked the whole main window during the scan).
@@ -2896,7 +2899,7 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             Log.Information("Opening About window");
 
-            var window = App.ServiceProvider.GetRequiredService<AboutWindow>();
+            var window = _serviceProvider.GetRequiredService<AboutWindow>();
             await window.ShowDialog(this);
         }
         catch (Exception ex)
@@ -2911,7 +2914,7 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             Log.Information("Opening support window");
 
-            var window = App.ServiceProvider.GetRequiredService<SupportWindow>();
+            var window = _serviceProvider.GetRequiredService<SupportWindow>();
             await window.ShowDialog(this);
         }
         catch (Exception ex)
@@ -3042,7 +3045,7 @@ internal partial class MainWindow : Window, IPaginationHost
 
             var selectedSystem = _viewModel.SelectedSystem;
             var systemToPreselect = string.IsNullOrWhiteSpace(selectedSystem) ? null : selectedSystem;
-            var factory = App.ServiceProvider.GetRequiredService<Func<string?, EditSystemWindow>>();
+            var factory = _serviceProvider.GetRequiredService<Func<string?, EditSystemWindow>>();
             var editWindow = factory(systemToPreselect);
             await editWindow.ShowDialog(this);
 
@@ -3061,7 +3064,7 @@ internal partial class MainWindow : Window, IPaginationHost
         try
         {
             Log.Information("Opening the frontend library import window");
-            var importWindow = App.ServiceProvider.GetRequiredService<ImportLibraryWindow>();
+            var importWindow = _serviceProvider.GetRequiredService<ImportLibraryWindow>();
             var imported = await importWindow.ShowDialog<bool>(this);
             if (!imported) return;
 
@@ -3494,7 +3497,7 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             _playSound.PlayNotificationSound();
             Log.Information("Opening Edit System window for {System}", systemName);
-            var factory = App.ServiceProvider.GetRequiredService<Func<string?, EditSystemWindow>>();
+            var factory = _serviceProvider.GetRequiredService<Func<string?, EditSystemWindow>>();
             var editWindow = factory(systemName);
             await editWindow.ShowDialog(this);
             await RefreshAfterSystemConfigurationChangeAsync();
@@ -3512,7 +3515,7 @@ internal partial class MainWindow : Window, IPaginationHost
     {
         try
         {
-            var messageBox = App.ServiceProvider.GetRequiredService<IMessageBoxLibraryService>();
+            var messageBox = _serviceProvider.GetRequiredService<IMessageBoxLibraryService>();
             var result = await messageBox.AreYouSureDoYouWantToDeleteThisSystemMessageBoxAsync();
             if (result != MessageBoxResult.Yes) return;
 
@@ -3523,7 +3526,7 @@ internal partial class MainWindow : Window, IPaginationHost
                 _localization.GetString("Loadingsystems", "Loading systems..."),
                 async () =>
                 {
-                    var writer = App.ServiceProvider.GetRequiredService<ISystemConfigurationWriterService>();
+                    var writer = _serviceProvider.GetRequiredService<ISystemConfigurationWriterService>();
                     await writer.DeleteSystemAsync(systemName);
 
                     await _systemSelectionOrchestrator.ReloadAfterConfigurationChangeAsync();
@@ -3552,7 +3555,7 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             Log.Information("Opening RetroAchievements settings window");
 
-            var settingsWindow = App.ServiceProvider.GetRequiredService<RetroAchievementsSettingsWindow>();
+            var settingsWindow = _serviceProvider.GetRequiredService<RetroAchievementsSettingsWindow>();
             await settingsWindow.ShowDialog(this);
         }
         catch (Exception ex)
@@ -3671,7 +3674,7 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             Log.Information("Opening the donation page");
 
-            var configuration = App.ServiceProvider.GetRequiredService<IConfiguration>();
+            var configuration = _serviceProvider.GetRequiredService<IConfiguration>();
             var url = configuration.GetValue<string>("Urls:DonationPage") ?? "https://www.purelogiccode.com/Donate/";
             // AV-15: config-controlled URL — validate the scheme and open via the
             // cross-platform launcher instead of assuming Windows shell-execute.
