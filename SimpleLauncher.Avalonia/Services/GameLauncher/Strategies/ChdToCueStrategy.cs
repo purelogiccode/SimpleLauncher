@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
+using SimpleLauncher.Core.Services.Lifecycle;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
 
 namespace SimpleLauncher.Avalonia.Services.GameLauncher.Strategies;
@@ -80,15 +81,11 @@ internal class ChdToCueStrategy : ILaunchStrategy
             return;
         }
 
-        try
-        {
-            await launcher.LaunchRegularEmulatorAsync(cuePath, context.EmulatorName, context.SystemManagerService!,
-                context.EmulatorManager!, context.Parameters, context.WindowContext!, context.LoadingState);
-        }
-        finally
-        {
-            CleanupConvertedFiles(cuePath);
-        }
+        await using var session = new LaunchSession(_logger);
+        session.AddResource("CHD conversion output", () => CleanupConvertedFiles(cuePath));
+
+        await launcher.LaunchRegularEmulatorAsync(cuePath, context.EmulatorName, context.SystemManagerService!,
+            context.EmulatorManager!, context.Parameters, context.WindowContext!, context.LoadingState);
     }
 
     /// <summary>

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
+using SimpleLauncher.Core.Services.Lifecycle;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
 
 namespace SimpleLauncher.Avalonia.Services.GameLauncher.Strategies;
@@ -79,28 +80,28 @@ internal class PbpToCueStrategy : ILaunchStrategy
             return;
         }
 
+        await using var session = new LaunchSession(_logger);
+        session.AddResource("PBP conversion output", () => CleanupConvertedFiles(cuePath));
+
+        await launcher.LaunchRegularEmulatorAsync(cuePath, context.EmulatorName, context.SystemManagerService!,
+            context.EmulatorManager!, context.Parameters, context.WindowContext!, context.LoadingState);
+    }
+
+    internal void CleanupConvertedFiles(string cuePath)
+    {
+        // CLEANUP: Delete the temporary .cue and .bin files
         try
         {
-            await launcher.LaunchRegularEmulatorAsync(cuePath, context.EmulatorName, context.SystemManagerService!,
-                context.EmulatorManager!, context.Parameters, context.WindowContext!, context.LoadingState);
-        }
-        finally
-        {
-            // CLEANUP: Delete the temporary .cue and .bin files
-            try
-            {
-                // Delete the main .cue and .bin files
-                if (File.Exists(cuePath)) File.Delete(cuePath);
-                var binPath = Path.ChangeExtension(cuePath, ".bin");
-                if (File.Exists(binPath)) File.Delete(binPath);
+            if (File.Exists(cuePath)) File.Delete(cuePath);
+            var binPath = Path.ChangeExtension(cuePath, ".bin");
+            if (File.Exists(binPath)) File.Delete(binPath);
 
-                _logger.Debug(
-                    $"Cleaned up temporary PBP conversion files: {Path.GetFileNameWithoutExtension(cuePath)}");
-            }
-            catch (Exception ex)
-            {
-                _logger.Debug($"Failed to cleanup PBP temp files: {ex.Message}");
-            }
+            _logger.Debug(
+                $"Cleaned up temporary PBP conversion files: {Path.GetFileNameWithoutExtension(cuePath)}");
+        }
+        catch (Exception ex)
+        {
+            _logger.Debug($"Failed to cleanup PBP temp files: {ex.Message}");
         }
     }
 }

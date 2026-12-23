@@ -71,10 +71,10 @@ Status markers:
 - [x] Register cleanup actions in reverse order and make scope disposal idempotent (`AsyncResourceScopeTests`).
 - [x] Implement `IAsyncDisposable` cleanup with fault isolation in `AsyncResourceScope`.
 - [x] Refactor `LauncherService` cleanup to use `AsyncResourceScope` for temporary extraction directories and mounted drives.
-- [ ] Refactor remaining launch strategies and mount services to use the shared resource scope instead of local `try/finally` cleanup (and let `LaunchSession` own child processes/conversions as well).
-- [ ] Ensure mount/launch failures, early process exits, and cancellation always release resources.
-- [ ] Replace ad-hoc polling loops with a shared cancellable wait/poll helper with explicit timeouts.
-- [ ] Add tests for common failure races: mount timeout, missing file in mount, process start failure, early process exit, cancellation during extraction/conversion.
+- [ ] Refactor remaining launch strategies and mount services to use the shared resource scope instead of local `try/finally` cleanup (and let `LaunchSession` own child processes/conversions as well). *(Progress: `ChdMountStrategy`, `ChdToCueStrategy`, `PbpToCueStrategy`, `DosBoxLaunchStrategy`, `CommanderGeniusLaunchStrategy`, and `MountIsoFiles` now use `LaunchSession`/`AsyncResourceScope` for conversions, temp conf/extraction files, and ISO mounts; CHD/ZIP/XISO process mounts still use local cleanup.)*
+- [ ] Ensure mount/launch failures, early process exits, and cancellation always release resources. *(Progress: conversion and DOSBox failures/cancellation now release temp artifacts through the scope, with regression tests; mount process failure paths remain to migrate.)*
+- [ ] Replace ad-hoc polling loops with a shared cancellable wait/poll helper with explicit timeouts. *(Progress: added `PollingHelper`/`PollResult` with timeout, abort, cancellation, and injectable clock support; migrated FUSE, ISO, CHD, XISO, and ZIP mount waits and extracted the duplicated ZIP drive-wait loop.)*
+- [ ] Add tests for common failure races: mount timeout, missing file in mount, process start failure, early process exit, cancellation during extraction/conversion. *(Progress: `PollingHelperTests` covers immediate success, polling success, timeout, abort, and cancellation; `ConversionStrategyCleanupTests` covers launch failure and cancellation cleanup.)*
 - [ ] Keep platform differences out of session ownership rules; platforms provide adapters, the session owns the lifecycle.
 
 ## 6. Make outcome and error classification explicit
@@ -156,7 +156,7 @@ Status markers:
 - [x] Introduce `OperationResult` and boundary-based logging/classification in stats/ApplicationStats; remaining flows can adopt it incrementally.
 - [x] Add tracked background work (`BackgroundTaskTracker`) with shutdown cancellation/drain; retain existing generation scopes and expand cancellation coverage incrementally.
 - [ ] Consolidate persistence and migrations behind `IAppDataStore`.
-- [ ] Add race/failure/crash-recovery tests around launch, mounts, and storage.
+- [ ] Add race/failure/crash-recovery tests around launch, mounts, and storage. *(Progress: polling outcomes/cancellation and launch cleanup failure tests added; mount timeout/exit and crash-recovery cases remain.)*
 
 ### Phase 4 — Platform and long-term guards
 

@@ -8,6 +8,7 @@ using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.CleanAndDeleteFiles;
 using SimpleLauncher.Core.Services.GameLauncher.MountFiles;
+using SimpleLauncher.Core.Services.Lifecycle;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
 
 namespace SimpleLauncher.Avalonia.Services.GameLauncher.Strategies;
@@ -144,8 +145,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                 return;
             default:
             {
-                string? tempDir = null;
-                string? tempConfPath = null;
+                await using var session = new LaunchSession(_logger);
 
                 try
                 {
@@ -165,7 +165,9 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                             return;
                         }
 
-                        tempDir = extractedDir;
+                        var tempDir = extractedDir;
+                        session.AddResource("DosBox temporary extraction",
+                            () => new ValueTask(CleanTempFolder.CleanupTempDirectoryAsync(tempDir)));
                         workingDir = extractedDir;
                     }
 
@@ -216,7 +218,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                     else
                     {
                         confPath = GenerateTempConf(workingDir, selectedFile);
-                        tempConfPath = confPath;
+                        session.AddResource("DosBox generated conf", () => TryDeleteConfFile(confPath));
                     }
 
                     var launchParameters = BuildLaunchParameters(context.Parameters);
@@ -236,11 +238,6 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                     _logger.Error(ex, $"[DosBoxLaunchStrategy] Error launching DOS game: {context.ResolvedFilePath}");
                     await _messageBox.CouldNotLaunchThisGameMessageBoxAsync(
                         PathHelper.ResolveLogFilePath(_configuration));
-                }
-                finally
-                {
-                    if (tempConfPath != null) TryDeleteConfFile(tempConfPath);
-                    if (tempDir != null) await CleanTempFolder.CleanupTempDirectoryAsync(tempDir);
                 }
 
                 break;
@@ -383,112 +380,109 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
         string mountPath;
         string selectedFile;
 
-        try
+        await using (var mountSession = new LaunchSession(_logger))
         {
-            // 1. Mount ISO via PowerShell to scan for executables
-            var driveLetter =
-                await _mountIsoFiles.ExecutePowerShellMountCommandAsync(context.ResolvedFilePath, _logger, _messageBox);
-            if (string.IsNullOrEmpty(driveLetter))
+            try
             {
-                _logger.Debug("[DosBoxLaunchStrategy] Failed to mount ISO via PowerShell");
-                await _messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
-                return;
-            }
-
-            mountPath = $"{driveLetter}:\\";
-            _logger.Debug($"[DosBoxLaunchStrategy] ISO mounted to {mountPath} for scanning");
-
-            if (!await _mountIsoFiles.WaitForDirectoryToExistAsync(mountPath, 10000, 200, _logger))
-            {
-                _logger.Debug($"[DosBoxLaunchStrategy] Mount path {mountPath} did not become available.");
-                await _messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
-                return;
-            }
-
-            var gameFiles = FindAllGameFiles(mountPath);
-            switch (gameFiles.Count)
-            {
-                case 0:
-                    _logger.Debug(
-                        $"[DosBoxLaunchStrategy] No game file (conf/bat/exe/com) found on mounted ISO at {mountPath}");
-                    // Expected user-input condition (ISO contains no DOS executable): not a bug.
-                    _logger.Information($"No DOS game executable found in ISO: {context.ResolvedFilePath}");
-                    await _messageBox.CouldNotFindAFileMessageBoxAsync();
-                    return;
-                case 1:
-                    selectedFile = gameFiles[0];
-                    _logger.Debug(
-                        $"[DosBoxLaunchStrategy] Single game file found on ISO, auto-selecting: {selectedFile}");
-                    break;
-                default:
+                // 1. Mount ISO via PowerShell to scan for executables
+                var driveLetter =
+                    await _mountIsoFiles.ExecutePowerShellMountCommandAsync(context.ResolvedFilePath, _logger,
+                        _messageBox);
+                if (string.IsNullOrEmpty(driveLetter))
                 {
-                    var owner = GetOwnerWindow(context);
-                    if (owner is null)
-                    {
-                        // No owner window (e.g. headless/test run): pick the first file
+                    _logger.Debug("[DosBoxLaunchStrategy] Failed to mount ISO via PowerShell");
+                    await _messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+                    return;
+                }
+
+                mountSession.AddResource("mounted ISO", () =>
+                {
+                    _logger.Debug(
+                        $"[DosBoxLaunchStrategy] Dismounting PowerShell ISO mount after scanning: {context.ResolvedFilePath}");
+                    return new ValueTask(_mountIsoFiles.ExecutePowerShellDismountCommandAsync(
+                        context.ResolvedFilePath, _logger, _messageBox));
+                });
+
+                mountPath = $"{driveLetter}:\\";
+                _logger.Debug($"[DosBoxLaunchStrategy] ISO mounted to {mountPath} for scanning");
+
+                if (!await _mountIsoFiles.WaitForDirectoryToExistAsync(mountPath, 10000, 200, _logger))
+                {
+                    _logger.Debug($"[DosBoxLaunchStrategy] Mount path {mountPath} did not become available.");
+                    await _messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+                    return;
+                }
+
+                var gameFiles = FindAllGameFiles(mountPath);
+                switch (gameFiles.Count)
+                {
+                    case 0:
+                        _logger.Debug(
+                            $"[DosBoxLaunchStrategy] No game file (conf/bat/exe/com) found on mounted ISO at {mountPath}");
+                        // Expected user-input condition (ISO contains no DOS executable): not a bug.
+                        _logger.Information($"No DOS game executable found in ISO: {context.ResolvedFilePath}");
+                        await _messageBox.CouldNotFindAFileMessageBoxAsync();
+                        return;
+                    case 1:
                         selectedFile = gameFiles[0];
                         _logger.Debug(
-                            "[DosBoxLaunchStrategy] No owner window available; auto-selecting the first game file on ISO");
+                            $"[DosBoxLaunchStrategy] Single game file found on ISO, auto-selecting: {selectedFile}");
+                        break;
+                    default:
+                    {
+                        var owner = GetOwnerWindow(context);
+                        if (owner is null)
+                        {
+                            // No owner window (e.g. headless/test run): pick the first file
+                            selectedFile = gameFiles[0];
+                            _logger.Debug(
+                                "[DosBoxLaunchStrategy] No owner window available; auto-selecting the first game file on ISO");
+                            break;
+                        }
+
+                        var dialog = Resolve<DosBoxFileSelectionWindow>();
+                        dialog.Initialize(gameFiles, mountPath);
+                        await dialog.ShowDialog(owner);
+
+                        if (string.IsNullOrEmpty(dialog.SelectedFilePath))
+                        {
+                            _logger.Debug("[DosBoxLaunchStrategy] User cancelled file selection for ISO");
+                            return;
+                        }
+
+                        selectedFile = dialog.SelectedFilePath;
+                        _logger.Debug($"[DosBoxLaunchStrategy] User selected file from ISO: {selectedFile}");
                         break;
                     }
-
-                    var dialog = Resolve<DosBoxFileSelectionWindow>();
-                    dialog.Initialize(gameFiles, mountPath);
-                    await dialog.ShowDialog(owner);
-
-                    if (string.IsNullOrEmpty(dialog.SelectedFilePath))
-                    {
-                        _logger.Debug("[DosBoxLaunchStrategy] User cancelled file selection for ISO");
-                        return;
-                    }
-
-                    selectedFile = dialog.SelectedFilePath;
-                    _logger.Debug($"[DosBoxLaunchStrategy] User selected file from ISO: {selectedFile}");
-                    break;
                 }
             }
-        }
-        catch (Exception ex)
-        {
-            _logger.Error(ex, $"[DosBoxLaunchStrategy] Error scanning ISO: {context.ResolvedFilePath}");
-            await _messageBox.CouldNotLaunchThisGameMessageBoxAsync(
-                PathHelper.ResolveLogFilePath(_configuration));
-            return;
-        }
-        finally
-        {
-            // 2. Dismount PowerShell ISO — no longer needed after scanning
-            if (!string.IsNullOrEmpty(context.ResolvedFilePath))
+            catch (Exception ex)
             {
-                _logger.Debug(
-                    $"[DosBoxLaunchStrategy] Dismounting PowerShell ISO mount after scanning: {context.ResolvedFilePath}");
-                await _mountIsoFiles.ExecutePowerShellDismountCommandAsync(context.ResolvedFilePath, _logger,
-                    _messageBox);
+                _logger.Error(ex, $"[DosBoxLaunchStrategy] Error scanning ISO: {context.ResolvedFilePath}");
+                await _messageBox.CouldNotLaunchThisGameMessageBoxAsync(
+                    PathHelper.ResolveLogFilePath(_configuration));
+                return;
             }
         }
+
+        // 2. The mount session dismounted the PowerShell ISO after scanning.
 
         // 3. Generate conf that lets DOSBox mount the ISO natively via imgmount
         var confPath = GenerateIsoConf(mountPath, selectedFile, context.ResolvedFilePath);
         var launchParameters = BuildLaunchParameters(context.Parameters);
 
-        try
-        {
-            await launcher.LaunchRegularEmulatorAsync(
-                confPath,
-                context.EmulatorName,
-                context.SystemManagerService!,
-                context.EmulatorManager!,
-                launchParameters,
-                context.WindowContext!,
-                context.LoadingState,
-                context.ResolvedFilePath);
-        }
-        finally
-        {
-            // The conf references the user's ROM paths and is single-use: delete it once
-            // DOSBox has exited (or the launch failed) instead of leaking it in %TEMP%.
-            TryDeleteConfFile(confPath);
-        }
+        await using var launchSession = new LaunchSession(_logger);
+        launchSession.AddResource("DosBox generated ISO conf", () => TryDeleteConfFile(confPath));
+
+        await launcher.LaunchRegularEmulatorAsync(
+            confPath,
+            context.EmulatorName,
+            context.SystemManagerService!,
+            context.EmulatorManager!,
+            launchParameters,
+            context.WindowContext!,
+            context.LoadingState,
+            context.ResolvedFilePath);
     }
 
     private static string GenerateIsoConf(string mountPath, string executablePath, string isoFilePath)
@@ -564,24 +558,18 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
             var confPath = GenerateImageConf(isoPath, "iso", selectedFile);
             var launchParameters = BuildLaunchParameters(context.Parameters);
 
-            try
-            {
-                await launcher.LaunchRegularEmulatorAsync(
-                    confPath,
-                    context.EmulatorName,
-                    context.SystemManagerService!,
-                    context.EmulatorManager!,
-                    launchParameters,
-                    context.WindowContext!,
-                    context.LoadingState,
-                    isoPath);
-            }
-            finally
-            {
-                // The conf references the user's ROM paths and is single-use: delete it once
-                // DOSBox has exited (or the launch failed) instead of leaking it in %TEMP%.
-                TryDeleteConfFile(confPath);
-            }
+            await using var session = new LaunchSession(_logger);
+            session.AddResource("DosBox generated ISO conf", () => TryDeleteConfFile(confPath));
+
+            await launcher.LaunchRegularEmulatorAsync(
+                confPath,
+                context.EmulatorName,
+                context.SystemManagerService!,
+                context.EmulatorManager!,
+                launchParameters,
+                context.WindowContext!,
+                context.LoadingState,
+                isoPath);
         }
         catch (Exception ex)
         {
@@ -673,24 +661,18 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
             var confPath = GenerateChdConf(mountPath, selectedFile);
             var launchParameters = BuildLaunchParameters(context.Parameters);
 
-            try
-            {
-                await launcher.LaunchRegularEmulatorAsync(
-                    confPath,
-                    context.EmulatorName,
-                    context.SystemManagerService!,
-                    context.EmulatorManager!,
-                    launchParameters,
-                    context.WindowContext!,
-                    context.LoadingState,
-                    context.ResolvedFilePath);
-            }
-            finally
-            {
-                // The conf references the user's ROM paths and is single-use: delete it once
-                // DOSBox has exited (or the launch failed) instead of leaking it in %TEMP%.
-                TryDeleteConfFile(confPath);
-            }
+            await using var launchSession = new LaunchSession(_logger);
+            launchSession.AddResource("DosBox generated CHD conf", () => TryDeleteConfFile(confPath));
+
+            await launcher.LaunchRegularEmulatorAsync(
+                confPath,
+                context.EmulatorName,
+                context.SystemManagerService!,
+                context.EmulatorManager!,
+                launchParameters,
+                context.WindowContext!,
+                context.LoadingState,
+                context.ResolvedFilePath);
         }
         catch (Exception ex)
         {
@@ -710,8 +692,9 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
     private async Task ExecuteChdWithConversionAsync(LaunchContext context, ILauncherService launcher)
     {
         var chdPath = context.ResolvedFilePath;
-        string? convertedPath = null;
+        string? convertedPath;
         var imageType = "cdrom"; // imgmount type: a CUE/BIN pair is a CD-ROM, an ISO a plain image
+        await using var session = new LaunchSession(_logger);
 
         try
         {
@@ -740,6 +723,8 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                 return;
             }
 
+            session.AddResource("CHD conversion output", () => CleanupConvertedImageFiles(convertedPath));
+
             // The cooked CUE/BIN data track and an extracted ISO are both ISO9660 images.
             var listingPath = Path.ChangeExtension(convertedPath, ".bin");
             if (!File.Exists(listingPath)) listingPath = convertedPath;
@@ -759,35 +744,23 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
 
             var confPath = GenerateImageConf(convertedPath, imageType, selectedFile);
             var launchParameters = BuildLaunchParameters(context.Parameters);
+            session.AddResource("DosBox generated CHD conf", () => TryDeleteConfFile(confPath));
 
-            try
-            {
-                await launcher.LaunchRegularEmulatorAsync(
-                    confPath,
-                    context.EmulatorName,
-                    context.SystemManagerService!,
-                    context.EmulatorManager!,
-                    launchParameters,
-                    context.WindowContext!,
-                    context.LoadingState,
-                    chdPath);
-            }
-            finally
-            {
-                // The conf references the user's ROM paths and is single-use: delete it once
-                // DOSBox has exited (or the launch failed) instead of leaking it in %TEMP%.
-                TryDeleteConfFile(confPath);
-            }
+            await launcher.LaunchRegularEmulatorAsync(
+                confPath,
+                context.EmulatorName,
+                context.SystemManagerService!,
+                context.EmulatorManager!,
+                launchParameters,
+                context.WindowContext!,
+                context.LoadingState,
+                chdPath);
         }
         catch (Exception ex)
         {
             _logger.Error(ex, $"[DosBoxLaunchStrategy] Error launching CHD: {chdPath}");
             await _messageBox.CouldNotLaunchThisGameMessageBoxAsync(
                 PathHelper.ResolveLogFilePath(_configuration));
-        }
-        finally
-        {
-            CleanupConvertedImageFiles(convertedPath);
         }
     }
 

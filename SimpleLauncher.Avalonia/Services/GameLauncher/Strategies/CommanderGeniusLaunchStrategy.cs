@@ -9,6 +9,7 @@ using SimpleLauncher.Avalonia.Interfaces;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.CleanAndDeleteFiles;
+using SimpleLauncher.Core.Services.Lifecycle;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
 
 namespace SimpleLauncher.Avalonia.Services.GameLauncher.Strategies;
@@ -69,7 +70,7 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
     /// <inheritdoc />
     public async Task ExecuteAsync(LaunchContext context, ILauncherService launcher)
     {
-        string? extractionDir = null;
+        await using var session = new LaunchSession(_logger);
 
         try
         {
@@ -92,7 +93,10 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
             }
 
             var gamesDir = Path.Combine(cgDataPath, "games");
-            extractionDir = Path.Combine(gamesDir, zipName);
+            var extractionDir = Path.Combine(gamesDir, zipName);
+            var directoryToClean = extractionDir;
+            session.AddResource("Commander Genius extraction",
+                () => new ValueTask(CleanTempFolder.CleanupTempDirectoryAsync(directoryToClean)));
 
             if (Directory.Exists(extractionDir)) await CleanTempFolder.CleanupTempDirectoryAsync(extractionDir);
 
@@ -220,11 +224,6 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
         catch (Exception ex)
         {
             _logger.Warning(ex, "[CommanderGeniusLaunchStrategy] Unexpected error. File: {FilePath}", context?.FilePath);
-        }
-        finally
-        {
-            if (extractionDir != null && Directory.Exists(extractionDir))
-                await CleanTempFolder.CleanupTempDirectoryAsync(extractionDir);
         }
     }
 

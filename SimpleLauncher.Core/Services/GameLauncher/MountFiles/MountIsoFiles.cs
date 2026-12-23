@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
+using SimpleLauncher.Core.Services.Lifecycle;
 
 namespace SimpleLauncher.Core.Services.GameLauncher.MountFiles;
 
@@ -40,7 +41,7 @@ public class MountIsoFiles : IMountIsoFiles
         _logger.Debug($"[MountIsoFiles] Starting to mount ISO using PowerShell: {resolvedIsoFilePath}");
         _logger.Debug($"[MountIsoFiles] System: {selectedSystemName}, Emulator: {selectedEmulatorName}");
 
-        string? mountPath = null;
+        string? mountPath;
 
         if (resolvedIsoFilePath == null)
         {
@@ -53,6 +54,8 @@ public class MountIsoFiles : IMountIsoFiles
 
             return;
         }
+
+        await using var resources = new AsyncResourceScope(logErrors);
 
         try
         {
@@ -69,6 +72,9 @@ public class MountIsoFiles : IMountIsoFiles
             }
 
             mountPath = $"{mountedDriveLetter}:\\";
+            var mountedPath = mountPath;
+            resources.Add("mounted ISO", () =>
+                ReleaseMountedIsoAsync(resolvedIsoFilePath, mountedPath, logErrors, messageBox));
             _logger.Debug(
                 $"[MountIsoFiles] ISO reportedly mounted to drive: {mountedDriveLetter}. Mount path: {mountPath}");
 
@@ -85,7 +91,7 @@ public class MountIsoFiles : IMountIsoFiles
                 // Notify user
                 await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
 
-                // The finally block will attempt to dismount.
+                // The resource scope will attempt to dismount.
                 return;
             }
 
@@ -133,29 +139,29 @@ public class MountIsoFiles : IMountIsoFiles
             // Notify user
             await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
         }
-        finally
-        {
-            _logger.Debug($"[MountIsoFiles] Entering finally block for ISO: {resolvedIsoFilePath}.");
-            if (!string.IsNullOrEmpty(resolvedIsoFilePath))
-            {
-                _logger.Debug($"[MountIsoFiles] Attempting to dismount ISO: {resolvedIsoFilePath}");
-                await ExecutePowerShellDismountCommandAsync(resolvedIsoFilePath, logErrors, messageBox);
+    }
 
-                if (!string.IsNullOrEmpty(mountPath))
-                {
-                    await Task.Delay(1000);
-                    if (Directory.Exists(mountPath))
-                    {
-                        _logger.Debug(
-                            $"[MountIsoFiles] WARNING: Mount path {mountPath} still exists after dismount attempt for ISO: {resolvedIsoFilePath}. Manual dismount might be needed.");
-                    }
-                    else
-                    {
-                        _logger.Debug(
-                            $"[MountIsoFiles] Mount path {mountPath} successfully unmounted or no longer detected for ISO: {resolvedIsoFilePath}.");
-                    }
-                }
-            }
+    private async ValueTask ReleaseMountedIsoAsync(string? isoPath, string? mountPath, ILogger logErrors,
+        IMessageBoxLibraryService messageBox)
+    {
+        _logger.Debug($"[MountIsoFiles] Releasing ISO mount: {isoPath}.");
+        if (string.IsNullOrEmpty(isoPath)) return;
+
+        _logger.Debug($"[MountIsoFiles] Attempting to dismount ISO: {isoPath}");
+        await ExecutePowerShellDismountCommandAsync(isoPath, logErrors, messageBox);
+
+        if (string.IsNullOrEmpty(mountPath)) return;
+
+        await Task.Delay(1000);
+        if (Directory.Exists(mountPath))
+        {
+            _logger.Debug(
+                $"[MountIsoFiles] WARNING: Mount path {mountPath} still exists after dismount attempt for ISO: {isoPath}. Manual dismount might be needed.");
+        }
+        else
+        {
+            _logger.Debug(
+                $"[MountIsoFiles] Mount path {mountPath} successfully unmounted or no longer detected for ISO: {isoPath}.");
         }
     }
 
@@ -173,22 +179,27 @@ public class MountIsoFiles : IMountIsoFiles
         _logger.Debug(
             $"[MountIsoFiles] Waiting for directory to exist: {directoryPath} (max wait: {maxWaitTimeMs}ms, poll interval: {pollIntervalMs}ms)");
 
-        var stopwatch = Stopwatch.StartNew();
-
-        while (stopwatch.ElapsedMilliseconds < maxWaitTimeMs)
+        if (maxWaitTimeMs <= 0)
         {
-            if (Directory.Exists(directoryPath))
-            {
-                _logger.Debug(
-                    $"[MountIsoFiles] Directory confirmed to exist after {stopwatch.ElapsedMilliseconds}ms: {directoryPath}");
-                return true;
-            }
+            _logger.Debug(
+                $"[MountIsoFiles] Timeout waiting for directory to exist after 0ms: {directoryPath}");
+            return false;
+        }
 
-            await Task.Delay(pollIntervalMs);
+        var result = await PollingHelper.WaitUntilAsync(
+            () => Directory.Exists(directoryPath),
+            TimeSpan.FromMilliseconds(maxWaitTimeMs),
+            TimeSpan.FromMilliseconds(pollIntervalMs));
+
+        if (result.Succeeded)
+        {
+            _logger.Debug(
+                $"[MountIsoFiles] Directory confirmed to exist after {result.Elapsed.TotalMilliseconds:F0}ms: {directoryPath}");
+            return true;
         }
 
         _logger.Debug(
-            $"[MountIsoFiles] Timeout waiting for directory to exist after {stopwatch.ElapsedMilliseconds}ms: {directoryPath}");
+            $"[MountIsoFiles] Timeout waiting for directory to exist after {result.Elapsed.TotalMilliseconds:F0}ms: {directoryPath}");
         return false;
     }
 

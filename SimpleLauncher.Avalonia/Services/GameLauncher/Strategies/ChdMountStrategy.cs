@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.GameLauncher.MountFiles;
+using SimpleLauncher.Core.Services.Lifecycle;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
 
 namespace SimpleLauncher.Avalonia.Services.GameLauncher.Strategies;
@@ -226,17 +227,13 @@ internal class ChdMountStrategy : ILaunchStrategy
             return;
         }
 
-        try
-        {
-            // Pass the original CHD path for display in notifications (WPF mount parity).
-            await launcher.LaunchRegularEmulatorAsync(convertedPath, context.EmulatorName,
-                context.SystemManagerService!, context.EmulatorManager!, context.Parameters,
-                context.WindowContext!, context.LoadingState, context.ResolvedFilePath);
-        }
-        finally
-        {
-            CleanupConvertedFiles(convertedPath);
-        }
+        await using var session = new LaunchSession(_logger);
+        session.AddResource("CHD conversion output", () => CleanupConvertedFiles(convertedPath));
+
+        // Pass the original CHD path for display in notifications (WPF mount parity).
+        await launcher.LaunchRegularEmulatorAsync(convertedPath, context.EmulatorName,
+            context.SystemManagerService!, context.EmulatorManager!, context.Parameters,
+            context.WindowContext!, context.LoadingState, context.ResolvedFilePath);
     }
 
     /// <summary>
