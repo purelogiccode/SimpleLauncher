@@ -72,6 +72,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     // on screen after the newer view has already rendered.
     private readonly Lock _viewLoadOverlayLock = new();
     private int _viewLoadOverlayCount;
+    private CancellationTokenSource? _viewLoadCts;
 
     /// <summary>
     ///     Font size for the game title caption on cards (from the Filename Font Size setting).
@@ -576,37 +577,46 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     ///     superseded this one while it was scanning - callers must not apply the result.
     /// </summary>
     /// <param name="loadingMessage">The message shown on the loading overlay.</param>
-    /// <param name="load">The background work producing the view data.</param>
+    /// <param name="load">The background work producing the view data; observes the supplied cancellation token.</param>
     /// <param name="clearBeforeLoad">
     ///     True for user-initiated view changes: the old grid is emptied immediately so
     ///     it cannot show through the translucent overlay. False for the file-watcher
     ///     refresh, which updates the current view in place.
     /// </param>
-    private async Task<T?> RunViewLoadAsync<T>(string loadingMessage, Func<T> load,
+    private async Task<T?> RunViewLoadAsync<T>(string loadingMessage, Func<CancellationToken, T> load,
         bool clearBeforeLoad = true) where T : class
     {
         var generation = ++_viewGeneration;
         if (clearBeforeLoad) ClearGameViewBeforeLoad();
 
+        CancellationTokenSource loadCts;
         lock (_viewLoadOverlayLock)
         {
-            // A superseded scan cannot be cancelled (Task.Run is already enumerating the
-            // filesystem), so release its overlay reference now. The newer load then owns
-            // the single current reference.
+            // Cancel the superseded scan so it stops enumerating the filesystem, then
+            // release its overlay reference. The newer load owns the single current
+            // reference and its own cancellation source.
             ReleaseSupersededViewLoadOverlayLocked();
+            loadCts = new CancellationTokenSource();
+            _viewLoadCts = loadCts;
             _viewLoadOverlayCount = 1;
             SetLoadingState(true, loadingMessage);
         }
 
         try
         {
-            var result = await Task.Run(load);
-            return generation == _viewGeneration ? result : null;
+            var result = await Task.Run(() => load(loadCts.Token), loadCts.Token);
+            return generation == _viewGeneration && !loadCts.IsCancellationRequested ? result : null;
+        }
+        catch (OperationCanceledException) when (loadCts.IsCancellationRequested)
+        {
+            return null; // superseded by a newer view load or shutdown
         }
         finally
         {
             lock (_viewLoadOverlayLock)
             {
+                if (ReferenceEquals(_viewLoadCts, loadCts)) _viewLoadCts = null;
+
                 // Only the current view load owns the overlay reference; superseded
                 // loads were already released by the newer load's start.
                 if (generation == _viewGeneration)
@@ -615,6 +625,8 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
                     SetLoadingState(false);
                 }
             }
+
+            loadCts.Dispose();
         }
     }
 
@@ -633,6 +645,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
     private void ReleaseSupersededViewLoadOverlayLocked()
     {
+        _viewLoadCts?.Cancel();
         var superseded = _viewLoadOverlayCount;
         _viewLoadOverlayCount = 0;
         for (var index = 0; index < superseded; index++) SetLoadingState(false);
@@ -725,9 +738,9 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
             var games = await RunViewLoadAsync(
                 _localization.GetString("LoadingGames", "Loading Games..."),
-                () =>
+                ct =>
                 {
-                    var scanned = ScanGames(systems);
+                    var scanned = ScanGames(systems, ct);
                     ApplyFavoritesAndHistory(scanned);
                     return scanned;
                 });
@@ -1489,9 +1502,9 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
         var results = await RunViewLoadAsync(
             _localization.GetString("Searchingpleasewait", "Searching, please wait..."),
-            () =>
+            ct =>
             {
-                var allGames = ScanGames(systems);
+                var allGames = ScanGames(systems, ct);
                 var filtered = AvaloniaGameFilterService.FilterBySearchQuery(allGames, validation.ValidatedQuery);
                 ApplyFavoritesAndHistory(filtered);
                 return filtered;
@@ -1567,9 +1580,9 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
             var games = await RunViewLoadAsync(
                 _localization.GetString("LoadingSystem", "Loading system..."),
-                () =>
+                ct =>
                 {
-                    var scanned = ScanGames(systems);
+                    var scanned = ScanGames(systems, ct);
                     ApplyFavoritesAndHistory(scanned);
                     return scanned;
                 },
@@ -1634,9 +1647,9 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
             var favorites = await RunViewLoadAsync(
                 _localization.GetString("LoadingGames", "Loading Games..."),
-                () =>
+                ct =>
                 {
-                    var allGames = ScanGames(_allSystems);
+                    var allGames = ScanGames(_allSystems, ct);
                     ApplyFavoritesAndHistory(allGames);
                     return allGames.Where(g => g.IsFavorite).ToList();
                 },
@@ -1692,9 +1705,9 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
             var favorites = await RunViewLoadAsync(
                 _localization.GetString("LoadingFavoriteGamesForSystem", "Loading favorite games for system..."),
-                () =>
+                ct =>
                 {
-                    var allGames = ScanGames(systems);
+                    var allGames = ScanGames(systems, ct);
                     ApplyFavoritesAndHistory(allGames);
                     return allGames.Where(g => g.IsFavorite).ToList();
                 },
@@ -1727,10 +1740,10 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
             var recent = await RunViewLoadAsync(
                 _localization.GetString("LoadingGames", "Loading Games..."),
-                () =>
+                ct =>
                 {
                     var historyLookup = _playHistoryManager.GetHistoryLookup();
-                    var allGames = ScanGames(_allSystems);
+                    var allGames = ScanGames(_allSystems, ct);
                     ApplyFavoritesAndHistory(allGames);
 
                     return allGames
@@ -1765,9 +1778,9 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
             var recent = await RunViewLoadAsync(
                 _localization.GetString("LoadingGames", "Loading Games..."),
-                () =>
+                ct =>
                 {
-                    var allGames = ScanGames(_allSystems);
+                    var allGames = ScanGames(_allSystems, ct);
                     ApplyFavoritesAndHistory(allGames);
 
                     // Sort by file creation/modification date (newest first)
@@ -1980,9 +1993,11 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     ///     File enumeration goes through the loading orchestrator, which caches the file
     ///     list per system so repeat navigation does not re-enumerate the disk.
     /// </summary>
-    private List<GameCardViewModel> ScanGames(List<SystemManagerConfig> systems)
+    private List<GameCardViewModel> ScanGames(List<SystemManagerConfig> systems,
+        CancellationToken cancellationToken = default)
     {
-        return _gameCards.BuildGameCards(systems, SelectedSystem, IsMixedView, _mameSortOrder);
+        return _gameCards.BuildGameCards(systems, SelectedSystem, IsMixedView, _mameSortOrder,
+            cancellationToken);
     }
 
     /// <summary>
@@ -2063,11 +2078,11 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
             var games = await RunViewLoadAsync(
                 _localization.GetString("LoadingGames", "Loading Games..."),
-                () =>
+                ct =>
                 {
                     // Per-system counts share the file-list cache with the scan below.
-                    SystemGameCounts = ComputeSystemCounts(_allSystems);
-                    var scanned = ScanGames(_allSystems);
+                    SystemGameCounts = ComputeSystemCounts(_allSystems, ct);
+                    var scanned = ScanGames(_allSystems, ct);
                     ApplyFavoritesAndHistory(scanned);
                     return scanned;
                 },
@@ -2100,9 +2115,10 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     ///     Computes per-system game counts via the loading orchestrator (cached file lists).
     ///     Pure computation — safe on any thread.
     /// </summary>
-    private Dictionary<string, int> ComputeSystemCounts(List<SystemManagerConfig> systems)
+    private Dictionary<string, int> ComputeSystemCounts(List<SystemManagerConfig> systems,
+        CancellationToken cancellationToken = default)
     {
-        return _loadingOrchestrator.ComputeSystemCounts(systems);
+        return _loadingOrchestrator.ComputeSystemCounts(systems, cancellationToken);
     }
 
     private void UpdateGameCount(int? count = null)

@@ -102,13 +102,13 @@ Status markers:
 
 ## 8. Tighten async, concurrency, and background-work ownership
 
-- [ ] Pass `CancellationToken` through all long-running async operations.
+- [ ] Pass `CancellationToken` through all long-running async operations. *(Progress: library view loads in `MainViewModel.RunViewLoadAsync` now own a `CancellationTokenSource`; a superseding navigation cancels the in-flight scan, and the token flows through `GameCardLibraryService` into `AvaloniaGameFileLoadingOrchestrator`/`AvaloniaGameCacheService` folder enumeration. Cache scans stop early without caching partial lists (`AvaloniaGameCacheServiceTests`). Remaining long-running launches/mounts/store scans still need token plumbing.)*
 - [ ] Add an operation/generation scope for loads and UI refreshes so stale async work cannot overwrite newer state.
 - [x] Track startup/background fire-and-forget work through `BackgroundTaskTracker` so shutdown cancels and drains it (`BackgroundTaskTrackerTests`; used by `StartupOrchestrator` and `ShutdownCoordinator`).
 - [ ] Keep explicit UI dispatch boundaries (`IDispatcherService`) and never block the UI thread.
 - [ ] Audit `Thread.Sleep`/`Task.Delay` usage and replace polling delays with cancellable waits/timeouts where practical.
 - [ ] Keep ownership rules for background threads explicit (for example audio playback) and ensure `Dispose` never joins a blocked thread.
-- [ ] Add tests for cancellation, shutdown with in-flight work, and stale-load suppression.
+- [ ] Add tests for cancellation, shutdown with in-flight work, and stale-load suppression. *(Progress: `AvaloniaGameCacheServiceTests` covers cancellation mid-enumeration/pre-cancelled tokens without caching partial lists; existing `MainViewModelQuickActionsTests` cover superseded-view overlay release and stale-load suppression.)*
 
 ## 9. Separate platform adapters cleanly
 

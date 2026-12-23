@@ -307,7 +307,9 @@ script renames it to `SimpleLauncher.exe`.
   argument/ROM-placeholder resolution to `EmulatorArgumentBuilder` and emulator format/flag
   pre-flight checks to `EmulatorPreflightValidator`. System-selection cards, context menus,
   accessibility attributes, and batched background icon decoding live in
-  `Services/SystemSelection/SystemSelectionGridBuilder.cs`.
+  `Services/SystemSelection/SystemSelectionGridBuilder.cs`. Library view loads own a
+  cancellation source: a newer navigation cancels the superseded scan, with the token flowing
+  through card building into cached folder enumeration (partial scans are never cached).
   Bounded waits use Core's cancellable `PollingHelper` (`PollResult` with timeout/abort outcomes)
   instead of hand-rolled delay loops in the mount services. Remote-service credentials come from
   the immutable `IApiKeyProvider` (`ApiKeyProvider`, registered in DI) decoded from configuration;

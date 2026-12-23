@@ -11,6 +11,24 @@ namespace SimpleLauncher.Avalonia.Tests;
 /// </summary>
 public class AvaloniaGameCacheServiceTests
 {
+    private sealed class SelfCancellingFiles : IEnumerable<string>, IDisposable
+    {
+        private readonly CancellationTokenSource _cts = new();
+
+        public CancellationToken Token => _cts.Token;
+
+        public IEnumerator<string> GetEnumerator()
+        {
+            yield return "first.zip";
+            _cts.Cancel();
+            yield return "second.zip";
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+
+        public void Dispose() => _cts.Dispose();
+    }
+
     private static SystemManagerConfig System(string name, params string[] folders)
     {
         return new SystemManagerConfig
@@ -185,6 +203,32 @@ public class AvaloniaGameCacheServiceTests
 
         Assert.Equal(0, cache.CachedSystemCount);
         Assert.Null(cache.GetCachedFiles("NES"));
+    }
+
+    [Fact]
+    public void GetCachedOrScan_CancelledScanThrowsWithoutCachingPartialList()
+    {
+        var cache = new AvaloniaGameCacheService();
+        var system = System("NES", @"C:\roms\nes");
+        var files = new SelfCancellingFiles();
+
+        Assert.Throws<OperationCanceledException>(() =>
+            cache.GetCachedOrScan(system, _ => files, files.Token));
+        Assert.False(cache.IsPopulated("NES"));
+        Assert.Equal(0, cache.CachedSystemCount);
+    }
+
+    [Fact]
+    public void GetGameFiles_WithPreCancelledToken_DoesNotEnumerateOrCache()
+    {
+        var cache = new AvaloniaGameCacheService();
+        var orchestrator = new AvaloniaGameFileLoadingOrchestrator(cache, TestDependencies.Logger().Object);
+        var system = System("NES", @"C:\roms\nes");
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() => orchestrator.GetGameFiles(system, cts.Token));
+        Assert.False(cache.IsPopulated("NES"));
     }
 
     [Fact]

@@ -59,13 +59,16 @@ internal sealed class GameCardLibraryService
         IReadOnlyList<SystemManagerConfig> systems,
         string selectedSystem,
         bool isMixedView,
-        string mameSortOrder)
+        string mameSortOrder,
+        CancellationToken cancellationToken = default)
     {
         var startedAt = Stopwatch.GetTimestamp();
         var games = new List<GameCardViewModel>();
 
         foreach (var system in systems)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             // Fuzzy matching is scoped to the selected system. All Games, global Favorites
             // and other mixed views only use exact/annotation-stripped lookups; fuzzy
             // matching across every configured system made large libraries look stuck.
@@ -73,7 +76,7 @@ internal sealed class GameCardLibraryService
                                      string.Equals(system.SystemName, selectedSystem,
                                          StringComparison.OrdinalIgnoreCase);
 
-            var files = _loadingOrchestrator.GetGameFiles(system);
+            var files = _loadingOrchestrator.GetGameFiles(system, cancellationToken);
             if (files.Count == 0) continue;
 
             // GroupByFolder entries are either ROM files (a configured extension) or a
@@ -95,7 +98,7 @@ internal sealed class GameCardLibraryService
             // build the cards in parallel and write into a preallocated array so the input
             // order (and therefore the WPF-parity sort below) is preserved.
             var cards = new GameCardViewModel[files.Count];
-            Parallel.For(0, files.Count, i =>
+            Parallel.For(0, files.Count, new ParallelOptions { CancellationToken = cancellationToken }, i =>
             {
                 var file = files[i];
 
@@ -137,6 +140,8 @@ internal sealed class GameCardLibraryService
 
             games.AddRange(cards);
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         // WPF parity (GameFileLoadingOrchestratorService.SortByMameDescription): the
         // file list is sorted before the cards are rendered. Without this, the grid

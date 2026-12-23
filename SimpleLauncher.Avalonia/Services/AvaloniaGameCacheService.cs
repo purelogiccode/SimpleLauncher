@@ -102,10 +102,13 @@ internal sealed class AvaloniaGameCacheService
     ///     since the cached list was produced (the stale list is rescanned and replaced).
     /// </summary>
     /// <param name="system">The system configuration.</param>
-    /// <param name="enumerateFiles">The file enumeration function (invoked outside the cache lock — never re-enter the cache from it).</param>
+    /// <param name="enumerateFiles">The file enumeration function (invoked outside the cache lock - never re-enter the cache from it).</param>
+    /// <param name="cancellationToken">Cancels the scan before a partial list can be cached.</param>
     public List<string> GetCachedOrScan(SystemManagerConfig system,
-        Func<SystemManagerConfig, IEnumerable<string>> enumerateFiles)
+        Func<SystemManagerConfig, IEnumerable<string>> enumerateFiles,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var signature = BuildSignature(system);
 
         // AV-19: fast path under the lock, disk I/O outside of it. Holding the
@@ -127,7 +130,16 @@ internal sealed class AvaloniaGameCacheService
             generationAtStart = _generation;
         }
 
-        var files = enumerateFiles(system).ToList();
+        // Enumerate incrementally so a cancelled scan stops early and never caches a
+        // partial file list (the caller observes OperationCanceledException).
+        var files = new List<string>();
+        foreach (var file in enumerateFiles(system))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            files.Add(file);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         lock (_lock)
         {

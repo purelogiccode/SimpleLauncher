@@ -35,9 +35,10 @@ internal class AvaloniaGameFileLoadingOrchestrator
     ///     GetListOfFilesService: recursion stays on when GroupByFolder is enabled).
     /// </summary>
     /// <param name="system">The system configuration.</param>
-    public List<string> GetGameFiles(SystemManagerConfig system)
+    /// <param name="cancellationToken">Cancels the disk scan when the caller supersedes or exits.</param>
+    public List<string> GetGameFiles(SystemManagerConfig system, CancellationToken cancellationToken = default)
     {
-        return _cache.GetCachedOrScan(system, BuildFileList);
+        return _cache.GetCachedOrScan(system, s => BuildFileList(s, cancellationToken), cancellationToken);
     }
 
     /// <summary>
@@ -45,13 +46,14 @@ internal class AvaloniaGameFileLoadingOrchestrator
     ///     configured folders, and collapses subfolders into one entry when the system
     ///     has "Group Files by Folder" enabled (WPF GameFileLoadingOrchestrator parity).
     /// </summary>
-    private List<string> BuildFileList(SystemManagerConfig system)
+    private List<string> BuildFileList(SystemManagerConfig system, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var pathComparer = OperatingSystem.IsWindows()
             ? StringComparer.OrdinalIgnoreCase
             : StringComparer.Ordinal;
 
-        var files = EnumerateSystemFiles(system)
+        var files = EnumerateSystemFiles(system, cancellationToken)
             .Distinct(pathComparer)
             .ToList();
 
@@ -86,10 +88,16 @@ internal class AvaloniaGameFileLoadingOrchestrator
     ///     Computes per-system game counts from the cached-or-scanned file lists.
     /// </summary>
     /// <param name="systems">The systems to count.</param>
-    public Dictionary<string, int> ComputeSystemCounts(List<SystemManagerConfig> systems)
+    /// <param name="cancellationToken">Cancels the scan when the caller supersedes or exits.</param>
+    public Dictionary<string, int> ComputeSystemCounts(List<SystemManagerConfig> systems,
+        CancellationToken cancellationToken = default)
     {
         var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (var system in systems) counts[system.SystemName] = GetGameFiles(system).Count;
+        foreach (var system in systems)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            counts[system.SystemName] = GetGameFiles(system, cancellationToken).Count;
+        }
 
         _logger.Debug("[AvaloniaGameFileLoadingOrchestrator] Computed game counts for {Count} systems", systems.Count);
         return counts;
@@ -137,13 +145,14 @@ internal class AvaloniaGameFileLoadingOrchestrator
     ///     Enumerates game files for a system from its configured folders,
     ///     resolving %BASEFOLDER% / relative paths to real directories first.
     /// </summary>
-    private IEnumerable<string> EnumerateSystemFiles(SystemManagerConfig system)
+    private IEnumerable<string> EnumerateSystemFiles(SystemManagerConfig system, CancellationToken cancellationToken)
     {
         _logger.Debug("[AvaloniaGameFileLoadingOrchestrator] Populating from disk for '{System}'.", system.SystemName);
         var extensionSet = GetSearchExtensions(system);
 
         foreach (var folder in system.SystemFolders)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var resolvedFolder = PathHelper.ResolveRelativeToAppDirectory(folder);
             if (resolvedFolder == null || !Directory.Exists(resolvedFolder))
             {
@@ -157,8 +166,9 @@ internal class AvaloniaGameFileLoadingOrchestrator
             // must be found in subfolders to be grouped by folder.
             var doRecurse = system is not { DisableRecursiveSearch: true, GroupByFolder: false };
 
-            foreach (var file in EnumerateFilesTolerant(resolvedFolder, doRecurse))
+            foreach (var file in EnumerateFilesTolerant(resolvedFolder, doRecurse, cancellationToken))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (extensionSet.Contains(Path.GetExtension(file)))
                     yield return file;
             }
@@ -171,8 +181,10 @@ internal class AvaloniaGameFileLoadingOrchestrator
     ///     per-directory error handling of the WPF GetListOfFilesService).
     /// </summary>
     private IEnumerable<string> EnumerateFilesTolerant(string directory, bool recurse,
-        HashSet<string>? visitedDirectories = null)
+        CancellationToken cancellationToken, HashSet<string>? visitedDirectories = null)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         // Directory enumeration follows symbolic links/junctions; a link cycle would loop
         // forever (or overflow the stack). Visit each physical directory at most once.
         visitedDirectories ??= new HashSet<string>(OperatingSystem.IsWindows()
@@ -195,7 +207,11 @@ internal class AvaloniaGameFileLoadingOrchestrator
             yield break;
         }
 
-        foreach (var file in files) yield return file;
+        foreach (var file in files)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return file;
+        }
 
         if (!recurse) yield break;
 
@@ -212,7 +228,8 @@ internal class AvaloniaGameFileLoadingOrchestrator
 
         foreach (var subDirectory in subDirectories)
         {
-            foreach (var file in EnumerateFilesTolerant(subDirectory, true, visitedDirectories))
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var file in EnumerateFilesTolerant(subDirectory, true, cancellationToken, visitedDirectories))
                 yield return file;
         }
     }
