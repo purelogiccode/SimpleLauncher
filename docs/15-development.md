@@ -306,7 +306,8 @@ script renames it to `SimpleLauncher.exe`.
   SQLite probe, legacy settings path, legacy-migration guard) are `AsyncLocal`, so parallel test
   classes stay isolated without serialized test collections. `LauncherService` delegates command
   argument/ROM-placeholder resolution to `EmulatorArgumentBuilder` and emulator format/flag
-  pre-flight checks to `EmulatorPreflightValidator`. System-selection cards, context menus,
+  pre-flight checks to `EmulatorPreflightValidator`; its launch pipeline, regular-emulator launch,
+  direct launch types, and shared helpers are separated into partial files. System-selection cards, context menus,
   accessibility attributes, and batched background icon decoding live in
   `Services/SystemSelection/SystemSelectionGridBuilder.cs`; `MainWindow` menu-bar handlers live
   in the `MainWindow.Menu.cs` partial so the main window file keeps lifecycle/shell wiring. Library view loads own a
