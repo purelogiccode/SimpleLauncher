@@ -5,19 +5,12 @@ using SimpleLauncher.Core.Services.UnifiedSettings;
 namespace SimpleLauncher.Avalonia.Tests;
 
 /// <summary>
-///     This collection must never run in parallel with other test classes: its tests
-///     redirect the process-global <see cref="UnifiedSettingsDatabase.DatabasePathOverride" />,
-///     which every database-backed manager resolves via the default database path.
-/// </summary>
-[CollectionDefinition(nameof(UsesDatabasePathOverride), DisableParallelization = true)]
-public sealed class UsesDatabasePathOverride;
-
-/// <summary>
 ///     Hermetic database helper for tests: redirects the unified database to an isolated
 ///     temp file so tests never read or write real user data, and seeds it from the
-///     test's legacy system.xml fixture. Every test class that loads systems (or saves
-///     through the static configuration paths) must use this and join the
-///     <c>UsesDatabasePathOverride</c> collection.
+///     test's legacy system.xml fixture. The override is async-local, so parallel test
+///     classes are isolated and no serialized test collection is required. Every test
+///     class that loads systems (or saves through the static configuration paths) must
+///     still call <see cref="RedirectToTempDb" /> and clear the redirect on dispose.
 /// </summary>
 internal static class UnifiedTestDatabase
 {

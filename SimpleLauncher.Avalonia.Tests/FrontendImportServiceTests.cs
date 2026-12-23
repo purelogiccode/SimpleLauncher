@@ -13,7 +13,6 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     Tests the import coordinator: canonical system mapping, folder/format merge,
 ///     favorites, play history and idempotent re-imports.
 /// </summary>
-[Collection(nameof(UsesDatabasePathOverride))]
 public sealed class FrontendImportServiceTests : IDisposable
 {
     private readonly string _tempRoot = Path.Combine(Path.GetTempPath(),

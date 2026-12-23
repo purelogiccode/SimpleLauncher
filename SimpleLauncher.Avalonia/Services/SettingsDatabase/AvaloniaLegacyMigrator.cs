@@ -40,7 +40,7 @@ namespace SimpleLauncher.Avalonia.Services.SettingsDatabase;
 internal static class AvaloniaLegacyMigrator
 {
     private static readonly Lock MigrationLock = new();
-    private static bool _migrationAttempted;
+    private static readonly AsyncLocal<bool> MigrationAttempted = new();
 
     /// <summary>
     ///     Ensures the unified database exists and contains the migrated legacy data.
@@ -73,14 +73,14 @@ internal static class AvaloniaLegacyMigrator
         var dbPath = dbPathOverride ?? UnifiedSettingsDatabase.GetDatabasePath();
         lock (MigrationLock)
         {
-            if (_migrationAttempted)
+            if (MigrationAttempted.Value)
             {
                 var alreadyCurrent = UnifiedSettingsDatabase.IsValidDatabase(dbPath);
                 if (!alreadyCurrent)
                 {
                     // A previous attempt failed: allow the next in-process call to retry
                     // (the legacy files are still present).
-                    _migrationAttempted = false;
+                    MigrationAttempted.Value = false;
                 }
 
                 return new MigrationResult(
@@ -88,7 +88,7 @@ internal static class AvaloniaLegacyMigrator
                     0, 0, 0);
             }
 
-            _migrationAttempted = true;
+            MigrationAttempted.Value = true;
         }
 
         var portableFolder = portableFolderOverride ?? legacyFolderOverride ?? AppDomain.CurrentDomain.BaseDirectory;
@@ -195,7 +195,7 @@ internal static class AvaloniaLegacyMigrator
 
             lock (MigrationLock)
             {
-                _migrationAttempted = false;
+                MigrationAttempted.Value = false;
             }
 
             return new MigrationResult(MigrationStatus.Failed, 0, 0, 0);
@@ -214,7 +214,7 @@ internal static class AvaloniaLegacyMigrator
             // Allow the next in-process call (and the next launch) to retry.
             lock (MigrationLock)
             {
-                _migrationAttempted = false;
+                MigrationAttempted.Value = false;
             }
 
             return new MigrationResult(MigrationStatus.Failed, 0, 0, 0);
@@ -227,7 +227,7 @@ internal static class AvaloniaLegacyMigrator
             // Allow the next in-process call (and the next launch) to retry.
             lock (MigrationLock)
             {
-                _migrationAttempted = false;
+                MigrationAttempted.Value = false;
             }
 
             // Remove the half-written database so the next launch retries cleanly.
@@ -251,12 +251,12 @@ internal static class AvaloniaLegacyMigrator
         }
     }
 
-    /// <summary>Resets the once-per-process guard (unit tests only).</summary>
+    /// <summary>Resets the once-per-flow guard (unit tests only).</summary>
     internal static void ResetForTests()
     {
         lock (MigrationLock)
         {
-            _migrationAttempted = false;
+            MigrationAttempted.Value = false;
         }
     }
 
@@ -422,7 +422,7 @@ internal static class AvaloniaLegacyMigrator
 
             lock (MigrationLock)
             {
-                _migrationAttempted = false;
+                MigrationAttempted.Value = false;
             }
 
             return new MigrationResult(MigrationStatus.Failed, 0, 0, 0);
@@ -436,7 +436,7 @@ internal static class AvaloniaLegacyMigrator
             // Allow the next in-process call (and the next launch) to retry.
             lock (MigrationLock)
             {
-                _migrationAttempted = false;
+                MigrationAttempted.Value = false;
             }
 
             return new MigrationResult(MigrationStatus.Failed, 0, 0, 0);

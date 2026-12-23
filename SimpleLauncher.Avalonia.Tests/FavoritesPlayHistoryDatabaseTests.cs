@@ -10,7 +10,6 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     <see cref="PlayHistoryManager" /> against a redirected temp <c>settings.dat</c>,
 ///     so the real user data is never touched.
 /// </summary>
-[Collection(nameof(UsesDatabasePathOverride))]
 public class FavoritesPlayHistoryDatabaseTests : IDisposable
 {
     private readonly string _dbPath;

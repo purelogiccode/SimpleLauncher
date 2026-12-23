@@ -9,7 +9,6 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     and surfaced later as an unobserved task exception (SQLite 'attempt to write a
 ///     readonly database'). SaveAsync must observe and log the failure instead.
 /// </summary>
-[Collection(nameof(UsesDatabasePathOverride))]
 public sealed class SettingsManagerSaveFailureTests : IDisposable
 {
     private readonly IConfiguration _configuration = new ConfigurationBuilder().Build();

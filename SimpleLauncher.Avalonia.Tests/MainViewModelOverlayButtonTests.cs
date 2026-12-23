@@ -25,7 +25,6 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     in place without a full library reload. I/O is isolated to temp ROM folders and a
 ///     temp system.xml; the database is redirected to an isolated temp file.
 /// </summary>
-[Collection(nameof(UsesDatabasePathOverride))]
 public class MainViewModelOverlayButtonTests : IDisposable
 {
     private readonly IConfiguration _config;

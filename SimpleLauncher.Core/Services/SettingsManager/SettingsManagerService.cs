@@ -52,12 +52,19 @@ public partial class SettingsManagerService : IDisposable
     // snapshot can never replace the user's still-valid database (CORE-SETTINGS-01).
     private volatile bool _databaseUnavailable;
 
+    private static readonly AsyncLocal<string?> SettingsFilePathOverrideValue = new();
+
     /// <summary>
     ///     Test seam: when set, the legacy settings file resolves to this path instead of the
     ///     real <c>settings.xml</c>. Lets tests verify the XML fallback without touching user
-    ///     data. Production code never sets this (stays null).
+    ///     data. Production code never sets this (stays null). Flows with the current async
+    ///     context so parallel tests cannot redirect each other.
     /// </summary>
-    internal static string? SettingsFilePathOverride { get; set; }
+    internal static string? SettingsFilePathOverride
+    {
+        get => SettingsFilePathOverrideValue.Value;
+        set => SettingsFilePathOverrideValue.Value = value;
+    }
 
     private readonly HashSet<string> _validAccentColors =
     [

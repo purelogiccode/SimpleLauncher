@@ -10,7 +10,6 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     resets defaults and the next save DELETEs every AppSettings/EmulatorSettings/
 ///     SystemPlayTimes row (CORE-SETTINGS-01).
 /// </summary>
-[Collection(nameof(UsesDatabasePathOverride))]
 public sealed class SettingsManagerUnreadableDatabaseTests : IDisposable
 {
     private readonly string _tempRoot;

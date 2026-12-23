@@ -301,7 +301,9 @@ script renames it to `SimpleLauncher.exe`.
   resolution, safe image paths) to `Services/SystemEditor/SystemEditorInput.cs`.
   Game card creation, display-title cleanup, favorite/play-history hydration, and Show Games
   filtering live in `Services/GameCards/GameCardLibraryService.cs`, leaving `MainViewModel` to
-  coordinate view state and navigation.
+  coordinate view state and navigation. Test-only overrides (unified database path, native
+  SQLite probe, legacy settings path, legacy-migration guard) are `AsyncLocal`, so parallel test
+  classes stay isolated without serialized test collections.
   Bounded waits use Core's cancellable `PollingHelper` (`PollResult` with timeout/abort outcomes)
   instead of hand-rolled delay loops in the mount services. Remote-service credentials come from
   the immutable `IApiKeyProvider` (`ApiKeyProvider`, registered in DI) decoded from configuration;

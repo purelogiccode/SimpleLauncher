@@ -19,7 +19,6 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     an isolated temp file (exclusive collection) so system lookups never depend
 ///     on real user data.
 /// </summary>
-[Collection(nameof(UsesDatabasePathOverride))]
 public class MinimalLauncherServiceGatingTests : IDisposable
 {
     private readonly Mock<IEmulatorConfigHandler> _handler = new();

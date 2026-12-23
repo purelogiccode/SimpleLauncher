@@ -19,7 +19,6 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     bug-report API), the unified database must be skipped for the rest of the session, and
 ///     settings/system configurations must still persist through the legacy XML files.
 /// </summary>
-[Collection(nameof(UsesDatabasePathOverride))]
 public sealed class UnifiedSettingsNativeLibraryTests : IDisposable
 {
     private readonly string _tempRoot =

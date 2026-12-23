@@ -11,7 +11,6 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     so no real user configuration is touched. The database is redirected to an
 ///     isolated temp file (exclusive collection) so results never depend on real data.
 /// </summary>
-[Collection(nameof(UsesDatabasePathOverride))]
 public class EmulatorPathResolverTests : IDisposable
 {
     private readonly string _fakeExePath;

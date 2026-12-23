@@ -15,7 +15,6 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     isolated temp file (exclusive collection) so system lookups never depend
 ///     on real user data.
 /// </summary>
-[Collection(nameof(UsesDatabasePathOverride))]
 public class InjectDolphinConfigViewModelTests : IDisposable
 {
     private readonly string _fakeExe;

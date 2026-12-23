@@ -26,7 +26,6 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     Fully hermetic: the unified database is redirected to an isolated temp file,
 ///     so the real AppData folder is never touched on any machine.
 /// </summary>
-[Collection(nameof(UsesDatabasePathOverride))]
 public sealed class SystemConfigurationChangeRefreshTests : IDisposable
 {
     private readonly IConfiguration _config = new ConfigurationBuilder().Build();

@@ -7,7 +7,6 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     history by <c>(FileName, SystemName)</c>, so the in-memory manager must match on
 ///     both parts (WPF parity). A path-only match merged the two systems' counters.
 /// </summary>
-[Collection(nameof(UsesDatabasePathOverride))]
 public class PlayHistoryManagerCompositeKeyTests : IDisposable
 {
     private readonly string _tempRoot =

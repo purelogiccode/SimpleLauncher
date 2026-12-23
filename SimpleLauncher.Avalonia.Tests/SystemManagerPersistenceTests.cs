@@ -12,7 +12,6 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     tests exercise the same behaviours through <see cref="SystemManagerService" /> and
 ///     <see cref="SystemConfigurationWriterService" /> instead of copying the WPF API.
 /// </summary>
-[Collection(nameof(UsesDatabasePathOverride))]
 public sealed class SystemManagerPersistenceTests : IDisposable
 {
     private readonly IConfiguration _configuration;

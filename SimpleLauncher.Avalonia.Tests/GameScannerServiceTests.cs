@@ -17,7 +17,6 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     test output directory. The database is redirected to an isolated temp file (exclusive
 ///     collection) so scans never read or write real user data.
 /// </summary>
-[Collection(nameof(UsesDatabasePathOverride))]
 public class GameScannerServiceTests : IDisposable
 {
     private readonly string _tempRoot = Path.Combine(Path.GetTempPath(), $"SL_GameScanTest_{Guid.NewGuid():N}");

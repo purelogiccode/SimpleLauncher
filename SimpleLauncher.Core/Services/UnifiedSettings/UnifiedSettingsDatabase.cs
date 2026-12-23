@@ -48,19 +48,35 @@ public static class UnifiedSettingsDatabase
     private static bool _nativeLibraryProbed;
     private static bool _nativeLibraryAvailable = true;
 
+    // Async-local test seams: each test's async flow gets its own override instead of
+    // mutating process-wide state, so database-backed tests can run in parallel without
+    // redirecting each other's database path or faking each other's native-library probe.
+    private static readonly AsyncLocal<bool?> NativeLibraryAvailabilityOverrideValue = new();
+    private static readonly AsyncLocal<string?> DatabasePathOverrideValue = new();
+
     /// <summary>
     ///     Test seam: when set, overrides the native SQLite provider probe so tests can
     ///     exercise the degraded legacy-file paths without a broken native library.
-    ///     Production code never sets this (stays null).
+    ///     Production code never sets this (stays null). Flows with the current async context;
+    ///     parallel test flows are isolated from each other.
     /// </summary>
-    internal static bool? NativeLibraryAvailabilityOverride { get; set; }
+    internal static bool? NativeLibraryAvailabilityOverride
+    {
+        get => NativeLibraryAvailabilityOverrideValue.Value;
+        set => NativeLibraryAvailabilityOverrideValue.Value = value;
+    }
 
     /// <summary>
     ///     Test seam: when set, every database operation defaults to this path instead of
     ///     the real AppData file. Lets tests run hermetically without touching user data.
-    ///     Production code never sets this (stays null).
+    ///     Production code never sets this (stays null). Flows with the current async context;
+    ///     parallel test flows are isolated from each other.
     /// </summary>
-    internal static string? DatabasePathOverride { get; set; }
+    internal static string? DatabasePathOverride
+    {
+        get => DatabasePathOverrideValue.Value;
+        set => DatabasePathOverrideValue.Value = value;
+    }
 
     /// <summary>
     ///     Probes, once per process, whether the native SQLite provider can be loaded by opening

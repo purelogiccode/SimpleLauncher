@@ -15,7 +15,6 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     after every legacy XML write the test database is re-seeded from the XML so
 ///     manager reads stay in sync without touching real user data.
 /// </summary>
-[Collection(nameof(UsesDatabasePathOverride))]
 public class DeleteSystemIntegrationTests : IDisposable
 {
     private readonly IConfiguration _config;

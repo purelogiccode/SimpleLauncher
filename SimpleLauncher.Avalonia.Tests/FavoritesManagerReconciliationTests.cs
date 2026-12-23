@@ -8,7 +8,6 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     predate the per-system favorite format: an empty system name matches by file name
 ///     only and cannot be treated as belonging to a deleted system.
 /// </summary>
-[Collection(nameof(UsesDatabasePathOverride))]
 public sealed class FavoritesManagerReconciliationTests : IDisposable
 {
     private readonly string _tempRoot;

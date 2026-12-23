@@ -16,7 +16,6 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     The database is redirected to an isolated temp file (exclusive collection) and
 ///     seeded from the fixture XML so results never depend on real user data.
 /// </summary>
-[Collection(nameof(UsesDatabasePathOverride))]
 public class AvaloniaSystemSelectionOrchestratorServiceTests : IDisposable
 {
     private readonly IConfiguration _config;

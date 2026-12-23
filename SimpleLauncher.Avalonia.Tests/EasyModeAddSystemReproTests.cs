@@ -12,7 +12,6 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     Joins the non-parallel collection so the database-path override used by
 ///     sibling test classes can never redirect these legacy-path reads/writes.
 /// </summary>
-[Collection(nameof(UsesDatabasePathOverride))]
 public sealed class EasyModeAddSystemReproTests : IDisposable
 {
     private readonly string _tempRoot = Path.Combine(Path.GetTempPath(), $"SL_EasyRepro_{Guid.NewGuid():N}");
