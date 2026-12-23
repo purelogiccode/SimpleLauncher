@@ -291,6 +291,9 @@ script renames it to `SimpleLauncher.exe`.
   there is no process-wide mutable API-key state. Windows receive their dependencies (including an
   injected `IServiceProvider` where child dialogs are created) through constructors; the only
   remaining `App.ServiceProvider` fallbacks are XAML converter/markup-extension lookups.
+  Application services and view models (including `LauncherService` and `MainViewModel`) receive
+  `ILogger` through DI; static `Log.Logger` remains confined to low-level static utility helpers
+  and the Serilog bootstrap itself.
 - `ArchitectureGuardTests` protects key boundaries: `SimpleLauncher.Core` cannot reference or
   import UI frameworks, `SimpleLauncher.Diagnostics` has no project references, and `#if WINDOWS`
   in Core is restricted to approved platform-adapter files.
