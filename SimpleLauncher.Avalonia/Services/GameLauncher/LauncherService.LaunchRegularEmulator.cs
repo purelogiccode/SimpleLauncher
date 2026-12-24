@@ -63,17 +63,18 @@ internal partial class LauncherService
             {
                 case ".BAT" or ".CMD":
                     await RunBatchFileAsync(resolvedFilePath, selectedEmulatorManager, windowContext,
-                        loadingStateProvider);
+                        loadingStateProvider, cancellationToken);
                     return;
                 case ".LNK" or ".URL":
                     await LaunchShortcutFileAsync(resolvedFilePath, selectedEmulatorManager, windowContext,
-                        loadingStateProvider);
+                        loadingStateProvider, cancellationToken);
                     return;
                 case ".EXE":
-                    await LaunchExecutableAsync(resolvedFilePath, selectedEmulatorManager, windowContext);
+                    await LaunchExecutableAsync(resolvedFilePath, selectedEmulatorManager, windowContext,
+                        cancellationToken);
                     return;
                 case ".SH" when !OperatingSystem.IsWindows():
-                    await RunShellScriptAsync(resolvedFilePath);
+                    await RunShellScriptAsync(resolvedFilePath, cancellationToken);
                     return;
             }
 

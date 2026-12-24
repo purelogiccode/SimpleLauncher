@@ -404,8 +404,10 @@ script renames it to `SimpleLauncher.exe`.
   `LauncherService.HandleButtonClickAsync`/`LaunchRegularEmulatorAsync` into extraction and the
   CHD/ZIP/ISO/XISO mount service interfaces and strategies; pre-cancelled mounts throw without
   dialogs and clean up processes/mount points (`MountCancellationTests`, `MountRaceTests`), and
-  cancellation skips emulator launch error reporting. Direct process launches and store scans still
-  need token plumbing.
+  cancellation skips emulator launch error reporting. Direct launcher methods accept optional tokens;
+  batch waits use cancellable async waits with timeout/kill cleanup, direct executable waits are
+  async, and pre-cancelled calls reject before process start (`DirectLaunchCancellationTests`).
+  Store scans still need token plumbing.
   Remote-service credentials come from
   the immutable `IApiKeyProvider` (`ApiKeyProvider`, registered in DI) decoded from configuration;
   there is no process-wide mutable API-key state. Windows receive their dependencies (including an

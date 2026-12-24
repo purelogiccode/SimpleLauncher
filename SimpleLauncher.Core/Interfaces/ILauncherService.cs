@@ -38,11 +38,13 @@ public interface ILauncherService
     /// <param name="resolvedFilePath">The path to the batch file to run.</param>
     /// <param name="selectedEmulatorManager">The emulator configuration that determines user notification behavior.</param>
     /// <param name="windowContext">The window context providing UI integration.</param>
+    /// <param name="cancellationToken">Token used to cancel launch preparation before the process starts.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task RunBatchFileAsync(
         string resolvedFilePath,
         Emulator selectedEmulatorManager,
-        IWindowContext windowContext);
+        IWindowContext windowContext,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Launches a shortcut file (.LNK or .URL), resolving the target and handling protocol registration checks.
@@ -50,11 +52,13 @@ public interface ILauncherService
     /// <param name="resolvedFilePath">The path to the shortcut file to launch.</param>
     /// <param name="selectedEmulatorManager">The emulator configuration that determines user notification behavior.</param>
     /// <param name="windowContext">The window context providing UI integration.</param>
+    /// <param name="cancellationToken">Token used to cancel launch preparation before the process starts.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task LaunchShortcutFileAsync(
         string resolvedFilePath,
         Emulator selectedEmulatorManager,
-        IWindowContext windowContext);
+        IWindowContext windowContext,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Launches a standalone executable file, waits for it to exit, and reports negative exit codes as errors.
@@ -62,11 +66,13 @@ public interface ILauncherService
     /// <param name="resolvedFilePath">The path to the executable file to launch.</param>
     /// <param name="selectedEmulatorManager">The emulator configuration that determines user notification behavior.</param>
     /// <param name="windowContext">The window context providing UI integration.</param>
+    /// <param name="cancellationToken">Token used to cancel launch preparation before the process starts.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task LaunchExecutableAsync(
         string resolvedFilePath,
         Emulator selectedEmulatorManager,
-        IWindowContext windowContext);
+        IWindowContext windowContext,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Notifies the launcher that a launch strategy started the game process itself (instead of

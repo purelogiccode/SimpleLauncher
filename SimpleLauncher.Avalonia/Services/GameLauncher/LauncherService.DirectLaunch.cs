@@ -19,8 +19,9 @@ internal partial class LauncherService
     ///     these for native desktop entries and CrossOver bottles; inside a Flatpak the launch
     ///     goes through <c>flatpak-spawn --host</c> via <see cref="HostProcess" />.
     /// </summary>
-    private async Task RunShellScriptAsync(string scriptPath)
+    private async Task RunShellScriptAsync(string scriptPath, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         _logger.Debug("RunShellScriptAsync: {ScriptPath}", scriptPath);
         try
         {
@@ -46,9 +47,10 @@ internal partial class LauncherService
     public Task RunBatchFileAsync(
         string resolvedFilePath,
         Emulator selectedEmulatorManager,
-        IWindowContext windowContext)
+        IWindowContext windowContext,
+        CancellationToken cancellationToken = default)
     {
-        return RunBatchFileAsync(resolvedFilePath, selectedEmulatorManager, windowContext, null);
+        return RunBatchFileAsync(resolvedFilePath, selectedEmulatorManager, windowContext, null, cancellationToken);
     }
 
     /// <summary>
@@ -60,8 +62,10 @@ internal partial class LauncherService
         string resolvedFilePath,
         Emulator selectedEmulatorManager,
         IWindowContext windowContext,
-        ILoadingState? loadingStateProvider)
+        ILoadingState? loadingStateProvider,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         // WPF parity (GameLauncherService.LaunchBatchFileAsync): batch launches emit a
         // success/failure toast + status-bar text when the caller provides an
         // ILaunchFeedback surface.
@@ -122,7 +126,7 @@ internal partial class LauncherService
         var timedOut = false;
         string? failureReason = null;
         int? failureExitCode = null;
-        await Task.Run(() =>
+        await Task.Run(async () =>
         {
             try
             {
@@ -133,16 +137,28 @@ internal partial class LauncherService
                     UseShellExecute = true,
                     WorkingDirectory = Path.GetDirectoryName(resolvedFilePath) ?? ""
                 };
+                cancellationToken.ThrowIfCancellationRequested();
                 process.Start();
                 MarkGameLaunchStarted();
 
                 // 5-minute timeout (matches the original launcher), then kill
-                if (!process.WaitForExit(300_000))
+                using var timeoutCts = new CancellationTokenSource(TimeSpan.FromMilliseconds(300_000));
+                using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(timeoutCts.Token, cancellationToken);
+                try
+                {
+                    await process.WaitForExitAsync(linkedCts.Token);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    TryKillProcessQuietly(process);
+                    throw;
+                }
+                catch (OperationCanceledException)
                 {
                     // WPF parity: the timeout path returns without a success toast.
                     try
                     {
-                        // Expected user condition (a hung or long-running batch file) —
+                        // Expected user condition (a hung or long-running batch file) -
                         // Information level so it is never reported as a bug (WPF parity).
                         // Kill the whole tree (WPF parity): children would otherwise keep
                         // running and lock the files the batch file started.
@@ -176,6 +192,10 @@ internal partial class LauncherService
 
                 launchFeedback?.ShowToast("Simple Launcher", $"{batchShortName} {launchedText}");
                 launchFeedback?.SetStatusText($"{batchShortName} {launchedText}");
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -262,9 +282,10 @@ internal partial class LauncherService
     public Task LaunchShortcutFileAsync(
         string resolvedFilePath,
         Emulator selectedEmulatorManager,
-        IWindowContext windowContext)
+        IWindowContext windowContext,
+        CancellationToken cancellationToken = default)
     {
-        return LaunchShortcutFileAsync(resolvedFilePath, selectedEmulatorManager, windowContext, null);
+        return LaunchShortcutFileAsync(resolvedFilePath, selectedEmulatorManager, windowContext, null, cancellationToken);
     }
 
     /// <summary>
@@ -276,8 +297,10 @@ internal partial class LauncherService
         string resolvedFilePath,
         Emulator selectedEmulatorManager,
         IWindowContext windowContext,
-        ILoadingState? loadingStateProvider)
+        ILoadingState? loadingStateProvider,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         // WPF parity (GameLauncherService.LaunchShortcutFileAsync): optimistic
         // "{fileName} launched" toast + status text before the launch attempt.
         if (loadingStateProvider is ILaunchFeedback launchFeedback)
@@ -344,6 +367,7 @@ internal partial class LauncherService
         Exception? error = null;
         await Task.Run(() =>
         {
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
                 using var process = new Process();
@@ -428,15 +452,18 @@ internal partial class LauncherService
     public async Task LaunchExecutableAsync(
         string resolvedFilePath,
         Emulator selectedEmulatorManager,
-        IWindowContext windowContext)
+        IWindowContext windowContext,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var startTime = _timeProvider.GetUtcNow().UtcDateTime;
         _logger.Debug("LaunchExecutableAsync:\n\n");
         _logger.Debug("Executable File: {ExecutableFile}", resolvedFilePath);
         _logger.Debug("Working Directory: {WorkingDirectory}\n", Path.GetDirectoryName(resolvedFilePath) ?? "");
         Exception? error = null;
-        await Task.Run(() =>
+        await Task.Run(async () =>
         {
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
                 using var process = new Process();
@@ -448,7 +475,7 @@ internal partial class LauncherService
                 };
                 process.Start();
                 MarkGameLaunchStarted();
-                process.WaitForExit();
+                await process.WaitForExitAsync();
 
                 if (process.ExitCode != 0 && !_exitAnalyzer.IsInEmulatorsToSkipList(selectedEmulatorManager.EmulatorName))
                     // Expected user condition (the launched executable failed) — Information level
@@ -505,6 +532,18 @@ internal partial class LauncherService
 
         // Show the error on the UI thread (continuation of the awaited Task.Run)
         if (error is not null) await _messageBox.CouldNotLaunchGameAsync(LogFilePath(), _logger);
+    }
+
+    private static void TryKillProcessQuietly(Process process)
+    {
+        try
+        {
+            if (!process.HasExited) process.Kill(true);
+        }
+        catch
+        {
+            // Cleanup is best-effort; the cancellation exception is the meaningful outcome.
+        }
     }
 
     #endregion
