@@ -164,18 +164,35 @@ public class FavoritesSectionViewModelTests : IDisposable
         return manager;
     }
 
-    private FavoritesSectionViewModel CreateViewModel(FavoritesManager manager)
+    private FavoritesSectionViewModel CreateViewModel(FavoritesManager manager,
+        IFindCoverImageService? findCover = null)
     {
         var settings = TestDependencies.Settings(_config, _messageBox);
         return new FavoritesSectionViewModel(
             manager,
             new SystemManagerService(_config),
-            new Mock<IFindCoverImageService>().Object,
+            findCover ?? new Mock<IFindCoverImageService>().Object,
             _mameData.Object,
             TestDependencies.PlaySound(settings),
             _messageBox.Object,
             _config,
             _mainViewModel,
+            _logger.Object,
+            new LocalizationService());
+    }
+
+    private PlayHistorySectionViewModel CreateHistoryViewModel(PlayHistoryManager manager,
+        IFindCoverImageService findCover)
+    {
+        var settings = TestDependencies.Settings(_config, _messageBox);
+        return new PlayHistorySectionViewModel(
+            manager,
+            new SystemManagerService(_config),
+            findCover,
+            _mameData.Object,
+            TestDependencies.PlaySound(settings),
+            _mainViewModel,
+            _messageBox.Object,
             _logger.Object,
             new LocalizationService());
     }
@@ -230,5 +247,109 @@ public class FavoritesSectionViewModelTests : IDisposable
 
         Assert.Single(vm.Favorites);
         Assert.Single(manager.FavoriteList);
+    }
+
+    [Fact]
+    public async Task LoadFavoritesAsync_StaleLoadDoesNotOverwriteNewerResult()
+    {
+        var manager = CreateManager(
+            new Favorite { FileName = "asteroids.zip", SystemName = "Test System" });
+        var covers = CreateBlockingCoverService(out var firstStarted, out var releaseFirst);
+        var vm = CreateViewModel(manager, covers.Object);
+
+        var firstLoad = vm.LoadFavoritesAsync();
+        Assert.True(firstStarted.Wait(TimeSpan.FromSeconds(10)));
+
+        manager.FavoriteList.Clear();
+        manager.FavoriteList.Add(new Favorite { FileName = "abyss.zip", SystemName = "Test System" });
+        try
+        {
+            await vm.LoadFavoritesAsync();
+
+            Assert.Single(vm.Favorites);
+            Assert.Equal("abyss.zip", vm.Favorites[0].StoredFileName);
+            Assert.Equal("second.png", vm.Favorites[0].CoverImage);
+
+            releaseFirst.Set();
+            await firstLoad;
+
+            Assert.Single(vm.Favorites);
+            Assert.Equal("abyss.zip", vm.Favorites[0].StoredFileName);
+            Assert.Equal("second.png", vm.Favorites[0].CoverImage);
+            Assert.False(vm.IsLoading);
+        }
+        finally
+        {
+            releaseFirst.Set();
+        }
+    }
+
+    [Fact]
+    public async Task LoadHistoryAsync_StaleLoadDoesNotOverwriteNewerResult()
+    {
+        var manager = new PlayHistoryManager();
+        manager.PlayHistoryList.Add(new PlayHistoryItem
+        {
+            FileName = "asteroids.zip",
+            SystemName = "Test System",
+            LastPlayDate = "2026-01-01",
+            LastPlayTime = "00:00:00"
+        });
+        var covers = CreateBlockingCoverService(out var firstStarted, out var releaseFirst);
+        var vm = CreateHistoryViewModel(manager, covers.Object);
+
+        var firstLoad = vm.LoadHistoryAsync();
+        Assert.True(firstStarted.Wait(TimeSpan.FromSeconds(10)));
+
+        manager.PlayHistoryList.Clear();
+        manager.PlayHistoryList.Add(new PlayHistoryItem
+        {
+            FileName = "abyss.zip",
+            SystemName = "Test System",
+            LastPlayDate = "2026-01-02",
+            LastPlayTime = "00:00:00"
+        });
+        try
+        {
+            await vm.LoadHistoryAsync();
+
+            Assert.Single(vm.PlayHistoryList);
+            Assert.Equal("abyss.zip", vm.PlayHistoryList[0].FileName);
+            Assert.Equal("second.png", vm.PlayHistoryList[0].CoverImage);
+
+            releaseFirst.Set();
+            await firstLoad;
+
+            Assert.Single(vm.PlayHistoryList);
+            Assert.Equal("abyss.zip", vm.PlayHistoryList[0].FileName);
+            Assert.Equal("second.png", vm.PlayHistoryList[0].CoverImage);
+            Assert.False(vm.IsLoading);
+        }
+        finally
+        {
+            releaseFirst.Set();
+        }
+    }
+
+    private static Mock<IFindCoverImageService> CreateBlockingCoverService(out ManualResetEventSlim firstStarted,
+        out ManualResetEventSlim releaseFirst)
+    {
+        var started = new ManualResetEventSlim(false);
+        var release = new ManualResetEventSlim(false);
+        firstStarted = started;
+        releaseFirst = release;
+        var callCount = 0;
+        var covers = new Mock<IFindCoverImageService>();
+        covers.Setup(c => c.FindCoverImagePath(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
+                It.IsAny<bool>()))
+            .Returns(() =>
+            {
+                var call = Interlocked.Increment(ref callCount);
+                if (call != 1) return "second.png";
+                started.Set();
+                release.Wait(TimeSpan.FromSeconds(10));
+                return "first.png";
+            });
+        return covers;
     }
 }

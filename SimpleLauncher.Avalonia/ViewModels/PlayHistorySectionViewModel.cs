@@ -7,6 +7,7 @@ using SimpleLauncher.Avalonia.Services.PlayHistory;
 using SimpleLauncher.Avalonia.Services.SystemManager;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
+using SimpleLauncher.Core.Services.Lifecycle;
 using SimpleLauncher.Core.Services.PlaySound;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
@@ -24,6 +25,7 @@ internal partial class PlayHistorySectionViewModel : ObservableObject
     private readonly IMameDataService _mameData;
     private readonly IUserDialogService _messageBox;
     private readonly PlayHistoryManager _playHistoryManager;
+    private readonly OperationGeneration _loadGeneration = new();
     private readonly PlaySoundEffects _playSoundEffects;
     private readonly SystemManagerService _systemManager;
 
@@ -63,6 +65,7 @@ internal partial class PlayHistorySectionViewModel : ObservableObject
     /// </summary>
     public async Task LoadHistoryAsync()
     {
+        var generation = _loadGeneration.Next();
         try
         {
             IsLoading = true;
@@ -70,7 +73,7 @@ internal partial class PlayHistorySectionViewModel : ObservableObject
 
             await Task.Yield();
 
-            PlayHistoryList = await Task.Run(() =>
+            var processed = await Task.Run(() =>
             {
                 var processedList = new List<PlayHistoryItem>(_playHistoryManager.PlayHistoryList.Count);
                 foreach (var item in _playHistoryManager.PlayHistoryList) processedList.Add(CreateProcessedItem(item));
@@ -78,18 +81,22 @@ internal partial class PlayHistorySectionViewModel : ObservableObject
                 return new ObservableCollection<PlayHistoryItem>(processedList);
             });
 
+            if (!_loadGeneration.IsCurrent(generation)) return;
+            PlayHistoryList = processed;
+
             ApplySortByDate();
 
             _logErrors.Information("Loaded {Count} play history item(s)", PlayHistoryList.Count);
         }
         catch (Exception ex)
         {
+            if (!_loadGeneration.IsCurrent(generation)) return;
             _logErrors.Error(ex, "Error loading play history data");
             PlayHistoryList = [];
         }
         finally
         {
-            IsLoading = false;
+            if (_loadGeneration.IsCurrent(generation)) IsLoading = false;
         }
     }
 

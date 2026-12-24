@@ -7,6 +7,7 @@ using SimpleLauncher.Avalonia.Services.Favorites;
 using SimpleLauncher.Avalonia.Services.SystemManager;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
+using SimpleLauncher.Core.Services.Lifecycle;
 using SimpleLauncher.Core.Services.PlaySound;
 using ILogger = Serilog.ILogger;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
@@ -31,6 +32,7 @@ internal partial class FavoritesSectionViewModel : ObservableObject
     private readonly IMameDataService _mameData;
     private readonly IUserDialogService _messageBox;
     private readonly PlaySoundEffects _playSoundEffects;
+    private readonly OperationGeneration _loadGeneration = new();
     private readonly SystemManagerService _systemManager;
 
     [ObservableProperty] public partial ObservableCollection<FavoriteRowViewModel> Favorites { get; set; } = [];
@@ -84,6 +86,7 @@ internal partial class FavoritesSectionViewModel : ObservableObject
     /// </summary>
     public async Task LoadFavoritesAsync()
     {
+        var generation = _loadGeneration.Next();
         try
         {
             IsLoading = true;
@@ -129,6 +132,8 @@ internal partial class FavoritesSectionViewModel : ObservableObject
             {
                 _logErrors.Error(ex, "Error resolving legacy favorites without a system name");
             }
+
+            if (!_loadGeneration.IsCurrent(generation)) return;
 
             var rows = await Task.Run(() =>
             {
@@ -204,6 +209,8 @@ internal partial class FavoritesSectionViewModel : ObservableObject
                 return rows;
             });
 
+            if (!_loadGeneration.IsCurrent(generation)) return;
+
             Favorites = new ObservableCollection<FavoriteRowViewModel>(rows);
             _logErrors.Information("Loaded {Count} favorite(s) in the Favorites section", rows.Count);
             SelectedFavorite = null;
@@ -211,6 +218,8 @@ internal partial class FavoritesSectionViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            if (!_loadGeneration.IsCurrent(generation)) return;
+
             // Only a failure of the load machinery itself (not a single bad entry) reaches
             // here. Preserve whatever was already loaded rather than wiping the list.
             _logErrors.Error(ex, "Error loading favorites in the Favorites section");
@@ -218,7 +227,7 @@ internal partial class FavoritesSectionViewModel : ObservableObject
         }
         finally
         {
-            IsLoading = false;
+            if (_loadGeneration.IsCurrent(generation)) IsLoading = false;
         }
     }
 

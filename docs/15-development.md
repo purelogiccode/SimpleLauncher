@@ -289,8 +289,9 @@ script renames it to `SimpleLauncher.exe`.
   measurement and `PlayHistoryManager` accepts it for record timestamps/legacy fallback
   (`PlayHistoryClockTests`, guarded by `LauncherAndPlayHistoryUseInjectedClockInsteadOfDateTimeNow`). Stale async work
   is rejected through Core's thread-safe `OperationGeneration` token, used by
-  `ViewLoadCoordinator` for `MainViewModel` view loads, both RetroAchievements windows, and
-  `CoverImageLoader` cache invalidation. Main-window
+  `ViewLoadCoordinator` for `MainViewModel` view loads, both RetroAchievements windows,
+  `CoverImageLoader` cache invalidation, and the Favorites/Play History section view models
+  (stale loads never overwrite newer rows or clear the newer spinner). Main-window
   bounds persistence lives in `WindowBoundsStore` and is written atomically through Core's
   `AtomicFileWriter`; Theme menu population/application lives in `ThemeMenuCoordinator`. All
   emulator configuration injectors and the RetroAchievements emulator configurator also write
