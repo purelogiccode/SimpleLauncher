@@ -18,6 +18,7 @@ using SimpleLauncher.Avalonia.Services.SearchOrchestrator;
 using SimpleLauncher.Avalonia.Services.SystemManager;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
+using SimpleLauncher.Core.Services.Lifecycle;
 using SimpleLauncher.Core.Services.RetroAchievements;
 using SimpleLauncher.Core.Services.SettingsManager;
 
@@ -60,7 +61,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     // Incremented by every view load (navigation / search / reload / random pick). An
     // async load whose generation changed while it was scanning was superseded by a
     // newer request and must not overwrite the current view.
-    private int _viewGeneration;
+    private readonly OperationGeneration _viewGeneration = new();
 
     // True when the Favorites view was opened for the selected system (not the global
     // Favorites view). RefreshCurrentViewAsync uses it to keep the same scope.
@@ -587,7 +588,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     private async Task<T?> RunViewLoadAsync<T>(string loadingMessage, Func<CancellationToken, T> load,
         bool clearBeforeLoad = true) where T : class
     {
-        var generation = ++_viewGeneration;
+        var generation = _viewGeneration.Next();
         if (clearBeforeLoad) ClearGameViewBeforeLoad();
 
         CancellationTokenSource loadCts;
@@ -606,7 +607,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         try
         {
             var result = await Task.Run(() => load(loadCts.Token), loadCts.Token);
-            return generation == _viewGeneration && !loadCts.IsCancellationRequested ? result : null;
+            return _viewGeneration.IsCurrent(generation) && !loadCts.IsCancellationRequested ? result : null;
         }
         catch (OperationCanceledException) when (loadCts.IsCancellationRequested)
         {
@@ -620,7 +621,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
                 // Only the current view load owns the overlay reference; superseded
                 // loads were already released by the newer load's start.
-                if (generation == _viewGeneration)
+                if (_viewGeneration.IsCurrent(generation))
                 {
                     _viewLoadOverlayCount = 0;
                     SetLoadingState(false);
@@ -851,7 +852,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
             _suppressSearchReload = false;
         }
 
-        var generation = ++_viewGeneration;
+        var generation = _viewGeneration.Next();
         ClearGameViewBeforeLoad();
         lock (_viewLoadOverlayLock)
         {
@@ -865,7 +866,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
             // cover-image filters exactly like the WPF RANDOM_SELECTION mode
             var pool = await Task.Run(() => ScanGames(systems));
 
-            if (generation != _viewGeneration) return null; // superseded by a newer view load
+            if (!_viewGeneration.IsCurrent(generation)) return null; // superseded by a newer view load
 
             GameCardViewModel? picked = null;
             if (pool.Count > 0)
@@ -907,7 +908,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
             {
                 // Only the current random pick owns the overlay reference; a newer view load
                 // already released a superseded pick when it started.
-                if (generation == _viewGeneration)
+                if (_viewGeneration.IsCurrent(generation))
                 {
                     _viewLoadOverlayCount = 0;
                     SetLoadingState(false);
@@ -1187,7 +1188,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     private async Task ShowRetroAchievementsGamesAsync(List<SystemManagerConfig> systems,
         bool preservePagination = false)
     {
-        var generation = ++_viewGeneration;
+        var generation = _viewGeneration.Next();
         ReleaseSupersededViewLoadOverlay();
         // One system → use its per-system box-art ratio; several systems → the uniform
         // mixed-view ratio (matches the virtualizing panel's ItemSize).
@@ -1198,7 +1199,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         var matched = filterResult.Matched;
         var total = filterResult.Total;
 
-        if (generation != _viewGeneration) return; // superseded by a newer view load
+        if (!_viewGeneration.IsCurrent(generation)) return; // superseded by a newer view load
 
         IsShowingRetroAchievements = true;
         LetterFilter = "";

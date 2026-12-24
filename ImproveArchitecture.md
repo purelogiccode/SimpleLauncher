@@ -103,7 +103,7 @@ Status markers:
 ## 8. Tighten async, concurrency, and background-work ownership
 
 - [ ] Pass `CancellationToken` through all long-running async operations. *(Progress: library view loads in `MainViewModel.RunViewLoadAsync` now own a `CancellationTokenSource`; a superseding navigation cancels the in-flight scan, and the token flows through `GameCardLibraryService` into `AvaloniaGameFileLoadingOrchestrator`/`AvaloniaGameCacheService` folder enumeration. Cache scans stop early without caching partial lists (`AvaloniaGameCacheServiceTests`). Remaining long-running launches/mounts/store scans still need token plumbing.)*
-- [ ] Add an operation/generation scope for loads and UI refreshes so stale async work cannot overwrite newer state.
+- [ ] Add an operation/generation scope for loads and UI refreshes so stale async work cannot overwrite newer state. *(Progress: added Core's thread-safe `OperationGeneration` (`Next`/`Invalidate`/`IsCurrent`) and adopted it in `MainViewModel` view loads, both RetroAchievements windows, and `CoverImageLoader` cache invalidation; remaining UI refresh paths can reuse it.)*
 - [x] Track startup/background fire-and-forget work through `BackgroundTaskTracker` so shutdown cancels and drains it (`BackgroundTaskTrackerTests`; used by `StartupOrchestrator` and `ShutdownCoordinator`).
 - [ ] Keep explicit UI dispatch boundaries (`IDispatcherService`) and never block the UI thread.
 - [ ] Audit `Thread.Sleep`/`Task.Delay` usage and replace polling delays with cancellable waits/timeouts where practical.

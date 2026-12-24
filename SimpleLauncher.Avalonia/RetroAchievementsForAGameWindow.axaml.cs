@@ -9,6 +9,7 @@ using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Avalonia.Services.RetroAchievements;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
+using SimpleLauncher.Core.Services.Lifecycle;
 using SimpleLauncher.Core.Services.PlaySound;
 using SimpleLauncher.Core.Services.SettingsManager;
 using IResourceProvider = SimpleLauncher.Core.Interfaces.IResourceProvider;
@@ -34,7 +35,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
     // AV-21: generation counter invalidates superseded tab loads (rapid tab
     // switches overlap; only the latest load may touch the UI), and _isClosed
     // guards UI updates after the window closed mid-load.
-    private int _loadGeneration;
+    private readonly OperationGeneration _loadGeneration = new();
     private bool _isClosed;
 
     /// <summary>
@@ -73,16 +74,16 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
         Closed += (_, _) =>
         {
             _isClosed = true;
-            _loadGeneration++; // Invalidate any load still in flight.
+            _loadGeneration.Invalidate(); // Invalidate any load still in flight.
         };
     }
 
     /// <summary>
     ///     Whether the given load is still the latest one and the window is alive.
     /// </summary>
-    private bool IsCurrentLoad(int generation)
+    private bool IsCurrentLoad(long generation)
     {
-        return !_isClosed && IsLoaded && generation == _loadGeneration;
+        return !_isClosed && IsLoaded && _loadGeneration.IsCurrent(generation);
     }
 
     /// <summary>
@@ -415,7 +416,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
     private async Task LoadGameAchievementsAsync()
     {
-        var generation = ++_loadGeneration;
+        var generation = _loadGeneration.Next();
         _logger.Debug("Fetching game achievements...");
 
         if (string.IsNullOrWhiteSpace(_settings.RaUsername) || string.IsNullOrWhiteSpace(_settings.RaApiKey))
@@ -504,7 +505,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
     private async Task LoadGameInfoAsync()
     {
-        var generation = ++_loadGeneration;
+        var generation = _loadGeneration.Next();
         _logger.Debug("Fetching extended game info...");
 
         if (string.IsNullOrWhiteSpace(_settings.RaUsername) || string.IsNullOrWhiteSpace(_settings.RaApiKey))
@@ -662,7 +663,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
     private async Task LoadGameRankingAsync()
     {
-        var generation = ++_loadGeneration;
+        var generation = _loadGeneration.Next();
         _logger.Debug("Fetching game rankings...");
 
         // Check credentials first (no overlay flash when they are missing)
@@ -840,7 +841,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
     private async Task LoadUserProfileAsync()
     {
-        var generation = ++_loadGeneration;
+        var generation = _loadGeneration.Next();
         _logger.Debug("Fetching user profile...");
 
         if (string.IsNullOrWhiteSpace(_settings.RaUsername) || string.IsNullOrWhiteSpace(_settings.RaApiKey))
@@ -989,7 +990,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
     private async Task LoadUnlocksByDateAsync()
     {
-        var generation = ++_loadGeneration;
+        var generation = _loadGeneration.Next();
         _logger.Debug("Fetching earned achievements by date...");
 
         if (string.IsNullOrWhiteSpace(_settings.RaUsername) || string.IsNullOrWhiteSpace(_settings.RaApiKey))
@@ -1132,7 +1133,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
     private async Task LoadUserProgressAsync()
     {
-        var generation = ++_loadGeneration;
+        var generation = _loadGeneration.Next();
         _logger.Debug("Fetching user completion progress...");
 
         if (string.IsNullOrWhiteSpace(_settings.RaUsername) || string.IsNullOrWhiteSpace(_settings.RaApiKey))

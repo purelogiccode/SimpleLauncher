@@ -284,7 +284,9 @@ script renames it to `SimpleLauncher.exe`.
   Fire-and-forget startup work is tracked by Core's `BackgroundTaskTracker` and cancelled/drained
   during shutdown; `LaunchSession` owns launch timing (`TimeProvider`) and cleanup resources via
   `AsyncResourceScope` (conversion strategies, DOSBox/ISO flows, and CHD/ZIP mount processes
-  register cleanup there instead of duplicating `try/finally` release blocks). Main-window
+  register cleanup there instead of duplicating `try/finally` release blocks). Stale async work
+  is rejected through Core's thread-safe `OperationGeneration` token, used by `MainViewModel`
+  view loads, both RetroAchievements windows, and `CoverImageLoader` cache invalidation. Main-window
   bounds persistence lives in `WindowBoundsStore` and is written atomically through Core's
   `AtomicFileWriter`; Theme menu population/application lives in `ThemeMenuCoordinator`. All
   emulator configuration injectors and the RetroAchievements emulator configurator also write

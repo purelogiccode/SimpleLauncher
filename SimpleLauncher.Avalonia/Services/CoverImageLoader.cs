@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Avalonia.Media.Imaging;
+using SimpleLauncher.Core.Services.Lifecycle;
 
 namespace SimpleLauncher.Avalonia.Services;
 
@@ -39,9 +40,9 @@ internal static class CoverImageLoader
     private static readonly SemaphoreSlim DecodeGate = new(MaxParallelDecodes, MaxParallelDecodes);
     private static long _cachedBytes;
 
-    // Incremented whenever the caches are cleared. A decode that started against an older
+    // Invalidated whenever the caches are cleared. A decode that started against an older
     // generation must not repopulate the cache after a cover was replaced on disk.
-    private static long _cacheGeneration;
+    private static readonly OperationGeneration CacheGeneration = new();
 
     /// <summary>
     ///     Gets a cached cover without touching the disk. Returns null when the cover has not
@@ -94,7 +95,7 @@ internal static class CoverImageLoader
         Lazy<Task<Bitmap?>> lazy;
         while (true)
         {
-            var generation = Interlocked.Read(ref _cacheGeneration);
+            var generation = CacheGeneration.Current;
             lazy = InFlight.GetOrAdd(path,
                 p => new Lazy<Task<Bitmap?>>(
                     () => Task.Run(() => DecodeAsync(p, generation)),
@@ -102,7 +103,7 @@ internal static class CoverImageLoader
 
             // A cache clear between the read and the registration invalidates this lazy;
             // forget it and register against the new generation.
-            if (Interlocked.Read(ref _cacheGeneration) == generation) break;
+            if (CacheGeneration.IsCurrent(generation)) break;
             InFlight.TryRemove(new KeyValuePair<string, Lazy<Task<Bitmap?>>>(path, lazy));
         }
 
@@ -144,7 +145,7 @@ internal static class CoverImageLoader
     {
         lock (LruLock)
         {
-            Interlocked.Increment(ref _cacheGeneration);
+            CacheGeneration.Invalidate();
             LruList.Clear();
             LruIndex.Clear();
             _cachedBytes = 0;
@@ -175,7 +176,7 @@ internal static class CoverImageLoader
             // The cover may have been replaced while this decode was running. The generation
             // check is repeated inside AddToLru under the cache lock; returning null keeps
             // the stale bitmap out of both the cache and the refreshed view.
-            if (Interlocked.Read(ref _cacheGeneration) != generation) return null;
+            if (!CacheGeneration.IsCurrent(generation)) return null;
             if (!AddToLru(path, bitmap, generation)) return null;
 
             return bitmap;
@@ -199,7 +200,7 @@ internal static class CoverImageLoader
         {
             // Validate the generation inside the lock so a concurrent ClearCache cannot
             // interleave between the check and the insert.
-            if (Interlocked.Read(ref _cacheGeneration) != generation) return false;
+            if (!CacheGeneration.IsCurrent(generation)) return false;
 
             AddToLruLocked(path, bitmap, bytes);
             WeakCache[path] = new WeakReference<Bitmap>(bitmap);
