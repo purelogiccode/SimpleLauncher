@@ -385,6 +385,7 @@ internal static class AvaloniaServiceRegistration
 
         // ── Quit / reinstall (WPF QuitSimpleLauncher / ReinstallSimpleLauncher parity) ──
         services.AddSingleton<AvaloniaQuitSimpleLauncher>();
+        services.AddSingleton<IApplicationRecoveryService, AvaloniaApplicationRecoveryService>();
 
         // ── Phase 3 lifecycle services ──
         services.AddSingleton<CheckForRequiredFilesService>();

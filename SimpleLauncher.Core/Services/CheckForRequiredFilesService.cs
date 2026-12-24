@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Core.Services;
 
@@ -9,14 +10,18 @@ namespace SimpleLauncher.Core.Services;
 public class CheckForRequiredFilesService
 {
     private readonly IMessageBoxLibraryService _messageBoxLibrary;
+    private readonly IApplicationRecoveryService? _recovery;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="CheckForRequiredFilesService" /> class.
     /// </summary>
     /// <param name="messageBoxLibrary">The message box service used to report missing files.</param>
-    public CheckForRequiredFilesService(IMessageBoxLibraryService messageBoxLibrary)
+    /// <param name="recovery">Optional host recovery actions for reinstall prompts.</param>
+    public CheckForRequiredFilesService(IMessageBoxLibraryService messageBoxLibrary,
+        IApplicationRecoveryService? recovery = null)
     {
         _messageBoxLibrary = messageBoxLibrary;
+        _recovery = recovery;
     }
 
     /// <summary>
@@ -69,7 +74,7 @@ public class CheckForRequiredFilesService
             if (missingFiles.Count == 0) return;
 
             var fileList = string.Join(Environment.NewLine, missingFiles);
-            await _messageBoxLibrary.HandleMissingRequiredFilesMessageBoxAsync(fileList);
+            await _messageBoxLibrary.HandleMissingRequiredFilesAsync(_recovery, fileList);
         }
         catch (Exception ex)
         {

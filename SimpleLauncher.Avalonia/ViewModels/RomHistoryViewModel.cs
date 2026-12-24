@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Services.Dialogs;
 using SimpleLauncher.Core.Services.RomHistory;
 using MessageBoxResult = SimpleLauncher.Core.Models.MessageBoxResult;
 using SimpleLauncher.Core.Models;
@@ -16,6 +17,7 @@ internal partial class RomHistoryViewModel : ObservableObject
 {
     private readonly ILogger _logger;
     private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IApplicationRecoveryService? _recovery;
     private readonly IResourceProvider _resourceProvider;
     [ObservableProperty] public partial string HistoryText { get; set; } = null!;
 
@@ -40,12 +42,14 @@ internal partial class RomHistoryViewModel : ObservableObject
     /// <param name="logErrors">The logger instance.</param>
     /// <param name="messageBox">The message box service.</param>
     /// <param name="resourceProvider">The resource provider for localized strings.</param>
+    /// <param name="recovery">Optional host recovery actions for reinstall prompts.</param>
     public RomHistoryViewModel(ILogger logErrors, IMessageBoxLibraryService messageBox,
-        IResourceProvider resourceProvider)
+        IResourceProvider resourceProvider, IApplicationRecoveryService? recovery = null)
     {
         _logger = logErrors;
         _messageBox = messageBox;
         _resourceProvider = resourceProvider;
+        _recovery = recovery;
     }
 
     /// <summary>
@@ -85,7 +89,7 @@ internal partial class RomHistoryViewModel : ObservableObject
                 HistoryText = nohistoryxmlfilefound2;
                 HistoryMarkdown = nohistoryxmlfilefound2;
 
-                await _messageBox.NoHistoryXmlOrDatFoundMessageBoxAsync();
+                await _messageBox.NoHistoryXmlOrDatFoundAsync(_recovery);
                 return;
             }
 

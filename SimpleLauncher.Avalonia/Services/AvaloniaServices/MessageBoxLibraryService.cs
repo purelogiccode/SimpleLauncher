@@ -92,52 +92,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     }
 
 
-    public async Task ReinstallSimpleLauncherFileMissingMessageBoxAsync()
-    {
-        if (O == null) return;
-
-        var result = await ShowAsync(O,
-            $"{_localization.GetString("Thefilemamedatcouldnotbefound", "The file 'mame.dat' could not be found in the application folder.")}\n\n" +
-            $"{_localization.GetString("DoyouwanttoautomaticallyreinstallSimpleLaunchertofixit", "Do you want to automatically reinstall 'Simple Launcher' to fix it?")}",
-            _localization.GetString("Error", "Error"), MessageButtons.YesNo, MessageIcon.Question);
-
-        if (result == MessageBoxResult.Yes)
-            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
-    }
-
-    public async Task NoHistoryXmlOrDatFoundMessageBoxAsync()
-    {
-        if (O == null) return;
-        var nohistoryxmlfilefound = _localization.GetString("Nohistoryxmlfilefound2",
-            "No 'history.dat' or 'history.xml' file found in the application folder.");
-        var doyouwanttoreinstallSimpleLauncher = _localization.GetString("DoyouwanttoreinstallSimpleLauncher",
-            "Do you want to reinstall 'Simple Launcher' to fix the issue?");
-        var error = _localization.GetString("Error", "Error");
-        var result = await ShowAsync(O, $"{nohistoryxmlfilefound}\n\n{doyouwanttoreinstallSimpleLauncher}", error,
-            MessageButtons.YesNo, MessageIcon.Question);
-
-        if (result == MessageBoxResult.Yes)
-            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
-    }
-
-
-    public async Task FailedToLoadParametersMdMessageBoxAsync()
-    {
-        if (O == null) return;
-        var unabletoloadparametersmd = _localization.GetString("Unabletoloadparametersmd",
-            "Unable to load 'parameters.md'. The file may be corrupted or in use.");
-        var doyouwanttoautomaticreinstallSimpleLauncher = _localization.GetString(
-            "DoyouwanttoautomaticreinstallSimpleLauncher",
-            "Do you want to automatic reinstall 'Simple Launcher' to fix it.");
-        var error = _localization.GetString("Error", "Error");
-        var result = await ShowAsync(O, $"{unabletoloadparametersmd}\n\n" +
-                                        $"{doyouwanttoautomaticreinstallSimpleLauncher}", error,
-            MessageButtons.YesNo, MessageIcon.Question);
-        if (result == MessageBoxResult.Yes)
-            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
-    }
-
-
     public async Task ThereWasAnErrorMountingTheFileMessageBoxAsync(int? exitCode = null)
     {
         if (O == null) return;
@@ -184,39 +138,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     }
 
 
-    public async Task HandleMissingRequiredFilesMessageBoxAsync(string fileList)
-    {
-        if (O == null) return;
-
-        var thefollowingrequiredfilesaremissing = _localization.GetString(
-            "Thefollowingrequiredfilesaremissing", "The following required file(s) are missing:");
-        var missingRequiredFiles = _localization.GetString("MissingRequiredFiles", "Missing Required Files");
-        var doyouwanttoreinstallSimpleLauncher = _localization.GetString(
-            "DoyouwanttoreinstallSimpleLauncher", "Do you want to reinstall 'Simple Launcher' to fix the issue?");
-
-        var result = await ShowAsync(O,
-            $"{thefollowingrequiredfilesaremissing}\n" +
-            $"{fileList}\n\n" +
-            $"{doyouwanttoreinstallSimpleLauncher}",
-            missingRequiredFiles, MessageButtons.YesNo, MessageIcon.Question);
-
-        if (result == MessageBoxResult.Yes)
-        {
-            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
-        }
-        else
-        {
-            var pleasereinstallSimpleLauncher = _localization.GetString("PleasereinstallSimpleLauncher",
-                "Please reinstall 'Simple Launcher' manually to fix the issue.");
-            var theapplicationwillshutdown = _localization.GetString("Theapplicationwillshutdown",
-                "The application will shutdown.");
-            await ShowAsync(O, $"{pleasereinstallSimpleLauncher}\n\n{theapplicationwillshutdown}",
-                missingRequiredFiles, MessageButtons.Ok, MessageIcon.Error);
-            Resolve<AvaloniaQuitSimpleLauncher>().SimpleQuitApplication();
-        }
-    }
-
-
     public async Task SystemXmlIsCorruptedMessageBoxAsync(string? logPath)
     {
         if (O == null) return;
@@ -250,63 +171,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
         }
 
         Resolve<AvaloniaQuitSimpleLauncher>().SimpleQuitApplication();
-    }
-
-
-    public async Task FileParametersMdIsEmptyMessageBoxAsync()
-    {
-        if (O == null) return;
-        var thefileparametersmdisempty =
-            _localization.GetString("Thefileparametersmdisempty", "The file 'parameters.md' is empty.");
-        var doyouwanttoautomaticreinstallSimpleLauncher = _localization.GetString(
-            "DoyouwanttoautomaticreinstallSimpleLauncher",
-            "Do you want to automatic reinstall 'Simple Launcher' to fix it.");
-        var error = _localization.GetString("Error", "Error");
-        var result = await ShowAsync(O, $"{thefileparametersmdisempty}\n\n" +
-                                        $"{doyouwanttoautomaticreinstallSimpleLauncher}", error,
-            MessageButtons.YesNo, MessageIcon.Question);
-        if (result == MessageBoxResult.Yes)
-            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
-    }
-
-
-    public async Task ReinstallSimpleLauncherFileCorruptedMessageBoxAsync()
-    {
-        if (O == null) return;
-
-        var simpleLaunchercouldnotloadthefilemamedat = _localization.GetString(
-            "SimpleLaunchercouldnotloadthefilemamedat",
-            "'Simple Launcher' could not load the file 'mame.dat' or it is corrupted.");
-        var doyouwanttoautomaticallyreinstall =
-            _localization.GetString("DoyouwanttoautomaticallyreinstallSimpleLaunchertofixit",
-                "Do you want to automatically reinstall 'Simple Launcher' to fix it?");
-        var error = _localization.GetString("Error", "Error");
-
-        var result = await ShowAsync(O,
-            $"{simpleLaunchercouldnotloadthefilemamedat}\n\n" +
-            $"{doyouwanttoautomaticallyreinstall}", error, MessageButtons.YesNo, MessageIcon.Question);
-
-        if (result == MessageBoxResult.Yes)
-            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
-        else
-            Resolve<AvaloniaQuitSimpleLauncher>().SimpleQuitApplication();
-    }
-
-
-    public async Task NoSystemInParametersMdMessageBoxAsync()
-    {
-        if (O == null) return;
-        var novalidsystemsfoundinthefileparametersmd = _localization.GetString(
-            "Novalidsystemsfoundinthefileparametersmd", "No valid systems found in the file 'parameters.md'.");
-        var doyouwanttoautomaticreinstallSimpleLauncher = _localization.GetString(
-            "DoyouwanttoautomaticreinstallSimpleLauncher",
-            "Do you want to automatic reinstall 'Simple Launcher' to fix it.");
-        var error = _localization.GetString("Error", "Error");
-        var result = await ShowAsync(O, $"{novalidsystemsfoundinthefileparametersmd}\n\n" +
-                                        $"{doyouwanttoautomaticreinstallSimpleLauncher}", error,
-            MessageButtons.YesNo, MessageIcon.Question);
-        if (result == MessageBoxResult.Yes)
-            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
     }
 
 
@@ -376,40 +240,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
             _localization.GetString("ErrorOpeningFolderMessage", "Could not open the temporary folder."),
             _localization.GetString("ErrorOpeningFolderTitle", "Error Opening Folder"),
             MessageButtons.Ok, MessageIcon.Error);
-    }
-
-
-    public async Task ErrorWhileLoadingParametersMdMessageBoxAsync()
-    {
-        if (O == null) return;
-        var unexpectederrorwhileloadingparametersmd = _localization.GetString(
-            "Unexpectederrorwhileloadingparametersmd", "Unexpected error while loading 'parameters.md'.");
-        var doyouwanttoautomaticreinstallSimpleLauncher = _localization.GetString(
-            "DoyouwanttoautomaticreinstallSimpleLauncher",
-            "Do you want to automatic reinstall 'Simple Launcher' to fix it.");
-        var error = _localization.GetString("Error", "Error");
-        var result = await ShowAsync(O, $"{unexpectederrorwhileloadingparametersmd}\n\n" +
-                                        $"{doyouwanttoautomaticreinstallSimpleLauncher}", error,
-            MessageButtons.YesNo, MessageIcon.Question);
-        if (result == MessageBoxResult.Yes)
-            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
-    }
-
-
-    public async Task FileParametersMdIsMissingMessageBoxAsync()
-    {
-        if (O == null) return;
-        var thefileparametersmdismissing =
-            _localization.GetString("Thefileparametersmdismissing", "The file 'parameters.md' is missing.");
-        var doyouwanttoautomaticreinstallSimpleLauncher = _localization.GetString(
-            "DoyouwanttoautomaticreinstallSimpleLauncher",
-            "Do you want to automatic reinstall 'Simple Launcher' to fix it.");
-        var error = _localization.GetString("Error", "Error");
-        var result = await ShowAsync(O, $"{thefileparametersmdismissing}\n\n" +
-                                        $"{doyouwanttoautomaticreinstallSimpleLauncher}", error,
-            MessageButtons.YesNo, MessageIcon.Question);
-        if (result == MessageBoxResult.Yes)
-            _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
     }
 
 

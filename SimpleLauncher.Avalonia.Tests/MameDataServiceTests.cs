@@ -4,6 +4,8 @@ using Moq;
 using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Avalonia.Services.AvaloniaServices;
 using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Models;
+using SimpleLauncher.Core.Services.Dialogs;
 using SimpleLauncher.Core.Services.MameData;
 using SimpleLauncher.Core.Services.MameManager;
 
@@ -32,8 +34,8 @@ public class MameDataServiceTests
             Assert.Equal(MameDataLoadFailure.None, service.LoadFailure);
             Assert.Single(service.Machines);
             Assert.Equal("Pac-Man (Midway)", service.Lookup["pacman"]);
-            messageBox.Verify(m => m.ReinstallSimpleLauncherFileMissingMessageBoxAsync(), Times.Never);
-            messageBox.Verify(m => m.ReinstallSimpleLauncherFileCorruptedMessageBoxAsync(), Times.Never);
+            messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).StartsWith("Thefilemamedatcouldnotbefound", StringComparison.Ordinal))), Times.Never);
+            messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).StartsWith("SimpleLaunchercouldnotloadthefilemamedat", StringComparison.Ordinal))), Times.Never);
         }
         finally
         {
@@ -62,14 +64,14 @@ public class MameDataServiceTests
             logger.Verify(l => l.Error(It.IsAny<Exception>(), It.IsAny<string>()), Times.Never);
             logger.Verify(l => l.Error(It.IsAny<string>()), Times.Never);
 
-            messageBox.Verify(m => m.ReinstallSimpleLauncherFileCorruptedMessageBoxAsync(), Times.Never,
+            messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).StartsWith("SimpleLaunchercouldnotloadthefilemamedat", StringComparison.Ordinal))), Times.Never,
                 "the constructor runs before a window exists and must not attempt the dialog");
 
             await service.NotifyLoadFailureIfNeededAsync();
-            messageBox.Verify(m => m.ReinstallSimpleLauncherFileCorruptedMessageBoxAsync(), Times.Once);
+            messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).StartsWith("SimpleLaunchercouldnotloadthefilemamedat", StringComparison.Ordinal))), Times.Once);
 
             await service.NotifyLoadFailureIfNeededAsync();
-            messageBox.Verify(m => m.ReinstallSimpleLauncherFileCorruptedMessageBoxAsync(), Times.Once,
+            messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).StartsWith("SimpleLaunchercouldnotloadthefilemamedat", StringComparison.Ordinal))), Times.Once,
                 "the dialog must be shown only once");
         }
         finally
@@ -97,9 +99,9 @@ public class MameDataServiceTests
         logger.Verify(l => l.Error(It.IsAny<string>()), Times.Never);
 
         await service.NotifyLoadFailureIfNeededAsync();
-        messageBox.Verify(m => m.ReinstallSimpleLauncherFileMissingMessageBoxAsync(), Times.Never,
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).StartsWith("Thefilemamedatcouldnotbefound", StringComparison.Ordinal))), Times.Never,
             "the required-files check owns the missing-file dialog");
-        messageBox.Verify(m => m.ReinstallSimpleLauncherFileCorruptedMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).StartsWith("SimpleLaunchercouldnotloadthefilemamedat", StringComparison.Ordinal))), Times.Never);
     }
 
     [Fact]
@@ -111,11 +113,11 @@ public class MameDataServiceTests
         {
             var messageBox = new Mock<IMessageBoxLibraryService>();
             var machines = MameManagerService.LoadFromDat(TestDependencies.Logger().Object, path,
-                messageBox.Object, notifyUser: false, out var failure);
+                messageBox.Object, null, notifyUser: false, out var failure);
 
             Assert.Empty(machines);
             Assert.Equal(MameDataLoadFailure.CorruptedFile, failure);
-            messageBox.Verify(m => m.ReinstallSimpleLauncherFileCorruptedMessageBoxAsync(), Times.Never);
+            messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).StartsWith("SimpleLaunchercouldnotloadthefilemamedat", StringComparison.Ordinal))), Times.Never);
         }
         finally
         {
@@ -132,13 +134,17 @@ public class MameDataServiceTests
         // silently no-op instead of faulting.
         var service = new MessageBoxLibraryService(new ThrowingWindowContext(),
             new ConfigurationBuilder().Build(), new LocalizationService());
+        var recovery = new Mock<IApplicationRecoveryService>();
+        IUserDialogService dialogs = service;
 
-        var missing = service.ReinstallSimpleLauncherFileMissingMessageBoxAsync();
-        var corrupted = service.ReinstallSimpleLauncherFileCorruptedMessageBoxAsync();
+        var missing = dialogs.ReinstallSimpleLauncherFileMissingAsync(recovery.Object);
+        var corrupted = dialogs.ReinstallSimpleLauncherFileCorruptedAsync(recovery.Object);
 
         await Task.WhenAll(missing, corrupted);
         Assert.True(missing.IsCompletedSuccessfully);
         Assert.True(corrupted.IsCompletedSuccessfully);
+        recovery.Verify(r => r.ReinstallAndShutdownAsync(), Times.Never);
+        recovery.Verify(r => r.Shutdown(), Times.Never);
     }
 
     private sealed class ThrowingWindowContext : IWindowContext

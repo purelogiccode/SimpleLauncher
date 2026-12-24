@@ -1,5 +1,6 @@
 using MessagePack;
 using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Services.Dialogs;
 using SimpleLauncher.Core.Services.MameData;
 
 namespace SimpleLauncher.Core.Services.MameManager;
@@ -30,11 +31,12 @@ public class MameManagerService
     /// <param name="logErrors">The logger instance for error logging.</param>
     /// <param name="datPath">The full path to the mame.dat file; defaults to the application folder.</param>
     /// <param name="messageBox">Optional message box service used to notify the user when the file is missing or corrupted.</param>
+    /// <param name="recovery">Optional host recovery actions for reinstall prompts.</param>
     /// <returns>A list of <see cref="MameManagerService" /> entries, or an empty list if the file cannot be loaded.</returns>
     public static IList<MameManagerService> LoadFromDat(ILogger logErrors, string? datPath = null,
-        IMessageBoxLibraryService? messageBox = null)
+        IMessageBoxLibraryService? messageBox = null, IApplicationRecoveryService? recovery = null)
     {
-        return LoadFromDat(logErrors, datPath, messageBox, notifyUser: true, out _);
+        return LoadFromDat(logErrors, datPath, messageBox, recovery, notifyUser: true, out _);
     }
 
     /// <summary>
@@ -43,6 +45,7 @@ public class MameManagerService
     /// <param name="logErrors">The logger instance for error logging.</param>
     /// <param name="datPath">The full path to the mame.dat file; defaults to the application folder.</param>
     /// <param name="messageBox">Optional message box service used to notify the user when the file is missing or corrupted.</param>
+    /// <param name="recovery">Optional host recovery actions for reinstall prompts.</param>
     /// <param name="notifyUser">
     ///     When <c>false</c>, the caller owns the user notification (it may run before a window exists to own
     ///     the dialog) and should report the returned <paramref name="failure" /> later.
@@ -50,7 +53,8 @@ public class MameManagerService
     /// <param name="failure">Receives why the load failed, or <see cref="MameDataLoadFailure.None" /> on success.</param>
     /// <returns>A list of <see cref="MameManagerService" /> entries, or an empty list if the file cannot be loaded.</returns>
     internal static IList<MameManagerService> LoadFromDat(ILogger logErrors, string? datPath,
-        IMessageBoxLibraryService? messageBox, bool notifyUser, out MameDataLoadFailure failure)
+        IMessageBoxLibraryService? messageBox, IApplicationRecoveryService? recovery, bool notifyUser,
+        out MameDataLoadFailure failure)
     {
         failure = MameDataLoadFailure.None;
         datPath ??= DefaultDatPath;
@@ -66,7 +70,8 @@ public class MameManagerService
             logErrors.Information(contextMessage);
 
             // Notify user
-            if (notifyUser && messageBox != null) _ = messageBox.ReinstallSimpleLauncherFileMissingMessageBoxAsync();
+            if (notifyUser && messageBox != null)
+                _ = messageBox.ReinstallSimpleLauncherFileMissingAsync(recovery);
 
             return []; // return an empty list
         }
@@ -95,7 +100,8 @@ public class MameManagerService
             logErrors.Information(ex, contextMessage);
 
             // Notify user
-            if (notifyUser && messageBox != null) _ = messageBox.ReinstallSimpleLauncherFileCorruptedMessageBoxAsync();
+            if (notifyUser && messageBox != null)
+                _ = messageBox.ReinstallSimpleLauncherFileCorruptedAsync(recovery);
 
             return []; // return an empty list
         }

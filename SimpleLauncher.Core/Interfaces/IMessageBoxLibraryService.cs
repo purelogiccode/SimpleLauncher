@@ -8,54 +8,6 @@ namespace SimpleLauncher.Core.Interfaces;
 public interface IMessageBoxLibraryService : IUserDialogService
 {
     /// <summary>
-    ///     Displays an error when loading parameters.md fails, with an option to reinstall the application.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ErrorWhileLoadingParametersMdMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error when no valid systems are found in parameters.md, with an option to reinstall.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task NoSystemInParametersMdMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error when parameters.md fails to load, with an option to reinstall the application.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FailedToLoadParametersMdMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error when parameters.md is missing, with an option to reinstall the application.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FileParametersMdIsMissingMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error when parameters.md is empty, with an option to reinstall the application.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FileParametersMdIsEmptyMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error when mame.dat is corrupted, with an option to reinstall the application.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ReinstallSimpleLauncherFileCorruptedMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error when mame.dat is missing, with an option to reinstall the application.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ReinstallSimpleLauncherFileMissingMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error when no history.dat or history.xml file is found, with an option to reinstall.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task NoHistoryXmlOrDatFoundMessageBoxAsync();
-
-    /// <summary>
     ///     Displays an error when system.xml is corrupted, with an option to open the error log, then shuts down.
     /// </summary>
     /// <param name="logPath">The full path to the log file, if available.</param>
@@ -68,13 +20,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     /// <param name="tempFolderPath">The path of the temporary folder involved in the operation.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task FileIsLockedMessageBoxAsync(string? tempFolderPath);
-
-    /// <summary>
-    ///     Displays an error when required files are missing, with an option to reinstall the application.
-    /// </summary>
-    /// <param name="fileList">The list of missing required files.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task HandleMissingRequiredFilesMessageBoxAsync(string fileList);
 
     /// <summary>
     ///     Displays an error when mounting a file fails, with an option to download Dokan if needed.

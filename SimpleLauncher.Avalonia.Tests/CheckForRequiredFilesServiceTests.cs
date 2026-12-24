@@ -1,11 +1,13 @@
+using CoreMessageBoxResult = SimpleLauncher.Core.Models.MessageBoxResult;
 using Moq;
 using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
 /// <summary>
-///     Tests for <see cref="CheckForRequiredFilesService" /> — the required-files list in
+///     Tests for <see cref="CheckForRequiredFilesService" /> - the required-files list in
 ///     appsettings.json uses Windows separators and must resolve on every platform.
 /// </summary>
 public class CheckForRequiredFilesServiceTests : IDisposable
@@ -44,7 +46,7 @@ public class CheckForRequiredFilesServiceTests : IDisposable
 
         await service.CheckFilesAsync(configuration, TestDependencies.Logger().Object, _root);
 
-        messageBox.Verify(m => m.HandleMissingRequiredFilesMessageBoxAsync(It.IsAny<string>()), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>()), Times.Never);
     }
 
     [Fact]
@@ -52,9 +54,9 @@ public class CheckForRequiredFilesServiceTests : IDisposable
     {
         string? reported = null;
         var messageBox = new Mock<IMessageBoxLibraryService>();
-        messageBox.Setup(m => m.HandleMissingRequiredFilesMessageBoxAsync(It.IsAny<string>()))
-            .Callback<string>(list => reported = list)
-            .Returns(Task.CompletedTask);
+        messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>()))
+            .Callback<UserDialogRequest>(request => reported = request.ResolveMessage(k => k))
+            .ReturnsAsync(CoreMessageBoxResult.None);
 
         var service = new CheckForRequiredFilesService(messageBox.Object);
         var configuration = TestEnvironment.ConfigurationFromJson(
@@ -71,7 +73,7 @@ public class CheckForRequiredFilesServiceTests : IDisposable
     public async Task MessageBoxFailure_IsLoggedAndDoesNotThrow()
     {
         var messageBox = new Mock<IMessageBoxLibraryService>();
-        messageBox.Setup(m => m.HandleMissingRequiredFilesMessageBoxAsync(It.IsAny<string>()))
+        messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>()))
             .ThrowsAsync(new InvalidOperationException("MessageBox failure"));
 
         var service = new CheckForRequiredFilesService(messageBox.Object);

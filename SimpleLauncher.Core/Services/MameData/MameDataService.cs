@@ -1,4 +1,5 @@
 using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Services.Dialogs;
 using SimpleLauncher.Core.Services.MameManager;
 
 namespace SimpleLauncher.Core.Services.MameData;
@@ -12,6 +13,7 @@ public class MameDataService : IMameDataService
     private readonly Lazy<MameDataSnapshot> _data;
     private readonly ILogger _logErrors;
     private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IApplicationRecoveryService? _recovery;
     private readonly Task _warmupTask;
     private bool _failureNotified;
 
@@ -22,10 +24,13 @@ public class MameDataService : IMameDataService
     /// <param name="logErrors">The logger instance for error logging.</param>
     /// <param name="messageBox">The message box service for displaying error dialogs if loading fails.</param>
     /// <param name="datPath">The full path to the mame.dat file; defaults to the application folder (test seam).</param>
-    public MameDataService(ILogger logErrors, IMessageBoxLibraryService messageBox, string? datPath = null)
+    /// <param name="recovery">Optional host recovery actions for reinstall prompts.</param>
+    public MameDataService(ILogger logErrors, IMessageBoxLibraryService messageBox, string? datPath = null,
+        IApplicationRecoveryService? recovery = null)
     {
         _logErrors = logErrors;
         _messageBox = messageBox;
+        _recovery = recovery;
 
         // mame.dat is a multi-megabyte binary file that used to be parsed synchronously
         // while the DI container resolved the main window, adding ~200 ms to startup.
@@ -65,7 +70,7 @@ public class MameDataService : IMameDataService
         // The constructor runs before the main window exists, so a message box has no owner yet and
         // would silently skip its dialog. Record the failure instead and let the startup
         // initialization report it once the window is shown (NotifyLoadFailureIfNeededAsync).
-        var machines = MameManagerService.LoadFromDat(_logErrors, datPath, _messageBox,
+        var machines = MameManagerService.LoadFromDat(_logErrors, datPath, _messageBox, _recovery,
             notifyUser: false, out var failure);
 
         var machineList = machines
@@ -91,7 +96,7 @@ public class MameDataService : IMameDataService
         await _warmupTask;
         if (_failureNotified || LoadFailure != MameDataLoadFailure.CorruptedFile) return;
         _failureNotified = true;
-        await _messageBox.ReinstallSimpleLauncherFileCorruptedMessageBoxAsync();
+        await _messageBox.ReinstallSimpleLauncherFileCorruptedAsync(_recovery);
     }
 
     private sealed record MameDataSnapshot(IReadOnlyList<MameManagerService> Machines,

@@ -52,7 +52,7 @@ public class RomHistoryViewModelTests
         await vm.LoadRomHistoryAsync();
 
         Assert.Contains("history.dat", vm.HistoryText, StringComparison.OrdinalIgnoreCase);
-        messageBox.Verify(m => m.NoHistoryXmlOrDatFoundMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).StartsWith("Nohistoryxmlfilefound2", StringComparison.Ordinal))), Times.Once);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public class RomHistoryViewModelTests
             Assert.True(vm.IsDescriptionVisible);
             Assert.Contains("The classic platformer released in 1985.", vm.HistoryText,
                 StringComparison.OrdinalIgnoreCase);
-            messageBox.Verify(m => m.NoHistoryXmlOrDatFoundMessageBoxAsync(), Times.Never);
+            messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).StartsWith("Nohistoryxmlfilefound2", StringComparison.Ordinal))), Times.Never);
             messageBox.Verify(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>()), Times.Never);
         }
         finally

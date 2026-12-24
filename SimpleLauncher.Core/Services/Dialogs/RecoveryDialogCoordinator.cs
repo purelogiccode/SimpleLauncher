@@ -1,0 +1,195 @@
+using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Models;
+
+namespace SimpleLauncher.Core.Services.Dialogs;
+
+/// <summary>
+///     Coordinates startup/recovery dialogs that offer an updater-based reinstall or a controlled
+///     shutdown, over <see cref="IUserDialogService" /> and <see cref="IApplicationRecoveryService" />.
+/// </summary>
+public static class RecoveryDialogCoordinator
+{
+    /// <summary>
+    ///     Shows the unexpected parameters.md load failure prompt.
+    /// </summary>
+    /// <param name="dialogs">The dialog service used to display the prompt.</param>
+    /// <param name="recovery">Host recovery actions; may be null in unit tests.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    public static Task ErrorWhileLoadingParametersMdAsync(this IUserDialogService dialogs,
+        IApplicationRecoveryService? recovery)
+    {
+        var request = CreateReinstallQuestion("Unexpectederrorwhileloadingparametersmd",
+            "DoyouwanttoautomaticreinstallSimpleLauncher");
+        return PromptReinstallAsync(dialogs, recovery, request);
+    }
+
+    /// <summary>
+    ///     Shows the no-valid-systems prompt after parsing parameters.md.
+    /// </summary>
+    /// <param name="dialogs">The dialog service used to display the prompt.</param>
+    /// <param name="recovery">Host recovery actions; may be null in unit tests.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    public static Task NoSystemInParametersMdAsync(this IUserDialogService dialogs,
+        IApplicationRecoveryService? recovery)
+    {
+        var request = CreateReinstallQuestion("Novalidsystemsfoundinthefileparametersmd",
+            "DoyouwanttoautomaticreinstallSimpleLauncher");
+        return PromptReinstallAsync(dialogs, recovery, request);
+    }
+
+    /// <summary>
+    ///     Shows the failed-to-load-parameters.md prompt.
+    /// </summary>
+    /// <param name="dialogs">The dialog service used to display the prompt.</param>
+    /// <param name="recovery">Host recovery actions; may be null in unit tests.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    public static Task FailedToLoadParametersMdAsync(this IUserDialogService dialogs,
+        IApplicationRecoveryService? recovery)
+    {
+        var request = CreateReinstallQuestion("Unabletoloadparametersmd",
+            "DoyouwanttoautomaticreinstallSimpleLauncher");
+        return PromptReinstallAsync(dialogs, recovery, request);
+    }
+
+    /// <summary>
+    ///     Shows the missing-parameters.md prompt.
+    /// </summary>
+    /// <param name="dialogs">The dialog service used to display the prompt.</param>
+    /// <param name="recovery">Host recovery actions; may be null in unit tests.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    public static Task FileParametersMdIsMissingAsync(this IUserDialogService dialogs,
+        IApplicationRecoveryService? recovery)
+    {
+        var request = CreateReinstallQuestion("Thefileparametersmdismissing",
+            "DoyouwanttoautomaticreinstallSimpleLauncher");
+        return PromptReinstallAsync(dialogs, recovery, request);
+    }
+
+    /// <summary>
+    ///     Shows the empty-parameters.md prompt.
+    /// </summary>
+    /// <param name="dialogs">The dialog service used to display the prompt.</param>
+    /// <param name="recovery">Host recovery actions; may be null in unit tests.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    public static Task FileParametersMdIsEmptyAsync(this IUserDialogService dialogs,
+        IApplicationRecoveryService? recovery)
+    {
+        var request = CreateReinstallQuestion("Thefileparametersmdisempty",
+            "DoyouwanttoautomaticreinstallSimpleLauncher");
+        return PromptReinstallAsync(dialogs, recovery, request);
+    }
+
+    /// <summary>
+    ///     Shows the corrupt-mame.dat prompt, reinstall on Yes, or shut down on No.
+    /// </summary>
+    /// <param name="dialogs">The dialog service used to display the prompt.</param>
+    /// <param name="recovery">Host recovery actions; may be null in unit tests.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    public static Task ReinstallSimpleLauncherFileCorruptedAsync(this IUserDialogService dialogs,
+        IApplicationRecoveryService? recovery)
+    {
+        var request = CreateReinstallQuestion("SimpleLaunchercouldnotloadthefilemamedat",
+            "DoyouwanttoautomaticallyreinstallSimpleLaunchertofixit");
+        return PromptReinstallOrShutdownAsync(dialogs, recovery, request);
+    }
+
+    /// <summary>
+    ///     Shows the missing-mame.dat prompt and offers an updater-based reinstall.
+    /// </summary>
+    /// <param name="dialogs">The dialog service used to display the prompt.</param>
+    /// <param name="recovery">Host recovery actions; may be null in unit tests.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    public static Task ReinstallSimpleLauncherFileMissingAsync(this IUserDialogService dialogs,
+        IApplicationRecoveryService? recovery)
+    {
+        var request = CreateReinstallQuestion("Thefilemamedatcouldnotbefound",
+            "DoyouwanttoautomaticallyreinstallSimpleLaunchertofixit");
+        return PromptReinstallAsync(dialogs, recovery, request);
+    }
+
+    /// <summary>
+    ///     Shows the missing ROM-history database prompt and offers an updater-based reinstall.
+    /// </summary>
+    /// <param name="dialogs">The dialog service used to display the prompt.</param>
+    /// <param name="recovery">Host recovery actions; may be null in unit tests.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    public static Task NoHistoryXmlOrDatFoundAsync(this IUserDialogService dialogs,
+        IApplicationRecoveryService? recovery)
+    {
+        var request = CreateReinstallQuestion("Nohistoryxmlfilefound2",
+            "DoyouwanttoreinstallSimpleLauncher");
+        return PromptReinstallAsync(dialogs, recovery, request);
+    }
+
+    /// <summary>
+    ///     Shows the missing-required-files prompt. Yes triggers reinstall; No explains the shutdown
+    ///     and then shuts the application down.
+    /// </summary>
+    /// <param name="dialogs">The dialog service used to display the prompts.</param>
+    /// <param name="recovery">Host recovery actions; may be null in unit tests.</param>
+    /// <param name="fileList">The newline-separated list of missing required files.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    public static async Task HandleMissingRequiredFilesAsync(this IUserDialogService dialogs,
+        IApplicationRecoveryService? recovery, string fileList)
+    {
+        ArgumentNullException.ThrowIfNull(dialogs);
+
+        var request = UserDialogRequest.Question(
+            UserDialogText.Concat(
+                UserDialogText.Localized("Thefollowingrequiredfilesaremissing"),
+                UserDialogText.Literal("\n" + fileList + "\n\n"),
+                UserDialogText.Localized("DoyouwanttoreinstallSimpleLauncher")),
+            UserDialogText.Localized("MissingRequiredFiles"));
+        var result = await dialogs.ShowDialogAsync(request);
+
+        if (result == MessageBoxResult.Yes)
+        {
+            if (recovery is not null) _ = recovery.ReinstallAndShutdownAsync();
+            return;
+        }
+
+        if (result != MessageBoxResult.No) return;
+
+        var guidance = UserDialogRequest.Compose(
+            [
+                UserDialogText.Localized("PleasereinstallSimpleLauncher"),
+                UserDialogText.Localized("Theapplicationwillshutdown")
+            ],
+            UserDialogText.Localized("MissingRequiredFiles"), MessageBoxButton.Ok, MessageBoxImage.Error);
+        await dialogs.ShowAsync(guidance);
+        recovery?.Shutdown();
+    }
+
+    private static UserDialogRequest CreateReinstallQuestion(string messageKey, string questionKey)
+    {
+        return UserDialogRequest.Question(
+            UserDialogText.Concat(
+                UserDialogText.Localized(messageKey),
+                UserDialogText.Literal("\n\n"),
+                UserDialogText.Localized(questionKey)),
+            UserDialogText.Localized("Error"));
+    }
+
+    private static async Task PromptReinstallAsync(IUserDialogService dialogs,
+        IApplicationRecoveryService? recovery, UserDialogRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(dialogs);
+        if (await dialogs.ShowDialogAsync(request) == MessageBoxResult.Yes && recovery is not null)
+            _ = recovery.ReinstallAndShutdownAsync();
+    }
+
+    private static async Task PromptReinstallOrShutdownAsync(IUserDialogService dialogs,
+        IApplicationRecoveryService? recovery, UserDialogRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(dialogs);
+        var result = await dialogs.ShowDialogAsync(request);
+        if (result == MessageBoxResult.Yes)
+        {
+            if (recovery is not null) _ = recovery.ReinstallAndShutdownAsync();
+        }
+        else if (result == MessageBoxResult.No)
+        {
+            recovery?.Shutdown();
+        }
+    }
+}

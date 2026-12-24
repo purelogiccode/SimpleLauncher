@@ -369,13 +369,15 @@ internal class AvaloniaHelpUserService
     ///     Optional localization service for fallback messages
     ///     (WPF DynamicResource Nosystemnameprovided / Nodetailsavailablefor parity).
     /// </param>
+    /// <param name="recovery">Optional host recovery actions for parameters.md reinstall prompts.</param>
     public AvaloniaHelpUserService(
         ILogger logger,
         IMessageBoxLibraryService messageBoxLibrary,
-        LocalizationService? localization = null)
+        LocalizationService? localization = null,
+        IApplicationRecoveryService? recovery = null)
     {
         _localization = localization;
-        _manager = new HelpUserManager(logger, messageBoxLibrary);
+        _manager = new HelpUserManager(logger, messageBoxLibrary, recovery);
         // Load synchronously so GetHelpText/HasSystemDetails see the systems immediately;
         // the previous fire-and-forget LoadAsync raced callers and its failures were never
         // observed by the surrounding try/catch.

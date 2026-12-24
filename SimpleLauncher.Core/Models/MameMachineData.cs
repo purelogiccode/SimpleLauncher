@@ -1,5 +1,6 @@
 using MessagePack;
 using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Core.Models;
 
@@ -29,9 +30,10 @@ public class MameMachineData
     /// <param name="logErrors">The logger used to record warnings and errors.</param>
     /// <param name="datPath">An optional path to the mame.dat file; defaults to the application folder.</param>
     /// <param name="messageBox">An optional message box service used to notify the user when the file is missing or corrupted.</param>
+    /// <param name="recovery">Optional host recovery actions for reinstall prompts.</param>
     /// <returns>The list of MAME machines, or an empty list if the file could not be loaded.</returns>
     public static IList<MameMachineData> LoadFromDat(ILogger logErrors, string? datPath = null,
-        IMessageBoxLibraryService? messageBox = null)
+        IMessageBoxLibraryService? messageBox = null, IApplicationRecoveryService? recovery = null)
     {
         datPath ??= DefaultDatPath;
 
@@ -44,7 +46,7 @@ public class MameMachineData
             logErrors.Information(contextMessage);
 
             // Notify user
-            if (messageBox != null) _ = messageBox.ReinstallSimpleLauncherFileMissingMessageBoxAsync();
+            if (messageBox != null) _ = messageBox.ReinstallSimpleLauncherFileMissingAsync(recovery);
 
             return []; // return an empty list
         }
@@ -67,7 +69,7 @@ public class MameMachineData
             logErrors.Information(ex, contextMessage);
 
             // Notify user
-            if (messageBox != null) _ = messageBox.ReinstallSimpleLauncherFileCorruptedMessageBoxAsync();
+            if (messageBox != null) _ = messageBox.ReinstallSimpleLauncherFileCorruptedAsync(recovery);
 
             return []; // return an empty list
         }

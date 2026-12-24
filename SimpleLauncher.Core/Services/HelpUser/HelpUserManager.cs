@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Core.Services.HelpUser;
 
@@ -19,16 +20,20 @@ public partial class HelpUserManager
     private static readonly Regex HeaderRegex = MyRegex();
     private readonly ILogger _logger;
     private readonly IMessageBoxLibraryService _messageBoxLibrary;
+    private readonly IApplicationRecoveryService? _recovery;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="HelpUserManager" /> class.
     /// </summary>
     /// <param name="logErrors">The error logger.</param>
     /// <param name="messageBoxLibrary">The message box service for user notifications.</param>
-    public HelpUserManager(ILogger logErrors, IMessageBoxLibraryService messageBoxLibrary)
+    /// <param name="recovery">Optional host recovery actions for reinstall prompts.</param>
+    public HelpUserManager(ILogger logErrors, IMessageBoxLibraryService messageBoxLibrary,
+        IApplicationRecoveryService? recovery = null)
     {
         _logger = logErrors;
         _messageBoxLibrary = messageBoxLibrary;
+        _recovery = recovery;
     }
 
     /// <summary>
@@ -51,7 +56,7 @@ public partial class HelpUserManager
                 _logger.Warning(contextMessage);
 
                 // Notify user
-                await _messageBoxLibrary.FileParametersMdIsMissingMessageBoxAsync();
+                await _messageBoxLibrary.FileParametersMdIsMissingAsync(_recovery);
 
                 return;
             }
@@ -68,7 +73,7 @@ public partial class HelpUserManager
                 _logger.Error(ex, contextMessage);
 
                 // Notify user
-                await _messageBoxLibrary.FailedToLoadParametersMdMessageBoxAsync();
+                await _messageBoxLibrary.FailedToLoadParametersMdAsync(_recovery);
 
                 return;
             }
@@ -80,7 +85,7 @@ public partial class HelpUserManager
                 _logger.Warning(contextMessage);
 
                 // Notify user
-                await _messageBoxLibrary.FileParametersMdIsEmptyMessageBoxAsync();
+                await _messageBoxLibrary.FileParametersMdIsEmptyAsync(_recovery);
 
                 return;
             }
@@ -94,7 +99,7 @@ public partial class HelpUserManager
                 _logger.Warning(contextMessage);
 
                 // Notify user
-                await _messageBoxLibrary.NoSystemInParametersMdMessageBoxAsync();
+                await _messageBoxLibrary.NoSystemInParametersMdAsync(_recovery);
 
                 return;
             }
@@ -108,7 +113,7 @@ public partial class HelpUserManager
             _logger.Error(ex, contextMessage);
 
             // Notify user
-            await _messageBoxLibrary.ErrorWhileLoadingParametersMdMessageBoxAsync();
+            await _messageBoxLibrary.ErrorWhileLoadingParametersMdAsync(_recovery);
         }
     }
 
@@ -125,7 +130,7 @@ public partial class HelpUserManager
             {
                 const string contextMessage = "The file 'parameters.md' is missing.";
                 _logger.Warning(contextMessage);
-                Observe(_messageBoxLibrary.FileParametersMdIsMissingMessageBoxAsync());
+                Observe(_messageBoxLibrary.FileParametersMdIsMissingAsync(_recovery));
                 return;
             }
 
@@ -138,7 +143,7 @@ public partial class HelpUserManager
             {
                 const string contextMessage = "Unable to load 'parameters.md'. The file may be corrupted or in use.";
                 _logger.Error(ex, contextMessage);
-                Observe(_messageBoxLibrary.FailedToLoadParametersMdMessageBoxAsync());
+                Observe(_messageBoxLibrary.FailedToLoadParametersMdAsync(_recovery));
                 return;
             }
 
@@ -146,7 +151,7 @@ public partial class HelpUserManager
             {
                 const string contextMessage = "The file 'parameters.md' is empty.";
                 _logger.Warning(contextMessage);
-                Observe(_messageBoxLibrary.FileParametersMdIsEmptyMessageBoxAsync());
+                Observe(_messageBoxLibrary.FileParametersMdIsEmptyAsync(_recovery));
                 return;
             }
 
@@ -155,7 +160,7 @@ public partial class HelpUserManager
             {
                 const string contextMessage = "No valid systems found in 'parameters.md' after processing.";
                 _logger.Warning(contextMessage);
-                Observe(_messageBoxLibrary.NoSystemInParametersMdMessageBoxAsync());
+                Observe(_messageBoxLibrary.NoSystemInParametersMdAsync(_recovery));
                 return;
             }
 
@@ -165,7 +170,7 @@ public partial class HelpUserManager
         {
             const string contextMessage = "Unexpected error while loading 'parameters.md'.";
             _logger.Error(ex, contextMessage);
-            Observe(_messageBoxLibrary.ErrorWhileLoadingParametersMdMessageBoxAsync());
+            Observe(_messageBoxLibrary.ErrorWhileLoadingParametersMdAsync(_recovery));
         }
 
         void Observe(Task task)

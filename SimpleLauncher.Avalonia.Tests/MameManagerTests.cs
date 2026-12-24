@@ -195,7 +195,7 @@ public class MameManagerTests : IDisposable
 
         try
         {
-            var result = MameManagerService.LoadFromDat(_logErrors, tempFile, null, notifyUser: false,
+            var result = MameManagerService.LoadFromDat(_logErrors, tempFile, null, null, notifyUser: false,
                 out var failure);
 
             Assert.NotNull(result);
