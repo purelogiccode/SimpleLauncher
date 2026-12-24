@@ -435,6 +435,24 @@ public class ArchitectureGuardTests
     }
 
     [Fact]
+    public void StoreScanningUsesAsyncProcessHandling()
+    {
+        var repositoryRoot = GetRepositoryFilePath(".");
+        var scanDirectory = Path.Combine(repositoryRoot, "SimpleLauncher.Avalonia", "Services", "GameScan");
+        var blockingWait = new Regex(
+            @"\.GetAwaiter\(\)\.GetResult\(\)|\.Wait\(\)|\.Result\b|\.WaitForExit\(",
+            RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+
+        var violations = Directory.EnumerateFiles(scanDirectory, "*.cs", SearchOption.TopDirectoryOnly)
+            .Where(path => File.ReadLines(path).Any(line =>
+                !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && blockingWait.IsMatch(line)))
+            .Select(path => Path.GetRelativePath(repositoryRoot, path).Replace('\\', '/'))
+            .ToList();
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
     public void SystemSelectionOrchestratorUsesAsyncSelectionHandling()
     {
         var orchestratorPath = GetRepositoryFilePath(

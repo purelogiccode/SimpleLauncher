@@ -45,7 +45,7 @@ internal sealed class ScanMacApplications : IGamePlatformScanner
                 // GOG bundles are claimed by ScanMacGogGames and get the GOG launch path.
                 if (ScanMacGogGames.HasGogMarker(app)) continue;
 
-                var info = ReadInfoPlist(app, logErrors);
+                var info = await ReadInfoPlistAsync(app, logErrors, cancellationToken);
                 if (info is null) continue;
                 var appInfo = info.Value;
                 if (!appInfo.IsGame) continue;
@@ -66,10 +66,12 @@ internal sealed class ScanMacApplications : IGamePlatformScanner
         }
     }
 
-    private static MacAppInfo? ReadInfoPlist(string appPath, ILogger logErrors)
+    private static async Task<MacAppInfo?> ReadInfoPlistAsync(string appPath, ILogger logErrors,
+        CancellationToken cancellationToken)
     {
         var plistPath = Path.Combine(appPath, "Contents", "Info.plist");
         if (!File.Exists(plistPath)) return null;
+        cancellationToken.ThrowIfCancellationRequested();
 
         try
         {
@@ -89,12 +91,20 @@ internal sealed class ScanMacApplications : IGamePlatformScanner
             process.StartInfo.ArgumentList.Add("-");
             process.StartInfo.ArgumentList.Add(plistPath);
 
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(5));
+
             process.Start();
-            var stdoutTask = process.StandardOutput.ReadToEndAsync();
-            var stderrTask = process.StandardError.ReadToEndAsync();
+            var stdoutTask = process.StandardOutput.ReadToEndAsync(timeoutCts.Token);
+            var stderrTask = process.StandardError.ReadToEndAsync(timeoutCts.Token);
             ObserveReadTask(stdoutTask);
             ObserveReadTask(stderrTask);
-            if (!process.WaitForExit(5000))
+
+            try
+            {
+                await process.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
             {
                 try
                 {
@@ -105,14 +115,19 @@ internal sealed class ScanMacApplications : IGamePlatformScanner
                     logErrors.Debug(ex, $"Could not terminate plutil for {plistPath}");
                 }
 
+                if (cancellationToken.IsCancellationRequested) throw;
                 return null;
             }
 
-            var json = stdoutTask.GetAwaiter().GetResult();
-            _ = stderrTask.GetAwaiter().GetResult();
+            var json = await stdoutTask.ConfigureAwait(false);
+            _ = await stderrTask.ConfigureAwait(false);
 
             if (process.ExitCode != 0 || string.IsNullOrWhiteSpace(json)) return null;
             return ParseInfoPlistJson(json, appPath);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {

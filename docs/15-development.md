@@ -297,7 +297,10 @@ script renames it to `SimpleLauncher.exe`.
   instead of direct `Dispatcher.UIThread` calls; the loading overlay/status bar, gamepad
   navigation, and Easy Mode/Global Stats/Download Image Pack/Debug/Main ViewModels use the
   injected dispatcher, guarded by `ViewModelsAndUiServicesUseDispatcherServiceInsteadOfDirectDispatcher`
-  and verified with a recording dispatcher (`AvaloniaLoadingOverlayServiceTests`).
+  and verified with a recording dispatcher (`AvaloniaLoadingOverlayServiceTests`). Store scanners
+  avoid blocking process waits: `ScanMacApplications` awaits `plutil` with a 5-second timeout
+  linked to the scan token, kills it on timeout/cancellation, and is guarded by
+  `StoreScanningUsesAsyncProcessHandling`.
   Stale async work
   is rejected through Core's thread-safe `OperationGeneration` token, used by
   `ViewLoadCoordinator` for `MainViewModel` view loads, both RetroAchievements windows,
