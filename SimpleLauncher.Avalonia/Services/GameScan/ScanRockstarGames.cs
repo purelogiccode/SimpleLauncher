@@ -53,9 +53,11 @@ internal partial class ScanRockstarGames : IGamePlatformScanner
     /// <param name="windowsRomsPath">The directory where game shortcuts are created.</param>
     /// <param name="windowsImagesPath">The directory where game images are stored.</param>
     /// <param name="ignoredGameNames">The set of game names to skip.</param>
+    /// <param name="cancellationToken">A token that cancels the scan between store entries and downloads.</param>
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-        string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsWindows()) return;
 
         try
@@ -64,6 +66,7 @@ internal partial class ScanRockstarGames : IGamePlatformScanner
 
             foreach (var program in UninstallRegistryReader.GetUninstallPrograms(logErrors))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
                     if (string.IsNullOrWhiteSpace(program.UninstallString)) continue;
@@ -91,7 +94,11 @@ internal partial class ScanRockstarGames : IGamePlatformScanner
 
                     var exePath = Path.Combine(installLocation, gameDef.Exe);
                     await gameScannerService.FindAndSaveGameImageAsync(logErrors, gameName, installLocation,
-                        sanitizedGameName, windowsImagesPath, exePath);
+                        sanitizedGameName, windowsImagesPath, exePath, cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -104,6 +111,10 @@ internal partial class ScanRockstarGames : IGamePlatformScanner
                         $"Error processing Rockstar uninstall entry: {program.RegistryKeyName}");
                 }
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

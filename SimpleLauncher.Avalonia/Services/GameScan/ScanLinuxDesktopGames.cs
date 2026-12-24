@@ -22,13 +22,15 @@ internal sealed class ScanLinuxDesktopGames : IGamePlatformScanner
 
     /// <inheritdoc />
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-        string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsLinux()) return;
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var root in UnixGamePaths.DesktopApplicationRoots())
         {
+            cancellationToken.ThrowIfCancellationRequested();
             string[] files;
             try
             {
@@ -41,10 +43,11 @@ internal sealed class ScanLinuxDesktopGames : IGamePlatformScanner
 
             foreach (var file in files)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 LinuxDesktopEntry? entry;
                 try
                 {
-                    entry = Parse(await File.ReadAllTextAsync(file));
+                    entry = Parse(await File.ReadAllTextAsync(file, cancellationToken));
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -78,7 +81,7 @@ internal sealed class ScanLinuxDesktopGames : IGamePlatformScanner
                     ? game.WorkingDirectory
                     : UnixGamePaths.Home;
                 await gameScannerService.FindAndSaveGameImageAsync(logErrors, title, installPath, sanitized,
-                    windowsImagesPath);
+                    windowsImagesPath, cancellationToken: cancellationToken);
             }
         }
     }

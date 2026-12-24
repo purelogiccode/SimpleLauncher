@@ -32,8 +32,9 @@ internal class ScanEaGames : IGamePlatformScanner
 
     /// <inheritdoc />
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-        string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsWindows()) return;
 
         try
@@ -60,6 +61,7 @@ internal class ScanEaGames : IGamePlatformScanner
 
                         foreach (var contentId in eaKey.GetSubKeyNames())
                         {
+                            cancellationToken.ThrowIfCancellationRequested();
                             try
                             {
                                 using var gameKey = eaKey.OpenSubKey(contentId);
@@ -83,6 +85,10 @@ internal class ScanEaGames : IGamePlatformScanner
                             {
                                 logErrors.Information(ex, $"Error processing EA game: {contentId}");
                             }
+                            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                            {
+                                throw;
+                            }
                             catch (Exception ex)
                             {
                                 logErrors.Error(ex, $"Error processing EA game: {contentId}");
@@ -103,7 +109,7 @@ internal class ScanEaGames : IGamePlatformScanner
             foreach (var c in candidates)
                 _logger.Debug($"[ScanEaGames]   -> Sending: Name=\"{c.Name}\" AppId=\"{c.AppId}\"");
 
-            var confirmedGames = await ClassifyGamesViaApiAsync(candidates, logErrors);
+            var confirmedGames = await ClassifyGamesViaApiAsync(candidates, logErrors, cancellationToken);
 
             if (confirmedGames is { Count: > 0 })
             {
@@ -113,6 +119,7 @@ internal class ScanEaGames : IGamePlatformScanner
 
                 foreach (var game in confirmedGames)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     try
                     {
                         var sanitizedGameName = SanitizeInputSystemName.SanitizeFolderName(game.Name);
@@ -122,7 +129,11 @@ internal class ScanEaGames : IGamePlatformScanner
                         await AtomicFileWriter.WriteAllTextAsync(shortcutPath, shortcutContent);
 
                         await gameScannerService.FindAndSaveGameImageAsync(logErrors, game.Name, game.InstallLocation,
-                            sanitizedGameName, windowsImagesPath);
+                            sanitizedGameName, windowsImagesPath, cancellationToken: cancellationToken);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        throw;
                     }
                     catch (Exception ex)
                     {
@@ -135,6 +146,10 @@ internal class ScanEaGames : IGamePlatformScanner
                 _logger.Debug("[ScanEaGames] API returned no confirmed games. No shortcuts created");
             }
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             logErrors.Error(ex, "An error occurred while scanning for EA games");
@@ -142,7 +157,7 @@ internal class ScanEaGames : IGamePlatformScanner
     }
 
     private async Task<List<EaGameCandidate>> ClassifyGamesViaApiAsync(List<EaGameCandidate> installedApps,
-        ILogger logErrors)
+        ILogger logErrors, CancellationToken cancellationToken)
     {
         try
         {
@@ -163,7 +178,8 @@ internal class ScanEaGames : IGamePlatformScanner
             var jsonContent = JsonSerializer.Serialize(requestBody);
             using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
 
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            cts.CancelAfter(TimeSpan.FromSeconds(30));
             using var response = await client.PostAsync("api/GameIdentification/IsAGame", content, cts.Token);
 
             if (!response.IsSuccessStatusCode)
@@ -207,6 +223,10 @@ internal class ScanEaGames : IGamePlatformScanner
             }).ToList();
 
             return confirmedGames;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (OperationCanceledException)
         {

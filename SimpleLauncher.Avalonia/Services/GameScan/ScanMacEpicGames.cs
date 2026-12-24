@@ -14,8 +14,9 @@ internal sealed class ScanMacEpicGames : IGamePlatformScanner
 
     /// <inheritdoc />
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-        string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsMacOS()) return;
 
         var manifestsDirectory = Path.Combine(UnixGamePaths.Home, "Library", "Application Support", "Epic",
@@ -35,11 +36,12 @@ internal sealed class ScanMacEpicGames : IGamePlatformScanner
 
         foreach (var file in files)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             ScanEpicGames.EpicManifest? manifest;
             try
             {
                 manifest = JsonSerializer.Deserialize<ScanEpicGames.EpicManifest>(
-                    await File.ReadAllTextAsync(file), JsonOptions);
+                    await File.ReadAllTextAsync(file, cancellationToken), JsonOptions);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
@@ -66,7 +68,7 @@ internal sealed class ScanMacEpicGames : IGamePlatformScanner
             await StoreShortcutWriter.WriteUrlAsync(windowsRomsPath, title, launchUrl);
             var sanitized = SanitizeInputSystemName.SanitizeFolderName(title);
             await gameScannerService.FindAndSaveGameImageAsync(logErrors, title, installLocation, sanitized,
-                windowsImagesPath);
+                windowsImagesPath, cancellationToken: cancellationToken);
         }
     }
 

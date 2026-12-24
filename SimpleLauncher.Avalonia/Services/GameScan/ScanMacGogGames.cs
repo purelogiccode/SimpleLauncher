@@ -13,13 +13,15 @@ internal sealed class ScanMacGogGames : IGamePlatformScanner
 {
     /// <inheritdoc />
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-        string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsMacOS()) return;
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var root in UnixGamePaths.MacApplicationRoots())
         {
+            cancellationToken.ThrowIfCancellationRequested();
             string[] apps;
             try
             {
@@ -32,12 +34,13 @@ internal sealed class ScanMacGogGames : IGamePlatformScanner
 
             foreach (var app in apps)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var infoPath = FindGogInfo(app);
                 if (infoPath is null) continue;
 
                 try
                 {
-                    var json = await File.ReadAllTextAsync(infoPath);
+                    var json = await File.ReadAllTextAsync(infoPath, cancellationToken);
                     using var document = JsonDocument.Parse(json);
                     var gameId = GetString(document.RootElement, "gameId");
                     var name = GetString(document.RootElement, "name");
@@ -50,7 +53,11 @@ internal sealed class ScanMacGogGames : IGamePlatformScanner
 
                     var sanitized = SanitizeInputSystemName.SanitizeFolderName(title);
                     await gameScannerService.FindAndSaveGameImageAsync(logErrors, title, app, sanitized,
-                        windowsImagesPath);
+                        windowsImagesPath, cancellationToken: cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
                 {

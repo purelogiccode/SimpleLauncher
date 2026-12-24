@@ -19,8 +19,9 @@ internal sealed class ScanHeroicGames : IGamePlatformScanner
 
     /// <inheritdoc />
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-        string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsLinux()) return;
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -37,12 +38,13 @@ internal sealed class ScanHeroicGames : IGamePlatformScanner
         foreach (var (runner, path) in manifestPaths.DistinctBy(static manifest => manifest.Path,
                      StringComparer.Ordinal))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!File.Exists(path)) continue;
 
             string json;
             try
             {
-                json = await File.ReadAllTextAsync(path);
+                json = await File.ReadAllTextAsync(path, cancellationToken);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -52,6 +54,7 @@ internal sealed class ScanHeroicGames : IGamePlatformScanner
 
             foreach (var game in ParseInstalledGames(json, runner))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (string.IsNullOrWhiteSpace(game.Title) || ignoredGameNames.Contains(game.Title)) continue;
                 if (!seen.Add($"{game.Runner}:{game.AppId}")) continue;
 
@@ -64,7 +67,7 @@ internal sealed class ScanHeroicGames : IGamePlatformScanner
                     ? UnixGamePaths.Home
                     : game.InstallPath;
                 await gameScannerService.FindAndSaveGameImageAsync(logErrors, title, installPath, sanitized,
-                    windowsImagesPath);
+                    windowsImagesPath, cancellationToken: cancellationToken);
             }
         }
     }

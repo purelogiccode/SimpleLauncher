@@ -25,13 +25,15 @@ internal sealed class ScanSteamShortcuts : IGamePlatformScanner
 
     /// <inheritdoc />
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-        string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var seenAppIds = new HashSet<string>(StringComparer.Ordinal);
         var seenTitles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var root in SteamRoots())
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var userDataRoot = Path.Combine(root, "userdata");
             if (!Directory.Exists(userDataRoot)) continue;
 
@@ -48,6 +50,7 @@ internal sealed class ScanSteamShortcuts : IGamePlatformScanner
 
             foreach (var userDirectory in userDirectories)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 // "0" is the anonymous account; only numeric account directories carry a
                 // real user's shortcuts.
                 if (!ulong.TryParse(Path.GetFileName(userDirectory), NumberStyles.None,
@@ -62,7 +65,7 @@ internal sealed class ScanSteamShortcuts : IGamePlatformScanner
                 List<SteamShortcut> shortcuts;
                 try
                 {
-                    shortcuts = ParseShortcuts(await ReadAllBytesSharedAsync(shortcutsFile));
+                    shortcuts = ParseShortcuts(await ReadAllBytesSharedAsync(shortcutsFile, cancellationToken));
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException)
                 {
@@ -74,6 +77,7 @@ internal sealed class ScanSteamShortcuts : IGamePlatformScanner
 
                 foreach (var shortcut in shortcuts)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (!seenAppIds.Add(shortcut.AppId)) continue;
 
                     var title = StoreGameName.RemoveTrademarks(shortcut.Name);
@@ -88,7 +92,7 @@ internal sealed class ScanSteamShortcuts : IGamePlatformScanner
                     var specificExe = executable is not null && File.Exists(executable) ? executable : null;
                     var sanitized = SanitizeInputSystemName.SanitizeFolderName(title);
                     await gameScannerService.FindAndSaveGameImageAsync(logErrors, title, installDirectory,
-                        sanitized, windowsImagesPath, specificExe);
+                        sanitized, windowsImagesPath, specificExe, cancellationToken);
                 }
             }
         }
@@ -100,11 +104,11 @@ internal sealed class ScanSteamShortcuts : IGamePlatformScanner
     ///     Reads a file that Steam may still have open. Steam rewrites
     ///     <c>shortcuts.vdf</c> in place while the client is running.
     /// </summary>
-    private static async Task<byte[]> ReadAllBytesSharedAsync(string path)
+    private static async Task<byte[]> ReadAllBytesSharedAsync(string path, CancellationToken cancellationToken)
     {
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         using var buffer = new MemoryStream();
-        await stream.CopyToAsync(buffer);
+        await stream.CopyToAsync(buffer, cancellationToken);
         return buffer.ToArray();
     }
 

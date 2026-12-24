@@ -115,13 +115,21 @@ internal class GameScannerService
     ///     Concurrent requests (first-run scan plus a manual scan) share one scan instead of
     ///     writing the same shortcuts and images twice (bugs 70962, 70964).
     /// </summary>
-    public Task<StorefrontScanResult> ScanForStoreGamesAsync()
+    public Task<StorefrontScanResult> ScanForStoreGamesAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         lock (_scanGate)
         {
-            if (_activeScan is { IsCompleted: false }) return _activeScan;
+            if (_activeScan is { IsCompleted: false })
+            {
+                // A concurrent scan is already running: share it, but let this caller stop
+                // waiting without cancelling the shared scan (its owner may still need it).
+                return cancellationToken.CanBeCanceled
+                    ? _activeScan.WaitAsync(cancellationToken)
+                    : _activeScan;
+            }
 
-            _activeScan = ScanForStoreGamesCoreAsync();
+            _activeScan = ScanForStoreGamesCoreAsync(cancellationToken);
             return _activeScan;
         }
     }
@@ -130,8 +138,9 @@ internal class GameScannerService
     ///     Platform-agnostic core of <see cref="ScanForStoreGamesAsync" /> (no Windows gate) so the
     ///     orchestration is testable on any OS.
     /// </summary>
-    internal async Task<StorefrontScanResult> ScanForStoreGamesCoreAsync()
+    internal async Task<StorefrontScanResult> ScanForStoreGamesCoreAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             // Initialize paths based on existing system configuration or create default
@@ -168,10 +177,12 @@ internal class GameScannerService
             // discard the games the other scanners found. Running off the UI thread also keeps
             // the window responsive while Copy/shortcut/image work is in progress.
             var tasks = _scanners
-                .Select(scanner => RunScannerIsolatedAsync(scanner, _windowsRomsPath, _windowsImagesPath))
+                .Select(scanner => RunScannerIsolatedAsync(scanner, _windowsRomsPath, _windowsImagesPath,
+                    cancellationToken))
                 .ToList();
 
             await Task.WhenAll(tasks);
+            cancellationToken.ThrowIfCancellationRequested();
 
             var shortcutsAfter = EnumerateShortcutFiles(_windowsRomsPath);
             var shortcutsCreated = shortcutsAfter.Except(shortcutsBefore, StringComparer.OrdinalIgnoreCase).Count();
@@ -206,6 +217,13 @@ internal class GameScannerService
             // already-configured library say "No PC games were found".
             return new StorefrontScanResult(shortcutsAfter.Count, shortcutsCreated, WasNewSystemCreated);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.Information("Store game scan was cancelled");
+            // A cancelled scan never saved the system entry, so report that no system exists.
+            WasNewSystemCreated = false;
+            throw;
+        }
         catch (Exception ex)
         {
             _logger.Error(ex, "An error occurred during the game scanning process");
@@ -220,12 +238,21 @@ internal class GameScannerService
     ///     scanners. Scanners read local store databases and may throw for an expected
     ///     environment condition (permissions, a partially written manifest, a vanished folder).
     /// </summary>
-    private async Task RunScannerIsolatedAsync(IGamePlatformScanner scanner, string romsPath, string imagesPath)
+    private async Task RunScannerIsolatedAsync(IGamePlatformScanner scanner, string romsPath, string imagesPath,
+        CancellationToken cancellationToken)
     {
         try
         {
-            await Task.Run(() => scanner.ScanAsync(this, _logger, romsPath, imagesPath, IgnoredGameNames))
+            await Task.Run(
+                    () => scanner.ScanAsync(this, _logger, romsPath, imagesPath, IgnoredGameNames,
+                        cancellationToken),
+                    cancellationToken)
                 .ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -398,10 +425,13 @@ internal class GameScannerService
     /// <param name="gameName">The name of the game to search for.</param>
     /// <param name="destinationPath">The file path where the downloaded image should be saved.</param>
     /// <param name="logErrors">The error logger.</param>
+    /// <param name="cancellationToken">A token that cancels HTTP requests and retry waits.</param>
     /// <returns>True if the image was downloaded successfully; otherwise, false.</returns>
-    internal async Task<bool> TryDownloadImageFromApiAsync(string gameName, string destinationPath, ILogger logErrors)
+    internal async Task<bool> TryDownloadImageFromApiAsync(string gameName, string destinationPath, ILogger logErrors,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(gameName)) return false;
+        cancellationToken.ThrowIfCancellationRequested();
 
         // Try up to 2 times (initial attempt + 1 retry after 5 seconds)
         for (var attempt = 0; attempt < 2; attempt++)
@@ -411,7 +441,8 @@ internal class GameScannerService
                 using var client = _httpClientFactory.CreateClient("GameImageClient");
 
                 var encodedGameName = WebUtility.UrlEncode(gameName);
-                using var response = await client.GetAsync($"api/v1/games/search?name={encodedGameName}");
+                using var response = await client.GetAsync($"api/v1/games/search?name={encodedGameName}",
+                    cancellationToken);
 
                 if (!response.IsSuccessStatusCode)
                 {
@@ -424,33 +455,39 @@ internal class GameScannerService
                     return false;
                 }
 
-                await using var jsonStream = await response.Content.ReadAsStreamAsync();
-                var apiResponse = await JsonSerializer.DeserializeAsync<GameImageApiResponse>(jsonStream);
+                await using var jsonStream = await response.Content.ReadAsStreamAsync(cancellationToken);
+                var apiResponse = await JsonSerializer.DeserializeAsync<GameImageApiResponse>(jsonStream,
+                    cancellationToken: cancellationToken);
 
                 if (apiResponse is { Success: true } &&
                     Uri.IsWellFormedUriString(apiResponse.ImageUrl, UriKind.Absolute))
                 {
                     // HttpClient supports absolute URLs directly, even when BaseAddress is configured
-                    var imageBytes = await client.GetByteArrayAsync(apiResponse.ImageUrl);
+                    var imageBytes = await client.GetByteArrayAsync(apiResponse.ImageUrl, cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
                     await AtomicFileWriter.WriteAllBytesAsync(destinationPath, imageBytes);
                     _logger.Debug($"[GameScannerService] Successfully downloaded image for '{gameName}' from API.");
                     return true;
                 }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (OperationCanceledException) when (attempt == 0)
             {
                 // Timeout on first attempt - wait and retry
                 _logger.Debug(
                     $"[GameScannerService] Image download timeout for '{gameName}', retrying in 5 seconds...");
-                await Task.Delay(5000);
+                await Task.Delay(5000, cancellationToken);
             }
-            catch (HttpRequestException ex) when (attempt == 0)
+            catch (HttpRequestException ex) when (attempt == 0 && !cancellationToken.IsCancellationRequested)
             {
                 // Network error on first attempt - wait and retry
                 var innerMessage = ex.InnerException?.Message ?? "none";
                 _logger.Debug(
                     $"[GameScannerService] Image download network error for '{gameName}': {ex.Message}. Inner: {innerMessage}. Retrying in 5 seconds...");
-                await Task.Delay(5000);
+                await Task.Delay(5000, cancellationToken);
             }
             catch (Exception ex)
             {
@@ -495,20 +532,30 @@ internal class GameScannerService
     /// <param name="sanitizedGameName">The sanitized name used for the image file.</param>
     /// <param name="windowsImagesPath">The directory where game images are stored.</param>
     /// <param name="specificExePath">Optional specific executable path to extract the icon from.</param>
+    /// <param name="cancellationToken">A token that cancels the image lookup and download.</param>
     internal async Task FindAndSaveGameImageAsync(ILogger logErrors, string originalGameName, string gameInstallPath,
-        string sanitizedGameName, string windowsImagesPath, string? specificExePath = null)
+        string sanitizedGameName, string windowsImagesPath, string? specificExePath = null,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var imagePath = Path.Combine(windowsImagesPath, $"{sanitizedGameName}.png");
             if (File.Exists(imagePath)) return;
 
             // 1. Try to download from API
-            if (await TryDownloadImageFromApiAsync(originalGameName, imagePath, logErrors)) return;
+            if (await TryDownloadImageFromApiAsync(originalGameName, imagePath, logErrors, cancellationToken))
+                return;
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             // 2. Fallback to extracting icon from EXE
             var mainExe = FindMainExecutable(gameInstallPath, sanitizedGameName, specificExePath);
             if (mainExe != null) _iconExtractor.SaveIconFromExe(mainExe, imagePath, logErrors);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -524,9 +571,11 @@ internal class GameScannerService
     /// <param name="sanitizedGameName">The sanitized name used for the image file.</param>
     /// <param name="windowsImagesPath">The directory where game images are stored.</param>
     /// <param name="specificExePath">Optional specific executable path to extract the icon from.</param>
+    /// <param name="cancellationToken">A token that cancels the icon extraction when already requested.</param>
     internal Task ExtractIconFromGameFolderAsync(ILogger logErrors, string gameInstallPath, string sanitizedGameName,
-        string windowsImagesPath, string? specificExePath = null)
+        string windowsImagesPath, string? specificExePath = null, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             try

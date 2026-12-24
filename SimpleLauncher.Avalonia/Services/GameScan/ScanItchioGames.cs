@@ -27,9 +27,11 @@ internal partial class ScanItchioGames : IGamePlatformScanner
     /// <param name="windowsRomsPath">The directory where game shortcuts are created.</param>
     /// <param name="windowsImagesPath">The directory where game images are stored.</param>
     /// <param name="ignoredGameNames">The set of game names to skip.</param>
+    /// <param name="cancellationToken">A token that cancels the scan between store entries and downloads.</param>
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-        string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var seenGameIds = new HashSet<string>(StringComparer.Ordinal);
@@ -42,11 +44,12 @@ internal partial class ScanItchioGames : IGamePlatformScanner
                 var database = Path.Combine(root, "db", "butler.db");
                 foreach (var cave in ReadCaves(database, logErrors))
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (seenGameIds.Contains(cave.GameId)) continue;
                     if (!processedFolders.Add(NormalizeFolder(cave.InstallFolder))) continue;
 
                     var imported = await ProcessGameDirectoryAsync(gameScannerService, logErrors, windowsRomsPath,
-                        windowsImagesPath, ignoredGameNames, cave.InstallFolder, cave.Title);
+                        windowsImagesPath, ignoredGameNames, cave.InstallFolder, cave.Title, cancellationToken);
                     if (imported) seenGameIds.Add(cave.GameId);
                 }
             }
@@ -70,11 +73,16 @@ internal partial class ScanItchioGames : IGamePlatformScanner
 
                 foreach (var gameDirectory in gameDirectories)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (!processedFolders.Add(NormalizeFolder(gameDirectory))) continue;
                     await ProcessGameDirectoryAsync(gameScannerService, logErrors, windowsRomsPath,
-                        windowsImagesPath, ignoredGameNames, gameDirectory, null);
+                        windowsImagesPath, ignoredGameNames, gameDirectory, null, cancellationToken);
                 }
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -84,15 +92,16 @@ internal partial class ScanItchioGames : IGamePlatformScanner
 
     private static async Task<bool> ProcessGameDirectoryAsync(GameScannerService gameScannerService,
         ILogger logErrors, string windowsRomsPath, string windowsImagesPath, ISet<string> ignoredGameNames,
-        string gameDirectory, string? databaseTitle)
+        string gameDirectory, string? databaseTitle, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var folderName = new DirectoryInfo(gameDirectory).Name;
             var manifestPath = FindManifest(gameDirectory);
             List<ItchAction> actions = manifestPath == null
                 ? []
-                : ParseActions(await File.ReadAllLinesAsync(manifestPath));
+                : ParseActions(await File.ReadAllLinesAsync(manifestPath, cancellationToken));
 
             var playAction = SelectPlayAction(actions);
             if (playAction is null) return false;
@@ -149,8 +158,12 @@ internal partial class ScanItchioGames : IGamePlatformScanner
             }
 
             await gameScannerService.FindAndSaveGameImageAsync(logErrors, prettyName, gameDirectory,
-                sanitizedGameName, windowsImagesPath, launchPath);
+                sanitizedGameName, windowsImagesPath, launchPath, cancellationToken);
             return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

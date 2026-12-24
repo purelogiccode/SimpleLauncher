@@ -417,7 +417,12 @@ script renames it to `SimpleLauncher.exe`.
   cancellation skips emulator launch error reporting. Direct launcher methods accept optional tokens;
   batch waits use cancellable async waits with timeout/kill cleanup, direct executable waits are
   async, and pre-cancelled calls reject before process start (`DirectLaunchCancellationTests`).
-  Store scans still need token plumbing.
+  Storefront scans accept optional cancellation tokens in `GameScannerService.ScanForStoreGamesAsync`
+  and `IGamePlatformScanner.ScanAsync`; the token reaches scanner loops, image download HTTP
+  requests/retry waits, classification API calls (linked to their per-request timeouts), and the
+  Microsoft Store PowerShell helper. Cancelled scans reject without saving a system entry or
+  surfacing an error dialog, concurrent callers share the active scan, and the main-window scan
+  and first-run flows pass the UI reset token (`GameScannerServiceTests`).
   Remote-service credentials come from
   the immutable `IApiKeyProvider` (`ApiKeyProvider`, registered in DI) decoded from configuration;
   there is no process-wide mutable API-key state. Windows receive their dependencies (including an

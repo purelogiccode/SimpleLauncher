@@ -18,9 +18,11 @@ internal class ScanUplayGames : IGamePlatformScanner
     /// <param name="windowsRomsPath">The directory where game shortcuts are created.</param>
     /// <param name="windowsImagesPath">The directory where game images are stored.</param>
     /// <param name="ignoredGameNames">The set of game names to skip.</param>
+    /// <param name="cancellationToken">A token that cancels the scan between store entries and downloads.</param>
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-        string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsWindows()) return;
 
         try
@@ -32,11 +34,13 @@ internal class ScanUplayGames : IGamePlatformScanner
 
             foreach (var view in registryViews)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view).OpenSubKey(ubiRegKey);
                 if (baseKey == null) continue;
 
                 foreach (var gameId in baseKey.GetSubKeyNames())
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     try
                     {
                         using var gameKey = baseKey.OpenSubKey(gameId);
@@ -69,7 +73,11 @@ internal class ScanUplayGames : IGamePlatformScanner
                         if (!string.IsNullOrEmpty(gameExe) && File.Exists(gameExe)) fullExePath = gameExe;
 
                         await gameScannerService.FindAndSaveGameImageAsync(logErrors, gameName, installDir,
-                            sanitizedGameName, windowsImagesPath, fullExePath);
+                            sanitizedGameName, windowsImagesPath, fullExePath, cancellationToken);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        throw;
                     }
                     catch (Exception ex)
                     {
@@ -77,6 +85,10 @@ internal class ScanUplayGames : IGamePlatformScanner
                     }
                 }
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

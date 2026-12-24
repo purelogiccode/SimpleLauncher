@@ -18,9 +18,11 @@ internal class ScanHumbleGames : IGamePlatformScanner
     /// <param name="windowsRomsPath">The directory where game shortcuts are created.</param>
     /// <param name="windowsImagesPath">The directory where game images are stored.</param>
     /// <param name="ignoredGameNames">The set of game names to skip.</param>
+    /// <param name="cancellationToken">A token that cancels the scan between store entries and downloads.</param>
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-        string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsWindows()) return;
 
         try
@@ -29,13 +31,14 @@ internal class ScanHumbleGames : IGamePlatformScanner
                 "Humble App", "config.json");
             if (!File.Exists(configPath)) return;
 
-            var jsonContent = await File.ReadAllTextAsync(configPath);
+            var jsonContent = await File.ReadAllTextAsync(configPath, cancellationToken);
             using var doc = JsonDocument.Parse(jsonContent);
 
             if (doc.RootElement.TryGetProperty("game-collection-4", out var collection))
             {
                 foreach (var game in collection.EnumerateArray())
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     try
                     {
                         var status = game.GetProperty("status").GetString();
@@ -88,7 +91,11 @@ internal class ScanHumbleGames : IGamePlatformScanner
                             fullExePath = Path.Combine(installDir, exePath);
 
                         await gameScannerService.FindAndSaveGameImageAsync(logErrors, gameName, installDir,
-                            sanitizedGameName, windowsImagesPath, fullExePath);
+                            sanitizedGameName, windowsImagesPath, fullExePath, cancellationToken);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        throw;
                     }
                     catch (Exception ex)
                     {
@@ -96,6 +103,10 @@ internal class ScanHumbleGames : IGamePlatformScanner
                     }
                 }
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

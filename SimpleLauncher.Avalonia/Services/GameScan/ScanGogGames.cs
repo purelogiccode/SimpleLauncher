@@ -20,9 +20,11 @@ internal class ScanGogGames : IGamePlatformScanner
     /// <param name="windowsRomsPath">The directory where game shortcuts are created.</param>
     /// <param name="windowsImagesPath">The directory where game images are stored.</param>
     /// <param name="ignoredGameNames">The set of game names to skip.</param>
+    /// <param name="cancellationToken">A token that cancels the scan between store entries and downloads.</param>
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-        string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsWindows()) return;
 
         try
@@ -33,6 +35,7 @@ internal class ScanGogGames : IGamePlatformScanner
             // per-user, and reading only WOW6432Node misses both cases.
             foreach (var program in UninstallRegistryReader.GetUninstallPrograms(logErrors))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
                     if (!string.Equals(program.Publisher, "GOG.com", StringComparison.OrdinalIgnoreCase)) continue;
@@ -49,7 +52,7 @@ internal class ScanGogGames : IGamePlatformScanner
                     var displayName = StoreGameName.RemoveTrademarks(program.DisplayName);
                     if (string.IsNullOrEmpty(displayName) || ignoredGameNames.Contains(displayName)) continue;
 
-                    var gameInfo = await ReadGameInfoAsync(gameId, installLocation);
+                    var gameInfo = await ReadGameInfoAsync(gameId, installLocation, cancellationToken);
                     if (gameInfo == null) continue;
 
                     // A different rootGameId (or no primary play task) means this entry is a
@@ -69,7 +72,11 @@ internal class ScanGogGames : IGamePlatformScanner
 
                     var mainExePath = launch.Value.ExecutablePath;
                     await gameScannerService.FindAndSaveGameImageAsync(logErrors, displayName, installLocation,
-                        sanitizedGameName, windowsImagesPath, mainExePath);
+                        sanitizedGameName, windowsImagesPath, mainExePath, cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
                 {
@@ -82,6 +89,10 @@ internal class ScanGogGames : IGamePlatformScanner
                 }
             }
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             logErrors.Error(ex, "An error occurred while scanning for GOG games");
@@ -92,12 +103,13 @@ internal class ScanGogGames : IGamePlatformScanner
     ///     Reads <c>goggame-{id}.info</c>; returns null when the manifest is missing or
     ///     malformed (expected for DLC-only or partially removed installs).
     /// </summary>
-    private static async Task<GogGameInfo?> ReadGameInfoAsync(string gameId, string installLocation)
+    private static async Task<GogGameInfo?> ReadGameInfoAsync(string gameId, string installLocation,
+        CancellationToken cancellationToken)
     {
         var infoFile = Path.Combine(installLocation, $"goggame-{gameId}.info");
         if (!File.Exists(infoFile)) return null;
 
-        var json = await File.ReadAllTextAsync(infoFile);
+        var json = await File.ReadAllTextAsync(infoFile, cancellationToken);
         return JsonSerializer.Deserialize<GogGameInfo>(json);
     }
 

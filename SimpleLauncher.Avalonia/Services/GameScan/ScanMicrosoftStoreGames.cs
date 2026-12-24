@@ -43,9 +43,11 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
     /// <param name="windowsRomsPath">The directory where game shortcuts are created.</param>
     /// <param name="windowsImagesPath">The directory where game images are stored.</param>
     /// <param name="ignoredGameNames">The set of game names to skip.</param>
+    /// <param name="cancellationToken">A token that cancels the scan between store entries and downloads.</param>
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-        string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsWindows()) return;
 
         try
@@ -191,10 +193,30 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
             Task<string>? outputTask = null;
             Task<string>? errorTask = null;
 
+            void StopProcess()
+            {
+                try
+                {
+                    process?.Kill(true);
+                }
+                catch
+                {
+                    // Already exited / access denied - nothing else to do.
+                }
+
+                // The pipe read tasks can outlive the kill (a descendant may keep the
+                // handle open) and fault when the process is disposed below. Observe
+                // them so a cancelled/timed-out scan cannot surface as an unobserved exception.
+                ObserveReadTask(outputTask);
+                ObserveReadTask(errorTask);
+            }
+
             try
             {
-                // Add a 30-second timeout to prevent indefinite hangs on locked-down systems
-                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                // Add a 30-second timeout to prevent indefinite hangs on locked-down systems,
+                // linked to the caller's token so a cancelled scan stops the helper promptly.
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                cts.CancelAfter(TimeSpan.FromSeconds(30));
 
                 process = Process.Start(startInfo);
                 if (process == null)
@@ -215,22 +237,14 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
                 errorOutput = await errorTask;
                 exitCode = process.ExitCode;
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                StopProcess();
+                throw;
+            }
             catch (OperationCanceledException)
             {
-                try
-                {
-                    process?.Kill(true);
-                }
-                catch
-                {
-                    // Already exited / access denied — nothing else to do.
-                }
-
-                // The pipe read tasks can outlive the kill (a descendant may keep the
-                // handle open) and fault when the process is disposed below. Observe
-                // them so a timed-out scan cannot surface as an unobserved exception.
-                ObserveReadTask(outputTask);
-                ObserveReadTask(errorTask);
+                StopProcess();
 
                 _logger.Debug(
                     "[ScanMicrosoftStoreGames] PowerShell scan timed out after 30 seconds. Skipping Microsoft Store scan");
@@ -304,6 +318,7 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
 
             foreach (var element in doc.RootElement.EnumerateArray())
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
                     var name = element.GetProperty("Name").GetString();
@@ -359,7 +374,7 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
                     $"[ScanMicrosoftStoreGames]   -> Sending: Name=\"{app.Name}\" (Normalized=\"{app.Name.Trim().ToUpperInvariant()}\") AppId=\"{app.AppId}\"");
             }
 
-            var confirmedGames = await ClassifyGamesViaApiAsync(allInstalledApps, logErrors);
+            var confirmedGames = await ClassifyGamesViaApiAsync(allInstalledApps, logErrors, cancellationToken);
 
             if (confirmedGames is { Count: > 0 })
             {
@@ -369,6 +384,7 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
 
                 foreach (var game in confirmedGames)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var sanitizedGameName = SanitizeInputSystemName.SanitizeFolderName(game.Name);
                     var shortcutPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}.bat");
 
@@ -378,7 +394,7 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
                     if (!string.IsNullOrEmpty(game.InstallLocation) && Directory.Exists(game.InstallLocation))
                     {
                         await TryExtractStoreIconAsync(gameScannerService, logErrors, game.Name, game.InstallLocation,
-                            game.LogoRelativePath, sanitizedGameName, windowsImagesPath);
+                            game.LogoRelativePath, sanitizedGameName, windowsImagesPath, cancellationToken);
                     }
                 }
             }
@@ -387,6 +403,10 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
                 _logger.Debug(
                     "[ScanMicrosoftStoreGames] API returned no confirmed games. The admin may need to curate the game list via the dashboard");
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -436,8 +456,10 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
     private static extern int SHLoadIndirectString(string source, StringBuilder buffer, int bufferSize,
         IntPtr reserved);
 
-    private async Task<List<StoreAppInfo>> ClassifyGamesViaApiAsync(List<StoreAppInfo> installedApps, ILogger logErrors)
+    private async Task<List<StoreAppInfo>> ClassifyGamesViaApiAsync(List<StoreAppInfo> installedApps,
+        ILogger logErrors, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             using var client = _httpClientFactory.CreateClient("GameClassificationClient");
@@ -457,7 +479,8 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
             var jsonContent = JsonSerializer.Serialize(requestBody);
             using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
 
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            cts.CancelAfter(TimeSpan.FromSeconds(30));
             using var response = await client.PostAsync("api/GameIdentification/IsAGame", content, cts.Token);
 
             if (!response.IsSuccessStatusCode)
@@ -505,6 +528,10 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
 
             return confirmedGames;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (OperationCanceledException)
         {
             _logger.Debug(
@@ -528,8 +555,9 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
 
     private static async Task TryExtractStoreIconAsync(GameScannerService gameScannerService, ILogger logErrors,
         string gameName, string installPath, string logoRelativePath, string sanitizedGameName,
-        string windowsImagesPath)
+        string windowsImagesPath, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         // Ensure the destination directory exists
         if (!Directory.Exists(windowsImagesPath)) Directory.CreateDirectory(windowsImagesPath);
 
@@ -573,6 +601,7 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
 
             foreach (var dir in searchDirectories)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!Directory.Exists(dir)) continue;
 
                 // Check exact matches
@@ -649,11 +678,17 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
             }
 
             // 3. Network API fallback, only when the package ships no usable local art.
-            if (await gameScannerService.TryDownloadImageFromApiAsync(gameName, destPath, logErrors)) return;
+            cancellationToken.ThrowIfCancellationRequested();
+            if (await gameScannerService.TryDownloadImageFromApiAsync(gameName, destPath, logErrors, cancellationToken))
+                return;
 
             // 4. Final fallback to extracting icon from an EXE in the install folder
             await gameScannerService.ExtractIconFromGameFolderAsync(logErrors, installPath, sanitizedGameName,
-                windowsImagesPath);
+                windowsImagesPath, cancellationToken: cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

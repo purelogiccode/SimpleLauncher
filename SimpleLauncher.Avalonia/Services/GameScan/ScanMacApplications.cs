@@ -20,13 +20,15 @@ internal sealed class ScanMacApplications : IGamePlatformScanner
 
     /// <inheritdoc />
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-        string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsMacOS()) return;
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var root in UnixGamePaths.MacApplicationRoots())
         {
+            cancellationToken.ThrowIfCancellationRequested();
             string[] apps;
             try
             {
@@ -39,6 +41,7 @@ internal sealed class ScanMacApplications : IGamePlatformScanner
 
             foreach (var app in apps)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 // GOG bundles are claimed by ScanMacGogGames and get the GOG launch path.
                 if (ScanMacGogGames.HasGogMarker(app)) continue;
 
@@ -58,7 +61,7 @@ internal sealed class ScanMacApplications : IGamePlatformScanner
 
                 var sanitized = SanitizeInputSystemName.SanitizeFolderName(title);
                 await gameScannerService.FindAndSaveGameImageAsync(logErrors, title, app, sanitized,
-                    windowsImagesPath);
+                    windowsImagesPath, cancellationToken: cancellationToken);
             }
         }
     }

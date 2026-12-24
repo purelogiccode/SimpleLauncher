@@ -51,8 +51,9 @@ internal sealed class ScanCrossOverGames : IGamePlatformScanner
 
     /// <inheritdoc />
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-        string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsMacOS() || !File.Exists(CrossOverWinePath)) return;
 
         var bottlesRoot = Path.Combine(UnixGamePaths.Home, "Library", "Application Support", "CrossOver",
@@ -62,34 +63,39 @@ internal sealed class ScanCrossOverGames : IGamePlatformScanner
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var bottle in Directory.GetDirectories(bottlesRoot))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var bottleName = Path.GetFileName(bottle);
 
             foreach (var entry in ScanBottledSteam(bottle, bottleName))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!seen.Add(NormalizeTitle(entry.Title))) continue;
                 await AddGameAsync(gameScannerService, logErrors, entry, windowsRomsPath, windowsImagesPath,
-                    ignoredGameNames);
+                    ignoredGameNames, cancellationToken);
             }
 
             foreach (var entry in ScanStartMenuShortcuts(bottle, bottleName))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!seen.Add(NormalizeTitle(entry.Title))) continue;
                 await AddGameAsync(gameScannerService, logErrors, entry, windowsRomsPath, windowsImagesPath,
-                    ignoredGameNames);
+                    ignoredGameNames, cancellationToken);
             }
 
             foreach (var entry in ParseCxMenu(bottle, bottleName))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!seen.Add(NormalizeTitle(entry.Title))) continue;
                 await AddGameAsync(gameScannerService, logErrors, entry, windowsRomsPath, windowsImagesPath,
-                    ignoredGameNames);
+                    ignoredGameNames, cancellationToken);
             }
 
             foreach (var entry in ScanGamesFolder(bottle, bottleName))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!seen.Add(NormalizeTitle(entry.Title))) continue;
                 await AddGameAsync(gameScannerService, logErrors, entry, windowsRomsPath, windowsImagesPath,
-                    ignoredGameNames);
+                    ignoredGameNames, cancellationToken);
             }
         }
 
@@ -97,8 +103,10 @@ internal sealed class ScanCrossOverGames : IGamePlatformScanner
     }
 
     private async Task AddGameAsync(GameScannerService gameScannerService, ILogger logErrors, CrossOverGame game,
-        string windowsRomsPath, string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsRomsPath, string windowsImagesPath, ISet<string> ignoredGameNames,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var title = StoreGameName.RemoveTrademarks(game.Title);
         if (string.IsNullOrWhiteSpace(title) || ignoredGameNames.Contains(title)) return;
 
@@ -135,7 +143,7 @@ internal sealed class ScanCrossOverGames : IGamePlatformScanner
         if (!File.Exists(destinationImage))
         {
             await gameScannerService.FindAndSaveGameImageAsync(logErrors, title, installDirectory, sanitized,
-                windowsImagesPath);
+                windowsImagesPath, cancellationToken: cancellationToken);
         }
     }
 

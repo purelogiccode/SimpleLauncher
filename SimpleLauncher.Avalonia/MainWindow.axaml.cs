@@ -492,13 +492,14 @@ internal partial class MainWindow : Window, IPaginationHost
     private async Task RunFirstRunExperienceAsync()
     {
         _logger.Debug("Running first-run experience: no systems configured");
+        var cancellationToken = ((IUiResetHost)this).CurrentCancellationToken;
 
         try
         {
             var scanningText = _localization.GetString("ScanningForGames", "Scanning for games...");
             _loadingOverlay.SetLoadingState(true, scanningText);
             _viewModel.StatusText = scanningText;
-            var result = await _gameScannerService.ScanForStoreGamesAsync();
+            var result = await _gameScannerService.ScanForStoreGamesAsync(cancellationToken);
             if (result.SystemWasCreated)
             {
                 var foundText = _localization.GetString("FoundNewGames",
@@ -508,6 +509,10 @@ internal partial class MainWindow : Window, IPaginationHost
                 _systemSelectionOrchestrator.LoadOrReloadSystemManager();
                 RefreshSidebarCounts();
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.Information("Initial store game scan was cancelled");
         }
         catch (Exception ex)
         {

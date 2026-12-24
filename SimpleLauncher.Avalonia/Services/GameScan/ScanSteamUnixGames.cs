@@ -25,13 +25,15 @@ internal sealed class ScanSteamUnixGames : IGamePlatformScanner
 
     /// <inheritdoc />
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-        string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS()) return;
 
         var seenAppIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var root in UnixGamePaths.SteamRoots())
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var defaultLibrary = Path.Combine(root, "steamapps");
             var libraries = new List<string> { defaultLibrary };
             var libraryFolders = Path.Combine(defaultLibrary, "libraryfolders.vdf");
@@ -50,6 +52,7 @@ internal sealed class ScanSteamUnixGames : IGamePlatformScanner
 
             foreach (var library in libraries.Distinct(StringComparer.Ordinal))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!Directory.Exists(library)) continue;
 
                 string[] manifests;
@@ -64,6 +67,7 @@ internal sealed class ScanSteamUnixGames : IGamePlatformScanner
 
                 foreach (var manifest in manifests)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     IDictionary<string, object> appData;
                     try
                     {
@@ -101,7 +105,7 @@ internal sealed class ScanSteamUnixGames : IGamePlatformScanner
                     await StoreShortcutWriter.WriteUrlAsync(windowsRomsPath, gameName, $"steam://rungameid/{appId}");
 
                     await gameScannerService.FindAndSaveGameImageAsync(logErrors, gameName, installPath,
-                        sanitized, windowsImagesPath);
+                        sanitized, windowsImagesPath, cancellationToken: cancellationToken);
                 }
             }
         }

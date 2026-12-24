@@ -53,13 +53,19 @@ public class GameScannerServiceTests : IDisposable
     private static GameScannerService CreateScanner(string systemXmlPath, string baseFolder,
         params IGamePlatformScanner[] scanners)
     {
+        return CreateService(systemXmlPath, baseFolder, TestDependencies.MessageBox().Object, scanners);
+    }
+
+    private static GameScannerService CreateService(string systemXmlPath, string baseFolder,
+        IUserDialogService messageBox, params IGamePlatformScanner[] scanners)
+    {
         Directory.CreateDirectory(Path.GetDirectoryName(systemXmlPath)!);
         File.WriteAllText(systemXmlPath, "<SystemConfigs />");
 
         var json = $$"""{"SystemXmlPath": "{{systemXmlPath.Replace("\\", @"\\")}}"}""";
         var config = TestEnvironment.ConfigurationFromJson(json);
         return new GameScannerService(
-            TestDependencies.MessageBox().Object,
+            messageBox,
             config,
             TestDependencies.HttpFactory(new HttpClient()).Object,
             new LoggerConfiguration().CreateLogger(),
@@ -102,6 +108,119 @@ public class GameScannerServiceTests : IDisposable
         Assert.Same(first, second);
         await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(30));
         Assert.Equal(1, scanner.Invocations);
+    }
+
+    [Fact]
+    public async Task ScanForStoreGamesAsync_SecondCallerCancellation_DoesNotCancelSharedScan()
+    {
+        var baseFolder = Path.Combine(_tempRoot, "second-cancelled");
+        var systemXml = Path.Combine(baseFolder, "system.xml");
+        var scanner = new CountingScanner(TimeSpan.FromMilliseconds(200));
+        var service = CreateScanner(systemXml, baseFolder, scanner);
+
+        var first = service.ScanForStoreGamesAsync();
+        using var secondCts = new CancellationTokenSource();
+        var second = service.ScanForStoreGamesAsync(secondCts.Token);
+        secondCts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second)
+            .WaitAsync(TimeSpan.FromSeconds(10));
+        await first.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(1, scanner.Invocations);
+    }
+
+    [Fact]
+    public async Task ScanForStoreGamesAsync_PreCancelledToken_ThrowsWithoutRunningScannerOrSavingSystem()
+    {
+        var baseFolder = Path.Combine(_tempRoot, "precancelled");
+        var systemXml = Path.Combine(baseFolder, "system.xml");
+        var scanner = new CountingScanner(TimeSpan.FromMilliseconds(10));
+        var messageBox = TestDependencies.MessageBox();
+        var service = CreateService(systemXml, baseFolder, messageBox.Object, scanner);
+
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ScanForStoreGamesAsync(cts.Token));
+
+        Assert.Equal(0, scanner.Invocations);
+        Assert.False(service.WasNewSystemCreated);
+        Assert.Empty(UnifiedSettingsDatabase.LoadSystems());
+        Assert.False(Directory.Exists(Path.Combine(baseFolder, "roms")));
+        messageBox.Verify(static m => m.ShowAsync(It.IsAny<UserDialogRequest>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ScanForStoreGamesAsync_CancellationMidScan_ThrowsWithoutSavingSystem()
+    {
+        var baseFolder = Path.Combine(_tempRoot, "mid-scan-cancel");
+        var systemXml = Path.Combine(baseFolder, "system.xml");
+        var scanner = new BlockingScanner();
+        var service = CreateService(systemXml, baseFolder, TestDependencies.MessageBox().Object, scanner);
+        using var cts = new CancellationTokenSource();
+
+        var scanTask = service.ScanForStoreGamesAsync(cts.Token);
+        await scanner.Started.WaitAsync(TimeSpan.FromSeconds(10));
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => scanTask)
+            .WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.False(service.WasNewSystemCreated);
+        Assert.Empty(UnifiedSettingsDatabase.LoadSystems());
+    }
+
+    [Fact]
+    public async Task ScanForStoreGamesAsync_AfterCancelledScan_NextScanCompletesNormally()
+    {
+        var baseFolder = Path.Combine(_tempRoot, "cancel-then-rescan");
+        var systemXml = Path.Combine(baseFolder, "system.xml");
+        var scanner = new CancelFirstScanScanner();
+        var service = CreateService(systemXml, baseFolder, TestDependencies.MessageBox().Object, scanner);
+        using var cts = new CancellationTokenSource();
+
+        var first = service.ScanForStoreGamesAsync(cts.Token);
+        await scanner.Started.WaitAsync(TimeSpan.FromSeconds(10));
+        cts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first)
+            .WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Empty(UnifiedSettingsDatabase.LoadSystems());
+
+        var result = await service.ScanForStoreGamesAsync().WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(1, result.ShortcutsCreated);
+        Assert.Equal(1, result.GamesFound);
+        Assert.True(result.SystemWasCreated);
+        Assert.Single(UnifiedSettingsDatabase.LoadSystems());
+    }
+
+    [Fact]
+    public async Task FindAndSaveGameImageAsync_PreCancelledToken_DoesNotExtractIcon()
+    {
+        var baseFolder = Path.Combine(_tempRoot, "image-precancelled");
+        var systemXml = Path.Combine(baseFolder, "system.xml");
+        Directory.CreateDirectory(Path.GetDirectoryName(systemXml)!);
+        File.WriteAllText(systemXml, "<SystemConfigs />");
+        var json = $$"""{"SystemXmlPath": "{{systemXml.Replace("\\", @"\\")}}"}""";
+        var config = TestEnvironment.ConfigurationFromJson(json);
+        var iconExtractor = new Mock<IIconExtractor>();
+        var service = new GameScannerService(
+            TestDependencies.MessageBox().Object,
+            config,
+            TestDependencies.HttpFactory(new HttpClient()).Object,
+            new LoggerConfiguration().CreateLogger(),
+            [],
+            iconExtractor.Object,
+            new SystemManagerService(config),
+            baseFolder);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.FindAndSaveGameImageAsync(new LoggerConfiguration().CreateLogger(), "Cancelled Game",
+                baseFolder, "Cancelled Game", Path.Combine(baseFolder, "images"), cancellationToken: cts.Token));
+
+        iconExtractor.Verify(
+            static i => i.SaveIconFromExe(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ILogger>()),
+            Times.Never);
     }
 
     [Fact]
@@ -720,10 +839,52 @@ public class GameScannerServiceTests : IDisposable
         public int Invocations => Volatile.Read(ref _invocations);
 
         public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-            string windowsImagesPath, ISet<string> ignoredGameNames)
+            string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
         {
             Interlocked.Increment(ref _invocations);
-            await Task.Delay(delay);
+            await Task.Delay(delay, cancellationToken);
+        }
+    }
+
+    /// <summary>Scanner that waits until the scan token is cancelled.</summary>
+    private sealed class BlockingScanner : IGamePlatformScanner
+    {
+        private readonly TaskCompletionSource<bool> _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Started => _started.Task;
+
+        public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
+            string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
+        {
+            _started.TrySetResult(true);
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    ///     First scan blocks until cancelled; the following scan writes one shortcut so the
+    ///     service can be verified to start fresh work after a cancelled scan.
+    /// </summary>
+    private sealed class CancelFirstScanScanner : IGamePlatformScanner
+    {
+        private readonly TaskCompletionSource<bool> _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _invocations;
+
+        public Task Started => _started.Task;
+
+        public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
+            string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Increment(ref _invocations) == 1)
+            {
+                _started.TrySetResult(true);
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+                return;
+            }
+
+            var sanitized = SanitizeInputSystemName.SanitizeFolderName("After Cancel");
+            await AtomicFileWriter.WriteAllTextAsync(Path.Combine(windowsRomsPath, $"{sanitized}.url"),
+                "[InternetShortcut]\nURL=file:///C:/Games/AfterCancel/game.exe");
         }
     }
 
@@ -736,7 +897,7 @@ public class GameScannerServiceTests : IDisposable
         private readonly List<(string Name, string ExePath)> _games = games;
 
         public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-            string windowsImagesPath, ISet<string> ignoredGameNames)
+            string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
         {
             foreach (var (name, exePath) in _games)
             {

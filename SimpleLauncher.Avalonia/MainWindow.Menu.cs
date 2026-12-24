@@ -861,6 +861,7 @@ internal partial class MainWindow
     {
         try
         {
+            var cancellationToken = ((IUiResetHost)this).CurrentCancellationToken;
             try
             {
                 _logger.Information("Scanning for store games");
@@ -873,9 +874,14 @@ internal partial class MainWindow
                 StorefrontScanResult result;
                 try
                 {
-                    result = await _gameScannerService.ScanForStoreGamesAsync();
+                    result = await _gameScannerService.ScanForStoreGamesAsync(cancellationToken);
                     // WPF parity: small delay before reloading so the loading overlay is visible
-                    await Task.Delay(2000);
+                    await Task.Delay(2000, cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    _logger.Information("Store game scan was cancelled");
+                    return;
                 }
                 catch (Exception ex)
                 {

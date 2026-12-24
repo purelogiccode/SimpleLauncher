@@ -22,9 +22,11 @@ internal class ScanEpicGames : IGamePlatformScanner
     /// <param name="windowsRomsPath">The directory where game shortcuts are created.</param>
     /// <param name="windowsImagesPath">The directory where game images are stored.</param>
     /// <param name="ignoredGameNames">The set of game names to skip.</param>
+    /// <param name="cancellationToken">A token that cancels the scan between store entries and downloads.</param>
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-        string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsWindows()) return;
 
         try
@@ -36,12 +38,13 @@ internal class ScanEpicGames : IGamePlatformScanner
             // Playnite treats manifests as the source of truth: they carry the display name,
             // launch executable, catalog namespace/item id and the DLC/plugin categories.
             // LauncherInstalled.dat is only used to repair a stale manifest location.
-            var installedApps = await ReadLauncherInstalledAsync(allUsersPath, logErrors);
-            var manifests = await ReadManifestsAsync(manifestsPath, logErrors);
+            var installedApps = await ReadLauncherInstalledAsync(allUsersPath, logErrors, cancellationToken);
+            var manifests = await ReadManifestsAsync(manifestsPath, logErrors, cancellationToken);
             var processedApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var manifest in manifests)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (string.IsNullOrEmpty(manifest.AppName) || !IsGameManifest(manifest)) continue;
 
                 var installLocation = manifest.InstallLocation;
@@ -64,7 +67,7 @@ internal class ScanEpicGames : IGamePlatformScanner
 
                 await CreateEpicShortcutAsync(gameScannerService, logErrors, displayName, manifest.AppName,
                     installLocation, manifest.LaunchExecutable, manifest.CatalogNamespace, manifest.CatalogItemId,
-                    windowsRomsPath, windowsImagesPath);
+                    windowsRomsPath, windowsImagesPath, cancellationToken);
             }
 
             // Fallback for launchers that have LauncherInstalled.dat but no manifests
@@ -74,6 +77,7 @@ internal class ScanEpicGames : IGamePlatformScanner
             {
                 foreach (var app in installedApps.Values)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (string.IsNullOrEmpty(app.AppName) ||
                         app.AppName.StartsWith("UE_", StringComparison.Ordinal) ||
                         app.AppName.StartsWith("Falcon", StringComparison.Ordinal))
@@ -90,9 +94,13 @@ internal class ScanEpicGames : IGamePlatformScanner
                     if (string.IsNullOrEmpty(displayName) || ignoredGameNames.Contains(displayName)) continue;
 
                     await CreateEpicShortcutAsync(gameScannerService, logErrors, displayName, app.AppName,
-                        app.InstallLocation, null, null, null, windowsRomsPath, windowsImagesPath);
+                        app.InstallLocation, null, null, null, windowsRomsPath, windowsImagesPath, cancellationToken);
                 }
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -157,7 +165,7 @@ internal class ScanEpicGames : IGamePlatformScanner
     }
 
     private static async Task<Dictionary<string, EpicInstalledApp>> ReadLauncherInstalledAsync(string allUsersPath,
-        ILogger logErrors)
+        ILogger logErrors, CancellationToken cancellationToken)
     {
         var apps = new Dictionary<string, EpicInstalledApp>(StringComparer.OrdinalIgnoreCase);
         var installedDatPath = Path.Combine(allUsersPath, "UnrealEngineLauncher", "LauncherInstalled.dat");
@@ -165,7 +173,7 @@ internal class ScanEpicGames : IGamePlatformScanner
 
         try
         {
-            var jsonString = await File.ReadAllTextAsync(installedDatPath);
+            var jsonString = await File.ReadAllTextAsync(installedDatPath, cancellationToken);
             var installedApps = JsonSerializer.Deserialize<EpicInstalledAppList>(jsonString, JsonOptions);
             if (installedApps?.InstallationList == null) return apps;
 
@@ -182,7 +190,8 @@ internal class ScanEpicGames : IGamePlatformScanner
         return apps;
     }
 
-    private static async Task<List<EpicManifest>> ReadManifestsAsync(string manifestsPath, ILogger logErrors)
+    private static async Task<List<EpicManifest>> ReadManifestsAsync(string manifestsPath, ILogger logErrors,
+        CancellationToken cancellationToken)
     {
         var manifests = new List<EpicManifest>();
         if (!Directory.Exists(manifestsPath)) return manifests;
@@ -200,9 +209,10 @@ internal class ScanEpicGames : IGamePlatformScanner
 
         foreach (var manifestFile in manifestFiles)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                var content = await File.ReadAllTextAsync(manifestFile);
+                var content = await File.ReadAllTextAsync(manifestFile, cancellationToken);
                 var manifest = JsonSerializer.Deserialize<EpicManifest>(content, JsonOptions);
                 if (manifest != null) manifests.Add(manifest);
             }
@@ -219,8 +229,10 @@ internal class ScanEpicGames : IGamePlatformScanner
 
     private static async Task CreateEpicShortcutAsync(GameScannerService gameScannerService, ILogger logErrors,
         string displayName, string appName, string installLocation, string? launchExecutable,
-        string? catalogNamespace, string? catalogItemId, string windowsRomsPath, string windowsImagesPath)
+        string? catalogNamespace, string? catalogItemId, string windowsRomsPath, string windowsImagesPath,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var sanitizedGameName = SanitizeInputSystemName.SanitizeFolderName(displayName);
         var shortcutPath = Path.Combine(windowsRomsPath, $"{sanitizedGameName}.url");
 
@@ -233,7 +245,7 @@ internal class ScanEpicGames : IGamePlatformScanner
             fullExePath = Path.Combine(installLocation, launchExecutable);
 
         await gameScannerService.FindAndSaveGameImageAsync(logErrors, displayName, installLocation,
-            sanitizedGameName, windowsImagesPath, fullExePath);
+            sanitizedGameName, windowsImagesPath, fullExePath, cancellationToken);
     }
 
     /// <summary>

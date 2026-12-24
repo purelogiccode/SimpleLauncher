@@ -70,8 +70,9 @@ internal partial class ScanBattleNetGames : IGamePlatformScanner
 
     /// <inheritdoc />
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-        string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsWindows()) return;
 
         try
@@ -82,6 +83,7 @@ internal partial class ScanBattleNetGames : IGamePlatformScanner
             // installs (and 64-bit-only ones) are invisible to the old WOW6432Node-only loop.
             foreach (var program in UninstallRegistryReader.GetUninstallPrograms(logErrors))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
                     var displayName = program.DisplayName;
@@ -112,7 +114,7 @@ internal partial class ScanBattleNetGames : IGamePlatformScanner
                         if (!processedProductIds.Add(def.ProductId)) continue;
 
                         await CreateModernShortcutAsync(gameScannerService, logErrors, def, installLocation,
-                            windowsRomsPath, windowsImagesPath, ignoredGameNames);
+                            windowsRomsPath, windowsImagesPath, ignoredGameNames, cancellationToken);
                     }
                     else if (string.Equals(program.Publisher, "Blizzard Entertainment",
                                  StringComparison.OrdinalIgnoreCase))
@@ -141,8 +143,12 @@ internal partial class ScanBattleNetGames : IGamePlatformScanner
                         await AtomicFileWriter.WriteAllTextAsync(shortcutPath, batContent);
 
                         await gameScannerService.FindAndSaveGameImageAsync(logErrors, gameName, installLocation,
-                            sanitizedGameName, windowsImagesPath, exePath);
+                            sanitizedGameName, windowsImagesPath, exePath, cancellationToken);
                     }
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -163,6 +169,7 @@ internal partial class ScanBattleNetGames : IGamePlatformScanner
                 "Battle.net", "Agent", "product.db");
             foreach (var product in BattleNetProductDbReader.Read(productDbPath))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var def = AppDefinitions.FirstOrDefault(a =>
                     !a.IsClassic && string.Equals(a.InternalId, product.InternalId, StringComparison.OrdinalIgnoreCase));
                 if (def == null) continue;
@@ -172,8 +179,12 @@ internal partial class ScanBattleNetGames : IGamePlatformScanner
                 if (!processedProductIds.Add(def.ProductId)) continue;
 
                 await CreateModernShortcutAsync(gameScannerService, logErrors, def, installLocation,
-                    windowsRomsPath, windowsImagesPath, ignoredGameNames);
+                    windowsRomsPath, windowsImagesPath, ignoredGameNames, cancellationToken);
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -183,8 +194,9 @@ internal partial class ScanBattleNetGames : IGamePlatformScanner
 
     private static async Task CreateModernShortcutAsync(GameScannerService gameScannerService, ILogger logErrors,
         BNetAppDef def, string installLocation, string windowsRomsPath, string windowsImagesPath,
-        ISet<string> ignoredGameNames)
+        ISet<string> ignoredGameNames, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var gameName = StoreGameName.RemoveTrademarks(def.Name);
         if (ignoredGameNames.Contains(gameName)) return;
 
@@ -196,7 +208,7 @@ internal partial class ScanBattleNetGames : IGamePlatformScanner
         await AtomicFileWriter.WriteAllTextAsync(shortcutPath, shortcutContent);
 
         await gameScannerService.FindAndSaveGameImageAsync(logErrors, gameName, installLocation,
-            sanitizedGameName, windowsImagesPath);
+            sanitizedGameName, windowsImagesPath, cancellationToken: cancellationToken);
     }
 
     [SuppressMessage("Meziantou.Analyzer", "MA0023:UseRegexOptionsExplicitCapture",

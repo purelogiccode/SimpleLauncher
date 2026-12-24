@@ -12,12 +12,14 @@ internal sealed class ScanLutrisGames : IGamePlatformScanner
 {
     /// <inheritdoc />
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-        string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsLinux()) return;
 
         foreach (var database in UnixGamePaths.LutrisDatabasePaths())
         {
+            cancellationToken.ThrowIfCancellationRequested();
             // Native Lutris and Flatpak Lutris each keep an independent pga.db, and their
             // game IDs start at 1. De-duplicating across databases dropped every game whose
             // ID collided with one already seen in the other database.
@@ -25,6 +27,7 @@ internal sealed class ScanLutrisGames : IGamePlatformScanner
 
             foreach (var game in ReadGames(database.Path, logErrors))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!seen.Add(game.Id)) continue;
                 if (string.IsNullOrWhiteSpace(game.Name) || ignoredGameNames.Contains(game.Name)) continue;
 
@@ -48,7 +51,7 @@ internal sealed class ScanLutrisGames : IGamePlatformScanner
                     ? UnixGamePaths.Home
                     : game.InstallDirectory;
                 await gameScannerService.FindAndSaveGameImageAsync(logErrors, title, installPath, sanitized,
-                    windowsImagesPath);
+                    windowsImagesPath, cancellationToken: cancellationToken);
             }
         }
     }

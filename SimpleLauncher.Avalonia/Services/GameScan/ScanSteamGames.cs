@@ -58,9 +58,11 @@ internal class ScanSteamGames : IGamePlatformScanner
     /// <param name="windowsRomsPath">The directory where game shortcuts are created.</param>
     /// <param name="windowsImagesPath">The directory where game images are stored.</param>
     /// <param name="ignoredGameNames">The set of game names to skip.</param>
+    /// <param name="cancellationToken">A token that cancels the scan between store entries and downloads.</param>
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-        string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsWindows()) return;
 
         var libraryPaths = new List<string>();
@@ -95,6 +97,7 @@ internal class ScanSteamGames : IGamePlatformScanner
             // 3. Scan for Games in all libraries
             foreach (var libraryPath in libraryPaths.Distinct(StringComparer.OrdinalIgnoreCase))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!Directory.Exists(libraryPath)) continue;
 
                 string[] manifestFiles;
@@ -114,8 +117,9 @@ internal class ScanSteamGames : IGamePlatformScanner
 
                 foreach (var manifestFile in manifestFiles)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     await ProcessSteamManifestAsync(gameScannerService, manifestFile, libraryPath, steamPath, logErrors,
-                        windowsRomsPath, windowsImagesPath, ignoredGameNames);
+                        windowsRomsPath, windowsImagesPath, ignoredGameNames, cancellationToken);
                 }
             }
 
@@ -126,6 +130,7 @@ internal class ScanSteamGames : IGamePlatformScanner
             {
                 foreach (var modDir in Directory.GetDirectories(modInstallPath))
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var modFolderName = new DirectoryInfo(modDir).Name;
                     if (FirstPartyModPrefixes.Any(prefix =>
                             modFolderName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
@@ -134,7 +139,7 @@ internal class ScanSteamGames : IGamePlatformScanner
                     }
 
                     await ProcessGoldSrcModAsync(gameScannerService, modDir, windowsRomsPath, windowsImagesPath,
-                        logErrors);
+                        logErrors, cancellationToken);
                 }
             }
 
@@ -161,11 +166,16 @@ internal class ScanSteamGames : IGamePlatformScanner
 
                 foreach (var modDir in modDirectories)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     // Pass windowsImagesPath here
                     await ProcessSourceModAsync(gameScannerService, modDir, windowsRomsPath, windowsImagesPath,
-                        logErrors);
+                        logErrors, cancellationToken);
                 }
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -175,8 +185,9 @@ internal class ScanSteamGames : IGamePlatformScanner
 
     private async Task ProcessSteamManifestAsync(GameScannerService gameScannerService, string manifestFile,
         string libraryPath, string steamPath, ILogger logErrors, string windowsRomsPath, string windowsImagesPath,
-        ISet<string> ignoredGameNames)
+        ISet<string> ignoredGameNames, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var appData = _vdfParser.Parse(manifestFile, logErrors);
@@ -213,9 +224,13 @@ internal class ScanSteamGames : IGamePlatformScanner
                     if (!await TryWriteShortcutAsync(shortcutPath, shortcutContent, logErrors)) return;
 
                     await TryCopySteamArtworkAsync(gameScannerService, logErrors, steamPath, appId, gameName,
-                        sanitizedGameName, gameInstallPath, windowsImagesPath);
+                        sanitizedGameName, gameInstallPath, windowsImagesPath, cancellationToken);
                 }
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (DirectoryNotFoundException ex)
         {
@@ -332,8 +347,9 @@ internal class ScanSteamGames : IGamePlatformScanner
     }
 
     private async Task ProcessSourceModAsync(GameScannerService gameScannerService, string modDir,
-        string windowsRomsPath, string windowsImagesPath, ILogger logErrors)
+        string windowsRomsPath, string windowsImagesPath, ILogger logErrors, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var gameInfoPath = Path.Combine(modDir, "gameinfo.txt");
@@ -410,11 +426,15 @@ internal class ScanSteamGames : IGamePlatformScanner
                 if (!File.Exists(destArtworkPath))
                 {
                     await gameScannerService.FindAndSaveGameImageAsync(logErrors, gameName, modDir, sanitizedGameName,
-                        windowsImagesPath);
+                        windowsImagesPath, cancellationToken: cancellationToken);
                 }
             }
 
             _logger.Debug($"[GameScannerService] Created shortcut for Source Mod: {gameName}");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (DirectoryNotFoundException ex)
         {
@@ -487,8 +507,9 @@ internal class ScanSteamGames : IGamePlatformScanner
     ///     shortcut launches Half-Life (app 70) with <c>-game &lt;folder&gt;</c>.
     /// </summary>
     private static async Task ProcessGoldSrcModAsync(GameScannerService gameScannerService, string modDir,
-        string windowsRomsPath, string windowsImagesPath, ILogger logErrors)
+        string windowsRomsPath, string windowsImagesPath, ILogger logErrors, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var libListPath = Path.Combine(modDir, "liblist.gam");
@@ -506,7 +527,11 @@ internal class ScanSteamGames : IGamePlatformScanner
             if (!await TryWriteShortcutAsync(shortcutPath, shortcutContent, logErrors)) return;
 
             await gameScannerService.FindAndSaveGameImageAsync(logErrors, gameName, modDir, sanitizedGameName,
-                windowsImagesPath);
+                windowsImagesPath, cancellationToken: cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (DirectoryNotFoundException ex)
         {
@@ -612,8 +637,9 @@ internal class ScanSteamGames : IGamePlatformScanner
 
     private static async Task TryCopySteamArtworkAsync(GameScannerService gameScannerService, ILogger logErrors,
         string steamPath, string appId, string gameName, string sanitizedGameName, string gameInstallPath,
-        string windowsImagesPath)
+        string windowsImagesPath, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         // steamPath/appId are used by the Windows-only Steam cache copy below; log them
         // unconditionally so the parameters stay referenced on every target platform.
         logErrors.Debug($"Steam artwork copy for '{gameName}' (app {appId}) using Steam path '{steamPath}'.");
@@ -622,7 +648,9 @@ internal class ScanSteamGames : IGamePlatformScanner
         if (File.Exists(destArtworkPath)) return;
 
         // 1. Try API first
-        if (await gameScannerService.TryDownloadImageFromApiAsync(gameName, destArtworkPath, logErrors)) return;
+        if (await gameScannerService.TryDownloadImageFromApiAsync(gameName, destArtworkPath, logErrors,
+                cancellationToken))
+            return;
 
         // 2. Try Steam's local artwork cache (System.Drawing conversion is Windows-only)
 #if WINDOWS
@@ -685,7 +713,8 @@ internal class ScanSteamGames : IGamePlatformScanner
 #endif
 
         // 3. Fallback to EXE icon if no artwork was found
+        cancellationToken.ThrowIfCancellationRequested();
         await gameScannerService.ExtractIconFromGameFolderAsync(logErrors, gameInstallPath, sanitizedGameName,
-            windowsImagesPath);
+            windowsImagesPath, cancellationToken: cancellationToken);
     }
 }

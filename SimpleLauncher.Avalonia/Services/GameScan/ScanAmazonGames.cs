@@ -23,8 +23,9 @@ internal class ScanAmazonGames : IGamePlatformScanner
 
     /// <inheritdoc />
     public async Task ScanAsync(GameScannerService gameScannerService, ILogger logErrors, string windowsRomsPath,
-        string windowsImagesPath, ISet<string> ignoredGameNames)
+        string windowsImagesPath, ISet<string> ignoredGameNames, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsWindows()) return;
 
         try
@@ -42,14 +43,15 @@ internal class ScanAmazonGames : IGamePlatformScanner
             }.ToString();
 
             await using var connection = new SqliteConnection(connectionString);
-            await connection.OpenAsync();
+            await connection.OpenAsync(cancellationToken);
 
             var command = connection.CreateCommand();
             command.CommandText = "SELECT Id, ProductTitle, InstallDirectory FROM DbSet WHERE Installed = 1";
 
-            await using var reader = await command.ExecuteReaderAsync();
-            while (await reader.ReadAsync())
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
                     if (!reader.IsDBNull(0) && !reader.IsDBNull(1) && !reader.IsDBNull(2))
@@ -69,14 +71,22 @@ internal class ScanAmazonGames : IGamePlatformScanner
                         await AtomicFileWriter.WriteAllTextAsync(shortcutPath, shortcutContent);
 
                         await gameScannerService.FindAndSaveGameImageAsync(logErrors, title, installDir,
-                            sanitizedGameName, windowsImagesPath);
+                            sanitizedGameName, windowsImagesPath, cancellationToken: cancellationToken);
                     }
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch (Exception ex)
                 {
                     logErrors.Error(ex, "Error processing an Amazon game entry");
                 }
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
