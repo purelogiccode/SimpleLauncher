@@ -124,6 +124,13 @@ public partial class DetectMissingResourceStringsTests
                 var key = Unescape(match.Groups[1].Value);
                 result.TryAdd(key, "");
             }
+
+            // Keyed dialog requests reference localized templates without calling GetString directly.
+            foreach (Match match in UserDialogRequestKeysRegex().Matches(content))
+            {
+                result.TryAdd(Unescape(match.Groups[1].Value), "");
+                result.TryAdd(Unescape(match.Groups[2].Value), "");
+            }
         }
 
         return result;
@@ -234,4 +241,10 @@ public partial class DetectMissingResourceStringsTests
         Justification = "Capturing group is needed to extract the key")]
     [GeneratedRegex("""ext:Translate\s+([A-Za-z0-9_.]+)""", RegexOptions.Compiled, 1000)]
     private static partial Regex TranslateExtensionRegex();
+
+    [SuppressMessage("Meziantou.Analyzer", "MA0023:UseRegexOptionsExplicitCapture",
+        Justification = "Capturing groups are needed to extract the message and title keys")]
+    [GeneratedRegex("UserDialogRequest\\.(?:Info|Warning|Error|Question)\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"\\s*,\\s*\"((?:[^\"\\\\]|\\\\.)*)\"",
+        RegexOptions.Compiled, 1000)]
+    private static partial Regex UserDialogRequestKeysRegex();
 }

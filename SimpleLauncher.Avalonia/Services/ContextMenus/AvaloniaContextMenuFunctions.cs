@@ -519,7 +519,7 @@ internal class AvaloniaContextMenuFunctions(
             _logErrors.Debug("[ContextMenu] No cover image found for '{File}' (system '{System}')",
                 context.FileNameWithoutExtension, context.SelectedSystemName);
 
-            await _messageBox.ThereIsNoCoverMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Info("Thereisnocoverfileassociated", "Covernotfound"));
         }
     }
 
@@ -528,7 +528,7 @@ internal class AvaloniaContextMenuFunctions(
     {
         context.MainViewModel.StatusText = GetStatus("OpeningTitleSnapshot", "Opening title snapshot...");
         await OpenImageInSubfolderAsync(context, Path.Combine("title_snapshots", context.SelectedSystemName),
-            () => _messageBox.ThereIsNoTitleSnapshotMessageBoxAsync());
+            () => _messageBox.ShowAsync(UserDialogRequest.Info("Thereisnotitlesnapshot", "TitleSnapshotnotfound")));
     }
 
     /// <summary>Opens the gameplay snapshot image for the specified game in an image viewer window.</summary>
@@ -536,7 +536,7 @@ internal class AvaloniaContextMenuFunctions(
     {
         context.MainViewModel.StatusText = GetStatus("OpeningGameplaySnapshot", "Opening gameplay snapshot...");
         await OpenImageInSubfolderAsync(context, Path.Combine("gameplay_snapshots", context.SelectedSystemName),
-            () => _messageBox.ThereIsNoGameplaySnapshotMessageBoxAsync());
+            () => _messageBox.ShowAsync(UserDialogRequest.Info("Thereisnogameplaysnapshot", "GameplaySnapshotnotfound")));
     }
 
     /// <summary>Opens the cart image for the specified game in an image viewer window.</summary>
@@ -544,7 +544,7 @@ internal class AvaloniaContextMenuFunctions(
     {
         context.MainViewModel.StatusText = GetStatus("OpeningCartImage", "Opening cart image...");
         await OpenImageInSubfolderAsync(context, Path.Combine("carts", context.SelectedSystemName),
-            () => _messageBox.ThereIsNoCartMessageBoxAsync());
+            () => _messageBox.ShowAsync(UserDialogRequest.Info("Thereisnocartfile", "Cartnotfound")));
     }
 
     /// <summary>Plays the video file for the specified game using the default media player.</summary>
@@ -569,7 +569,7 @@ internal class AvaloniaContextMenuFunctions(
         _logErrors.Debug("[ContextMenu] No video file found for '{File}' (system '{System}')",
             context.FileNameWithoutExtension, context.SelectedSystemName);
 
-        await _messageBox.ThereIsNoVideoFileMessageBoxAsync();
+        await _messageBox.ShowAsync(UserDialogRequest.Info("Thereisnovideofile", "Videonotfound"));
     }
 
     /// <summary>Opens the PDF manual for the specified game using the default PDF viewer.</summary>
@@ -577,7 +577,7 @@ internal class AvaloniaContextMenuFunctions(
     {
         context.MainViewModel.StatusText = GetStatus("OpeningManual", "Opening manual...");
         await OpenPdfInSubfolderAsync(context, Path.Combine("manuals", context.SelectedSystemName),
-            () => _messageBox.ThereIsNoManualMessageBoxAsync(),
+            () => _messageBox.ShowAsync(UserDialogRequest.Info("Thereisnomanual", "Manualnotfound")),
             () => _messageBox.CouldNotOpenManualMessageBoxAsync());
     }
 
@@ -586,7 +586,7 @@ internal class AvaloniaContextMenuFunctions(
     {
         context.MainViewModel.StatusText = GetStatus("OpeningWalkthrough", "Opening walkthrough...");
         await OpenPdfInSubfolderAsync(context, Path.Combine("walkthrough", context.SelectedSystemName),
-            () => _messageBox.ThereIsNoWalkthroughMessageBoxAsync(),
+            () => _messageBox.ShowAsync(UserDialogRequest.Info("Thereisnowalkthrough", "Walkthroughnotfound")),
             () => _messageBox.CouldNotOpenWalkthroughMessageBoxAsync());
     }
 
@@ -595,7 +595,7 @@ internal class AvaloniaContextMenuFunctions(
     {
         context.MainViewModel.StatusText = GetStatus("OpeningCabinetImage", "Opening cabinet image...");
         await OpenImageInSubfolderAsync(context, Path.Combine("cabinets", context.SelectedSystemName),
-            () => _messageBox.ThereIsNoCabinetMessageBoxAsync());
+            () => _messageBox.ShowAsync(UserDialogRequest.Info("Thereisnocabinetfile", "Cabinetnotfound")));
     }
 
     /// <summary>Opens the flyer image for the specified game in an image viewer window.</summary>
@@ -603,7 +603,7 @@ internal class AvaloniaContextMenuFunctions(
     {
         context.MainViewModel.StatusText = GetStatus("OpeningFlyerImage", "Opening flyer image...");
         await OpenImageInSubfolderAsync(context, Path.Combine("flyers", context.SelectedSystemName),
-            () => _messageBox.ThereIsNoFlyerMessageBoxAsync());
+            () => _messageBox.ShowAsync(UserDialogRequest.Info("Thereisnoflyer", "Flyernotfound")));
     }
 
     /// <summary>Opens the PCB (printed circuit board) image for the specified game in an image viewer window.</summary>
@@ -611,7 +611,7 @@ internal class AvaloniaContextMenuFunctions(
     {
         context.MainViewModel.StatusText = GetStatus("OpeningPCBImage", "Opening PCB image...");
         await OpenImageInSubfolderAsync(context, Path.Combine("pcbs", context.SelectedSystemName),
-            () => _messageBox.ThereIsNoPcbMessageBoxAsync());
+            () => _messageBox.ShowAsync(UserDialogRequest.Info("ThereisnoPCBfile", "PCBnotfound")));
     }
 
     /// <summary>

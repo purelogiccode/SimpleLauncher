@@ -59,9 +59,9 @@ Status markers:
 - [ ] Split `MountZipFiles` (~1,600 lines) into archive inspection, extracted/mounted path resolution, process orchestration, and cleanup. *(Progress: archive traversal validation, extraction, nested/ScummVM path resolution, mounted-tree ISO lookup, and temp cleanup moved into `ZipArchiveInspector`; `MountZipFiles` dropped to ~1,150 lines.)*
 - [ ] Split `SettingsManagerService` (~1,400 lines) around settings access, migration/fallback, and persistence concerns. *(Progress: unified-database exchange, app/emulator settings dictionaries, play-time export/import, reset, and `UpdateSystemPlayTime` moved into `SettingsManagerService.Persistence.cs`; core file dropped to ~1,050 lines.)*
 - [ ] Split large UI files such as `EditSystemWindow.axaml.cs` and `AvaloniaCheckForUpdatesService` by responsibility. *(Progress: split `AvaloniaCheckForUpdatesService` into partial files by responsibility — core check flow, `.Versioning.cs`, `.Updater.cs`, and `.AppImage.cs`; extracted `EditSystemWindow` input normalization, path/format validation, emulator-list building, default-folder resolution, and safe image-path resolution into `Services/SystemEditor/SystemEditorInput.cs`, covered by `SystemEditorInputTests`.)*
-- [ ] Replace the huge per-message `IMessageBoxLibraryService` contract (~1,600 lines) with a smaller localization/dialog abstraction using message keys/templates and arguments.
-- [ ] Move localized message templates into the existing JSON localization packs so messages can change without changing interfaces and implementations.
-- [ ] Keep `MessageBoxLibraryService` implementations small UI adapters rather than message catalogs.
+- [ ] Replace the huge per-message `IMessageBoxLibraryService` contract (~1,600 lines) with a smaller localization/dialog abstraction using message keys/templates and arguments. *(Progress: removed 88 dead methods and migrated the 10 "no media" helpers; added keyed `IUserDialogService` with `UserDialogRequest` (localization keys, multi-paragraph templates, format arguments), implemented by `MessageBoxLibraryService` and registered in DI. The contract shrunk from 311 to 213 methods; remaining call sites migrate incrementally.)*
+- [ ] Move localized message templates into the existing JSON localization packs so messages can change without changing interfaces and implementations. *(Progress: keyed dialog requests resolve directly from the shared `strings.*.json` packs, and `DetectMissingResourceStringsTests` now scans `UserDialogRequest` factory calls for missing keys. Legacy per-message helpers with inline fallback text migrate incrementally.)*
+- [ ] Keep `MessageBoxLibraryService` implementations small UI adapters rather than message catalogs. *(Progress: removed ~1,290 lines of dead/per-message message catalog code; keyed requests flow through the shared localized dialog path.)*
 - [ ] Introduce feature folders/modules inside Core as internal boundaries; make `internal` the default and expose only contracts needed by the app and tests.
 
 ## 5. Add an explicit launch-session and resource lifecycle
@@ -113,7 +113,7 @@ Status markers:
 ## 9. Separate platform adapters cleanly
 
 - [ ] Keep platform-neutral domain contracts in Core and move platform-specific behavior behind adapters for Windows, Linux, and macOS.
-- [ ] Extract adapters for process launching, filesystem/mount behavior, audio, gamepad input, credential protection, hotkeys, screenshots, and store scanning.
+- [ ] Extract adapters for process launching, filesystem/mount behavior, audio, gamepad input, credential protection, hotkeys, screenshots, and store scanning. *(Progress: `GamePadController` now defers Windows XInput/DirectInput hardware initialization to `StartAsync`, so constructing the controller or test doubles never probes/acquires a gamepad; full adapter extraction remains.)*
 - [ ] Prefer capability checks (`IPlatformCapabilities` or feature interfaces) over `#if WINDOWS` in business services.
 - [ ] Confine `#if WINDOWS` to platform adapter implementation files where possible.
 - [ ] Review Core’s Windows-oriented dependencies (`SharpDX`, `ProtectedData`, Windows-only audio packages) and isolate them in platform-specific projects or conditional adapter assemblies if the split remains worthwhile.
@@ -146,7 +146,7 @@ Status markers:
 - [x] Extract composition-root helpers from `App.axaml.cs`: `AvaloniaServiceRegistration`, `AppLogging`, `StartupArguments`, `StartupOrchestrator`, and `ShutdownCoordinator`.
 - [x] Extract `AvaloniaServiceRegistration` from `App.axaml.cs`.
 - [x] Remove new uses of `App.ServiceProvider` and inject dependencies through constructors (majority migrated; remaining uses are UI window/converters boundaries and three comments).
-- [ ] Introduce the keyed localization/dialog service and begin shrinking `IMessageBoxLibraryService`.
+- [x] Introduce the keyed localization/dialog service and begin shrinking `IMessageBoxLibraryService`. *(Added `IUserDialogService`/`UserDialogRequest`, removed 98 methods from the contract and implementation, and wired the adapter into DI; migration continues under section 4.)*
 - [ ] Split the largest services and views along the responsibilities listed above.
 
 ### Phase 3 — Reliability core

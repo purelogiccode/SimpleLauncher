@@ -1,14 +1,19 @@
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Avalonia.Services.AvaloniaServices;
 using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
 /// <summary>
 ///     Regression guards for message boxes raised from background work (bugs 70837/70892).
+///     Dialog tests share the headless UI thread's focus/owner state, so keep them out of
+///     parallel execution with other window tests.
 /// </summary>
+[Collection(nameof(MutatesStaticAppState))]
 public class MessageBoxLibraryServiceThreadingTests
 {
     [Fact]
@@ -37,6 +42,94 @@ public class MessageBoxLibraryServiceThreadingTests
             HeadlessAvalonia.RunOnUiThread(dialog.Close);
 
             await dialogTask.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally
+        {
+            if (dialog is not null)
+                HeadlessAvalonia.RunOnUiThread(() =>
+                {
+                    if (dialog.IsVisible) dialog.Close();
+                });
+
+            HeadlessAvalonia.RunOnUiThread(owner.Close);
+        }
+    }
+
+    [Fact]
+    public async Task ShowAsync_WithKeyedRequest_ResolvesLocalizedMessageAndTitle()
+    {
+        HeadlessAvalonia.EnsureInitialized();
+
+        var owner = HeadlessAvalonia.RunOnUiThread(() =>
+        {
+            var window = new Window();
+            window.Show();
+            return window;
+        });
+
+        Window? dialog = null;
+        try
+        {
+            var service = new MessageBoxLibraryService(new StubWindowContext(owner),
+                new ConfigurationBuilder().Build(), new LocalizationService());
+
+            var dialogTask = service.ShowAsync(
+                UserDialogRequest.Info("Thereisnocoverfileassociated", "Covernotfound"));
+
+            dialog = await WaitForDialogAsync(owner, dialogTask);
+            var (title, message) = HeadlessAvalonia.RunOnUiThread(() =>
+                (dialog.Title, dialog.FindControl<TextBlock>("MessageText")?.Text));
+
+            Assert.Equal("Cover not found", title);
+            Assert.Equal("There is no cover file associated with this game.", message);
+
+            HeadlessAvalonia.RunOnUiThread(dialog.Close);
+            await dialogTask.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally
+        {
+            if (dialog is not null)
+                HeadlessAvalonia.RunOnUiThread(() =>
+                {
+                    if (dialog.IsVisible) dialog.Close();
+                });
+
+            HeadlessAvalonia.RunOnUiThread(owner.Close);
+        }
+    }
+
+    [Fact]
+    public async Task ShowDialogAsync_WithKeyedQuestion_ReturnsSelectedButton()
+    {
+        HeadlessAvalonia.EnsureInitialized();
+
+        var owner = HeadlessAvalonia.RunOnUiThread(() =>
+        {
+            var window = new Window();
+            window.Show();
+            return window;
+        });
+
+        Window? dialog = null;
+        try
+        {
+            var service = new MessageBoxLibraryService(new StubWindowContext(owner),
+                new ConfigurationBuilder().Build(), new LocalizationService());
+
+            var dialogTask = service.ShowDialogAsync(
+                UserDialogRequest.Question("Pleaseenterasearchterm", "Warning"));
+
+            dialog = await WaitForDialogAsync(owner, dialogTask);
+            HeadlessAvalonia.RunOnUiThread(() =>
+            {
+                var yesButton = dialog.FindControl<StackPanel>("ButtonsPanel")!.Children
+                    .OfType<Button>()
+                    .Single(button => Equals(button.Content, "Yes"));
+                yesButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            });
+
+            var result = await dialogTask.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(MessageBoxResult.Yes, result);
         }
         finally
         {

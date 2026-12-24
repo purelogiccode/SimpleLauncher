@@ -318,6 +318,14 @@ script renames it to `SimpleLauncher.exe`.
   play-history, system manager, system configuration writer, Edit System backup, and legacy
   migrator accept an injected store for hermetic tests; `UnifiedSettingsDatabaseStore` is the
   only direct SQLite caller (architecture-guarded).
+  `IUserDialogService`/`UserDialogRequest` (`Core/Interfaces`, `Core/Models`) is the keyed dialog
+  contract: callers pass localization keys, button/icon choices, optional extra paragraphs and
+  format arguments, and the Avalonia adapter resolves them from the JSON packs through
+  `MessageBoxLibraryService`. Legacy per-message helpers remain on `IMessageBoxLibraryService`
+  while call sites migrate; `DetectMissingResourceStringsTests` also scans keyed request keys.
+  `GamePadController` defers Windows XInput/DirectInput hardware initialization until
+  `StartAsync`, so resolving the DI graph or constructing test doubles never probes or acquires a
+  gamepad.
   Bounded waits use Core's cancellable `PollingHelper` (`PollResult` with timeout/abort outcomes)
   instead of hand-rolled delay loops in the mount services. Remote-service credentials come from
   the immutable `IApiKeyProvider` (`ApiKeyProvider`, registered in DI) decoded from configuration;
