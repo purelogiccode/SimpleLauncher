@@ -29,6 +29,7 @@ public class GamePadController : IDisposable
     private readonly InputSimulator _inputSimulator;
     private readonly ILogger _logger;
     private readonly IUserDialogService _messageBoxLibrary;
+    private readonly TimeProvider _timeProvider;
 
     private readonly IMouseSimulator _mouseSimulator;
 
@@ -50,7 +51,7 @@ public class GamePadController : IDisposable
     private DirectInput? _directInput;
     private Joystick? _directInputController;
     private bool _isDisposed;
-    private DateTime _lastReconnectAttempt = DateTime.MinValue; // Track the last reconnection attempt
+    private DateTimeOffset _lastReconnectAttempt = DateTimeOffset.MinValue; // Track the last reconnection attempt
 
     // Handle DirectInput reconnection
     private Guid _playStationControllerGuid; // Store the GUID of the connected PlayStation controller
@@ -70,17 +71,31 @@ public class GamePadController : IDisposable
     /// <param name="configuration">The application configuration.</param>
     /// <param name="logger">The logger instance.</param>
     public GamePadController(IUserDialogService messageBoxLibrary, IConfiguration configuration, ILogger logger)
+        : this(messageBoxLibrary, configuration, logger, null)
+    {
+    }
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="GamePadController" /> class with an explicit clock.
+    /// </summary>
+    /// <param name="messageBoxLibrary">The message box service for error notifications.</param>
+    /// <param name="configuration">The application configuration.</param>
+    /// <param name="logger">The logger instance.</param>
+    /// <param name="timeProvider">Optional clock for reconnection throttling; defaults to <see cref="TimeProvider.System"/>.</param>
+    public GamePadController(IUserDialogService messageBoxLibrary, IConfiguration configuration, ILogger logger,
+        TimeProvider? timeProvider)
     {
         _messageBoxLibrary = messageBoxLibrary ?? throw new ArgumentNullException(nameof(messageBoxLibrary));
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _timeProvider = timeProvider ?? TimeProvider.System;
 
         // XInput (SharpDX) and DirectInput are Windows-only APIs; their native libraries
         // (kernel32, dinput8) do not exist on Linux/macOS. Hardware initialization is deferred
         // until StartAsync so constructing the controller (DI graph, tests, or disabled
         // gamepad navigation) never probes or acquires a device.
 #if !WINDOWS
-        _sdlBackend = new SdlGamepadBackend(OnSdlState, OnSdlError, OnSdlDeviceChanged);
+        _sdlBackend = new SdlGamepadBackend(OnSdlState, OnSdlError, OnSdlDeviceChanged, _timeProvider);
 #endif
 
         _inputSimulator = new InputSimulator();
@@ -571,14 +586,15 @@ public class GamePadController : IDisposable
                         // If neither XInput nor DirectInput controller is active, attempt reconnection after delay
                         else
                         {
-                            if (!((DateTime.Now - _lastReconnectAttempt).TotalMilliseconds >
-                                  ReconnectDelayMilliseconds))
+                            var now = _timeProvider.GetUtcNow();
+                            if (now - _lastReconnectAttempt <=
+                                TimeSpan.FromMilliseconds(ReconnectDelayMilliseconds))
                             {
                                 return;
                             }
 
                             CheckAndReconnectControllers();
-                            _lastReconnectAttempt = DateTime.Now;
+                            _lastReconnectAttempt = now;
                         }
                     }
                     catch (Exception ex)

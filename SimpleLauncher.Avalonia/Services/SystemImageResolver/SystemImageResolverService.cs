@@ -20,16 +20,19 @@ internal class SystemImageResolverService : ISystemImageResolverService
     private readonly IConfiguration _configuration;
     private readonly Lock _imageFilesLock = new();
     private readonly SettingsManagerService _settings;
+    private readonly TimeProvider _timeProvider;
     private List<string>? _imageFilesCache;
     private long _imageFilesCacheTimestamp;
 
     /// <summary>
     ///     Initializes a new instance of the SystemImageResolverService with the specified dependencies.
     /// </summary>
-    public SystemImageResolverService(IConfiguration configuration, SettingsManagerService settings)
+    public SystemImageResolverService(IConfiguration configuration, SettingsManagerService settings,
+        TimeProvider? timeProvider = null)
     {
         _configuration = configuration;
         _settings = settings;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <inheritdoc />
@@ -155,8 +158,10 @@ internal class SystemImageResolverService : ISystemImageResolverService
         List<string> files;
         lock (_imageFilesLock)
         {
-            var now = Environment.TickCount64;
-            if (_imageFilesCache is null || now - _imageFilesCacheTimestamp > ImageFileCacheMilliseconds)
+            var now = _timeProvider.GetTimestamp();
+            if (_imageFilesCache is null ||
+                _timeProvider.GetElapsedTime(_imageFilesCacheTimestamp) >
+                TimeSpan.FromMilliseconds(ImageFileCacheMilliseconds))
             {
                 _imageFilesCache = Directory.GetFiles(systemImageFolder).ToList();
                 _imageFilesCacheTimestamp = now;

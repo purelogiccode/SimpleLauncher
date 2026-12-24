@@ -47,6 +47,56 @@ public class GamepadNavigationServiceTests
     }
 
     [Fact]
+    [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
+    public void ProcessInput_HeldDirection_RepeatsUsingInjectedClock()
+    {
+        HeadlessAvalonia.EnsureInitialized();
+        var clock = new ManualTimeProvider();
+        using var controller = CreateController();
+        using var service = new GamepadNavigationService(controller, Log.Logger, clock);
+        var (window, second, third) = HeadlessAvalonia.RunOnUiThread(() =>
+        {
+            var firstButton = new Button { Content = "First" };
+            var secondButton = new Button { Content = "Second" };
+            var thirdButton = new Button { Content = "Third" };
+            var w = new Window
+            {
+                Width = 400,
+                Height = 300,
+                Content = new StackPanel { Children = { firstButton, secondButton, thirdButton } }
+            };
+            w.Show();
+            service.Attach(w, () => false);
+            service.ActiveTargetProvider = () => w;
+            firstButton.Focus();
+            return (w, secondButton, thirdButton);
+        });
+
+        try
+        {
+            HeadlessAvalonia.RunOnUiThread(() => service.ProcessInput(State(down: true)));
+            Assert.Same(second, HeadlessAvalonia.RunOnUiThread(() => window.FocusManager?.GetFocusedElement()));
+
+            // Held at the same instant and within the 350 ms repeat delay: no repeat yet.
+            HeadlessAvalonia.RunOnUiThread(() => service.ProcessInput(State(down: true)));
+            Assert.Same(second, HeadlessAvalonia.RunOnUiThread(() => window.FocusManager?.GetFocusedElement()));
+
+            clock.Advance(TimeSpan.FromMilliseconds(100));
+            HeadlessAvalonia.RunOnUiThread(() => service.ProcessInput(State(down: true)));
+            Assert.Same(second, HeadlessAvalonia.RunOnUiThread(() => window.FocusManager?.GetFocusedElement()));
+
+            // Past the repeat delay: the held direction repeats at the faster interval.
+            clock.Advance(TimeSpan.FromMilliseconds(300));
+            HeadlessAvalonia.RunOnUiThread(() => service.ProcessInput(State(down: true)));
+            Assert.Same(third, HeadlessAvalonia.RunOnUiThread(() => window.FocusManager?.GetFocusedElement()));
+        }
+        finally
+        {
+            HeadlessAvalonia.RunOnUiThread(window.Close);
+        }
+    }
+
+    [Fact]
     public void ProcessInput_LeftStickUpAndDown_MovesFocusAcrossControls()
     {
         var (window, first, second) = CreateAttachedWindow(out var service, out var controller);

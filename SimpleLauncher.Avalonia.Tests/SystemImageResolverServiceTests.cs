@@ -194,6 +194,44 @@ public class SystemImageResolverServiceTests : IDisposable
 
     // ── Helpers ──────────────────────────────────────────────────────────
 
+    [Fact]
+    public async Task ImageFileCache_ExpiresUsingInjectedClock()
+    {
+        var clock = new ManualTimeProvider();
+        _settings.EnableFuzzyMatching = false;
+        _settings.EnableAnnotationStripping = true;
+        var service = new SystemImageResolverService(new ConfigurationBuilder().Build(), _settings, clock);
+        var baseSystems = Path.Combine(AppContext.BaseDirectory, "images", "systems");
+        Directory.CreateDirectory(baseSystems);
+        var alphaFile = Path.Combine(baseSystems, "CacheProbe Alpha (USA).png");
+        var betaFile = Path.Combine(baseSystems, "CacheProbe Beta (USA).png");
+
+        try
+        {
+            File.WriteAllText(alphaFile, "alpha");
+
+            var alpha = await service.ResolveDisplayImageAsync(SystemConfig("CacheProbe Alpha (Europe)"));
+            Assert.EndsWith("CacheProbe Alpha (USA).png", alpha, StringComparison.OrdinalIgnoreCase);
+
+            // A new icon planted within the 2 s cache window is not discovered yet.
+            File.WriteAllText(betaFile, "beta");
+            var cached = await service.ResolveDisplayImageAsync(SystemConfig("CacheProbe Beta (Europe)"));
+            Assert.DoesNotContain("CacheProbe Beta", cached, StringComparison.OrdinalIgnoreCase);
+
+            // After the cache lifetime the listing is refreshed and finds the new icon.
+            clock.Advance(TimeSpan.FromMilliseconds(2001));
+            var refreshed = await service.ResolveDisplayImageAsync(SystemConfig("CacheProbe Beta (Europe)"));
+            Assert.EndsWith("CacheProbe Beta (USA).png", refreshed, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            if (File.Exists(alphaFile)) File.Delete(alphaFile);
+            if (File.Exists(betaFile)) File.Delete(betaFile);
+        }
+    }
+
+    // Helpers
+
     private static SystemManagerConfig SystemConfig(string name)
     {
         return new SystemManagerConfig

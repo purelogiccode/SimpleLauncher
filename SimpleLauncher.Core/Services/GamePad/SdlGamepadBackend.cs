@@ -27,6 +27,7 @@ internal sealed unsafe class SdlGamepadBackend : IDisposable
     private readonly Action<string> _onError;
     private readonly Action<GamepadInputState> _onState;
     private readonly ManualResetEventSlim _stopped = new(true);
+    private readonly TimeProvider _timeProvider;
 
     private volatile bool _disposed;
     private volatile bool _stopRequested;
@@ -38,12 +39,14 @@ internal sealed unsafe class SdlGamepadBackend : IDisposable
     /// <param name="onState">Invoked on the polling thread for every controller state snapshot.</param>
     /// <param name="onError">Invoked with a message when the backend reports an unexpected error.</param>
     /// <param name="onDeviceChanged">Invoked with the device name on connect, or <c>null</c> on disconnect.</param>
+    /// <param name="timeProvider">Optional clock for reconnection throttling; defaults to <see cref="TimeProvider.System"/>.</param>
     public SdlGamepadBackend(Action<GamepadInputState> onState, Action<string> onError,
-        Action<string?> onDeviceChanged)
+        Action<string?> onDeviceChanged, TimeProvider? timeProvider = null)
     {
         _onState = onState ?? throw new ArgumentNullException(nameof(onState));
         _onError = onError ?? throw new ArgumentNullException(nameof(onError));
         _onDeviceChanged = onDeviceChanged ?? throw new ArgumentNullException(nameof(onDeviceChanged));
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <summary>
@@ -129,7 +132,7 @@ internal sealed unsafe class SdlGamepadBackend : IDisposable
 
             SDL.SetHint(SDL.SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
 
-            var nextReconnect = DateTime.MinValue;
+            var nextReconnect = DateTimeOffset.MinValue;
             while (!_stopRequested)
             {
                 try
@@ -137,9 +140,10 @@ internal sealed unsafe class SdlGamepadBackend : IDisposable
                     SDL.PumpEvents();
                     CloseDetachedDevices(ref controller, ref joystick);
 
-                    if (controller is null && joystick is null && DateTime.UtcNow >= nextReconnect)
+                    var now = _timeProvider.GetUtcNow();
+                    if (controller is null && joystick is null && now >= nextReconnect)
                     {
-                        nextReconnect = DateTime.UtcNow.AddMilliseconds(ReconnectIntervalMilliseconds);
+                        nextReconnect = now.AddMilliseconds(ReconnectIntervalMilliseconds);
                         TryOpenDevice(ref controller, ref joystick);
                     }
 

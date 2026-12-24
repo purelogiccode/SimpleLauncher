@@ -32,6 +32,7 @@ internal sealed class GamepadNavigationService : IDisposable
     // ReSharper disable once NotAccessedField.Local
     private readonly GamePadController _controller;
     private readonly ILogger _logger;
+    private readonly TimeProvider _timeProvider;
 
     private Func<bool>? _openContextMenu;
     private TopLevel? _target;
@@ -48,10 +49,12 @@ internal sealed class GamepadNavigationService : IDisposable
     /// </summary>
     /// <param name="controller">The controller whose input is translated into navigation.</param>
     /// <param name="logger">The logger instance.</param>
-    public GamepadNavigationService(GamePadController controller, ILogger logger)
+    /// <param name="timeProvider">Optional clock for repeat timing; defaults to <see cref="TimeProvider.System"/>.</param>
+    public GamepadNavigationService(GamePadController controller, ILogger logger, TimeProvider? timeProvider = null)
     {
         _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _timeProvider = timeProvider ?? TimeProvider.System;
 #if !WINDOWS
         _controller.InputChanged += OnInputChanged;
 #endif
@@ -120,7 +123,7 @@ internal sealed class GamepadNavigationService : IDisposable
         var target = ResolveActiveTarget();
         if (target is null) return;
 
-        var now = Environment.TickCount64;
+        var now = _timeProvider.GetTimestamp();
         var isAttachedWindow = ReferenceEquals(target, _target);
         ProcessMovement(target, state, now);
         ProcessButtons(target, state, isAttachedWindow);
@@ -160,7 +163,7 @@ internal sealed class GamepadNavigationService : IDisposable
         if (direction != _lastDirection)
         {
             _lastDirection = direction;
-            _nextRepeatAt = now + RepeatDelayMilliseconds;
+            _nextRepeatAt = TimestampAfter(now, RepeatDelayMilliseconds);
             MoveFocus(target, direction);
             _logger.Debug("[Gamepad] Focus move: {Direction}", direction);
             return;
@@ -168,9 +171,14 @@ internal sealed class GamepadNavigationService : IDisposable
 
         if (now < _nextRepeatAt) return;
 
-        _nextRepeatAt = now + RepeatIntervalMilliseconds;
+        _nextRepeatAt = TimestampAfter(now, RepeatIntervalMilliseconds);
         MoveFocus(target, direction);
         _logger.Debug("[Gamepad] Focus move: {Direction}", direction);
+    }
+
+    private long TimestampAfter(long timestamp, long milliseconds)
+    {
+        return timestamp + (long)(milliseconds * (double)_timeProvider.TimestampFrequency / 1000.0);
     }
 
     private static NavDirection ResolveDirection(GamepadInputState state)
@@ -264,7 +272,7 @@ internal sealed class GamepadNavigationService : IDisposable
         }
 
         if (now < _nextScrollAt) return;
-        _nextScrollAt = now + ScrollRepeatMilliseconds;
+        _nextScrollAt = TimestampAfter(now, ScrollRepeatMilliseconds);
 
         var focused = target.FocusManager?.GetFocusedElement() as Visual;
         var viewer = focused?.FindAncestorOfType<ScrollViewer>(includeSelf: true)

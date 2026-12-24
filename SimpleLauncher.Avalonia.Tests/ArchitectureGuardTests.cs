@@ -387,6 +387,32 @@ public class ArchitectureGuardTests
     }
 
     [Fact]
+    public void GamepadAndImageResolverUseInjectedClockInsteadOfAmbientTime()
+    {
+        var repositoryRoot = GetRepositoryFilePath(".");
+        var files = new[]
+        {
+            Path.Combine(repositoryRoot, "SimpleLauncher.Core", "Services", "GamePad", "GamePadController.cs"),
+            Path.Combine(repositoryRoot, "SimpleLauncher.Core", "Services", "GamePad", "SdlGamepadBackend.cs"),
+            Path.Combine(repositoryRoot, "SimpleLauncher.Avalonia", "Services", "GamePad",
+                "GamepadNavigationService.cs"),
+            Path.Combine(repositoryRoot, "SimpleLauncher.Avalonia", "Services", "SystemImageResolver",
+                "SystemImageResolverService.cs")
+        };
+        var directClock = new Regex(
+            @"\bDateTime(?:Offset)?\.(?:Now|UtcNow)\b|\bEnvironment\.TickCount(?:64)?\b",
+            RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+
+        var violations = files
+            .Where(path => File.ReadLines(path).Any(line =>
+                !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && directClock.IsMatch(line)))
+            .Select(path => Path.GetRelativePath(repositoryRoot, path).Replace('\\', '/'))
+            .ToList();
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
     public void SystemSelectionOrchestratorUsesAsyncSelectionHandling()
     {
         var orchestratorPath = GetRepositoryFilePath(

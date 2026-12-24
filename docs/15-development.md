@@ -287,7 +287,12 @@ script renames it to `SimpleLauncher.exe`.
   DOSBox/ISO flows, and CHD/ZIP mount processes register cleanup there instead of duplicating
   `try/finally` release blocks); `LauncherService` uses the injected clock for play-time
   measurement and `PlayHistoryManager` accepts it for record timestamps/legacy fallback
-  (`PlayHistoryClockTests`, guarded by `LauncherAndPlayHistoryUseInjectedClockInsteadOfDateTimeNow`). Stale async work
+  (`PlayHistoryClockTests`, guarded by `LauncherAndPlayHistoryUseInjectedClockInsteadOfDateTimeNow`).
+  `GamePadController`, `SdlGamepadBackend`, `GamepadNavigationService`, and
+  `SystemImageResolverService` also take an optional `TimeProvider` for reconnect throttling,
+  gamepad repeat timing, and the image-file cache lifetime (`GamepadNavigationServiceTests`,
+  `SystemImageResolverServiceTests`, guarded by `GamepadAndImageResolverUseInjectedClockInsteadOfAmbientTime`).
+  Stale async work
   is rejected through Core's thread-safe `OperationGeneration` token, used by
   `ViewLoadCoordinator` for `MainViewModel` view loads, both RetroAchievements windows,
   `CoverImageLoader` cache invalidation, and the Favorites/Play History section view models
