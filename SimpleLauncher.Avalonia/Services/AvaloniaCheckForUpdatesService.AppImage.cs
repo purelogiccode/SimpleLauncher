@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Avalonia.Controls;
 using SimpleLauncher.Core.Services;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Avalonia.Services;
 
@@ -20,7 +21,7 @@ internal partial class AvaloniaCheckForUpdatesService
         if (string.IsNullOrWhiteSpace(appImageUrl) || string.IsNullOrWhiteSpace(appImagePath))
         {
             _logger.Information("AppImage update: no AppImage asset or APPIMAGE path is available");
-            await _messageBoxLibrary.InstallUpdateManuallyMessageBoxAsync();
+            await _messageBoxLibrary.InstallUpdateManuallyAsync(_externalLinks, _configuration, _logger);
             return;
         }
 
@@ -35,7 +36,7 @@ internal partial class AvaloniaCheckForUpdatesService
 
             if (!await DownloadAndReplaceAppImageAsync(appImageUrl, appImagePath))
             {
-                await _messageBoxLibrary.InstallUpdateManuallyMessageBoxAsync();
+                await _messageBoxLibrary.InstallUpdateManuallyAsync(_externalLinks, _configuration, _logger);
                 return;
             }
 
@@ -52,7 +53,7 @@ internal partial class AvaloniaCheckForUpdatesService
             if (startedProcess is null)
             {
                 _logger.Information("The updated AppImage did not start from {Path}", appImagePath);
-                await _messageBoxLibrary.InstallUpdateManuallyMessageBoxAsync();
+                await _messageBoxLibrary.InstallUpdateManuallyAsync(_externalLinks, _configuration, _logger);
                 return;
             }
 
@@ -66,7 +67,7 @@ internal partial class AvaloniaCheckForUpdatesService
             // Expected during updates (read-only install folder, failed restart); the user
             // is guided to the manual download page below.
             _logger.Information(ex, "AppImage update failed");
-            await _messageBoxLibrary.InstallUpdateManuallyMessageBoxAsync();
+            await _messageBoxLibrary.InstallUpdateManuallyAsync(_externalLinks, _configuration, _logger);
         }
         finally
         {

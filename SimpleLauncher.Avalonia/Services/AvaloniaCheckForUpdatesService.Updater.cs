@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Avalonia.Services;
 
@@ -40,7 +41,7 @@ internal partial class AvaloniaCheckForUpdatesService
                 // Expected condition (offline / missing asset); the user is already
                 // notified via the message box below — not a bug report.
                 _logger.Information("Could not obtain the updater package; guiding the user to a manual update");
-                await _messageBoxLibrary.InstallUpdateManuallyMessageBoxAsync();
+                await _messageBoxLibrary.InstallUpdateManuallyAsync(_externalLinks, _configuration, _logger);
                 return false;
             }
 
@@ -61,7 +62,7 @@ internal partial class AvaloniaCheckForUpdatesService
                     // Shell-execute can report success without creating a process (e.g. an
                     // existing-instance handler); do not hide/shutdown for a failed start.
                     _logger.Information("The updater process did not start from {UpdaterPath}", updaterPath);
-                    await _messageBoxLibrary.UpdaterLaunchFailedMessageBoxAsync();
+                    await _messageBoxLibrary.UpdaterLaunchFailedAsync(_externalLinks, _configuration, _logger);
                     return false;
                 }
 
@@ -83,14 +84,14 @@ internal partial class AvaloniaCheckForUpdatesService
                 // Expected condition (broken/corrupt updater, access denied); the user is
                 // already notified via the message box below — not a bug report.
                 _logger.Information(ex, "Failed to launch the updater at {UpdaterPath}", updaterPath);
-                await _messageBoxLibrary.UpdaterLaunchFailedMessageBoxAsync();
+                await _messageBoxLibrary.UpdaterLaunchFailedAsync(_externalLinks, _configuration, _logger);
                 return false;
             }
         }
         catch (Exception ex)
         {
             _logger.Error(ex, "Failed to prepare the updater");
-            await _messageBoxLibrary.InstallUpdateManuallyMessageBoxAsync();
+            await _messageBoxLibrary.InstallUpdateManuallyAsync(_externalLinks, _configuration, _logger);
             return false;
         }
     }
@@ -154,7 +155,7 @@ internal partial class AvaloniaCheckForUpdatesService
             _logger.Error(ex, contextMessage);
             if (logWindow is not null)
                 await logWindow.LogAsync($"An unexpected error occurred during the update process: {ex.Message}");
-            await _messageBoxLibrary.InstallUpdateManuallyMessageBoxAsync();
+            await _messageBoxLibrary.InstallUpdateManuallyAsync(_externalLinks, _configuration, _logger);
         }
         finally
         {

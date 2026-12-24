@@ -48,7 +48,7 @@ public class AboutViewModelTests : IDisposable
         var logger = TestDependencies.Logger();
         Directory.CreateDirectory(_updaterDir);
         var updateChecker = new AvaloniaCheckForUpdatesService(factory.Object, messageBox.Object, logger.Object,
-            new Mock<IApplicationLifetime>().Object, _updaterDir);
+            new Mock<IApplicationLifetime>().Object, _updaterDir, TestEnvironment.ConfigurationFromJson("{}"), new Mock<IExternalLinkService>().Object);
         var vm = new AboutViewModel(logger.Object, messageBox.Object, updateChecker);
         return (vm, messageBox);
     }
@@ -102,7 +102,7 @@ public class AboutViewModelTests : IDisposable
         await vm.CheckForUpdatesCommand.ExecuteAsync(null);
 
         messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))), Times.Once);
-        messageBox.Verify(m => m.InstallUpdateManuallyMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("Therewasanerrorinstallingorupdating", StringComparison.Ordinal))), Times.Once);
         Assert.False(vm.IsCheckingForUpdates);
     }
 
@@ -122,7 +122,7 @@ public class AboutViewModelTests : IDisposable
         var logger = TestDependencies.Logger();
         Directory.CreateDirectory(_updaterDir);
         var updateChecker = new AvaloniaCheckForUpdatesService(factory.Object, messageBox.Object, logger.Object,
-            new Mock<IApplicationLifetime>().Object, _updaterDir);
+            new Mock<IApplicationLifetime>().Object, _updaterDir, TestEnvironment.ConfigurationFromJson("{}"), new Mock<IExternalLinkService>().Object);
         var vm = new AboutViewModel(logger.Object, messageBox.Object, updateChecker);
         messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>()))
             .ReturnsAsync(CoreMessageBoxResult.No);

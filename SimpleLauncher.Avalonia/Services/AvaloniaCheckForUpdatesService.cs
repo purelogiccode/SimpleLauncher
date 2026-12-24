@@ -6,6 +6,8 @@ using SimpleLauncher.Core.Services;
 using CoreMessageBoxResult = SimpleLauncher.Core.Models.MessageBoxResult;
 using IApplicationLifetime = SimpleLauncher.Core.Interfaces.IApplicationLifetime;
 using SimpleLauncher.Core.Models;
+using SimpleLauncher.Core.Services.Dialogs;
+using Microsoft.Extensions.Configuration;
 
 namespace SimpleLauncher.Avalonia.Services;
 
@@ -27,6 +29,8 @@ internal partial class AvaloniaCheckForUpdatesService
 
     private static readonly string[] RepoOwners = ["purelogiccode"];
     private readonly IApplicationLifetime _applicationLifetime;
+    private readonly IConfiguration _configuration;
+    private readonly IExternalLinkService _externalLinks;
     private readonly HttpClient _httpClient;
     private readonly ILogger _logger;
     private readonly IMessageBoxLibraryService _messageBoxLibrary;
@@ -40,12 +44,14 @@ internal partial class AvaloniaCheckForUpdatesService
     /// <param name="messageBoxLibrary">The message box service used to prompt the user about updates.</param>
     /// <param name="logger">The logger instance.</param>
     /// <param name="applicationLifetime">The application lifetime used to shut down the app after launching the updater.</param>
+    /// <param name="configuration">The application configuration containing download URLs.</param>
+    /// <param name="externalLinks">The platform adapter used for manual download links.</param>
     /// <param name="serviceProvider">The service provider used to resolve the optional update-log window.</param>
     public AvaloniaCheckForUpdatesService(IHttpClientFactory httpClientFactory,
         IMessageBoxLibraryService messageBoxLibrary, ILogger logger, IApplicationLifetime applicationLifetime,
-        IServiceProvider? serviceProvider = null)
+        IConfiguration configuration, IExternalLinkService externalLinks, IServiceProvider? serviceProvider = null)
         : this(httpClientFactory, messageBoxLibrary, logger, applicationLifetime,
-            AppDomain.CurrentDomain.BaseDirectory, serviceProvider)
+            AppDomain.CurrentDomain.BaseDirectory, configuration, externalLinks, serviceProvider)
     {
     }
 
@@ -55,13 +61,16 @@ internal partial class AvaloniaCheckForUpdatesService
     /// </summary>
     internal AvaloniaCheckForUpdatesService(IHttpClientFactory httpClientFactory,
         IMessageBoxLibraryService messageBoxLibrary, ILogger logger, IApplicationLifetime applicationLifetime,
-        string updaterDirectory, IServiceProvider? serviceProvider = null)
+        string updaterDirectory, IConfiguration configuration, IExternalLinkService externalLinks,
+        IServiceProvider? serviceProvider = null)
     {
         ArgumentNullException.ThrowIfNull(httpClientFactory);
         _httpClient = httpClientFactory.CreateClient("UpdateCheckerClient");
         _messageBoxLibrary = messageBoxLibrary;
         _logger = logger;
         _applicationLifetime = applicationLifetime;
+        _configuration = configuration;
+        _externalLinks = externalLinks;
         _serviceProvider = serviceProvider;
         _updaterDirectory = updaterDirectory;
     }
@@ -250,7 +259,7 @@ internal partial class AvaloniaCheckForUpdatesService
             // next DMG from the same release page.
             _logger.Information(
                 "This install is updated outside the app (Flatpak software center or a new macOS DMG)");
-            await _messageBoxLibrary.InstallUpdateManuallyMessageBoxAsync();
+            await _messageBoxLibrary.InstallUpdateManuallyAsync(_externalLinks, _configuration, _logger);
             return;
         }
 
@@ -331,7 +340,7 @@ internal partial class AvaloniaCheckForUpdatesService
         {
             _logger.Information(
                 "Reinstall requested from an externally managed install; pointing the user at the manual download page");
-            await _messageBoxLibrary.InstallUpdateManuallyMessageBoxAsync();
+            await _messageBoxLibrary.InstallUpdateManuallyAsync(_externalLinks, _configuration, _logger);
             return;
         }
 
@@ -345,7 +354,7 @@ internal partial class AvaloniaCheckForUpdatesService
             catch (Exception ex)
             {
                 _logger.Information(ex, "AppImage reinstall failed");
-                await _messageBoxLibrary.InstallUpdateManuallyMessageBoxAsync();
+                await _messageBoxLibrary.InstallUpdateManuallyAsync(_externalLinks, _configuration, _logger);
             }
 
             return;

@@ -63,18 +63,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task SystemXmlIsCorruptedMessageBoxAsync(string? logPath);
 
     /// <summary>
-    ///     Displays an error during update installation, with an option to open the GitHub releases page.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task InstallUpdateManuallyMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error when the updater fails to launch, with an option to open the GitHub releases page.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task UpdaterLaunchFailedMessageBoxAsync();
-
-    /// <summary>
     ///     Displays an error when a downloaded file is locked, with an option to open the temp folder.
     /// </summary>
     /// <param name="tempFolderPath">The path of the temporary folder involved in the operation.</param>

@@ -147,7 +147,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
 
         Directory.CreateDirectory(_updaterDir);
         var service = new AvaloniaCheckForUpdatesService(httpClientFactory.Object, messageBox.Object, logger.Object,
-            lifetime.Object, _updaterDir);
+            lifetime.Object, _updaterDir, TestEnvironment.ConfigurationFromJson("{}"), new Mock<IExternalLinkService>().Object);
         return (service, messageBox, lifetime);
     }
 
@@ -209,8 +209,8 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
         await service.ManualCheckForUpdatesAsync(null);
 
         messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))), Times.Once);
-        messageBox.Verify(m => m.InstallUpdateManuallyMessageBoxAsync(), Times.Once);
-        messageBox.Verify(m => m.UpdaterLaunchFailedMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("Therewasanerrorinstallingorupdating", StringComparison.Ordinal))), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("UpdaterLaunchFailed", StringComparison.Ordinal))), Times.Never);
         lifetime.Verify(m => m.Shutdown(), Times.Never);
     }
 
@@ -230,7 +230,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
 
         await service.ManualCheckForUpdatesAsync(null);
 
-        messageBox.Verify(m => m.InstallUpdateManuallyMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("Therewasanerrorinstallingorupdating", StringComparison.Ordinal))), Times.Once);
         lifetime.Verify(m => m.Shutdown(), Times.Never);
     }
 
@@ -258,8 +258,8 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_updaterDir, AvaloniaCheckForUpdatesService.UpdaterExecutableName)));
         Assert.True(File.Exists(Path.Combine(_updaterDir, "some-other-file.txt")));
 
-        messageBox.Verify(m => m.UpdaterLaunchFailedMessageBoxAsync(), Times.Once);
-        messageBox.Verify(m => m.InstallUpdateManuallyMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("UpdaterLaunchFailed", StringComparison.Ordinal))), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("Therewasanerrorinstallingorupdating", StringComparison.Ordinal))), Times.Never);
         lifetime.Verify(m => m.Shutdown(), Times.Never);
     }
 
@@ -277,8 +277,8 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
 
         await service.ManualCheckForUpdatesAsync(null);
 
-        messageBox.Verify(m => m.UpdaterLaunchFailedMessageBoxAsync(), Times.Once);
-        messageBox.Verify(m => m.InstallUpdateManuallyMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("UpdaterLaunchFailed", StringComparison.Ordinal))), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("Therewasanerrorinstallingorupdating", StringComparison.Ordinal))), Times.Never);
         lifetime.Verify(m => m.Shutdown(), Times.Never);
     }
 
@@ -300,7 +300,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
 
         // The traversal entry must never be written outside the updater directory
         Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(_updaterDir)!, "evil.txt")));
-        messageBox.Verify(m => m.InstallUpdateManuallyMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("Therewasanerrorinstallingorupdating", StringComparison.Ordinal))), Times.Once);
         lifetime.Verify(m => m.Shutdown(), Times.Never);
     }
 
@@ -329,7 +329,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
 
         Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(_updaterDir)!,
             destinationName.ToUpperInvariant(), "evil.txt")));
-        messageBox.Verify(m => m.InstallUpdateManuallyMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("Therewasanerrorinstallingorupdating", StringComparison.Ordinal))), Times.Once);
         lifetime.Verify(m => m.Shutdown(), Times.Never);
     }
 
@@ -344,7 +344,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
 
         await service.ManualCheckForUpdatesAsync(null);
 
-        messageBox.Verify(m => m.InstallUpdateManuallyMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("Therewasanerrorinstallingorupdating", StringComparison.Ordinal))), Times.Once);
         lifetime.Verify(m => m.Shutdown(), Times.Never);
     }
 
@@ -363,14 +363,14 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
         var lifetime = new Mock<IApplicationLifetime>();
         Directory.CreateDirectory(_updaterDir);
         var service = new AvaloniaCheckForUpdatesService(httpClientFactory.Object, messageBox.Object,
-            logger.Object, lifetime.Object, _updaterDir);
+            logger.Object, lifetime.Object, _updaterDir, TestEnvironment.ConfigurationFromJson("{}"), new Mock<IExternalLinkService>().Object);
 
         await service.SilentCheckForUpdatesAsync();
 
         messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r =>
             r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))), Times.Once);
-        messageBox.Verify(m => m.InstallUpdateManuallyMessageBoxAsync(), Times.Once);
-        messageBox.Verify(m => m.UpdaterLaunchFailedMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("Therewasanerrorinstallingorupdating", StringComparison.Ordinal))), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("UpdaterLaunchFailed", StringComparison.Ordinal))), Times.Never);
         logger.Verify(l => l.Error(It.IsAny<Exception>(), It.IsAny<string>()), Times.Never);
         logger.Verify(l => l.Error(It.IsAny<string>()), Times.Never);
         lifetime.Verify(l => l.Shutdown(), Times.Never);
@@ -388,8 +388,8 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
         await service.ManualCheckForUpdatesAsync(null);
 
         messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))), Times.Once);
-        messageBox.Verify(m => m.InstallUpdateManuallyMessageBoxAsync(), Times.Never);
-        messageBox.Verify(m => m.UpdaterLaunchFailedMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("Therewasanerrorinstallingorupdating", StringComparison.Ordinal))), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("UpdaterLaunchFailed", StringComparison.Ordinal))), Times.Never);
         lifetime.Verify(m => m.Shutdown(), Times.Never);
     }
 
@@ -426,7 +426,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
 
         messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))), Times.Once);
         messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Anerroroccurredwhilecheckingforupdates", "Error", additionalMessageKeys: new[] { "Theerrorwasreportedtothedeveloper" })), Times.Never);
-        messageBox.Verify(m => m.InstallUpdateManuallyMessageBoxAsync(), Times.Once); // updater zip is not a valid zip
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("Therewasanerrorinstallingorupdating", StringComparison.Ordinal))), Times.Once); // updater zip is not a valid zip
     }
 
     [Fact]
@@ -469,7 +469,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
 
         Directory.CreateDirectory(_updaterDir);
         var service = new AvaloniaCheckForUpdatesService(httpClientFactory.Object, messageBox.Object, logger.Object,
-            lifetime.Object, _updaterDir);
+            lifetime.Object, _updaterDir, TestEnvironment.ConfigurationFromJson("{}"), new Mock<IExternalLinkService>().Object);
 
         await service.SilentCheckForUpdatesAsync();
 
