@@ -294,7 +294,9 @@ script renames it to `SimpleLauncher.exe`.
   replaced with the shared retry/unique-temp strategy instead of direct `File.WriteAll*` calls.
   Emulator post-exit classification, dialogs, and AI-fix coordination live in `EmulatorExitAnalyzer`;
   ZIP/7Z/RAR archive validation, inspection, extraction, and mounted-tree lookup live in
-  `ZipArchiveInspector` (separate from `MountZipFiles` process orchestration).
+  `ZipArchiveInspector` (separate from `MountZipFiles` process orchestration); the Unix
+  extracted-archive fallback launcher lives in `ZipExtractedArchiveLauncher` and cleans its
+  temporary extraction through `LaunchSession`.
   `SettingsManagerService` is partial: core settings/XML persistence stay in the main file while
   unified-database exchange and per-system play-time persistence live in
   `SettingsManagerService.Persistence.cs`. `AvaloniaCheckForUpdatesService` is likewise split into
