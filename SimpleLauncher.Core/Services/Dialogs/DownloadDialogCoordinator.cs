@@ -58,6 +58,44 @@ public static class DownloadDialogCoordinator
     }
 
     /// <summary>
+    ///     Logs the locked temp folder and shows the "downloaded file is locked" troubleshooting prompt,
+    ///     opening the temporary folder when the user agrees.
+    /// </summary>
+    /// <param name="dialogs">The dialog service used to display the message.</param>
+    /// <param name="externalLinks">The platform adapter used to open the temp folder.</param>
+    /// <param name="tempFolderPath">The temporary folder containing the locked download.</param>
+    /// <param name="logger">Optional logger for the diagnostic debug entry.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    public static async Task ExtractionFileLockedAsync(this IUserDialogService dialogs,
+        IExternalLinkService externalLinks, string? tempFolderPath, ILogger? logger = null)
+    {
+        ArgumentNullException.ThrowIfNull(dialogs);
+        ArgumentNullException.ThrowIfNull(externalLinks);
+        logger?.Debug("File is locked. Temp folder: {TempFolderPath}", tempFolderPath);
+
+        var message = UserDialogText.Concat(
+            UserDialogText.Localized("Downloadedfileislocked"),
+            UserDialogText.Literal("\n\n"),
+            UserDialogText.Localized("GrantSimpleLauncheradministrative"),
+            UserDialogText.Literal("\n\n"),
+            UserDialogText.Localized("Youcanalsotemporarilydisableyourantivirussoftware"),
+            UserDialogText.Literal("\n\n"),
+            UserDialogText.Localized("EnsuretheSimpleLauncher"),
+            UserDialogText.Literal("\n\n"),
+            UserDialogText.Localized("OpenTempFolderQuestion"));
+        var request = UserDialogRequest.Compose(message, UserDialogText.Localized("Error"),
+            MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (await dialogs.ShowDialogAsync(request) != MessageBoxResult.Yes ||
+            string.IsNullOrWhiteSpace(tempFolderPath)) return;
+
+        // WPF parity: open the temp folder and surface an error only when that fails.
+        if (await externalLinks.TryOpenFolderAsync(tempFolderPath)) return;
+
+        await dialogs.ShowAsync(UserDialogRequest.Error(
+            "ErrorOpeningFolderMessage", "ErrorOpeningFolderTitle"));
+    }
+
+    /// <summary>
     ///     Logs the locked temp folder and shows the "download file is locked" prompt.
     /// </summary>
     /// <param name="dialogs">The dialog service used to display the message.</param>

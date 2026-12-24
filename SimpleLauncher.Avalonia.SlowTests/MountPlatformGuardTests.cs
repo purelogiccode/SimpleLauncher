@@ -1,4 +1,5 @@
 using Moq;
+using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.GameLauncher.MountFiles;
 using SimpleLauncher.Core.Services.PlatformServices;
 
@@ -26,8 +27,8 @@ public class MountPlatformGuardTests
         await using var drive = await mount.MountAsync("game.chd", null, logger.Object, messageBox.Object);
 
         Assert.False(drive.IsMounted);
-        messageBox.Verify(m => m.DokanDriverNotInstalledMessageBoxAsync(), Times.Never);
-        messageBox.Verify(m => m.ThereWasAnErrorMountingTheFileMessageBoxAsync(It.IsAny<int?>()), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => IsDokanDialog(r))), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => IsMountErrorDialog(r))), Times.Never);
         logger.Verify(l => l.Warning(It.IsAny<string>()), Times.Never);
         logger.Verify(l => l.Information(It.IsAny<string>()), Times.AtLeastOnce);
     }
@@ -51,13 +52,13 @@ public class MountPlatformGuardTests
             // FUSE available: the service attempts the bundled SimpleXisoDrive mount; the bogus
             // relative path must fail quietly so callers can fall back / report it themselves.
             logger.Verify(l => l.Information(It.IsAny<string>()), Times.AtLeastOnce);
-            messageBox.Verify(m => m.DokanDriverNotInstalledMessageBoxAsync(), Times.Never);
-            messageBox.Verify(m => m.ThereWasAnErrorMountingTheFileMessageBoxAsync(It.IsAny<int?>()), Times.Never);
+            messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => IsDokanDialog(r))), Times.Never);
+            messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => IsMountErrorDialog(r))), Times.Never);
             return;
         }
 
-        messageBox.Verify(m => m.DokanDriverNotInstalledMessageBoxAsync(), Times.Once);
-        messageBox.Verify(m => m.ThereWasAnErrorMountingTheFileMessageBoxAsync(It.IsAny<int?>()), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => IsDokanDialog(r))), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => IsMountErrorDialog(r))), Times.Never);
         logger.Verify(l => l.Information("Mounting XISO is not supported on this platform."), Times.Once);
     }
 
@@ -78,13 +79,25 @@ public class MountPlatformGuardTests
         if (FuseValidation.IsFuseAvailable())
         {
             logger.Verify(l => l.Information(It.IsAny<string>()), Times.AtLeastOnce);
-            messageBox.Verify(m => m.DokanDriverNotInstalledMessageBoxAsync(), Times.Never);
-            messageBox.Verify(m => m.ThereWasAnErrorMountingTheFileMessageBoxAsync(It.IsAny<int?>()), Times.Never);
+            messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => IsDokanDialog(r))), Times.Never);
+            messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => IsMountErrorDialog(r))), Times.Never);
             return;
         }
 
-        messageBox.Verify(m => m.DokanDriverNotInstalledMessageBoxAsync(), Times.Once);
-        messageBox.Verify(m => m.ThereWasAnErrorMountingTheFileMessageBoxAsync(It.IsAny<int?>()), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => IsDokanDialog(r))), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => IsMountErrorDialog(r))), Times.Never);
         logger.Verify(l => l.Information("Mounting XISO is not supported on this platform."), Times.Once);
+    }
+
+    private static bool IsDokanDialog(UserDialogRequest request)
+    {
+        return request.ResolveMessage(static key => key).StartsWith("DokanDriverNotFound",
+            StringComparison.Ordinal);
+    }
+
+    private static bool IsMountErrorDialog(UserDialogRequest request)
+    {
+        return request.ResolveMessage(static key => key).StartsWith("SimpleLaunchercouldnotmount",
+            StringComparison.Ordinal);
     }
 }

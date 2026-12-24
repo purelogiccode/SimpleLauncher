@@ -80,7 +80,7 @@ public class DosBoxChdLinuxTests : IDisposable
         mountChd.Verify(m => m.MountAsync(
                 It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<ILogger>(), It.IsAny<IMessageBoxLibraryService>()),
             Times.Never);
-        messageBox.Verify(m => m.ThereWasAnErrorMountingTheFileMessageBoxAsync(It.IsAny<int?>()), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(static key => key).StartsWith("SimpleLaunchercouldnotmount", StringComparison.Ordinal))), Times.Never);
         messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Couldnotfindafilewiththeextensiondefined", "Error", additionalMessageKeys: new[] { "Pleaseeditthissystemto" })), Times.Never);
         messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("Therewasanerrorlaunchingthisgame", StringComparison.Ordinal))), Times.Never);
         messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("SimpleLaunchercouldnotlaunchthisgame", StringComparison.Ordinal))), Times.Never);
@@ -141,7 +141,7 @@ public class DosBoxChdLinuxTests : IDisposable
         await strategy.ExecuteAsync(CreateContext(chdPath), launcher.Object);
 
         messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Couldnotfindafilewiththeextensiondefined", "Error", additionalMessageKeys: new[] { "Pleaseeditthissystemto" })), Times.Once);
-        messageBox.Verify(m => m.ThereWasAnErrorMountingTheFileMessageBoxAsync(It.IsAny<int?>()), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(static key => key).StartsWith("SimpleLaunchercouldnotmount", StringComparison.Ordinal))), Times.Never);
         launcher.Verify(l => l.LaunchRegularEmulatorAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ISystemManager>(), It.IsAny<Emulator>(),
                 It.IsAny<string>(), It.IsAny<IWindowContext>(), It.IsAny<ILoadingState?>(), It.IsAny<string?>()),

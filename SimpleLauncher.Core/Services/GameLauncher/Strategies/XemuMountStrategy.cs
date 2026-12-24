@@ -1,5 +1,8 @@
+using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
+using SimpleLauncher.Core.Services.Dialogs;
+using SimpleLauncher.Core.Services.PlatformServices;
 
 
 namespace SimpleLauncher.Core.Services.GameLauncher.Strategies;
@@ -15,6 +18,8 @@ public class XemuMountStrategy : ILaunchStrategy
     private readonly IMessageBoxLibraryService _messageBox;
     private readonly IMountXisoFiles _mountXisoFiles;
     private readonly IPlatformCapabilities _platformCapabilities;
+    private readonly IExternalLinkService _externalLinks;
+    private readonly IConfiguration? _configuration;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="XemuMountStrategy" /> class.
@@ -23,13 +28,18 @@ public class XemuMountStrategy : ILaunchStrategy
     /// <param name="messageBox">The dialog service.</param>
     /// <param name="mountXisoFiles">The Xbox image mount service.</param>
     /// <param name="platformCapabilities">Host platform capabilities.</param>
+    /// <param name="externalLinks">Optional external-link adapter used for Dokan help pages.</param>
+    /// <param name="configuration">Optional configuration containing the Dokan URL.</param>
     public XemuMountStrategy(ILogger logErrors, IMessageBoxLibraryService messageBox,
-        IMountXisoFiles mountXisoFiles, IPlatformCapabilities platformCapabilities)
+        IMountXisoFiles mountXisoFiles, IPlatformCapabilities platformCapabilities,
+        IExternalLinkService? externalLinks = null, IConfiguration? configuration = null)
     {
         _logger = logErrors;
         _messageBox = messageBox;
         _mountXisoFiles = mountXisoFiles;
         _platformCapabilities = platformCapabilities;
+        _externalLinks = externalLinks ?? new SystemExternalLinkService();
+        _configuration = configuration;
     }
 
     /// <inheritdoc />
@@ -74,7 +84,7 @@ public class XemuMountStrategy : ILaunchStrategy
         // surface the error dialog here.
         if (!_platformCapabilities.IsWindows)
         {
-            await _messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+            await _messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
         }
     }
 }

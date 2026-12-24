@@ -11,6 +11,7 @@ using SimpleLauncher.Core.Services.GameLauncher.MountFiles;
 using SimpleLauncher.Core.Services.Lifecycle;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
 using SimpleLauncher.Core.Services.Dialogs;
+using SimpleLauncher.Core.Services.PlatformServices;
 
 namespace SimpleLauncher.Avalonia.Services.GameLauncher.Strategies;
 
@@ -52,13 +53,15 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
     private readonly IMessageBoxLibraryService _messageBox;
     private readonly IMountChdFiles _mountChdFiles;
     private readonly IMountIsoFiles _mountIsoFiles;
+    private readonly IExternalLinkService _externalLinks;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="DosBoxLaunchStrategy" /> class.
     /// </summary>
     public DosBoxLaunchStrategy(IExtractionService extractionService, IConfiguration configuration,
         IMessageBoxLibraryService messageBox, IMountChdFiles mountChdFiles, IMountIsoFiles mountIsoFiles,
-        IDiscConverter discConverter, ILogger logger, IServiceProvider? serviceProvider = null)
+        IDiscConverter discConverter, ILogger logger, IServiceProvider? serviceProvider = null,
+        IExternalLinkService? externalLinks = null)
     {
         _extractionService = extractionService;
         _configuration = configuration;
@@ -68,6 +71,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
         _discConverter = discConverter;
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _serviceProvider = serviceProvider;
+        _externalLinks = externalLinks ?? new SystemExternalLinkService();
     }
 
     private readonly IServiceProvider? _serviceProvider;
@@ -392,7 +396,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                 if (string.IsNullOrEmpty(driveLetter))
                 {
                     _logger.Debug("[DosBoxLaunchStrategy] Failed to mount ISO via PowerShell");
-                    await _messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+                    await _messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
                     return;
                 }
 
@@ -410,7 +414,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                 if (!await _mountIsoFiles.WaitForDirectoryToExistAsync(mountPath, 10000, 200, _logger))
                 {
                     _logger.Debug($"[DosBoxLaunchStrategy] Mount path {mountPath} did not become available.");
-                    await _messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+                    await _messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
                     return;
                 }
 

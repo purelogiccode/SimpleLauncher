@@ -1,4 +1,6 @@
 using Moq;
+using SimpleLauncher.Avalonia.Services;
+using SimpleLauncher.Avalonia.Services.AvaloniaServices;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.Dialogs;
@@ -86,6 +88,57 @@ public class RecoveryDialogCoordinatorTests
     }
 
     [Fact]
+    public async Task SystemXmlIsCorruptedAsync_Declined_ShutsDownWithoutOpeningLog()
+    {
+        var dialogs = TestDependencies.MessageBox();
+        dialogs.Setup(d => d.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(MessageBoxResult.No);
+        var recovery = new Mock<IApplicationRecoveryService>();
+
+        await dialogs.Object.SystemXmlIsCorruptedAsync("C:\\Logs\\error_user.log", recovery.Object);
+
+        dialogs.Verify(d => d.ShowDialogAsync(It.Is<UserDialogRequest>(r =>
+            r.Title.Resolve(static key => key) == "Error" &&
+            r.Buttons == MessageBoxButton.YesNo &&
+            r.Image == MessageBoxImage.Error &&
+            r.ResolveMessage(static key => key) ==
+            "systemxmliscorrupted Pleasefixitmanuallyordeleteit\n\n" +
+            "Ifyouchoosetodeleteit\n\nTheapplicationwillshutdown" +
+            "Wouldyouliketoopentheerroruserlog")), Times.Once);
+        dialogs.Verify(d => d.ShowAsync(It.IsAny<UserDialogRequest>()), Times.Never);
+        recovery.Verify(r => r.Shutdown(), Times.Once);
+        recovery.Verify(r => r.ReinstallAndShutdownAsync(), Times.Never);
+    }
+
+    [Fact]
+    public async Task SystemXmlIsCorruptedAsync_AcceptedMissingLog_ReportsMissingAndShutsDown()
+    {
+        var dialogs = TestDependencies.MessageBox();
+        dialogs.Setup(d => d.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(MessageBoxResult.Yes);
+        var recovery = new Mock<IApplicationRecoveryService>();
+
+        await dialogs.Object.SystemXmlIsCorruptedAsync(null, recovery.Object);
+
+        dialogs.Verify(d => d.ShowAsync(It.Is<UserDialogRequest>(r =>
+            r.Title.Resolve(static key => key) == "Error" &&
+            r.Buttons == MessageBoxButton.Ok &&
+            r.Image == MessageBoxImage.Error &&
+            r.ResolveMessage(static key => key) == "Thefileerroruserlog")), Times.Once);
+        recovery.Verify(r => r.Shutdown(), Times.Once);
+    }
+
+    [Fact]
+    public async Task SystemXmlIsCorruptedAsync_NoWindow_DoesNotShutDown()
+    {
+        var dialogs = new MessageBoxLibraryService(
+            new ThrowingWindowContext(), new LocalizationService());
+        var recovery = new Mock<IApplicationRecoveryService>();
+
+        await dialogs.SystemXmlIsCorruptedAsync(null, recovery.Object);
+
+        recovery.Verify(r => r.Shutdown(), Times.Never);
+    }
+
+    [Fact]
     public async Task HandleMissingRequiredFilesAsync_Accepted_IncludesFileListAndReinstalls()
     {
         var dialogs = TestDependencies.MessageBox();
@@ -130,5 +183,26 @@ public class RecoveryDialogCoordinatorTests
         Assert.Equal(MessageBoxImage.Question, request.Image);
         Assert.Equal(expectedMessage, request.ResolveMessage(static key => key));
         return true;
+    }
+
+    private sealed class ThrowingWindowContext : IWindowContext
+    {
+        public IntPtr Handle => IntPtr.Zero;
+
+        public IDispatcherService Dispatcher => throw new NotSupportedException();
+
+        public object PlatformWindow => throw new InvalidOperationException("No window available");
+
+        public void Show()
+        {
+        }
+
+        public void Hide()
+        {
+        }
+
+        public void Activate()
+        {
+        }
     }
 }

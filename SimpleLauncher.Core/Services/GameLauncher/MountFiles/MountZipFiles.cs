@@ -7,6 +7,7 @@ using SimpleLauncher.Core.Services.BundledTools;
 using SimpleLauncher.Core.Services.Lifecycle;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
 using SimpleLauncher.Core.Services.Dialogs;
+using SimpleLauncher.Core.Services.PlatformServices;
 
 namespace SimpleLauncher.Core.Services.GameLauncher.MountFiles;
 
@@ -22,6 +23,8 @@ public class MountZipFiles : IMountZipFiles
     private readonly string _preferredMountDriveLetterOnly;
     private readonly string? _zipMountExecutableName;
     private readonly string? _zipMountExecutableRelativePath;
+    private readonly IExternalLinkService _externalLinks;
+    private readonly IConfiguration _configuration;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="MountZipFiles" /> class.
@@ -29,10 +32,14 @@ public class MountZipFiles : IMountZipFiles
     /// <param name="configuration">The application configuration for mount settings.</param>
     /// <param name="logger">The logger instance.</param>
     /// <param name="platformCapabilities">Host platform capabilities for mount backend selection.</param>
-    public MountZipFiles(IConfiguration configuration, ILogger logger, IPlatformCapabilities platformCapabilities)
+    /// <param name="externalLinks">Optional external-link adapter used for Dokan help pages.</param>
+    public MountZipFiles(IConfiguration configuration, ILogger logger, IPlatformCapabilities platformCapabilities,
+        IExternalLinkService? externalLinks = null)
     {
         _logger = logger;
         _platformCapabilities = platformCapabilities;
+        _configuration = configuration;
+        _externalLinks = externalLinks ?? new SystemExternalLinkService();
         _archiveInspector = new ZipArchiveInspector(logger, platformCapabilities);
         _extractedArchiveLauncher = new ZipExtractedArchiveLauncher(_archiveInspector, logger);
 
@@ -187,7 +194,7 @@ public class MountZipFiles : IMountZipFiles
             logErrors.Warning(errorMessage);
 
             // Notify user
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
 
             return;
         }
@@ -197,7 +204,7 @@ public class MountZipFiles : IMountZipFiles
             const string errorMessage = "Dokan driver not found. Cannot mount ZIP.";
             _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
             logErrors.Information(errorMessage);
-            await messageBox.DokanDriverNotInstalledMessageBoxAsync();
+            await messageBox.DokanDriverNotInstalledAsync(_externalLinks, _configuration, logger: _logger);
             return;
         }
 
@@ -208,7 +215,7 @@ public class MountZipFiles : IMountZipFiles
             const string errorMessage = "No available drive letters found to mount the ZIP.";
             _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
             logErrors.Warning(errorMessage);
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
             return;
         }
 
@@ -312,8 +319,8 @@ public class MountZipFiles : IMountZipFiles
             logErrors.Error(ex, contextMessage);
 
             // Notify user
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync(
-                GetMountProcessExitCodeOrNull(mountProcess));
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration,
+                GetMountProcessExitCodeOrNull(mountProcess), _logger);
         }
     }
 
@@ -382,7 +389,7 @@ public class MountZipFiles : IMountZipFiles
             logErrors.Warning(errorMessage);
 
             // Notify user
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
 
             return;
         }
@@ -392,7 +399,7 @@ public class MountZipFiles : IMountZipFiles
             const string errorMessage = "Dokan driver not found. Cannot mount ZIP.";
             _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
             logErrors.Information(errorMessage);
-            await messageBox.DokanDriverNotInstalledMessageBoxAsync();
+            await messageBox.DokanDriverNotInstalledAsync(_externalLinks, _configuration, logger: _logger);
             return;
         }
 
@@ -403,7 +410,7 @@ public class MountZipFiles : IMountZipFiles
             const string errorMessage = "No available drive letters found to mount the ZIP.";
             _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
             logErrors.Warning(errorMessage);
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
             return;
         }
 
@@ -487,8 +494,8 @@ public class MountZipFiles : IMountZipFiles
             logErrors.Error(ex, contextMessage);
 
             // Notify user
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync(
-                GetMountProcessExitCodeOrNull(mountProcess));
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration,
+                GetMountProcessExitCodeOrNull(mountProcess), _logger);
         }
     }
 
@@ -556,7 +563,7 @@ public class MountZipFiles : IMountZipFiles
             logErrors.Warning(errorMessage);
 
             // Notify user
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
 
             return;
         }
@@ -566,7 +573,7 @@ public class MountZipFiles : IMountZipFiles
             const string errorMessage = "Dokan driver not found. Cannot mount ZIP.";
             _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
             logErrors.Information(errorMessage);
-            await messageBox.DokanDriverNotInstalledMessageBoxAsync();
+            await messageBox.DokanDriverNotInstalledAsync(_externalLinks, _configuration, logger: _logger);
             return;
         }
 
@@ -577,7 +584,7 @@ public class MountZipFiles : IMountZipFiles
             const string errorMessage = "No available drive letters found to mount the ZIP.";
             _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
             logErrors.Warning(errorMessage);
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
             return;
         }
 
@@ -656,8 +663,8 @@ public class MountZipFiles : IMountZipFiles
             logErrors.Error(ex, contextMessage);
 
             // Notify user
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync(
-                GetMountProcessExitCodeOrNull(mountProcess));
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration,
+                GetMountProcessExitCodeOrNull(mountProcess), _logger);
         }
     }
 
@@ -867,7 +874,7 @@ public class MountZipFiles : IMountZipFiles
             var contextMessage = $"Error during ZIP mount/launch process for {resolvedZipFilePath}.\n" +
                                  $"Exception: {ex.Message}";
             logErrors.Error(ex, contextMessage);
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
             return true;
         }
     }

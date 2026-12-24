@@ -2,10 +2,13 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.BundledTools;
+using SimpleLauncher.Core.Services.Dialogs;
 using SimpleLauncher.Core.Services.Lifecycle;
+using SimpleLauncher.Core.Services.PlatformServices;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
 
 namespace SimpleLauncher.Core.Services.GameLauncher.MountFiles;
@@ -20,16 +23,23 @@ public class MountChdFiles : IMountChdFiles
 
     private readonly ILogger _logger;
     private readonly IPlatformCapabilities _platformCapabilities;
+    private readonly IExternalLinkService _externalLinks;
+    private readonly IConfiguration? _configuration;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="MountChdFiles" /> class.
     /// </summary>
     /// <param name="logger">The logger instance.</param>
     /// <param name="platformCapabilities">Host platform capabilities for mount backend selection.</param>
-    public MountChdFiles(ILogger logger, IPlatformCapabilities platformCapabilities)
+    /// <param name="externalLinks">Optional external-link adapter used for Dokan help pages.</param>
+    /// <param name="configuration">Optional application configuration containing the Dokan URL.</param>
+    public MountChdFiles(ILogger logger, IPlatformCapabilities platformCapabilities,
+        IExternalLinkService? externalLinks = null, IConfiguration? configuration = null)
     {
         _logger = logger;
         _platformCapabilities = platformCapabilities;
+        _externalLinks = externalLinks ?? new SystemExternalLinkService();
+        _configuration = configuration;
     }
 
     private string ChdMounterRelativePath => GetPlatformExecutableRelativePath();
@@ -54,7 +64,7 @@ public class MountChdFiles : IMountChdFiles
             const string errorMessage = "Dokan driver not found. Cannot mount CHD.";
             _logger.Debug($"[MountChdFiles.MountAsync] Error: {errorMessage}");
             logErrors.Information(errorMessage);
-            await messageBox.DokanDriverNotInstalledMessageBoxAsync();
+            await messageBox.DokanDriverNotInstalledAsync(_externalLinks, _configuration, logger: _logger);
             return new MountChdDrive(logErrors, _logger);
         }
 
@@ -67,7 +77,7 @@ public class MountChdFiles : IMountChdFiles
             var errorMessage = $"CHDMounter not found at {ChdMounterRelativePath}. Cannot mount CHD.";
             _logger.Debug($"[MountChdFiles.MountAsync] Error: {errorMessage}");
             logErrors.Warning(errorMessage);
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
             return new MountChdDrive(logErrors, _logger);
         }
 
@@ -121,7 +131,7 @@ public class MountChdFiles : IMountChdFiles
                 }
 
                 mountProcess.Dispose();
-                await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync(exitCode);
+                await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, exitCode, _logger);
                 return new MountChdDrive(logErrors, _logger);
             }
 
@@ -162,7 +172,7 @@ public class MountChdFiles : IMountChdFiles
 
             mountProcess.Dispose();
 
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
             return new MountChdDrive(logErrors, _logger);
         }
     }
@@ -191,7 +201,7 @@ public class MountChdFiles : IMountChdFiles
             const string errorMessage = "Mounting CHD is not supported on this platform.";
             _logger.Debug($"[MountChdFiles] {errorMessage}");
             logErrors.Information(errorMessage);
-            await messageBox.DokanDriverNotInstalledMessageBoxAsync();
+            await messageBox.DokanDriverNotInstalledAsync(_externalLinks, _configuration, logger: _logger);
             return;
         }
 
@@ -200,7 +210,7 @@ public class MountChdFiles : IMountChdFiles
             const string errorMessage = "Dokan driver not found. Cannot mount CHD.";
             _logger.Debug($"[MountChdFiles] Error: {errorMessage}");
             logErrors.Information(errorMessage);
-            await messageBox.DokanDriverNotInstalledMessageBoxAsync();
+            await messageBox.DokanDriverNotInstalledAsync(_externalLinks, _configuration, logger: _logger);
             return;
         }
 
@@ -213,7 +223,7 @@ public class MountChdFiles : IMountChdFiles
             var errorMessage = $"CHDMounter not found at {ChdMounterRelativePath}. Cannot mount CHD.";
             _logger.Debug($"[MountChdFiles] Error: {errorMessage}");
             logErrors.Warning(errorMessage);
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
             return;
         }
 
@@ -275,7 +285,7 @@ public class MountChdFiles : IMountChdFiles
                 }
 
                 mountProcess.Dispose();
-                await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync(exitCode);
+                await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, exitCode, _logger);
                 return;
             }
 
@@ -311,7 +321,7 @@ public class MountChdFiles : IMountChdFiles
                                  $"{exitCodeInfoInCatch}";
             logErrors.Error(ex, contextMessage);
 
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
         }
     }
 
@@ -342,7 +352,7 @@ public class MountChdFiles : IMountChdFiles
             const string errorMessage = "Mounting CHD is not supported on this platform.";
             _logger.Debug($"[MountChdFiles] {errorMessage}");
             logErrors.Information(errorMessage);
-            await messageBox.DokanDriverNotInstalledMessageBoxAsync();
+            await messageBox.DokanDriverNotInstalledAsync(_externalLinks, _configuration, logger: _logger);
             return;
         }
 
@@ -351,7 +361,7 @@ public class MountChdFiles : IMountChdFiles
             const string errorMessage = "Dokan driver not found. Cannot mount CHD.";
             _logger.Debug($"[MountChdFiles] Error: {errorMessage}");
             logErrors.Information(errorMessage);
-            await messageBox.DokanDriverNotInstalledMessageBoxAsync();
+            await messageBox.DokanDriverNotInstalledAsync(_externalLinks, _configuration, logger: _logger);
             return;
         }
 
@@ -364,7 +374,7 @@ public class MountChdFiles : IMountChdFiles
             var errorMessage = $"CHDMounter not found at {ChdMounterRelativePath}. Cannot mount CHD.";
             _logger.Debug($"[MountChdFiles] Error: {errorMessage}");
             logErrors.Warning(errorMessage);
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
             return;
         }
 
@@ -430,7 +440,7 @@ public class MountChdFiles : IMountChdFiles
                 }
 
                 mountProcess.Dispose();
-                await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync(exitCode);
+                await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, exitCode, _logger);
                 return;
             }
 
@@ -466,7 +476,7 @@ public class MountChdFiles : IMountChdFiles
                                  $"{exitCodeInfoInCatch}";
             logErrors.Error(ex, contextMessage);
 
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
         }
     }
 

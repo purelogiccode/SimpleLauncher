@@ -15,6 +15,7 @@ using SimpleLauncher.Core.Services.CleanAndDeleteFiles;
 using FileLock = SimpleLauncher.Core.Services.CheckForFileLock.CheckForFileLockService;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
 using SimpleLauncher.Core.Services.Dialogs;
+using SimpleLauncher.Core.Services.PlatformServices;
 
 namespace SimpleLauncher.Core.Services.ExtractFiles;
 
@@ -26,6 +27,7 @@ public class ExtractionService : IExtractionService
 {
     private readonly ILogger _logger;
     private readonly IMessageBoxLibraryService _messageBoxLibrary;
+    private readonly IExternalLinkService _externalLinks;
     private readonly string _tempFolder = Path.Combine(Path.GetTempPath(), "SimpleLauncher");
 
     /// <summary>
@@ -33,10 +35,13 @@ public class ExtractionService : IExtractionService
     /// </summary>
     /// <param name="messageBoxLibrary">Service for displaying user-facing message boxes.</param>
     /// <param name="logger">Error logging service.</param>
-    public ExtractionService(IMessageBoxLibraryService messageBoxLibrary, ILogger logger)
+    /// <param name="externalLinks">Optional external-link adapter used to open the temporary folder.</param>
+    public ExtractionService(IMessageBoxLibraryService messageBoxLibrary, ILogger logger,
+        IExternalLinkService? externalLinks = null)
     {
         _messageBoxLibrary = messageBoxLibrary;
         _logger = logger;
+        _externalLinks = externalLinks ?? new SystemExternalLinkService();
     }
 
     /// <summary>
@@ -140,7 +145,8 @@ public class ExtractionService : IExtractionService
                 _logger.Information(contextMessage);
 
                 // Notify user, passing the directory of the locked archive
-                await _messageBoxLibrary.FileIsLockedMessageBoxAsync(Path.GetDirectoryName(archivePath));
+                await _messageBoxLibrary.ExtractionFileLockedAsync(_externalLinks, Path.GetDirectoryName(archivePath),
+                    _logger);
 
                 return false;
             }

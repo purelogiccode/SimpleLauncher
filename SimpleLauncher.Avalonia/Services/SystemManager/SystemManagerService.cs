@@ -6,6 +6,7 @@ using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services;
 using SimpleLauncher.Core.Services.CheckPaths;
+using SimpleLauncher.Core.Services.Dialogs;
 using SimpleLauncher.Core.Services.FileSystem;
 using SimpleLauncher.Core.Services.SystemConfiguration;
 using SimpleLauncher.Core.Services.UnifiedSettings;
@@ -38,15 +39,18 @@ internal class SystemManagerService
     private readonly IConfiguration _configuration;
     private readonly ILogger? _logger;
     private readonly IMessageBoxLibraryService? _messageBox;
+    private readonly IApplicationRecoveryService? _recovery;
     private List<SystemManagerConfig>? _cachedSystems;
 
     public SystemManagerService(IConfiguration configuration, IMessageBoxLibraryService? messageBox = null,
-        ILogger? logErrors = null, IAppDataStore? appDataStore = null)
+        ILogger? logErrors = null, IAppDataStore? appDataStore = null,
+        IApplicationRecoveryService? recovery = null)
     {
         _appDataStore = appDataStore ?? new UnifiedSettingsDatabaseStore();
         _configuration = configuration;
         _messageBox = messageBox;
         _logger = logErrors;
+        _recovery = recovery;
     }
 
     // ── Read ──────────────────────────────────────────────────────────
@@ -251,8 +255,8 @@ internal class SystemManagerService
         {
             if (_messageBox is not null)
             {
-                await _messageBox.SystemXmlIsCorruptedMessageBoxAsync(
-                    PathHelper.ResolveLogFilePath(_configuration));
+                await _messageBox.SystemXmlIsCorruptedAsync(
+                    PathHelper.ResolveLogFilePath(_configuration), _recovery, _logger);
             }
 
             var backup = FindLatestBackup(path);

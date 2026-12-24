@@ -55,7 +55,7 @@ public class SystemPlatformCapabilitiesTests
         await using var drive = await mount.MountAsync("game.iso", logErrors.Object, messageBox.Object);
 
         Assert.False(drive.IsMounted);
-        messageBox.Verify(m => m.DokanDriverNotInstalledMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => IsDokanDialog(r))), Times.Once);
         logErrors.Verify(l => l.Information("Mounting XISO is not supported on this platform."), Times.Once);
     }
 
@@ -71,7 +71,7 @@ public class SystemPlatformCapabilitiesTests
         await using var drive = await mount.MountAsync("game.iso", logErrors.Object, messageBox.Object);
 
         Assert.False(drive.IsMounted);
-        messageBox.Verify(m => m.DokanDriverNotInstalledMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => IsDokanDialog(r))), Times.Once);
         logErrors.Verify(l => l.Information("Dokan driver not found. Cannot mount ISO."), Times.Once);
     }
 
@@ -87,8 +87,8 @@ public class SystemPlatformCapabilitiesTests
         await using var drive = await mount.MountAsync("game.chd", null, logErrors.Object, messageBox.Object);
 
         Assert.False(drive.IsMounted);
-        messageBox.Verify(m => m.DokanDriverNotInstalledMessageBoxAsync(), Times.Never);
-        messageBox.Verify(m => m.ThereWasAnErrorMountingTheFileMessageBoxAsync(It.IsAny<int?>()), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => IsDokanDialog(r))), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => IsMountErrorDialog(r))), Times.Never);
         logger.Verify(l => l.Warning(It.IsAny<string>()), Times.Never);
         logErrors.Verify(
             l => l.Information("FUSE is not available on this system; skipping the CHDMounter mount."),
@@ -111,7 +111,7 @@ public class SystemPlatformCapabilitiesTests
 
         await strategy.ExecuteAsync(CreateXboxContext("game.cso", "Xemu"), new Mock<ILauncherService>().Object);
 
-        messageBox.Verify(m => m.ThereWasAnErrorMountingTheFileMessageBoxAsync(It.IsAny<int?>()), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => IsMountErrorDialog(r))), Times.Once);
     }
 
     [Fact]
@@ -130,7 +130,19 @@ public class SystemPlatformCapabilitiesTests
 
         await strategy.ExecuteAsync(CreateXboxContext("game.cso", "Xemu"), new Mock<ILauncherService>().Object);
 
-        messageBox.Verify(m => m.ThereWasAnErrorMountingTheFileMessageBoxAsync(It.IsAny<int?>()), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => IsMountErrorDialog(r))), Times.Never);
+    }
+
+    private static bool IsDokanDialog(UserDialogRequest request)
+    {
+        return request.ResolveMessage(static key => key).StartsWith("DokanDriverNotFound",
+            StringComparison.Ordinal);
+    }
+
+    private static bool IsMountErrorDialog(UserDialogRequest request)
+    {
+        return request.ResolveMessage(static key => key).StartsWith("SimpleLaunchercouldnotmount",
+            StringComparison.Ordinal);
     }
 
     private static Mock<IPlatformCapabilities> CreateCapabilities(bool isWindows, bool dokan = false,

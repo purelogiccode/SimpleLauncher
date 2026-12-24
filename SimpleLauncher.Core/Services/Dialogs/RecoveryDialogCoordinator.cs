@@ -122,6 +122,43 @@ public static class RecoveryDialogCoordinator
     }
 
     /// <summary>
+    ///     Shows the corrupt-system.xml recovery prompt, optionally opens the error log on Yes,
+    ///     and then shuts the application down.
+    /// </summary>
+    /// <param name="dialogs">The dialog service used to display the prompts.</param>
+    /// <param name="logPath">The full path to the log file, if available.</param>
+    /// <param name="recovery">Host recovery actions; may be null in unit tests.</param>
+    /// <param name="logger">Optional logger for log-open failures.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    public static async Task SystemXmlIsCorruptedAsync(this IUserDialogService dialogs, string? logPath,
+        IApplicationRecoveryService? recovery, ILogger? logger = null)
+    {
+        ArgumentNullException.ThrowIfNull(dialogs);
+        if (dialogs is IUserDialogAvailability { HasDialogOwner: false }) return;
+
+        var message = UserDialogText.Concat(
+            UserDialogText.Localized("systemxmliscorrupted"),
+            UserDialogText.Literal(" "),
+            UserDialogText.Localized("Pleasefixitmanuallyordeleteit"),
+            UserDialogText.Literal("\n\n"),
+            UserDialogText.Localized("Ifyouchoosetodeleteit"),
+            UserDialogText.Literal("\n\n"),
+            UserDialogText.Localized("Theapplicationwillshutdown"),
+            UserDialogText.Localized("Wouldyouliketoopentheerroruserlog"));
+        var request = UserDialogRequest.Compose(message, UserDialogText.Localized("Error"),
+            MessageBoxButton.YesNo, MessageBoxImage.Error);
+
+        var result = await dialogs.ShowDialogAsync(request);
+        if (result == MessageBoxResult.Yes &&
+            !LaunchErrorDialogCoordinator.TryOpenLogFile(logPath, logger))
+        {
+            await dialogs.ShowAsync(UserDialogRequest.Error("Thefileerroruserlog", "Error"));
+        }
+
+        recovery?.Shutdown();
+    }
+
+    /// <summary>
     ///     Shows the missing-required-files prompt. Yes triggers reinstall; No explains the shutdown
     ///     and then shuts the application down.
     /// </summary>

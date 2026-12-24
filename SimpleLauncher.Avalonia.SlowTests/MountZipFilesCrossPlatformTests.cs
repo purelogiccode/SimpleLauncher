@@ -178,7 +178,7 @@ public class MountZipFilesCrossPlatformTests
             // The extraction directory is removed once the emulator has exited.
             Assert.False(Directory.Exists(Path.GetDirectoryName(launchedPath)));
 
-            messageBox.Verify(m => m.ThereWasAnErrorMountingTheFileMessageBoxAsync(It.IsAny<int?>()), Times.Never);
+            messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(static key => key).StartsWith("SimpleLaunchercouldnotmount", StringComparison.Ordinal))), Times.Never);
         }
         finally
         {

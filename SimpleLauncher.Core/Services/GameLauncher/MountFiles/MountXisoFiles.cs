@@ -1,9 +1,12 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.BundledTools;
+using SimpleLauncher.Core.Services.Dialogs;
 using SimpleLauncher.Core.Services.Lifecycle;
+using SimpleLauncher.Core.Services.PlatformServices;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
 
 namespace SimpleLauncher.Core.Services.GameLauncher.MountFiles;
@@ -17,16 +20,23 @@ public class MountXisoFiles : IMountXisoFiles
 {
     private readonly ILogger _logger;
     private readonly IPlatformCapabilities _platformCapabilities;
+    private readonly IExternalLinkService _externalLinks;
+    private readonly IConfiguration? _configuration;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="MountXisoFiles" /> class.
     /// </summary>
     /// <param name="logger">The logger instance.</param>
     /// <param name="platformCapabilities">Host platform capabilities for mount backend selection.</param>
-    public MountXisoFiles(ILogger logger, IPlatformCapabilities platformCapabilities)
+    /// <param name="externalLinks">Optional external-link adapter used for Dokan help pages.</param>
+    /// <param name="configuration">Optional application configuration containing the Dokan URL.</param>
+    public MountXisoFiles(ILogger logger, IPlatformCapabilities platformCapabilities,
+        IExternalLinkService? externalLinks = null, IConfiguration? configuration = null)
     {
         _logger = logger;
         _platformCapabilities = platformCapabilities;
+        _externalLinks = externalLinks ?? new SystemExternalLinkService();
+        _configuration = configuration;
     }
 
     /// <inheritdoc />
@@ -70,7 +80,7 @@ public class MountXisoFiles : IMountXisoFiles
             const string unsupportedMessage = "Mounting XISO is not supported on this platform.";
             _logger.Debug($"[MountXisoFiles.MountAsync] {unsupportedMessage}");
             logErrors.Information(unsupportedMessage);
-            await messageBox.DokanDriverNotInstalledMessageBoxAsync();
+            await messageBox.DokanDriverNotInstalledAsync(_externalLinks, _configuration, logger: _logger);
             return new MountXisoDrive(logErrors, _logger);
         }
 
@@ -79,7 +89,7 @@ public class MountXisoFiles : IMountXisoFiles
             const string errorMessage = "Dokan driver not found. Cannot mount ISO.";
             _logger.Debug($"[MountXisoFiles.MountAsync] Error: {errorMessage}");
             logErrors.Information(errorMessage);
-            await messageBox.DokanDriverNotInstalledMessageBoxAsync();
+            await messageBox.DokanDriverNotInstalledAsync(_externalLinks, _configuration, logger: _logger);
             return new MountXisoDrive(logErrors, _logger);
         }
 
@@ -89,7 +99,7 @@ public class MountXisoFiles : IMountXisoFiles
             var unsupportedMessage = "No SimpleXisoDrive payload exists for this platform/architecture.";
             _logger.Debug($"[MountXisoFiles.MountAsync] {unsupportedMessage}");
             logErrors.Information(unsupportedMessage);
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
             return new MountXisoDrive(logErrors, _logger);
         }
 
@@ -102,7 +112,7 @@ public class MountXisoFiles : IMountXisoFiles
             var errorMessage = $"{Path.GetFileName(toolRelativePath)} not found. Cannot mount ISO.";
             _logger.Debug($"[MountXisoFiles.MountAsync] Error: {errorMessage}");
             logErrors.Information(errorMessage);
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
             return new MountXisoDrive(logErrors, _logger);
         }
 
@@ -112,7 +122,7 @@ public class MountXisoFiles : IMountXisoFiles
             const string errorMessage = "No available drive letters found to mount the ISO.";
             _logger.Debug($"[MountXisoFiles.MountAsync] Error: {errorMessage}");
             logErrors.Information(errorMessage);
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
             return new MountXisoDrive(logErrors, _logger);
         }
 
@@ -176,7 +186,7 @@ public class MountXisoFiles : IMountXisoFiles
                 }
 
                 mountProcess.Dispose();
-                await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync(mountResult.ExitCode);
+                await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, mountResult.ExitCode, _logger);
                 return new MountXisoDrive(logErrors, _logger);
             }
 
@@ -216,7 +226,7 @@ public class MountXisoFiles : IMountXisoFiles
 
             mountProcess.Dispose();
 
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
             return new MountXisoDrive(logErrors, _logger);
         }
     }

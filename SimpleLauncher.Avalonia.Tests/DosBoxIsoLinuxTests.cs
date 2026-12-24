@@ -73,7 +73,7 @@ public class DosBoxIsoLinuxTests : IDisposable
             It.IsAny<string>(), It.IsAny<ILogger>(), It.IsAny<IMessageBoxLibraryService>()), Times.Never);
         mountIso.Verify(m => m.ExecutePowerShellDismountCommandAsync(
             It.IsAny<string>(), It.IsAny<ILogger>(), It.IsAny<IMessageBoxLibraryService>()), Times.Never);
-        messageBox.Verify(m => m.ThereWasAnErrorMountingTheFileMessageBoxAsync(It.IsAny<int?>()), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(static key => key).StartsWith("SimpleLaunchercouldnotmount", StringComparison.Ordinal))), Times.Never);
         messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Couldnotfindafilewiththeextensiondefined", "Error", additionalMessageKeys: new[] { "Pleaseeditthissystemto" })), Times.Never);
         messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("Therewasanerrorlaunchingthisgame", StringComparison.Ordinal))), Times.Never);
         messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("SimpleLaunchercouldnotlaunchthisgame", StringComparison.Ordinal))), Times.Never);
@@ -113,7 +113,7 @@ public class DosBoxIsoLinuxTests : IDisposable
         await strategy.ExecuteAsync(CreateContext(isoPath), launcher.Object);
 
         messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Couldnotfindafilewiththeextensiondefined", "Error", additionalMessageKeys: new[] { "Pleaseeditthissystemto" })), Times.Once);
-        messageBox.Verify(m => m.ThereWasAnErrorMountingTheFileMessageBoxAsync(It.IsAny<int?>()), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(static key => key).StartsWith("SimpleLaunchercouldnotmount", StringComparison.Ordinal))), Times.Never);
         mountIso.Verify(m => m.ExecutePowerShellMountCommandAsync(
             It.IsAny<string>(), It.IsAny<ILogger>(), It.IsAny<IMessageBoxLibraryService>()), Times.Never);
         launcher.Verify(l => l.LaunchRegularEmulatorAsync(

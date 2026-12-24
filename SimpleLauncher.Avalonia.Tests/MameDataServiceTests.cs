@@ -1,5 +1,4 @@
 using MessagePack;
-using Microsoft.Extensions.Configuration;
 using Moq;
 using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Avalonia.Services.AvaloniaServices;
@@ -132,8 +131,7 @@ public class MameDataServiceTests
         // "No window available" when no window existed yet, surfacing as unobserved
         // task exceptions (Error → bug report). With no owner the dialogs must
         // silently no-op instead of faulting.
-        var service = new MessageBoxLibraryService(new ThrowingWindowContext(),
-            new ConfigurationBuilder().Build(), new LocalizationService());
+        var service = new MessageBoxLibraryService(new ThrowingWindowContext(), new LocalizationService());
         var recovery = new Mock<IApplicationRecoveryService>();
         IUserDialogService dialogs = service;
 

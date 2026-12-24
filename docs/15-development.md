@@ -351,18 +351,21 @@ script renames it to `SimpleLauncher.exe`.
   `ConfigurationInjectionDialogCoordinator.cs`; MAME and Geolith help warnings live in
   `EmulatorErrorDialogCoordinator.cs`; manual-update and updater-launch guidance live in
   `UpdateDialogCoordinator.cs`; parameters.md/mame.dat/history/required-files reinstall or shutdown
-  prompts live in `RecoveryDialogCoordinator.cs`. All sit over `IUserDialogService` with external
-  URL/folder launching through `IExternalLinkService` (`AvaloniaExternalLinkService` wrapping
-  `ExternalLinkHelper` and the window's `TopLevel`, with `SystemExternalLinkService` as a Core
-  fallback) and reinstall/quit actions through `IApplicationRecoveryService`
-  (`AvaloniaApplicationRecoveryService` delegating to the update and quit services), keeping the
-  dialog adapter free of process-launch and message-catalog logic. The remaining 4 helpers on
-  `IMessageBoxLibraryService` are compact UI-side-effect workflows (folder-lock, system.xml repair,
-  and mount/Dokan notices) that migrate incrementally. `DetectMissingResourceStringsTests` scans both
-  keyed request factories and `UserDialogText.Localized` keys for missing resource strings;
-  `EmulatorErrorDialogCoordinatorTests`, `UpdateDialogCoordinatorTests`, and
-  `RecoveryDialogCoordinatorTests` cover coordinator requests, external-link behavior, and
-  reinstall/shutdown actions.
+  prompts and the corrupt system.xml recovery prompt live in `RecoveryDialogCoordinator.cs`;
+  mount-failure and Dokan-driver prompts live in `MountDialogCoordinator.cs`. All sit over
+  `IUserDialogService` with external URL/folder launching through `IExternalLinkService`
+  (`AvaloniaExternalLinkService` wrapping `ExternalLinkHelper` and the window's `TopLevel`, with
+  `SystemExternalLinkService` as a Core fallback) and reinstall/quit actions through
+  `IApplicationRecoveryService` (`AvaloniaApplicationRecoveryService` delegating to the update and
+  quit services), keeping the dialog adapter free of process-launch and message-catalog logic.
+  `IMessageBoxLibraryService` is now an empty compatibility marker (down from 311 helpers), and
+  `MessageBoxLibraryService` is a ~128-line UI adapter; new code uses `IUserDialogService` directly.
+  `IUserDialogAvailability` lets recovery workflows skip follow-up shutdown when no dialog owner is
+  available. `DetectMissingResourceStringsTests` scans both keyed request factories and
+  `UserDialogText.Localized` keys for missing resource strings; `EmulatorErrorDialogCoordinatorTests`,
+  `UpdateDialogCoordinatorTests`, `RecoveryDialogCoordinatorTests`, `MountDialogCoordinatorTests`,
+  and `DialogWorkflowCoordinatorTests` cover coordinator requests, external-link/folder behavior,
+  and reinstall/shutdown actions.
   `GamePadController` defers Windows XInput/DirectInput hardware initialization until
   `StartAsync`, so resolving the DI graph or constructing test doubles never probes or acquires a
   gamepad.

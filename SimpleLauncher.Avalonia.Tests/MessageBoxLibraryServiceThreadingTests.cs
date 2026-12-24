@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Avalonia.Services.AvaloniaServices;
 using SimpleLauncher.Core.Interfaces;
@@ -31,8 +30,7 @@ public class MessageBoxLibraryServiceThreadingTests
         Window? dialog = null;
         try
         {
-            var service = new MessageBoxLibraryService(new StubWindowContext(owner),
-                new ConfigurationBuilder().Build(), new LocalizationService());
+            var service = new MessageBoxLibraryService(new StubWindowContext(owner), new LocalizationService());
 
             // Store scanners run on the thread pool; the timeout dialog must be marshaled
             // to the UI thread instead of constructing an Avalonia window on the worker.
@@ -70,8 +68,7 @@ public class MessageBoxLibraryServiceThreadingTests
         Window? dialog = null;
         try
         {
-            var service = new MessageBoxLibraryService(new StubWindowContext(owner),
-                new ConfigurationBuilder().Build(), new LocalizationService());
+            var service = new MessageBoxLibraryService(new StubWindowContext(owner), new LocalizationService());
 
             var dialogTask = service.ShowAsync(
                 UserDialogRequest.Info("Thereisnocoverfileassociated", "Covernotfound"));
@@ -113,8 +110,7 @@ public class MessageBoxLibraryServiceThreadingTests
         Window? dialog = null;
         try
         {
-            var service = new MessageBoxLibraryService(new StubWindowContext(owner),
-                new ConfigurationBuilder().Build(), new LocalizationService());
+            var service = new MessageBoxLibraryService(new StubWindowContext(owner), new LocalizationService());
 
             var dialogTask = service.ShowDialogAsync(
                 UserDialogRequest.Question("Pleaseenterasearchterm", "Warning"));

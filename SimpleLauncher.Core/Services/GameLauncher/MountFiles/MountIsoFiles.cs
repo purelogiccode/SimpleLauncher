@@ -1,8 +1,11 @@
 using System.Diagnostics;
 using System.Text;
+using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
+using SimpleLauncher.Core.Services.Dialogs;
 using SimpleLauncher.Core.Services.Lifecycle;
+using SimpleLauncher.Core.Services.PlatformServices;
 
 namespace SimpleLauncher.Core.Services.GameLauncher.MountFiles;
 
@@ -20,14 +23,21 @@ public class MountIsoFiles : IMountIsoFiles
         additionalMessageKeys: ["ThisistypicallycausedbyGroup", "SimpleLaunchercannotperform"]);
 
     private readonly ILogger _logger;
+    private readonly IExternalLinkService _externalLinks;
+    private readonly IConfiguration? _configuration;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="MountIsoFiles" /> class.
     /// </summary>
     /// <param name="logger">The logger instance.</param>
-    public MountIsoFiles(ILogger logger)
+    /// <param name="externalLinks">Optional external-link adapter used for Dokan help pages.</param>
+    /// <param name="configuration">Optional application configuration containing the Dokan URL.</param>
+    public MountIsoFiles(ILogger logger, IExternalLinkService? externalLinks = null,
+        IConfiguration? configuration = null)
     {
         _logger = logger;
+        _externalLinks = externalLinks ?? new SystemExternalLinkService();
+        _configuration = configuration;
     }
 
     /// <summary>
@@ -58,7 +68,7 @@ public class MountIsoFiles : IMountIsoFiles
             logErrors.Warning(contextMessage);
 
             // Notify user
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
 
             return;
         }
@@ -75,7 +85,7 @@ public class MountIsoFiles : IMountIsoFiles
             {
                 // Error already logged by ExecutePowerShellMountCommandAsync
                 // User already notified by ExecutePowerShellMountCommandAsync or will be here
-                await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+                await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
                 return;
             }
 
@@ -97,7 +107,7 @@ public class MountIsoFiles : IMountIsoFiles
                 logErrors.Warning(errorMessage);
 
                 // Notify user
-                await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+                await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
 
                 // The resource scope will attempt to dismount.
                 return;
@@ -121,7 +131,7 @@ public class MountIsoFiles : IMountIsoFiles
                 logErrors.Error(new FileNotFoundException(errorMessage), errorMessage);
 
                 // Notify user
-                await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+                await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
 
                 return;
             }
@@ -145,7 +155,7 @@ public class MountIsoFiles : IMountIsoFiles
             logErrors.Error(ex, contextMessage);
 
             // Notify user
-            await messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
+            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
         }
     }
 

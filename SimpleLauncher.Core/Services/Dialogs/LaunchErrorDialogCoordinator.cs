@@ -237,7 +237,7 @@ public static class LaunchErrorDialogCoordinator
     ///     plain text editor, and returns false (never throws) so callers can show an accurate message
     ///     instead of reporting a Win32Exception as an application bug (bug 70618).
     /// </remarks>
-    private static bool TryOpenLogFile(string? logPath, ILogger? logger)
+    internal static bool TryOpenLogFile(string? logPath, ILogger? logger)
     {
         string actualPath;
         try
