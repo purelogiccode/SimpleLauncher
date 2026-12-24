@@ -367,7 +367,10 @@ script renames it to `SimpleLauncher.exe`.
   `UnifiedSettingsDatabaseStore` is the SQLite implementation used by DI; settings, favorites,
   play-history, system manager, system configuration writer, Edit System backup, and legacy
   migrator accept an injected store for hermetic tests; `UnifiedSettingsDatabaseStore` is the
-  only direct SQLite caller (architecture-guarded).
+  only direct SQLite caller (architecture-guarded). `LegacyMigrationTests` covers migration,
+  merge, corrupt-database quarantine/import, pre-merge database backups, and failed-write
+  cleanup/retry behavior; `UnifiedSettingsDatabaseTests` covers corrupt-file quarantine and
+  independent database backups.
   `IUserDialogService`/`UserDialogRequest`/`UserDialogText` (`Core/Interfaces`, `Core/Models`) is
   the keyed dialog contract: callers pass localization keys, button/icon choices, optional extra
   paragraphs and format arguments, or compose dynamic messages from localized and literal text

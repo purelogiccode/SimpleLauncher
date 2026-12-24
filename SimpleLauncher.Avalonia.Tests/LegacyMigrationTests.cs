@@ -537,6 +537,107 @@ public sealed class LegacyMigrationTests : IDisposable
             Times.Never);
     }
 
+    [Fact]
+    public void Migrate_CorruptDatabaseWithLegacyFiles_QuarantinesAndImports()
+    {
+        File.WriteAllText(_dbPath, "not a sqlite database");
+        WriteLegacyFavorites(("game1.zip", "NES"));
+
+        var logger = TestDependencies.Logger();
+        var result = AvaloniaLegacyMigrator.EnsureMigrated(
+            TestEnvironment.ConfigurationFromJson("{\"SystemXmlPath\": \"system.xml\"}"),
+            logger.Object,
+            new WindowsCredentialProtector(),
+            _dbPath,
+            _legacyFolder);
+
+        Assert.Equal(MigrationStatus.Migrated, result.Status);
+        Assert.Equal(1, result.Favorites);
+        Assert.True(UnifiedSettingsDatabase.IsValidDatabase(_dbPath));
+        Assert.Single(UnifiedSettingsDatabase.LoadFavorites(_dbPath));
+
+        // The unreadable pre-existing database is preserved for recovery, not silently lost.
+        var backup = Assert.Single(Directory.GetFiles(
+            Path.GetDirectoryName(_dbPath)!, "settings.dat.corrupt.*.bak"));
+        Assert.Equal("not a sqlite database", File.ReadAllText(backup));
+
+        // The imported legacy file is shelved only after the database verified the write.
+        Assert.False(File.Exists(Path.Combine(_legacyFolder, "favorites.dat")));
+        Assert.Single(Directory.GetFiles(_legacyFolder, "favorites.dat.*.bak"));
+    }
+
+    [Fact]
+    public void Merge_CreatesPreMergeBackupBeforeWriting()
+    {
+        var logger = TestDependencies.Logger();
+        var config = TestEnvironment.ConfigurationFromJson("{\"SystemXmlPath\": \"system.xml\"}");
+        var first = AvaloniaLegacyMigrator.EnsureMigrated(
+            config, logger.Object, new WindowsCredentialProtector(), _dbPath, _legacyFolder);
+        Assert.Equal(MigrationStatus.FreshCreated, first.Status);
+
+        UnifiedSettingsDatabase.SaveAppSettings(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Language"] = "de"
+        }, _dbPath);
+        WriteLegacyFavorites(("restored.zip", "NES"));
+
+        AvaloniaLegacyMigrator.ResetForTests();
+        var result = AvaloniaLegacyMigrator.EnsureMigrated(
+            config, logger.Object, new WindowsCredentialProtector(), _dbPath, _legacyFolder);
+
+        Assert.Equal(MigrationStatus.Merged, result.Status);
+        Assert.Single(UnifiedSettingsDatabase.LoadFavorites(_dbPath));
+
+        // The pre-merge snapshot captures the database before the legacy favorite is merged in.
+        var backup = Assert.Single(Directory.GetFiles(
+            Path.GetDirectoryName(_dbPath)!, "settings.dat.premerge.*.bak"));
+        Assert.True(UnifiedSettingsDatabase.IsValidDatabase(backup));
+        Assert.Equal("de", UnifiedSettingsDatabase.GetAppSetting("Language", backup));
+        Assert.Empty(UnifiedSettingsDatabase.LoadFavorites(backup));
+    }
+
+    [Fact]
+    public void Migrate_FailedInitialWrite_RemovesNewDatabaseAndRetriesCleanly()
+    {
+        WriteLegacyFavorites(("game1.zip", "NES"));
+        var logger = TestDependencies.Logger();
+        var config = TestEnvironment.ConfigurationFromJson("{\"SystemXmlPath\": \"system.xml\"}");
+        var journalCleanupCalls = 0;
+        var failingStore = new Mock<IAppDataStore>();
+        failingStore.Setup(s => s.EnsureCreated(It.IsAny<string?>(), It.IsAny<ILogger?>()))
+            .Callback<string?, ILogger?>((path, _) => File.WriteAllText(path!, "partial-database"));
+        failingStore.Setup(s => s.DeleteJournalSiblings(It.IsAny<string>(), It.IsAny<ILogger?>()))
+            .Callback<string, ILogger?>((_, _) => journalCleanupCalls++);
+        failingStore.Setup(s => s.SaveAllTables(
+                It.IsAny<IReadOnlyList<FavoriteRecord>>(),
+                It.IsAny<IReadOnlyList<PlayHistoryRecord>>(),
+                It.IsAny<IReadOnlyDictionary<string, string>>(),
+                It.IsAny<IReadOnlyDictionary<string, string>>(),
+                It.IsAny<IReadOnlyList<SystemPlayTimeRecord>>(),
+                It.IsAny<IReadOnlyDictionary<string, string>>(),
+                It.IsAny<string?>()))
+            .Throws(new IOException("Simulated database write failure"));
+
+        var failed = AvaloniaLegacyMigrator.EnsureMigrated(
+            config, logger.Object, new WindowsCredentialProtector(), _dbPath, _legacyFolder,
+            appDataStore: failingStore.Object);
+
+        Assert.Equal(MigrationStatus.Failed, failed.Status);
+        Assert.False(File.Exists(_dbPath));
+        Assert.Equal(1, journalCleanupCalls);
+        Assert.True(File.Exists(Path.Combine(_legacyFolder, "favorites.dat")));
+        Assert.Empty(Directory.GetFiles(_legacyFolder, "favorites.dat.*.bak"));
+
+        // The failure releases the once-per-process guard, so a retry in the same run imports cleanly.
+        var retry = AvaloniaLegacyMigrator.EnsureMigrated(
+            config, logger.Object, new WindowsCredentialProtector(), _dbPath, _legacyFolder);
+
+        Assert.Equal(MigrationStatus.Migrated, retry.Status);
+        Assert.True(UnifiedSettingsDatabase.IsValidDatabase(_dbPath));
+        Assert.Single(UnifiedSettingsDatabase.LoadFavorites(_dbPath));
+        Assert.False(File.Exists(Path.Combine(_legacyFolder, "favorites.dat")));
+    }
+
     private static SystemManagerConfig BuildSystemConfig(string systemName, string imageFolder)
     {
         return new SystemManagerConfig
