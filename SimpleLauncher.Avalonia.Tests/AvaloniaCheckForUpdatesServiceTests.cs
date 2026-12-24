@@ -349,6 +349,34 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SilentCheck_UpdaterAssetMissingFromRelease_GuidesToManualWithoutError()
+    {
+        var httpClient = new HttpClient(new FakeMessageHandler(_ =>
+            Json(GitHubReleaseJson("v9.9.9", AvaloniaCheckForUpdatesService.ReleaseAssetName("9.9.9", Rid)))));
+        var httpClientFactory = new Mock<IHttpClientFactory>();
+        httpClientFactory.Setup(f => f.CreateClient(It.IsAny<string>())).Returns(httpClient);
+        var messageBox = new Mock<IMessageBoxLibraryService>();
+        messageBox.Setup(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r =>
+                r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))))
+            .ReturnsAsync(CoreMessageBoxResult.Yes);
+        var logger = new Mock<ILogger>();
+        var lifetime = new Mock<IApplicationLifetime>();
+        Directory.CreateDirectory(_updaterDir);
+        var service = new AvaloniaCheckForUpdatesService(httpClientFactory.Object, messageBox.Object,
+            logger.Object, lifetime.Object, _updaterDir);
+
+        await service.SilentCheckForUpdatesAsync();
+
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r =>
+            r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))), Times.Once);
+        messageBox.Verify(m => m.InstallUpdateManuallyMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.UpdaterLaunchFailedMessageBoxAsync(), Times.Never);
+        logger.Verify(l => l.Error(It.IsAny<Exception>(), It.IsAny<string>()), Times.Never);
+        logger.Verify(l => l.Error(It.IsAny<string>()), Times.Never);
+        lifetime.Verify(l => l.Shutdown(), Times.Never);
+    }
+
+    [Fact]
     public async Task ManualCheck_NewerVersionOnGitHub_UserDeclines_NoUpdaterFlow()
     {
         var (service, messageBox, lifetime) = CreateService(_ =>
