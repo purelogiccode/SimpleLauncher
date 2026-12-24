@@ -46,7 +46,7 @@ internal partial class LauncherService
         var ownsLaunchSession = launchSession is null;
         if (launchSession is null)
         {
-            launchSession = new LaunchSession(_logger);
+            launchSession = new LaunchSession(_logger, _timeProvider);
             _currentLaunch.Value = launchSession;
         }
 
@@ -371,7 +371,7 @@ internal partial class LauncherService
             var stderrOutput = "";
             var stdoutOutput = "";
             var processExitCode = 0;
-            var processStartTime = DateTime.Now;
+            var processStartTime = _timeProvider.GetUtcNow().UtcDateTime;
 
             // WPF parity: show "X launched with Y" feedback before starting the emulator.
             if (loadingStateProvider is ILaunchFeedback launchFeedback)
@@ -442,7 +442,7 @@ internal partial class LauncherService
                 }
             });
 
-            LastPlayTime = DateTime.Now - processStartTime;
+            LastPlayTime = _timeProvider.GetUtcNow().UtcDateTime - processStartTime;
 
             if (launchException is not null)
             {

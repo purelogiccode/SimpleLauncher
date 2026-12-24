@@ -38,6 +38,7 @@ internal partial class LauncherService : ILauncherService
     private readonly EmulatorPreflightValidator _preflightValidator;
     private readonly SettingsManagerService _settings;
     private readonly Stats _stats;
+    private readonly TimeProvider _timeProvider;
 
     public LauncherService(
         IUserDialogService messageBox,
@@ -55,10 +56,12 @@ internal partial class LauncherService : ILauncherService
         GamePadController gamePadController,
         LocalizationService localization,
         ILogger logger,
-        IExternalLinkService? externalLinks = null)
+        IExternalLinkService? externalLinks = null,
+        TimeProvider? timeProvider = null)
     {
         _messageBox = messageBox;
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _timeProvider = timeProvider ?? TimeProvider.System;
         externalLinks ??= new SystemExternalLinkService();
         _configHandlers = configHandlers;
         _configuration = configuration;
@@ -97,7 +100,7 @@ internal partial class LauncherService : ILauncherService
         var session = _currentLaunch.Value;
         if (session is null)
         {
-            session = new LaunchSession(_logger);
+            session = new LaunchSession(_logger, _timeProvider);
             _currentLaunch.Value = session;
         }
 
@@ -135,7 +138,7 @@ internal partial class LauncherService : ILauncherService
         cancellationToken.ThrowIfCancellationRequested();
 
         // 1. Create Context
-        await using var launchSession = new LaunchSession(_logger);
+        await using var launchSession = new LaunchSession(_logger, _timeProvider);
         _currentLaunch.Value = launchSession;
 
         var context = new LaunchContext

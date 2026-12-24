@@ -26,6 +26,7 @@ internal partial class PlayHistoryManager
     [IgnoreMember] private readonly Lock _historyLock = new();
     [IgnoreMember] private IAppDataStore _appDataStore = new UnifiedSettingsDatabaseStore();
     [IgnoreMember] private ILogger? _logger;
+    [IgnoreMember] private TimeProvider _timeProvider = TimeProvider.System;
 
     [Key(0)] public ObservableCollection<PlayHistoryItem> PlayHistoryList { get; set; } = [];
 
@@ -35,9 +36,15 @@ internal partial class PlayHistoryManager
     public static bool IsPortableMode => FileLocation.IsPortableMode;
 
     /// <summary>Loads play history from the unified database (callers must have verified it is valid).</summary>
-    private static PlayHistoryManager LoadFromDatabase(ILogger? logErrors, IAppDataStore appDataStore)
+    private static PlayHistoryManager LoadFromDatabase(ILogger? logErrors, IAppDataStore appDataStore,
+        TimeProvider? timeProvider = null)
     {
-        var manager = new PlayHistoryManager { _logger = logErrors, _appDataStore = appDataStore };
+        var manager = new PlayHistoryManager
+        {
+            _logger = logErrors,
+            _appDataStore = appDataStore,
+            _timeProvider = timeProvider ?? TimeProvider.System
+        };
         foreach (var record in appDataStore.LoadPlayHistory())
         {
             if (string.IsNullOrWhiteSpace(record.FileName))
@@ -89,16 +96,18 @@ internal partial class PlayHistoryManager
     ///     Loads play history from the unified database when it exists, from the legacy
     ///     MessagePack file when it does not (pre-migration), or creates a new database-backed instance.
     /// </summary>
-    public static PlayHistoryManager LoadPlayHistory(ILogger? logErrors = null, IAppDataStore? appDataStore = null)
+    public static PlayHistoryManager LoadPlayHistory(ILogger? logErrors = null, IAppDataStore? appDataStore = null,
+        TimeProvider? timeProvider = null)
     {
         var store = appDataStore ?? new UnifiedSettingsDatabaseStore();
+        var clock = timeProvider ?? TimeProvider.System;
         var databaseLoadFailed = false;
 
         if (store.IsValidDatabase())
         {
             try
             {
-                return LoadFromDatabase(logErrors, store);
+                return LoadFromDatabase(logErrors, store, clock);
             }
             catch (Exception ex)
             {
@@ -118,7 +127,12 @@ internal partial class PlayHistoryManager
             try
             {
                 store.EnsureCreated(logger: logErrors);
-                var fresh = new PlayHistoryManager { _logger = logErrors, _appDataStore = store };
+                var fresh = new PlayHistoryManager
+                {
+                    _logger = logErrors,
+                    _appDataStore = store,
+                    _timeProvider = clock
+                };
                 fresh.SaveToDatabase();
                 return fresh;
             }
@@ -138,7 +152,12 @@ internal partial class PlayHistoryManager
 
         if (!File.Exists(FilePath))
         {
-            var defaultManager = new PlayHistoryManager { _logger = logErrors, _appDataStore = store };
+            var defaultManager = new PlayHistoryManager
+            {
+                _logger = logErrors,
+                _appDataStore = store,
+                _timeProvider = clock
+            };
             // Never seed defaults over a database that exists but could not be read.
             if (!databaseLoadFailed)
             {
@@ -156,6 +175,7 @@ internal partial class PlayHistoryManager
             var manager = MessagePackSerializer.Deserialize<PlayHistoryManager>(bytes);
             manager._logger = logErrors;
             manager._appDataStore = store;
+            manager._timeProvider = clock;
             logErrors?.Information("Loaded {Count} play history item(s) from playhistory.dat",
                 manager.PlayHistoryList.Count);
             return manager;
@@ -168,7 +188,12 @@ internal partial class PlayHistoryManager
             logErrors?.Information(ex, "Error loading playhistory.dat");
         }
 
-        var newManager = new PlayHistoryManager { _logger = logErrors, _appDataStore = store };
+        var newManager = new PlayHistoryManager
+        {
+            _logger = logErrors,
+            _appDataStore = store,
+            _timeProvider = clock
+        };
         // Synchronous recovery save (same UI-thread deadlock protection as above) — skipped
         // when the file exists but could not be read, so it is never overwritten with empty data.
         if (!databaseLoadFailed) newManager.SavePlayHistorySync();
@@ -443,8 +468,9 @@ internal partial class PlayHistoryManager
 
             entry.TimesPlayed++;
             entry.TotalPlayTime += playTimeSeconds;
-            entry.LastPlayDate = DateTime.Now.ToString(IsoDateFormat, CultureInfo.InvariantCulture);
-            entry.LastPlayTime = DateTime.Now.ToString(IsoTimeFormat, CultureInfo.InvariantCulture);
+            var now = _timeProvider.GetLocalNow().DateTime;
+            entry.LastPlayDate = now.ToString(IsoDateFormat, CultureInfo.InvariantCulture);
+            entry.LastPlayTime = now.ToString(IsoTimeFormat, CultureInfo.InvariantCulture);
         }
 
         return SavePlayHistoryAsync();
@@ -612,7 +638,7 @@ internal partial class PlayHistoryManager
                 return true;
             }
 
-            dateTime = DateTime.Now;
+            dateTime = _timeProvider.GetLocalNow().DateTime;
             newDateStr = dateTime.ToString(IsoDateFormat, CultureInfo.InvariantCulture);
             newTimeStr = dateTime.ToString(IsoTimeFormat, CultureInfo.InvariantCulture);
             _logger?.Warning("Failed to parse date/time, using current time as fallback");

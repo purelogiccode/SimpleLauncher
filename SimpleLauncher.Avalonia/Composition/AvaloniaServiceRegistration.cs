@@ -88,6 +88,7 @@ internal static class AvaloniaServiceRegistration
     {
         // Register configuration
         services.AddSingleton(configuration);
+        services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IApiKeyProvider>(sp =>
             new ApiKeyProvider(sp.GetRequiredService<IConfiguration>()));
 
@@ -320,7 +321,8 @@ internal static class AvaloniaServiceRegistration
         services.AddSingleton(sp => FavoritesManager.LoadFavorites(
             sp.GetRequiredService<ILogger>(), sp.GetRequiredService<IAppDataStore>()));
         services.AddSingleton(sp => PlayHistoryManager.LoadPlayHistory(
-            sp.GetRequiredService<ILogger>(), sp.GetRequiredService<IAppDataStore>()));
+            sp.GetRequiredService<ILogger>(), sp.GetRequiredService<IAppDataStore>(),
+            sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<SystemManagerService>();
         services.AddSingleton(typeof(IFrontendImportReader), typeof(LaunchBoxImportReader));
         services.AddSingleton(typeof(IFrontendImportReader), typeof(EsDeImportReader));

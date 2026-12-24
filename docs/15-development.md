@@ -282,9 +282,12 @@ script renames it to `SimpleLauncher.exe`.
   `StartupArguments` parses language arguments, and `ShutdownCoordinator` runs ordered cleanup.
   `App.axaml.cs` keeps single-instance handling, lifetime wiring, and global exception handlers.
   Fire-and-forget startup work is tracked by Core's `BackgroundTaskTracker` and cancelled/drained
-  during shutdown; `LaunchSession` owns launch timing (`TimeProvider`) and cleanup resources via
-  `AsyncResourceScope` (conversion strategies, DOSBox/ISO flows, and CHD/ZIP mount processes
-  register cleanup there instead of duplicating `try/finally` release blocks). Stale async work
+  during shutdown; `LaunchSession` owns launch timing (`TimeProvider`, with `TimeProvider.System`
+  registered in DI) and cleanup resources via `AsyncResourceScope` (conversion strategies,
+  DOSBox/ISO flows, and CHD/ZIP mount processes register cleanup there instead of duplicating
+  `try/finally` release blocks); `LauncherService` uses the injected clock for play-time
+  measurement and `PlayHistoryManager` accepts it for record timestamps/legacy fallback
+  (`PlayHistoryClockTests`, guarded by `LauncherAndPlayHistoryUseInjectedClockInsteadOfDateTimeNow`). Stale async work
   is rejected through Core's thread-safe `OperationGeneration` token, used by
   `ViewLoadCoordinator` for `MainViewModel` view loads, both RetroAchievements windows, and
   `CoverImageLoader` cache invalidation. Main-window

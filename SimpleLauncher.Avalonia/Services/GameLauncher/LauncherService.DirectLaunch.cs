@@ -430,7 +430,7 @@ internal partial class LauncherService
         Emulator selectedEmulatorManager,
         IWindowContext windowContext)
     {
-        var startTime = DateTime.Now;
+        var startTime = _timeProvider.GetUtcNow().UtcDateTime;
         _logger.Debug("LaunchExecutableAsync:\n\n");
         _logger.Debug("Executable File: {ExecutableFile}", resolvedFilePath);
         _logger.Debug("Working Directory: {WorkingDirectory}\n", Path.GetDirectoryName(resolvedFilePath) ?? "");
@@ -501,7 +501,7 @@ internal partial class LauncherService
                 error = ex;
             }
         });
-        LastPlayTime = DateTime.Now - startTime;
+        LastPlayTime = _timeProvider.GetUtcNow().UtcDateTime - startTime;
 
         // Show the error on the UI thread (continuation of the awaited Task.Run)
         if (error is not null) await _messageBox.CouldNotLaunchGameAsync(LogFilePath(), _logger);

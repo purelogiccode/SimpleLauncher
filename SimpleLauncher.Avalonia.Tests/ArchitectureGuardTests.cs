@@ -366,6 +366,27 @@ public class ArchitectureGuardTests
     }
 
     [Fact]
+    public void LauncherAndPlayHistoryUseInjectedClockInsteadOfDateTimeNow()
+    {
+        var repositoryRoot = GetRepositoryFilePath(".");
+        var launcherDirectory = Path.Combine(repositoryRoot, "SimpleLauncher.Avalonia", "Services",
+            "GameLauncher");
+        var files = Directory.EnumerateFiles(launcherDirectory, "LauncherService*.cs", SearchOption.TopDirectoryOnly)
+            .Append(Path.Combine(repositoryRoot, "SimpleLauncher.Avalonia", "Services", "PlayHistory",
+                "PlayHistoryManager.cs"));
+        var directClock = new Regex(@"\bDateTime(?:Offset)?\.(?:Now|UtcNow)\b", RegexOptions.Compiled,
+            TimeSpan.FromSeconds(1));
+
+        var violations = files
+            .Where(path => File.ReadLines(path).Any(line =>
+                !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && directClock.IsMatch(line)))
+            .Select(path => Path.GetRelativePath(repositoryRoot, path).Replace('\\', '/'))
+            .ToList();
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
     public void SystemXmlWritersUseAtomicFileWriter()
     {
         var repositoryRoot = GetRepositoryFilePath(".");
