@@ -325,7 +325,10 @@ script renames it to `SimpleLauncher.exe`.
   Game card creation, display-title cleanup, favorite/play-history hydration, and Show Games
   filtering live in `Services/GameCards/GameCardLibraryService.cs`; RetroAchievements hash-scan
   matching lives in `Services/RetroAchievements/RetroAchievementsGameFilterService.cs`, leaving
-  `MainViewModel` to coordinate view state and navigation. Test-only overrides (unified database path, native
+  `MainViewModel` to coordinate view state and navigation; search/debounce, RetroAchievements
+  filter/rescan, navigation, and launch/favorite methods are separated into
+  `MainViewModel.Search.cs`, `.RetroAchievements.cs`, `.Navigation.cs`, and `.Launching.cs`.
+  Test-only overrides (unified database path, native
   SQLite probe, legacy settings path, legacy-migration guard) are `AsyncLocal`, so parallel test
   classes stay isolated without serialized test collections. `LauncherService` delegates command
   argument/ROM-placeholder resolution to `EmulatorArgumentBuilder` and emulator format/flag
