@@ -301,9 +301,11 @@ script renames it to `SimpleLauncher.exe`.
   `ZipArchiveInspector` (separate from `MountZipFiles` process orchestration); the Unix
   extracted-archive fallback launcher lives in `ZipExtractedArchiveLauncher` and cleans its
   temporary extraction through `LaunchSession`.
-  `SettingsManagerService` is partial: core settings/XML persistence stay in the main file while
-  unified-database exchange and per-system play-time persistence live in
-  `SettingsManagerService.Persistence.cs`. `AvaloniaCheckForUpdatesService` is likewise split into
+  `SettingsManagerService` is partial: core settings/access and save orchestration stay in the
+  main file, unified-database exchange and per-system play-time persistence live in
+  `SettingsManagerService.Persistence.cs`, legacy XML load/build lives in
+  `SettingsManagerService.Xml.cs`, and validation sets/rules live in
+  `SettingsManagerService.Validation.cs`. `AvaloniaCheckForUpdatesService` is likewise split into
   core, version/asset resolution, updater launch, and AppImage replacement partial files.
   Application windows, view models, and services receive an injected `ILogger`; static Serilog
   `Log.*` usage is restricted by architecture tests to the composition/bootstrap root and a small
