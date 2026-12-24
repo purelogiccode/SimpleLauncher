@@ -357,7 +357,7 @@ script renames it to `SimpleLauncher.exe`.
   `StartAsync`, so resolving the DI graph or constructing test doubles never probes or acquires a
   gamepad.
   `IPlatformCapabilities` (`Core/Interfaces`) exposes platform identity, Dokan/FUSE mount
-  availability, and filesystem case-sensitivity; its default `PlatformCapabilities`
+  availability, and filesystem case-sensitivity; its default `SystemPlatformCapabilities`
   implementation (`Core/Services/PlatformServices`) owns the OS/native-driver probes. All mount
   services (`MountChdFiles`, `MountZipFiles`, `MountXisoFiles`, `MountXisoDrive`), the XISO/Xemu
   launch strategies, and `ZipArchiveInspector` consume the injected capability contract instead

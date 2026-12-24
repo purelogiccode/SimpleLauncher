@@ -13,7 +13,7 @@ public class MountZipFilesTests
 
     private static void InvokeValidateZipForPathTraversal(string zipPath)
     {
-        var inspector = new ZipArchiveInspector(Logger, new PlatformCapabilities());
+        var inspector = new ZipArchiveInspector(Logger, new SystemPlatformCapabilities());
         inspector.ValidateZipForPathTraversal(zipPath);
     }
 
@@ -179,7 +179,7 @@ public class MountZipFilesTests
         {
             Directory.CreateDirectory(Path.GetDirectoryName(iso)!);
             File.WriteAllText(iso, "iso");
-            Assert.Equal(iso, new ZipArchiveInspector(Logger, new PlatformCapabilities()).FindIsoInMountedTree(root));
+            Assert.Equal(iso, new ZipArchiveInspector(Logger, new SystemPlatformCapabilities()).FindIsoInMountedTree(root));
         }
         finally
         {

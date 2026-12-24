@@ -12,12 +12,12 @@ namespace SimpleLauncher.Avalonia.Tests;
 ///     consume it. Fake capabilities let the Windows test host exercise the Unix/unsupported mount
 ///     branches and prove backend selection no longer probes the operating system directly.
 /// </summary>
-public class PlatformCapabilitiesTests
+public class SystemPlatformCapabilitiesTests
 {
     [Fact]
     public void DefaultCapabilities_MatchRunningOperatingSystem()
     {
-        var capabilities = new PlatformCapabilities();
+        var capabilities = new SystemPlatformCapabilities();
 
         Assert.Equal(OperatingSystem.IsWindows(), capabilities.IsWindows);
         Assert.Equal(OperatingSystem.IsLinux(), capabilities.IsLinux);

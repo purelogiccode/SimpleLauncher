@@ -250,7 +250,7 @@ internal static class AvaloniaServiceRegistration
         services.AddSingleton<Stats>();
 
         // Mount services
-        services.AddSingleton<IPlatformCapabilities, PlatformCapabilities>();
+        services.AddSingleton<IPlatformCapabilities, SystemPlatformCapabilities>();
         services.AddSingleton<IMountZipFiles, MountZipFiles>();
         services.AddSingleton<IMountIsoFiles, MountIsoFiles>();
         services.AddSingleton<IMountChdFiles, MountChdFiles>();

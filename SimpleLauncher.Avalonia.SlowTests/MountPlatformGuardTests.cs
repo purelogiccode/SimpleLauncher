@@ -22,7 +22,7 @@ public class MountPlatformGuardTests
         var logger = TestDependencies.Logger();
         var messageBox = TestDependencies.MessageBox();
 
-        var mount = new MountChdFiles(logger.Object, new PlatformCapabilities());
+        var mount = new MountChdFiles(logger.Object, new SystemPlatformCapabilities());
         await using var drive = await mount.MountAsync("game.chd", null, logger.Object, messageBox.Object);
 
         Assert.False(drive.IsMounted);
@@ -40,7 +40,7 @@ public class MountPlatformGuardTests
         var logger = TestDependencies.Logger();
         var messageBox = TestDependencies.MessageBox();
 
-        var mount = new MountXisoFiles(logger.Object, new PlatformCapabilities());
+        var mount = new MountXisoFiles(logger.Object, new SystemPlatformCapabilities());
         await using var drive = await mount.MountAsync("game.iso", logger.Object, messageBox.Object);
 
         Assert.False(drive.IsMounted);
@@ -69,7 +69,7 @@ public class MountPlatformGuardTests
         var logger = TestDependencies.Logger();
         var messageBox = TestDependencies.MessageBox();
 
-        var mount = new MountXisoFiles(logger.Object, new PlatformCapabilities());
+        var mount = new MountXisoFiles(logger.Object, new SystemPlatformCapabilities());
         await using var drive = await mount.MountImageIsoAsync("game.cso", logger.Object, messageBox.Object);
 
         Assert.False(drive.IsMounted);

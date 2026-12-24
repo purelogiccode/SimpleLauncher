@@ -22,7 +22,7 @@ public class XemuMountStrategyTests
             logErrorsMock.Object,
             messageBoxMock.Object,
             mountXisoFiles ?? new Mock<IMountXisoFiles>().Object,
-            new PlatformCapabilities());
+            new SystemPlatformCapabilities());
     }
 
     private static LaunchContext CreateContext(string filePath, string emulatorName, string? emulatorLocation = null)
@@ -175,7 +175,7 @@ public class XemuMountStrategyTests
 
         var context = CreateContext(@"C:\xbox\game.cso", "Xemu");
         var strategy = new XemuMountStrategy(logger.Object, messageBox.Object, mountXisoFiles.Object,
-            new PlatformCapabilities());
+            new SystemPlatformCapabilities());
 
         await strategy.ExecuteAsync(context, launcher.Object);
 
@@ -207,7 +207,7 @@ public class XemuMountStrategyTests
 
         var context = CreateContext(@"C:\xbox\game.zar", "Xemu");
         var strategy = new XemuMountStrategy(logger.Object, messageBox.Object, mountXisoFiles.Object,
-            new PlatformCapabilities());
+            new SystemPlatformCapabilities());
 
         await strategy.ExecuteAsync(context, launcher.Object);
 

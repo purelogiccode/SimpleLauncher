@@ -21,7 +21,7 @@ public class XisoMountStrategyTests
             logErrorsMock.Object,
             messageBoxMock.Object,
             mountXisoFilesMock.Object,
-            new PlatformCapabilities());
+            new SystemPlatformCapabilities());
     }
 
     /// <summary>

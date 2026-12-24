@@ -174,7 +174,7 @@ public sealed class MountRaceTests : IDisposable
         var directory = CreateTempDirectory("sl-xiso-path-");
         var expectedPath = Path.Combine(directory, "default.xbe");
         await File.WriteAllTextAsync(expectedPath, "x");
-        var mount = new MountXisoFiles(TestDependencies.Logger().Object, new PlatformCapabilities());
+        var mount = new MountXisoFiles(TestDependencies.Logger().Object, new SystemPlatformCapabilities());
 
         var result = await mount.WaitForDriveMountAsync(expectedPath, @"Z:\", child.Process, "SimpleXisoDrive",
             child.Process.Id, TestDependencies.Logger().Object, new StringBuilder(), new StringBuilder(),
@@ -192,7 +192,7 @@ public sealed class MountRaceTests : IDisposable
         var missingPath = Path.Combine(directory, "missing.xbe");
         var logErrors = TestDependencies.Logger();
         var stderr = new StringBuilder("tool boom");
-        var mount = new MountXisoFiles(TestDependencies.Logger().Object, new PlatformCapabilities());
+        var mount = new MountXisoFiles(TestDependencies.Logger().Object, new SystemPlatformCapabilities());
 
         var result = await mount.WaitForDriveMountAsync(missingPath, @"Z:\", child.Process, "SimpleXisoDrive",
             child.Process.Id, logErrors.Object, new StringBuilder(), stderr, new object(),
@@ -213,7 +213,7 @@ public sealed class MountRaceTests : IDisposable
         var missingPath = Path.Combine(directory, "missing.xbe");
         var logErrors = TestDependencies.Logger();
         var stderr = new StringBuilder("late output");
-        var mount = new MountXisoFiles(TestDependencies.Logger().Object, new PlatformCapabilities());
+        var mount = new MountXisoFiles(TestDependencies.Logger().Object, new SystemPlatformCapabilities());
 
         var result = await mount.WaitForDriveMountAsync(missingPath, @"Z:\", child.Process, "SimpleXisoDrive",
             child.Process.Id, logErrors.Object, new StringBuilder(), stderr, new object(),
@@ -234,7 +234,7 @@ public sealed class MountRaceTests : IDisposable
         var missingPath = Path.Combine(directory, "missing.xbe");
         using var cts = new CancellationTokenSource();
         cts.CancelAfter(TimeSpan.FromMilliseconds(30));
-        var mount = new MountXisoFiles(TestDependencies.Logger().Object, new PlatformCapabilities());
+        var mount = new MountXisoFiles(TestDependencies.Logger().Object, new SystemPlatformCapabilities());
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => mount.WaitForDriveMountAsync(missingPath,
             @"Z:\", child.Process, "SimpleXisoDrive", child.Process.Id, TestDependencies.Logger().Object,
@@ -249,7 +249,7 @@ public sealed class MountRaceTests : IDisposable
         var logErrors = TestDependencies.Logger();
         var errorOutput = new ConcurrentQueue<string>();
         errorOutput.Enqueue("chd boom");
-        var mount = new MountChdFiles(TestDependencies.Logger().Object, new PlatformCapabilities());
+        var mount = new MountChdFiles(TestDependencies.Logger().Object, new SystemPlatformCapabilities());
 
         var (success, driveLetter, exitCode) = await mount.WaitForDriveMountAndDetectAsync(
             GetCurrentDriveLetters(), child.Process, child.Process.Id, logErrors.Object, errorOutput,
@@ -268,7 +268,7 @@ public sealed class MountRaceTests : IDisposable
     {
         using var child = ChildProcess.StartImmediateExit(7);
         var logErrors = TestDependencies.Logger();
-        var mount = new MountChdFiles(TestDependencies.Logger().Object, new PlatformCapabilities());
+        var mount = new MountChdFiles(TestDependencies.Logger().Object, new SystemPlatformCapabilities());
 
         var (success, driveLetter, exitCode) = await mount.WaitForDriveMountAndDetectAsync(
             GetCurrentDriveLetters(), child.Process, child.Process.Id, logErrors.Object,
@@ -287,7 +287,7 @@ public sealed class MountRaceTests : IDisposable
         using var child = ChildProcess.StartLongRunning();
         using var cts = new CancellationTokenSource();
         cts.CancelAfter(TimeSpan.FromMilliseconds(30));
-        var mount = new MountChdFiles(TestDependencies.Logger().Object, new PlatformCapabilities());
+        var mount = new MountChdFiles(TestDependencies.Logger().Object, new SystemPlatformCapabilities());
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => mount.WaitForDriveMountAndDetectAsync(
             GetCurrentDriveLetters(), child.Process, child.Process.Id, TestDependencies.Logger().Object,
@@ -301,7 +301,7 @@ public sealed class MountRaceTests : IDisposable
         using var child = ChildProcess.StartLongRunning();
         var mountPoint = CreateTempDirectory("sl-chd-fuse-ready-");
         await File.WriteAllTextAsync(Path.Combine(mountPoint, "game.chd"), "x");
-        var mount = new MountChdFiles(TestDependencies.Logger().Object, new PlatformCapabilities());
+        var mount = new MountChdFiles(TestDependencies.Logger().Object, new SystemPlatformCapabilities());
 
         var (success, exitCode) = await mount.WaitForFuseMountAndDetectAsync(mountPoint, child.Process,
             child.Process.Id, TestDependencies.Logger().Object, new ConcurrentQueue<string>(), "game.chd",
@@ -317,7 +317,7 @@ public sealed class MountRaceTests : IDisposable
         using var child = ChildProcess.StartLongRunning();
         var mountPoint = CreateTempDirectory("sl-chd-fuse-timeout-");
         var logErrors = TestDependencies.Logger();
-        var mount = new MountChdFiles(TestDependencies.Logger().Object, new PlatformCapabilities());
+        var mount = new MountChdFiles(TestDependencies.Logger().Object, new SystemPlatformCapabilities());
 
         var (success, exitCode) = await mount.WaitForFuseMountAndDetectAsync(mountPoint, child.Process,
             child.Process.Id, logErrors.Object, new ConcurrentQueue<string>(), "game.chd",
@@ -336,7 +336,7 @@ public sealed class MountRaceTests : IDisposable
         using var child = ChildProcess.StartImmediateExit(7);
         var mountPoint = CreateTempDirectory("sl-chd-fuse-exit-");
         var logErrors = TestDependencies.Logger();
-        var mount = new MountChdFiles(TestDependencies.Logger().Object, new PlatformCapabilities());
+        var mount = new MountChdFiles(TestDependencies.Logger().Object, new SystemPlatformCapabilities());
 
         var (success, exitCode) = await mount.WaitForFuseMountAndDetectAsync(mountPoint, child.Process,
             child.Process.Id, logErrors.Object, new ConcurrentQueue<string>(), "game.chd",

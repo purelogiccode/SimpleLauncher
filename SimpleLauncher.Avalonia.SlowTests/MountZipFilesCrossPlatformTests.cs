@@ -19,12 +19,12 @@ public class MountZipFilesCrossPlatformTests
 {
     private static MountZipFiles CreateMountZipFiles()
     {
-        return new MountZipFiles(new ConfigurationBuilder().Build(), Log.Logger, new PlatformCapabilities());
+        return new MountZipFiles(new ConfigurationBuilder().Build(), Log.Logger, new SystemPlatformCapabilities());
     }
 
     private static ZipArchiveInspector CreateInspector()
     {
-        return new ZipArchiveInspector(Log.Logger, new PlatformCapabilities());
+        return new ZipArchiveInspector(Log.Logger, new SystemPlatformCapabilities());
     }
 
     private static string CreateTestZip(params string[] entryNames)

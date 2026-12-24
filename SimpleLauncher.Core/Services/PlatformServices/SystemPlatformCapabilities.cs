@@ -8,7 +8,7 @@ namespace SimpleLauncher.Core.Services.PlatformServices;
 ///     All operating-system and native-driver probes live here so mount services and launch
 ///     strategies stay platform-neutral and testable with fake capabilities.
 /// </summary>
-internal sealed class PlatformCapabilities : IPlatformCapabilities
+internal sealed class SystemPlatformCapabilities : IPlatformCapabilities
 {
     /// <inheritdoc />
     public bool IsWindows => OperatingSystem.IsWindows();

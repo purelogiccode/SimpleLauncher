@@ -56,7 +56,7 @@ public class ZipExtractedArchiveLauncherTests : IDisposable
         var messageBox = TestDependencies.MessageBox();
         messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(MessageBoxResult.No);
 
-        var extractedLauncher = new ZipExtractedArchiveLauncher(new ZipArchiveInspector(logger, new PlatformCapabilities()), logger);
+        var extractedLauncher = new ZipExtractedArchiveLauncher(new ZipArchiveInspector(logger, new SystemPlatformCapabilities()), logger);
         await extractedLauncher.LaunchEbootFromExtractedArchiveAsync(
             zipPath, "RPCS3", new Mock<ISystemManager>().Object, new Emulator(), "-g",
             new Mock<IWindowContext>().Object, "log.txt", launcher.Object, logger, messageBox.Object);
@@ -80,7 +80,7 @@ public class ZipExtractedArchiveLauncherTests : IDisposable
         var messageBox = TestDependencies.MessageBox();
         messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(MessageBoxResult.No);
 
-        var extractedLauncher = new ZipExtractedArchiveLauncher(new ZipArchiveInspector(logger, new PlatformCapabilities()), logger);
+        var extractedLauncher = new ZipExtractedArchiveLauncher(new ZipArchiveInspector(logger, new SystemPlatformCapabilities()), logger);
         await extractedLauncher.LaunchEbootFromExtractedArchiveAsync(
             missingZip, "RPCS3", new Mock<ISystemManager>().Object, new Emulator(), "-g",
             new Mock<IWindowContext>().Object, "log.txt", gameLauncher.Object, logger, messageBox.Object);
