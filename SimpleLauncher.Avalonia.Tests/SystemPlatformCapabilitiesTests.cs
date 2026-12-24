@@ -104,7 +104,7 @@ public class SystemPlatformCapabilitiesTests
         var mountXisoFiles = new Mock<IMountXisoFiles>();
         mountXisoFiles
             .Setup(m => m.MountImageIsoAsync(It.IsAny<string>(), It.IsAny<ILogger>(),
-                It.IsAny<IMessageBoxLibraryService>()))
+                It.IsAny<IUserDialogService>()))
             .ReturnsAsync(new MountXisoDrive(logger.Object, logger.Object));
         var strategy = new XemuMountStrategy(logger.Object, messageBox.Object, mountXisoFiles.Object,
             capabilities.Object);
@@ -123,7 +123,7 @@ public class SystemPlatformCapabilitiesTests
         var mountXisoFiles = new Mock<IMountXisoFiles>();
         mountXisoFiles
             .Setup(m => m.MountImageIsoAsync(It.IsAny<string>(), It.IsAny<ILogger>(),
-                It.IsAny<IMessageBoxLibraryService>()))
+                It.IsAny<IUserDialogService>()))
             .ReturnsAsync(new MountXisoDrive(logger.Object, logger.Object));
         var strategy = new XemuMountStrategy(logger.Object, messageBox.Object, mountXisoFiles.Object,
             capabilities.Object);

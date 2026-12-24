@@ -32,7 +32,7 @@ public class FavoritesSectionViewModelTests : IDisposable
     private readonly Mock<ILogger> _logger = new();
     private readonly MainViewModel _mainViewModel;
     private readonly Mock<IMameDataService> _mameData = new();
-    private readonly Mock<IMessageBoxLibraryService> _messageBox = new();
+    private readonly Mock<IUserDialogService> _messageBox = new();
     private readonly string _romsFolder;
     private readonly string _systemXmlPath;
     private readonly string _tempRoot = Path.Combine(Path.GetTempPath(), $"SL_FavSection_{Guid.NewGuid():N}");
@@ -129,7 +129,7 @@ public class FavoritesSectionViewModelTests : IDisposable
     {
         var config = new ConfigurationBuilder().Build();
         var logger = new Mock<ILogger>().Object;
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
 
         var askAi = new AskAiToFixParameters(
             messageBox.Object,

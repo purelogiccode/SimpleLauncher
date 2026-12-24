@@ -18,7 +18,7 @@ internal partial class InjectDuckStationConfigViewModel : ObservableObject
 {
     private readonly EmulatorPathResolver _emulatorPathResolver;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly SettingsManagerService _settings;
     [ObservableProperty] public partial string DuckStationAspectRatio { get; set; } = "";
 
@@ -59,7 +59,7 @@ internal partial class InjectDuckStationConfigViewModel : ObservableObject
     /// <param name="logger">The logger instance.</param>
     public InjectDuckStationConfigViewModel(
         SettingsManagerService settings,
-        IMessageBoxLibraryService messageBox,
+        IUserDialogService messageBox,
         EmulatorPathResolver emulatorPathResolver,
         ILogger logger)
     {

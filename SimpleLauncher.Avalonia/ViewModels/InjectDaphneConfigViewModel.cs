@@ -12,7 +12,7 @@ namespace SimpleLauncher.Avalonia.ViewModels;
 internal partial class InjectDaphneConfigViewModel : ObservableObject
 {
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly SettingsManagerService _settings;
     [ObservableProperty] public partial bool DaphneBilinear { get; set; }
 
@@ -34,7 +34,7 @@ internal partial class InjectDaphneConfigViewModel : ObservableObject
     /// <param name="settings">The settings manager service.</param>
     /// <param name="messageBox">The message box service.</param>
     /// <param name="logErrors">The logger instance.</param>
-    public InjectDaphneConfigViewModel(SettingsManagerService settings, IMessageBoxLibraryService messageBox,
+    public InjectDaphneConfigViewModel(SettingsManagerService settings, IUserDialogService messageBox,
         ILogger logErrors)
     {
         _settings = settings;

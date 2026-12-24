@@ -19,7 +19,7 @@ public partial class HelpUserManager
     // Regex to match Markdown H2 headers: ## System Name
     private static readonly Regex HeaderRegex = MyRegex();
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBoxLibrary;
+    private readonly IUserDialogService _messageBoxLibrary;
     private readonly IApplicationRecoveryService? _recovery;
 
     /// <summary>
@@ -28,7 +28,7 @@ public partial class HelpUserManager
     /// <param name="logErrors">The error logger.</param>
     /// <param name="messageBoxLibrary">The message box service for user notifications.</param>
     /// <param name="recovery">Optional host recovery actions for reinstall prompts.</param>
-    public HelpUserManager(ILogger logErrors, IMessageBoxLibraryService messageBoxLibrary,
+    public HelpUserManager(ILogger logErrors, IUserDialogService messageBoxLibrary,
         IApplicationRecoveryService? recovery = null)
     {
         _logger = logErrors;

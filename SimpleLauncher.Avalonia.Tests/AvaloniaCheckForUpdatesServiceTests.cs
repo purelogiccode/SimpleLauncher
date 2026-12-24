@@ -131,7 +131,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
             AvaloniaCheckForUpdatesService.UpdaterAssetName(Rid));
     }
 
-    private (AvaloniaCheckForUpdatesService Service, Mock<IMessageBoxLibraryService> MessageBox,
+    private (AvaloniaCheckForUpdatesService Service, Mock<IUserDialogService> MessageBox,
         Mock<IApplicationLifetime> Lifetime)
         CreateService(Func<HttpRequestMessage, HttpResponseMessage> responder)
     {
@@ -141,7 +141,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
         var httpClientFactory = new Mock<IHttpClientFactory>();
         httpClientFactory.Setup(f => f.CreateClient(It.IsAny<string>())).Returns(httpClient);
 
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         var logger = new Mock<ILogger>();
         var lifetime = new Mock<IApplicationLifetime>();
 
@@ -355,7 +355,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
             Json(GitHubReleaseJson("v9.9.9", AvaloniaCheckForUpdatesService.ReleaseAssetName("9.9.9", Rid)))));
         var httpClientFactory = new Mock<IHttpClientFactory>();
         httpClientFactory.Setup(f => f.CreateClient(It.IsAny<string>())).Returns(httpClient);
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         messageBox.Setup(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r =>
                 r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))))
             .ReturnsAsync(CoreMessageBoxResult.Yes);
@@ -463,7 +463,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
             .Returns(new HttpClient(new ThrowingHandler(new TaskCanceledException(
                 "The request was canceled due to the configured HttpClient.Timeout of 30 seconds elapsing.",
                 new TimeoutException("The operation was canceled.")))));
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         var logger = new Mock<ILogger>();
         var lifetime = new Mock<IApplicationLifetime>();
 

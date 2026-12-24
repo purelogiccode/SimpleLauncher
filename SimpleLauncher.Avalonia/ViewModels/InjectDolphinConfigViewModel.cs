@@ -17,7 +17,7 @@ internal partial class InjectDolphinConfigViewModel : ObservableObject
 {
     private readonly EmulatorPathResolver _emulatorPathResolver;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly SettingsManagerService _settings;
     [ObservableProperty] public partial bool DspThread { get; set; }
 
@@ -38,7 +38,7 @@ internal partial class InjectDolphinConfigViewModel : ObservableObject
     /// <param name="logger">The logger instance.</param>
     public InjectDolphinConfigViewModel(
         SettingsManagerService settings,
-        IMessageBoxLibraryService messageBox,
+        IUserDialogService messageBox,
         EmulatorPathResolver emulatorPathResolver,
         ILogger logger)
     {

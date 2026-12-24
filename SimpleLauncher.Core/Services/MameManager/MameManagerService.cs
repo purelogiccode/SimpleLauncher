@@ -34,7 +34,7 @@ public class MameManagerService
     /// <param name="recovery">Optional host recovery actions for reinstall prompts.</param>
     /// <returns>A list of <see cref="MameManagerService" /> entries, or an empty list if the file cannot be loaded.</returns>
     public static IList<MameManagerService> LoadFromDat(ILogger logErrors, string? datPath = null,
-        IMessageBoxLibraryService? messageBox = null, IApplicationRecoveryService? recovery = null)
+        IUserDialogService? messageBox = null, IApplicationRecoveryService? recovery = null)
     {
         return LoadFromDat(logErrors, datPath, messageBox, recovery, notifyUser: true, out _);
     }
@@ -53,7 +53,7 @@ public class MameManagerService
     /// <param name="failure">Receives why the load failed, or <see cref="MameDataLoadFailure.None" /> on success.</param>
     /// <returns>A list of <see cref="MameManagerService" /> entries, or an empty list if the file cannot be loaded.</returns>
     internal static IList<MameManagerService> LoadFromDat(ILogger logErrors, string? datPath,
-        IMessageBoxLibraryService? messageBox, IApplicationRecoveryService? recovery, bool notifyUser,
+        IUserDialogService? messageBox, IApplicationRecoveryService? recovery, bool notifyUser,
         out MameDataLoadFailure failure)
     {
         failure = MameDataLoadFailure.None;

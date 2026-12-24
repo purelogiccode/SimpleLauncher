@@ -117,7 +117,7 @@ public class DosBoxCaseSensitivityTests : IDisposable
     }
 
     private static (DosBoxLaunchStrategy Strategy, Mock<ILauncherService> Launcher,
-        Mock<IMessageBoxLibraryService> MessageBox) CreateStrategy()
+        Mock<IUserDialogService> MessageBox) CreateStrategy()
     {
         var messageBox = TestDependencies.MessageBox();
         var launcher = new Mock<ILauncherService>();

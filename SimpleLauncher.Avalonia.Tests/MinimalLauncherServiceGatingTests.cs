@@ -24,7 +24,7 @@ public class MinimalLauncherServiceGatingTests : IDisposable
     private readonly Mock<IEmulatorConfigHandler> _handler = new();
     private readonly string _isoPath;
     private readonly FakeLoadingState _loading = new();
-    private readonly Mock<IMessageBoxLibraryService> _messageBox = new();
+    private readonly Mock<IUserDialogService> _messageBox = new();
     private readonly string _tempDir;
 
     public MinimalLauncherServiceGatingTests()

@@ -38,11 +38,11 @@ internal class SystemManagerService
     private readonly IAppDataStore _appDataStore;
     private readonly IConfiguration _configuration;
     private readonly ILogger? _logger;
-    private readonly IMessageBoxLibraryService? _messageBox;
+    private readonly IUserDialogService? _messageBox;
     private readonly IApplicationRecoveryService? _recovery;
     private List<SystemManagerConfig>? _cachedSystems;
 
-    public SystemManagerService(IConfiguration configuration, IMessageBoxLibraryService? messageBox = null,
+    public SystemManagerService(IConfiguration configuration, IUserDialogService? messageBox = null,
         ILogger? logErrors = null, IAppDataStore? appDataStore = null,
         IApplicationRecoveryService? recovery = null)
     {

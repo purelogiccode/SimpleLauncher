@@ -9,7 +9,7 @@ using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Services.AvaloniaServices;
 
-internal class MessageBoxLibraryService : IMessageBoxLibraryService, IUserDialogAvailability
+internal class MessageBoxLibraryService : IUserDialogService, IUserDialogAvailability
 {
     private readonly LocalizationService _localization;
     private readonly IWindowContext _ctx;

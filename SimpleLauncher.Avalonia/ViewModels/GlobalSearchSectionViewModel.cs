@@ -27,7 +27,7 @@ internal partial class GlobalSearchSectionViewModel : ObservableObject
     private readonly ILogger _logErrors;
     private readonly MainViewModel _mainViewModel;
     private readonly IMameDataService _mameData;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly PlaySoundEffects _playSoundEffects;
     private readonly SystemManagerService _systemManagerService;
     private CancellationTokenSource _cancellationTokenSource = new();
@@ -69,7 +69,7 @@ internal partial class GlobalSearchSectionViewModel : ObservableObject
         IFindCoverImageService findCoverImage,
         IMameDataService mameData,
         PlaySoundEffects playSoundEffects,
-        IMessageBoxLibraryService messageBox,
+        IUserDialogService messageBox,
         MainViewModel mainViewModel,
         ILogger logErrors,
         Services.LocalizationService localization,

@@ -20,7 +20,7 @@ internal partial class ImportLibraryWindow : Window
     private readonly IFilePickerService _filePicker;
     private readonly LocalizationService _localization;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly FrontendImportService _service;
     private bool _busy;
     private FrontendImportPreview? _preview;
@@ -29,7 +29,7 @@ internal partial class ImportLibraryWindow : Window
     ///     Initializes a new instance of the <see cref="ImportLibraryWindow" /> class.
     /// </summary>
     public ImportLibraryWindow(FrontendImportService service, IFilePickerService filePicker,
-        IMessageBoxLibraryService messageBox, LocalizationService localization, ILogger logger)
+        IUserDialogService messageBox, LocalizationService localization, ILogger logger)
     {
         InitializeComponent();
         _service = service;

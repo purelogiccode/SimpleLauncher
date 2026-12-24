@@ -38,7 +38,7 @@ public class AboutViewModelTests : IDisposable
             $$"""{"tag_name": "{{versionTag}}", "assets": [{"name": "{{AvaloniaCheckForUpdatesService.ReleaseAssetName(version, Rid)}}", "browser_download_url": "https://example.com/x.zip"}, {"name": "{{AvaloniaCheckForUpdatesService.UpdaterAssetName(Rid)}}", "browser_download_url": "https://example.com/u.zip"}]}""";
     }
 
-    private (AboutViewModel Vm, Mock<IMessageBoxLibraryService> MessageBox)
+    private (AboutViewModel Vm, Mock<IUserDialogService> MessageBox)
         CreateVm(Func<HttpRequestMessage, HttpResponseMessage>? responder = null)
     {
         responder ??= _ => new HttpResponseMessage(HttpStatusCode.NotFound);

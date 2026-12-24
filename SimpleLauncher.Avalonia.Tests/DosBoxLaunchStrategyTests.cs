@@ -15,7 +15,7 @@ public class DosBoxLaunchStrategyTests
     {
         var extractionServiceMock = new Mock<IExtractionService>();
         var configurationMock = new Mock<IConfiguration>();
-        var messageBoxMock = new Mock<IMessageBoxLibraryService>();
+        var messageBoxMock = new Mock<IUserDialogService>();
         var mountChdFilesMock = new Mock<IMountChdFiles>();
         var mountIsoFilesMock = new Mock<IMountIsoFiles>();
         var discConverterMock = new Mock<IDiscConverter>();

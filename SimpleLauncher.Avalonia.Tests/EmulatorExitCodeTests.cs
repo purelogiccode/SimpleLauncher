@@ -29,7 +29,7 @@ public class EmulatorExitCodeTests
     {
         var sink = new ListSink();
         var logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         var analyzer = CreateAnalyzer(messageBox.Object, logger);
         var emulator = new Emulator
         {
@@ -59,7 +59,7 @@ public class EmulatorExitCodeTests
     {
         var sink = new ListSink();
         var logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         var analyzer = CreateAnalyzer(messageBox.Object, logger);
         var emulator = new Emulator
         {
@@ -89,7 +89,7 @@ public class EmulatorExitCodeTests
     {
         var sink = new ListSink();
         var logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         var analyzer = CreateAnalyzer(messageBox.Object, logger);
         var emulator = new Emulator
         {
@@ -120,7 +120,7 @@ public class EmulatorExitCodeTests
     {
         var sink = new ListSink();
         var logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         var analyzer = CreateAnalyzer(messageBox.Object, logger);
         var emulator = new Emulator
         {
@@ -179,7 +179,7 @@ public class EmulatorExitCodeTests
         Assert.Null(EmulatorExitAnalyzer.DiagnoseMameFullPathArgument("Unknown system 'a1cass' approximately matches"));
     }
 
-    private static EmulatorExitAnalyzer CreateAnalyzer(IMessageBoxLibraryService messageBox, ILogger logger)
+    private static EmulatorExitAnalyzer CreateAnalyzer(IUserDialogService messageBox, ILogger logger)
     {
         var configuration = new ConfigurationBuilder().Build();
         var askAi = new AskAiToFixParameters(

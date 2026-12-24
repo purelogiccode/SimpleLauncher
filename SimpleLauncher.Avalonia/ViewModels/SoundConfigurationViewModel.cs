@@ -17,7 +17,7 @@ internal partial class SoundConfigurationViewModel : ObservableObject
     private static readonly string AudioFolderPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "audio");
     private readonly IFilePickerService _filePicker;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly PlaySoundEffects _playSoundEffects;
     private readonly SettingsManagerService _settings;
 
@@ -35,7 +35,7 @@ internal partial class SoundConfigurationViewModel : ObservableObject
     /// <param name="resourceProvider">The resource provider for localized strings.</param>
     /// <param name="filePicker">The file picker used to choose a notification sound.</param>
     public SoundConfigurationViewModel(SettingsManagerService settings, PlaySoundEffects playSoundEffects,
-        ILogger logErrors, IMessageBoxLibraryService messageBox, IResourceProvider resourceProvider,
+        ILogger logErrors, IUserDialogService messageBox, IResourceProvider resourceProvider,
         IFilePickerService filePicker)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));

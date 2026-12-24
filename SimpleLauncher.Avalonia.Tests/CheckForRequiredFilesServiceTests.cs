@@ -39,7 +39,7 @@ public class CheckForRequiredFilesServiceTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(_root, "images", "default.png"), string.Empty);
         await File.WriteAllTextAsync(Path.Combine(_root, "mame.dat"), string.Empty);
 
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         var service = new CheckForRequiredFilesService(messageBox.Object);
         var configuration = TestEnvironment.ConfigurationFromJson(
             """{ "RequiredFiles": [ "images\\default.png", "mame.dat" ] }""");
@@ -53,7 +53,7 @@ public class CheckForRequiredFilesServiceTests : IDisposable
     public async Task MissingFile_IsReportedWithItsResolvedPath()
     {
         string? reported = null;
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>()))
             .Callback<UserDialogRequest>(request => reported = request.ResolveMessage(k => k))
             .ReturnsAsync(CoreMessageBoxResult.None);
@@ -72,7 +72,7 @@ public class CheckForRequiredFilesServiceTests : IDisposable
     [Fact]
     public async Task MessageBoxFailure_IsLoggedAndDoesNotThrow()
     {
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>()))
             .ThrowsAsync(new InvalidOperationException("MessageBox failure"));
 

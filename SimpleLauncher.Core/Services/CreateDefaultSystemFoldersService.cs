@@ -20,7 +20,7 @@ public static class CreateDefaultSystemFoldersService
     /// <param name="logErrors">The service used to log errors.</param>
     /// <param name="messageBox">The service used to display message boxes to the user.</param>
     public static async Task CreateFoldersAsync(string systemName, string systemFolder, string systemImageFolder,
-        IConfiguration configuration, ILogger logErrors, IMessageBoxLibraryService messageBox)
+        IConfiguration configuration, ILogger logErrors, IUserDialogService messageBox)
     {
         // AppImage, Flatpak and macOS .app installs run from a read-only mount, so the
         // additional folders must live in the per-user content folder there. Using

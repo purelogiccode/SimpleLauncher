@@ -14,8 +14,8 @@ internal static class TestDependencies
         return new Mock<ILogger>();
     }
 
-    public static Mock<IMessageBoxLibraryService> MessageBox()
+    public static Mock<IUserDialogService> MessageBox()
     {
-        return new Mock<IMessageBoxLibraryService>();
+        return new Mock<IUserDialogService>();
     }
 }

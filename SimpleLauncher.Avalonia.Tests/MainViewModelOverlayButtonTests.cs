@@ -30,7 +30,7 @@ public class MainViewModelOverlayButtonTests : IDisposable
     private readonly IConfiguration _config;
     private readonly Mock<ILogger> _logger = new();
     private readonly Mock<IMameDataService> _mameData = new();
-    private readonly Mock<IMessageBoxLibraryService> _messageBox = new();
+    private readonly Mock<IUserDialogService> _messageBox = new();
     private readonly FakeLoadingOverlayHost _loadingHost = new();
     private readonly string _nesRomsFolder;
     private readonly string _otherRomsFolder;
@@ -194,7 +194,7 @@ public class MainViewModelOverlayButtonTests : IDisposable
     {
         var config = new ConfigurationBuilder().Build();
         var logger = new Mock<ILogger>().Object;
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
 
         var askAi = new AskAiToFixParameters(
             messageBox.Object,

@@ -14,13 +14,13 @@ namespace SimpleLauncher.Avalonia.Services.GameLauncher.Handlers;
 internal class DuckStationConfigHandler : IEmulatorConfigHandler
 {
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly IServiceScopeFactory _scopeFactory;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="DuckStationConfigHandler" /> class.
     /// </summary>
-    public DuckStationConfigHandler(IMessageBoxLibraryService messageBox, ILogger logger,
+    public DuckStationConfigHandler(IUserDialogService messageBox, ILogger logger,
         IServiceScopeFactory scopeFactory)
     {
         _logger = logger;

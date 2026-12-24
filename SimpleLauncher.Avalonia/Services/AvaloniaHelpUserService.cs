@@ -372,7 +372,7 @@ internal class AvaloniaHelpUserService
     /// <param name="recovery">Optional host recovery actions for parameters.md reinstall prompts.</param>
     public AvaloniaHelpUserService(
         ILogger logger,
-        IMessageBoxLibraryService messageBoxLibrary,
+        IUserDialogService messageBoxLibrary,
         LocalizationService? localization = null,
         IApplicationRecoveryService? recovery = null)
     {

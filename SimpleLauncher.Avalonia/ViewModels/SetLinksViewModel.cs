@@ -13,7 +13,7 @@ namespace SimpleLauncher.Avalonia.ViewModels;
 internal partial class SetLinksViewModel : ObservableObject
 {
     private readonly IConfiguration _configuration;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly SettingsManagerService _settingsManager;
     [ObservableProperty] public partial string InfoUrl { get; set; }
 
@@ -25,7 +25,7 @@ internal partial class SetLinksViewModel : ObservableObject
     /// <param name="messageBox">The message box service for displaying dialogs.</param>
     /// <param name="resourceProvider">The resource provider for localized strings.</param>
     public SetLinksViewModel(SettingsManagerService settingsManager, IConfiguration configuration,
-        IMessageBoxLibraryService messageBox, IResourceProvider resourceProvider)
+        IUserDialogService messageBox, IResourceProvider resourceProvider)
     {
         _settingsManager = settingsManager ?? throw new ArgumentNullException(nameof(settingsManager));
         _configuration = configuration;

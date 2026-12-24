@@ -78,7 +78,7 @@ public class DosBoxChdLinuxTests : IDisposable
         Assert.False(File.Exists(Path.ChangeExtension(imagePath, ".bin")));
         Assert.False(File.Exists(confPath));
         mountChd.Verify(m => m.MountAsync(
-                It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<ILogger>(), It.IsAny<IMessageBoxLibraryService>()),
+                It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<ILogger>(), It.IsAny<IUserDialogService>()),
             Times.Never);
         messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(static key => key).StartsWith("SimpleLaunchercouldnotmount", StringComparison.Ordinal))), Times.Never);
         messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Couldnotfindafilewiththeextensiondefined", "Error", additionalMessageKeys: new[] { "Pleaseeditthissystemto" })), Times.Never);
@@ -172,7 +172,7 @@ public class DosBoxChdLinuxTests : IDisposable
     }
 
     private static (DosBoxLaunchStrategy Strategy, Mock<ILauncherService> Launcher,
-        Mock<IMessageBoxLibraryService> MessageBox, Mock<IMountChdFiles> MountChd) CreateStrategy(
+        Mock<IUserDialogService> MessageBox, Mock<IMountChdFiles> MountChd) CreateStrategy(
             IDiscConverter? converter = null)
     {
         var messageBox = TestDependencies.MessageBox();

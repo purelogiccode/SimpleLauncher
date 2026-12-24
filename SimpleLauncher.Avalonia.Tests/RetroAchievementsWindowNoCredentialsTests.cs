@@ -86,15 +86,15 @@ public class RetroAchievementsWindowNoCredentialsTests
 
     private sealed class FakeWindowServiceProvider(
         IResourceProvider resourceProvider,
-        IMessageBoxLibraryService messageBox) : IServiceProvider
+        IUserDialogService messageBox) : IServiceProvider
     {
         private readonly IResourceProvider _resourceProvider = resourceProvider;
-        private readonly IMessageBoxLibraryService _messageBox = messageBox;
+        private readonly IUserDialogService _messageBox = messageBox;
 
         public object? GetService(Type serviceType)
         {
             if (serviceType == typeof(IResourceProvider)) return _resourceProvider;
-            if (serviceType == typeof(IMessageBoxLibraryService)) return _messageBox;
+            if (serviceType == typeof(IUserDialogService)) return _messageBox;
             if (serviceType == typeof(LocalizationService)) return new LocalizationService();
             return null;
         }

@@ -20,7 +20,7 @@ internal class AvaloniaSystemSelectionOrchestratorService
     private readonly AvaloniaDisplaySystemInformation? _displaySystemInformation;
     private readonly AvaloniaGameFileLoadingOrchestrator _loadingOrchestrator;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService? _messageBox;
+    private readonly IUserDialogService? _messageBox;
     private readonly SettingsManagerService? _settings;
     private readonly SystemManagerService _systemManager;
     private ISystemSelectionHost _host = null!;
@@ -33,7 +33,7 @@ internal class AvaloniaSystemSelectionOrchestratorService
         AvaloniaGameFileLoadingOrchestrator loadingOrchestrator,
         ILogger logger,
         AvaloniaDisplaySystemInformation? displaySystemInformation = null,
-        IMessageBoxLibraryService? messageBox = null,
+        IUserDialogService? messageBox = null,
         SettingsManagerService? settings = null)
     {
         _systemManager = systemManager;

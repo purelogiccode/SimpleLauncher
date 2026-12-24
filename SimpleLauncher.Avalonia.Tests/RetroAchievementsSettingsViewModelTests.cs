@@ -21,7 +21,7 @@ public class RetroAchievementsSettingsViewModelTests
     private static IConfiguration Config => new ConfigurationBuilder().Build();
 
     private static (RetroAchievementsSettingsViewModel Vm, SettingsManagerService Settings,
-        Mock<IMessageBoxLibraryService> MessageBox,
+        Mock<IUserDialogService> MessageBox,
         Mock<IRetroAchievementsEmulatorConfiguratorService> Configurator, Mock<ILogger> Logger)
         CreateVm(
             Func<HttpRequestMessage, HttpResponseMessage> httpResponder,
@@ -35,7 +35,7 @@ public class RetroAchievementsSettingsViewModelTests
         var credProtector = new Mock<ICredentialProtector>();
         credProtector.Setup(p => p.Protect(It.IsAny<string>())).Returns<string>(s => s);
         credProtector.Setup(p => p.Unprotect(It.IsAny<string>())).Returns<string>(s => s);
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         var settings = new SettingsManagerService(Config, logger.Object, credProtector.Object, messageBox.Object);
         settings.RaUsername = initialUsername ?? "";
         settings.RaApiKey = initialApiKey ?? "";

@@ -19,7 +19,7 @@ internal class GlobalStatsViewModel : ObservableObject, IDisposable
     private readonly IFilePickerService _filePicker;
     private readonly IGetListOfFilesService _getListOfFiles;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly Lock _processingLock = new();
     private readonly IResourceProvider _resourceProvider;
     private CancellationTokenSource? _cancellationTokenSource = new();
@@ -35,7 +35,7 @@ internal class GlobalStatsViewModel : ObservableObject, IDisposable
     /// <param name="resourceProvider">The resource provider for localized strings.</param>
     /// <param name="filePicker">The file picker service for saving reports.</param>
     public GlobalStatsViewModel(IConfiguration configuration, ILogger logErrors, IGetListOfFilesService getListOfFiles,
-        IMessageBoxLibraryService messageBox, IResourceProvider resourceProvider, IFilePickerService filePicker)
+        IUserDialogService messageBox, IResourceProvider resourceProvider, IFilePickerService filePicker)
     {
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         _logger = logErrors;

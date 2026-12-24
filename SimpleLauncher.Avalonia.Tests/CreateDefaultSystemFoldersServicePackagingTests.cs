@@ -22,7 +22,7 @@ public sealed class AppImageEnvironmentCollection;
 [Collection("AppImageEnvironment")]
 public class CreateDefaultSystemFoldersServicePackagingTests : IDisposable
 {
-    private readonly Mock<IMessageBoxLibraryService> _messageBoxMock = new();
+    private readonly Mock<IUserDialogService> _messageBoxMock = new();
     private readonly string _testRoot;
 
     public CreateDefaultSystemFoldersServicePackagingTests()

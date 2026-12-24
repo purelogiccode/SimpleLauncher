@@ -17,7 +17,7 @@ internal class ChdMountStrategy : ILaunchStrategy
     private readonly IConfiguration _configuration;
     private readonly IDiscConverter _discConverter;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly IMountChdFiles _mountChdFiles;
     private readonly IMountXisoFiles _mountXisoFiles;
 
@@ -30,7 +30,7 @@ internal class ChdMountStrategy : ILaunchStrategy
     /// <param name="mountXisoFiles">The Xbox image mounting service (SimpleXisoDrive; Linux Xbox-ISO CHDs).</param>
     /// <param name="discConverter">The chdman-backed converter used on platforms without Dokan (Linux/macOS).</param>
     /// <param name="logger">The logger instance.</param>
-    public ChdMountStrategy(IConfiguration configuration, IMessageBoxLibraryService messageBox,
+    public ChdMountStrategy(IConfiguration configuration, IUserDialogService messageBox,
         IMountChdFiles mountChdFiles, IMountXisoFiles mountXisoFiles, IDiscConverter discConverter, ILogger logger)
     {
         _configuration = configuration;

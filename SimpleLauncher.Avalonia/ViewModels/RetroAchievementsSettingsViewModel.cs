@@ -14,7 +14,7 @@ internal partial class RetroAchievementsSettingsViewModel : ObservableObject
 {
     private readonly IRetroAchievementsEmulatorConfiguratorService _configurator;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly RetroAchievementsService _raService;
     private readonly SettingsManagerService _settings;
     [ObservableProperty] public partial string ApiKey { get; set; }
@@ -30,7 +30,7 @@ internal partial class RetroAchievementsSettingsViewModel : ObservableObject
     /// <param name="raService">The RetroAchievements service.</param>
     /// <param name="configurator">The emulator configurator service for RetroAchievements integration.</param>
     public RetroAchievementsSettingsViewModel(SettingsManagerService settings, ILogger logErrors,
-        IMessageBoxLibraryService messageBox, RetroAchievementsService raService,
+        IUserDialogService messageBox, RetroAchievementsService raService,
         IRetroAchievementsEmulatorConfiguratorService configurator)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));

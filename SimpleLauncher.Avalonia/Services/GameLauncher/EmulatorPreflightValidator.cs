@@ -24,11 +24,11 @@ internal sealed class EmulatorPreflightValidator
 {
     private readonly AskAiToFixParameters _askAiToFixParameters;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly IExternalLinkService _externalLinks;
 
     public EmulatorPreflightValidator(
-        IMessageBoxLibraryService messageBox,
+        IUserDialogService messageBox,
         AskAiToFixParameters askAiToFixParameters,
         ILogger logger,
         IExternalLinkService externalLinks)

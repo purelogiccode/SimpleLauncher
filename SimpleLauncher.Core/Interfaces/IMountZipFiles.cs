@@ -30,7 +30,7 @@ public interface IMountZipFiles
     Task MountZipFileAndLoadEbootBinAsync(string resolvedZipFilePath, string selectedSystemName,
         string selectedEmulatorName, ISystemManager selectedSystemManager, Emulator selectedEmulatorManager,
         string rawEmulatorParameters, IWindowContext windowContext, string? logPath, ILauncherService gameLauncher,
-        ILogger logErrors, IMessageBoxLibraryService messageBox);
+        ILogger logErrors, IUserDialogService messageBox);
 
     /// <summary>
     ///     Mounts a ZIP archive and searches for a nested file to launch using the specified emulator.
@@ -50,7 +50,7 @@ public interface IMountZipFiles
     Task MountZipFileAndSearchForFileToLoadAsync(string resolvedZipFilePath, string selectedSystemName,
         string selectedEmulatorName, ISystemManager selectedSystemManager, Emulator selectedEmulatorManager,
         string rawEmulatorParameters, IWindowContext windowContext, string? logPath, ILauncherService gameLauncher,
-        ILogger logErrors, IMessageBoxLibraryService messageBox);
+        ILogger logErrors, IUserDialogService messageBox);
 
     /// <summary>
     ///     Mounts a ZIP archive and launches ScummVM with the mounted game path.
@@ -68,7 +68,7 @@ public interface IMountZipFiles
     /// <returns>A task representing the asynchronous operation.</returns>
     Task MountZipFileAndLoadWithScummVmAsync(string resolvedZipFilePath, string selectedSystemName,
         string selectedEmulatorName, ISystemManager selectedSystemManager, Emulator selectedEmulatorManager,
-        string selectedEmulatorParameters, string? logPath, ILogger logErrors, IMessageBoxLibraryService messageBox,
+        string selectedEmulatorParameters, string? logPath, ILogger logErrors, IUserDialogService messageBox,
         ILauncherService? gameLauncher = null);
 
     /// <summary>

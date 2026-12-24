@@ -33,7 +33,7 @@ internal partial class AvaloniaCheckForUpdatesService
     private readonly IExternalLinkService _externalLinks;
     private readonly HttpClient _httpClient;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBoxLibrary;
+    private readonly IUserDialogService _messageBoxLibrary;
     private readonly IServiceProvider? _serviceProvider;
     private readonly string _updaterDirectory;
 
@@ -48,7 +48,7 @@ internal partial class AvaloniaCheckForUpdatesService
     /// <param name="externalLinks">The platform adapter used for manual download links.</param>
     /// <param name="serviceProvider">The service provider used to resolve the optional update-log window.</param>
     public AvaloniaCheckForUpdatesService(IHttpClientFactory httpClientFactory,
-        IMessageBoxLibraryService messageBoxLibrary, ILogger logger, IApplicationLifetime applicationLifetime,
+        IUserDialogService messageBoxLibrary, ILogger logger, IApplicationLifetime applicationLifetime,
         IConfiguration configuration, IExternalLinkService externalLinks, IServiceProvider? serviceProvider = null)
         : this(httpClientFactory, messageBoxLibrary, logger, applicationLifetime,
             AppDomain.CurrentDomain.BaseDirectory, configuration, externalLinks, serviceProvider)
@@ -60,7 +60,7 @@ internal partial class AvaloniaCheckForUpdatesService
     ///     touch (or launch) the real updater shipped in the application output.
     /// </summary>
     internal AvaloniaCheckForUpdatesService(IHttpClientFactory httpClientFactory,
-        IMessageBoxLibraryService messageBoxLibrary, ILogger logger, IApplicationLifetime applicationLifetime,
+        IUserDialogService messageBoxLibrary, ILogger logger, IApplicationLifetime applicationLifetime,
         string updaterDirectory, IConfiguration configuration, IExternalLinkService externalLinks,
         IServiceProvider? serviceProvider = null)
     {

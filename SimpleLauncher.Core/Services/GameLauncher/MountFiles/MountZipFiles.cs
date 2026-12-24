@@ -143,7 +143,7 @@ public class MountZipFiles : IMountZipFiles
         string? logPath,
         ILauncherService gameLauncher,
         ILogger logErrors,
-        IMessageBoxLibraryService messageBox)
+        IUserDialogService messageBox)
     {
         _logger.Debug($"[MountZipFiles] Starting to mount ZIP for EBOOT.BIN: {resolvedZipFilePath}");
         _logger.Debug($"[MountZipFiles] System: {selectedSystemName}, Emulator: {selectedEmulatorName}");
@@ -338,7 +338,7 @@ public class MountZipFiles : IMountZipFiles
         string? logPath,
         ILauncherService gameLauncher,
         ILogger logErrors,
-        IMessageBoxLibraryService messageBox)
+        IUserDialogService messageBox)
     {
         _logger.Debug($"[MountZipFiles] Starting to mount ZIP for nested file search: {resolvedZipFilePath}");
         _logger.Debug($"[MountZipFiles] System: {selectedSystemName}, Emulator: {selectedEmulatorName}");
@@ -511,7 +511,7 @@ public class MountZipFiles : IMountZipFiles
         string selectedEmulatorParameters,
         string? logPath,
         ILogger logErrors,
-        IMessageBoxLibraryService messageBox,
+        IUserDialogService messageBox,
         ILauncherService? gameLauncher = null)
     {
         _logger.Debug($"[MountZipFiles] Starting to mount ZIP for ScummVM: {resolvedZipFilePath}");
@@ -762,7 +762,7 @@ public class MountZipFiles : IMountZipFiles
     private async Task<bool> TryMountZipWithFuseAndLaunchAsync(string resolvedZipFilePath, ZipMountMode mode,
         string selectedEmulatorName, ISystemManager selectedSystemManager,
         Emulator selectedEmulatorManager, string rawEmulatorParameters, IWindowContext? windowContext,
-        ILauncherService? gameLauncher, ILogger logErrors, IMessageBoxLibraryService messageBox)
+        ILauncherService? gameLauncher, ILogger logErrors, IUserDialogService messageBox)
     {
         if (!_platformCapabilities.SupportsFuseMounts) return false;
 

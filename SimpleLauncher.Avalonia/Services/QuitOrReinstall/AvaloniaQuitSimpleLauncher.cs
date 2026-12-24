@@ -28,7 +28,7 @@ internal class AvaloniaQuitSimpleLauncher
     /// <summary>
     ///     Restarts the application by launching a new process and shutting down the current one.
     /// </summary>
-    public async Task RestartApplicationAsync(IMessageBoxLibraryService messageBox)
+    public async Task RestartApplicationAsync(IUserDialogService messageBox)
     {
         // Inside an AppImage Environment.ProcessPath points into the read-only squashfs
         // mount (/tmp/.mount_*/...); the launchable program is the outer .AppImage file.

@@ -65,7 +65,7 @@ internal class GameScannerService
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IIconExtractor _iconExtractor;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBoxLibrary;
+    private readonly IUserDialogService _messageBoxLibrary;
     private readonly Lock _scanGate = new();
     private readonly IEnumerable<IGamePlatformScanner> _scanners;
     private readonly SystemManagerService _systemManager;
@@ -87,7 +87,7 @@ internal class GameScannerService
     /// <param name="iconExtractor">The icon extractor for extracting icons from executables.</param>
     /// <param name="systemManager">The system manager used to read/write system.xml.</param>
     /// <param name="baseFolderOverride">Optional test seam; null uses the platform content folder.</param>
-    public GameScannerService(IMessageBoxLibraryService messageBoxLibrary, IConfiguration configuration,
+    public GameScannerService(IUserDialogService messageBoxLibrary, IConfiguration configuration,
         IHttpClientFactory httpClientFactory, ILogger logger, IEnumerable<IGamePlatformScanner> scanners,
         IIconExtractor iconExtractor, SystemManagerService systemManager, string? baseFolderOverride = null)
     {

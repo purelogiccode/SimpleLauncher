@@ -19,7 +19,7 @@ internal static class InjectionErrorHandler
     /// <param name="window">The injection window to close.</param>
     /// <param name="messageBox">The message box service for user notifications.</param>
     public static void HandleRunButtonFailure(ILogger logErrors, Exception ex, string emulatorName, string emulatorPath,
-        Window? window, IMessageBoxLibraryService messageBox)
+        Window? window, IUserDialogService messageBox)
     {
         // Notify user
         ShowGenericInjectionError(messageBox);
@@ -41,7 +41,7 @@ internal static class InjectionErrorHandler
     /// <param name="window">The injection window to close.</param>
     /// <param name="messageBox">The message box service for user notifications.</param>
     public static void HandleSaveButtonFailure(ILogger logErrors, Exception ex, string emulatorName,
-        string emulatorPath, Window? window, IMessageBoxLibraryService messageBox)
+        string emulatorPath, Window? window, IUserDialogService messageBox)
     {
         // Notify user
         ShowGenericInjectionError(messageBox);
@@ -53,7 +53,7 @@ internal static class InjectionErrorHandler
         window?.Close();
     }
 
-    private static void ShowGenericInjectionError(IMessageBoxLibraryService messageBox)
+    private static void ShowGenericInjectionError(IUserDialogService messageBox)
     {
         _ = messageBox.ShowAsync(UserDialogRequest.Error("Failedtoinjectconfiguration", "Error"));
     }

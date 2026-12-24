@@ -28,7 +28,7 @@ internal sealed class ZipExtractedArchiveLauncher
     }
 
     private async Task<string?> ExtractArchiveAsync(string resolvedZipFilePath, string? logPath, ILogger logErrors,
-        IMessageBoxLibraryService messageBox)
+        IUserDialogService messageBox)
     {
         try
         {
@@ -51,7 +51,7 @@ internal sealed class ZipExtractedArchiveLauncher
     internal async Task LaunchEbootFromExtractedArchiveAsync(string resolvedZipFilePath, string selectedEmulatorName,
         ISystemManager selectedSystemManager, Emulator selectedEmulatorManager, string rawEmulatorParameters,
         IWindowContext windowContext, string? logPath, ILauncherService gameLauncher, ILogger logErrors,
-        IMessageBoxLibraryService messageBox)
+        IUserDialogService messageBox)
     {
         var extractedDirectory = await ExtractArchiveAsync(resolvedZipFilePath, logPath, logErrors, messageBox);
         if (extractedDirectory is null) return;
@@ -96,7 +96,7 @@ internal sealed class ZipExtractedArchiveLauncher
     internal async Task LaunchNestedFileFromExtractedArchiveAsync(string resolvedZipFilePath,
         string selectedEmulatorName, ISystemManager selectedSystemManager, Emulator selectedEmulatorManager,
         string rawEmulatorParameters, IWindowContext windowContext, string? logPath, ILauncherService gameLauncher,
-        ILogger logErrors, IMessageBoxLibraryService messageBox)
+        ILogger logErrors, IUserDialogService messageBox)
     {
         var extractedDirectory = await ExtractArchiveAsync(resolvedZipFilePath, logPath, logErrors, messageBox);
         if (extractedDirectory is null) return;
@@ -142,7 +142,7 @@ internal sealed class ZipExtractedArchiveLauncher
     internal async Task LaunchScummVmFromExtractedArchiveAsync(string resolvedZipFilePath,
         string selectedEmulatorName, ISystemManager selectedSystemManager, Emulator selectedEmulatorManager,
         string selectedEmulatorParameters, string? logPath, ILogger logErrors,
-        IMessageBoxLibraryService messageBox, ILauncherService? gameLauncher = null)
+        IUserDialogService messageBox, ILauncherService? gameLauncher = null)
     {
         var extractedDirectory = await ExtractArchiveAsync(resolvedZipFilePath, logPath, logErrors, messageBox);
         if (extractedDirectory is null) return;

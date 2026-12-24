@@ -1108,7 +1108,7 @@ internal partial class MainWindow : Window, IPaginationHost
         catch (Exception ex)
         {
             _logger.Error(ex, "Error in RandomGameButton_Click");
-            var messageBox = _serviceProvider.GetRequiredService<IMessageBoxLibraryService>();
+            var messageBox = _serviceProvider.GetRequiredService<IUserDialogService>();
             await messageBox.ShowAsync(UserDialogRequest.Error("Therewasanerror", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
     }
@@ -1460,7 +1460,7 @@ internal partial class MainWindow : Window, IPaginationHost
         catch (Exception ex)
         {
             _logger.Error(ex, "Error in the method SearchBox_KeyDown");
-            var messageBox = _serviceProvider.GetRequiredService<IMessageBoxLibraryService>();
+            var messageBox = _serviceProvider.GetRequiredService<IUserDialogService>();
             await messageBox.ShowAsync(UserDialogRequest.Error("Therewasanerrorwiththesearchengine", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
     }
@@ -1478,7 +1478,7 @@ internal partial class MainWindow : Window, IPaginationHost
         catch (Exception ex)
         {
             _logger.Error(ex, "Error in the method SearchButton_Click");
-            var messageBox = _serviceProvider.GetRequiredService<IMessageBoxLibraryService>();
+            var messageBox = _serviceProvider.GetRequiredService<IUserDialogService>();
             await messageBox.ShowAsync(UserDialogRequest.Error("Therewasanerrorwiththesearchengine", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
         finally

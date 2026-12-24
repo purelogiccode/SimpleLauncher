@@ -16,7 +16,7 @@ internal class AskAiToFixParameters
 {
     private readonly ILogger _logger;
     private readonly LocalizationService _localization;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly IParameterResolverService _parameterResolver;
     private readonly SystemManagerService _systemManager;
     private readonly ISystemConfigurationWriterService _writer;
@@ -25,7 +25,7 @@ internal class AskAiToFixParameters
     ///     Initializes a new instance of the <see cref="AskAiToFixParameters" /> class.
     /// </summary>
     public AskAiToFixParameters(
-        IMessageBoxLibraryService messageBox,
+        IUserDialogService messageBox,
         IParameterResolverService parameterResolver,
         ISystemConfigurationWriterService writer,
         SystemManagerService systemManager,

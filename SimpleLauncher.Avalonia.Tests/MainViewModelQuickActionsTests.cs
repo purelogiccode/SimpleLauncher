@@ -35,7 +35,7 @@ public class MainViewModelQuickActionsTests : IDisposable
     private readonly Mock<IFindCoverImageService> _findCover = new();
     private readonly Mock<ILogger> _logger = new();
     private readonly Mock<IMameDataService> _mameData = new();
-    private readonly Mock<IMessageBoxLibraryService> _messageBox = new();
+    private readonly Mock<IUserDialogService> _messageBox = new();
     private readonly Mock<IRetroAchievementsHashScanner> _raHashScanner = new();
     private readonly Mock<IRetroAchievementsHashStore> _raHashStore = new();
     private readonly FakeLoadingOverlayHost _loadingHost = new();
@@ -156,7 +156,7 @@ public class MainViewModelQuickActionsTests : IDisposable
     {
         var config = new ConfigurationBuilder().Build();
         var logger = new Mock<ILogger>().Object;
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
 
         var askAi = new AskAiToFixParameters(
             messageBox.Object,

@@ -38,7 +38,7 @@ internal partial class EditSystemWindow : Window
     private readonly AvaloniaHelpUserService _helpUserService;
     private readonly LocalizationService _localization;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly IParameterResolverService _parameterResolver;
     private readonly PlayHistoryManager _playHistoryManager;
 
@@ -55,7 +55,7 @@ internal partial class EditSystemWindow : Window
     public EditSystemWindow(
         PlaySoundEffects playSoundEffects,
         IConfiguration configuration,
-        IMessageBoxLibraryService messageBox,
+        IUserDialogService messageBox,
         ILogger logger,
         ISystemConfigurationWriterService writer,
         SystemManagerService systemManager,

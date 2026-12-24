@@ -33,14 +33,14 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
 
     private readonly IConfiguration _configuration;
     private readonly IExtractionService _extractionService;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly LocalizationService? _localization;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="CommanderGeniusLaunchStrategy" /> class.
     /// </summary>
     public CommanderGeniusLaunchStrategy(IExtractionService extractionService, IConfiguration configuration,
-        IMessageBoxLibraryService messageBox, ILogger logger, LocalizationService? localization = null)
+        IUserDialogService messageBox, ILogger logger, LocalizationService? localization = null)
     {
         _extractionService = extractionService;
         _configuration = configuration;

@@ -28,7 +28,7 @@ public class GamePadController : IDisposable
     private readonly IConfiguration _configuration;
     private readonly InputSimulator _inputSimulator;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBoxLibrary;
+    private readonly IUserDialogService _messageBoxLibrary;
 
     private readonly IMouseSimulator _mouseSimulator;
 
@@ -69,7 +69,7 @@ public class GamePadController : IDisposable
     /// <param name="messageBoxLibrary">The message box service for error notifications.</param>
     /// <param name="configuration">The application configuration.</param>
     /// <param name="logger">The logger instance.</param>
-    public GamePadController(IMessageBoxLibraryService messageBoxLibrary, IConfiguration configuration, ILogger logger)
+    public GamePadController(IUserDialogService messageBoxLibrary, IConfiguration configuration, ILogger logger)
     {
         _messageBoxLibrary = messageBoxLibrary ?? throw new ArgumentNullException(nameof(messageBoxLibrary));
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));

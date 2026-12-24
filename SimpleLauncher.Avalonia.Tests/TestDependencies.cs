@@ -18,9 +18,9 @@ internal static class TestDependencies
         return new Mock<ILogger>();
     }
 
-    public static Mock<IMessageBoxLibraryService> MessageBox()
+    public static Mock<IUserDialogService> MessageBox()
     {
-        return new Mock<IMessageBoxLibraryService>();
+        return new Mock<IUserDialogService>();
     }
 
     public static Mock<ICredentialProtector> CredentialProtector()
@@ -62,7 +62,7 @@ internal static class TestDependencies
     }
 
     public static SettingsManagerService Settings(IConfiguration? configuration = null,
-        Mock<IMessageBoxLibraryService>? messageBox = null)
+        Mock<IUserDialogService>? messageBox = null)
     {
         TestEnvironment.EnsurePortableSettings();
         return new SettingsManagerService(

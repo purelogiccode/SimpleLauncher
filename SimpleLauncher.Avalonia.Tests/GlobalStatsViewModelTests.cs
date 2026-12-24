@@ -13,7 +13,7 @@ namespace SimpleLauncher.Avalonia.Tests;
 public class GlobalStatsViewModelTests
 {
     private static GlobalStatsViewModel CreateVm(
-        out Mock<IMessageBoxLibraryService> messageBox,
+        out Mock<IUserDialogService> messageBox,
         out Mock<IGetListOfFilesService> getFiles,
         Mock<IFilePickerService>? filePicker = null)
     {

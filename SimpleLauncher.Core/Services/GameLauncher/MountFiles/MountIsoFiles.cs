@@ -54,7 +54,7 @@ public class MountIsoFiles : IMountIsoFiles
         string logPath,
         ILauncherService gameLauncher,
         ILogger logErrors,
-        IMessageBoxLibraryService messageBox)
+        IUserDialogService messageBox)
     {
         _logger.Debug($"[MountIsoFiles] Starting to mount ISO using PowerShell: {resolvedIsoFilePath}");
         _logger.Debug($"[MountIsoFiles] System: {selectedSystemName}, Emulator: {selectedEmulatorName}");
@@ -160,7 +160,7 @@ public class MountIsoFiles : IMountIsoFiles
     }
 
     private async ValueTask ReleaseMountedIsoAsync(string? isoPath, string? mountPath, ILogger logErrors,
-        IMessageBoxLibraryService messageBox)
+        IUserDialogService messageBox)
     {
         _logger.Debug($"[MountIsoFiles] Releasing ISO mount: {isoPath}.");
         if (string.IsNullOrEmpty(isoPath)) return;
@@ -229,7 +229,7 @@ public class MountIsoFiles : IMountIsoFiles
     /// <param name="messageBox">The message box service for user notifications.</param>
     /// <returns>The drive letter assigned to the mounted ISO, or null if mounting failed.</returns>
     public async Task<string?> ExecutePowerShellMountCommandAsync(string isoPath, ILogger logErrors,
-        IMessageBoxLibraryService messageBox)
+        IUserDialogService messageBox)
     {
         var escapedIsoPath = isoPath.Replace("'", "''"); // Escape single quotes for PowerShell
         var command = $"$isoPath = '{escapedIsoPath}'; " +
@@ -357,7 +357,7 @@ public class MountIsoFiles : IMountIsoFiles
     /// <param name="logErrors">The error logger.</param>
     /// <param name="messageBox">The message box service for user notifications.</param>
     public async Task ExecutePowerShellDismountCommandAsync(string isoPath, ILogger logErrors,
-        IMessageBoxLibraryService messageBox)
+        IUserDialogService messageBox)
     {
         var escapedIsoPath = isoPath.Replace("'", "''");
         var command = $"Dismount-DiskImage -ImagePath '{escapedIsoPath}' -ErrorAction SilentlyContinue";

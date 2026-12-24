@@ -268,7 +268,7 @@ public class GamepadNavigationServiceTests
     private static GamePadController CreateController()
     {
         return new GamePadController(
-            new Mock<IMessageBoxLibraryService>().Object,
+            new Mock<IUserDialogService>().Object,
             new ConfigurationBuilder().Build(),
             Log.Logger);
     }

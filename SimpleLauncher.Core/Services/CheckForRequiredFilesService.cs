@@ -9,7 +9,7 @@ namespace SimpleLauncher.Core.Services;
 /// </summary>
 public class CheckForRequiredFilesService
 {
-    private readonly IMessageBoxLibraryService _messageBoxLibrary;
+    private readonly IUserDialogService _messageBoxLibrary;
     private readonly IApplicationRecoveryService? _recovery;
 
     /// <summary>
@@ -17,7 +17,7 @@ public class CheckForRequiredFilesService
     /// </summary>
     /// <param name="messageBoxLibrary">The message box service used to report missing files.</param>
     /// <param name="recovery">Optional host recovery actions for reinstall prompts.</param>
-    public CheckForRequiredFilesService(IMessageBoxLibraryService messageBoxLibrary,
+    public CheckForRequiredFilesService(IUserDialogService messageBoxLibrary,
         IApplicationRecoveryService? recovery = null)
     {
         _messageBoxLibrary = messageBoxLibrary;

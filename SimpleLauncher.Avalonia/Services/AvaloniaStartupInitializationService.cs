@@ -22,7 +22,7 @@ internal class AvaloniaStartupInitializationService
     private readonly GamePadController _gamePadController;
     private readonly ILogger _logger;
     private readonly IMameDataService _mameData;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly CheckForRequiredFilesService _requiredFiles;
     private readonly SettingsManagerService _settings;
     private DispatcherTimer? _statusBarTimer;
@@ -39,7 +39,7 @@ internal class AvaloniaStartupInitializationService
     /// <param name="mameData">The MAME data service (deferred load-failure notification).</param>
     public AvaloniaStartupInitializationService(
         IConfiguration configuration,
-        IMessageBoxLibraryService messageBox,
+        IUserDialogService messageBox,
         ILogger logger,
         CheckForRequiredFilesService requiredFiles,
         GamePadController gamePadController,

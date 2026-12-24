@@ -12,7 +12,7 @@ public class MameDataService : IMameDataService
 {
     private readonly Lazy<MameDataSnapshot> _data;
     private readonly ILogger _logErrors;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly IApplicationRecoveryService? _recovery;
     private readonly Task _warmupTask;
     private bool _failureNotified;
@@ -25,7 +25,7 @@ public class MameDataService : IMameDataService
     /// <param name="messageBox">The message box service for displaying error dialogs if loading fails.</param>
     /// <param name="datPath">The full path to the mame.dat file; defaults to the application folder (test seam).</param>
     /// <param name="recovery">Optional host recovery actions for reinstall prompts.</param>
-    public MameDataService(ILogger logErrors, IMessageBoxLibraryService messageBox, string? datPath = null,
+    public MameDataService(ILogger logErrors, IUserDialogService messageBox, string? datPath = null,
         IApplicationRecoveryService? recovery = null)
     {
         _logErrors = logErrors;

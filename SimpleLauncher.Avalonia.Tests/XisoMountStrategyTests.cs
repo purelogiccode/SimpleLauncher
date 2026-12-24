@@ -14,7 +14,7 @@ public class XisoMountStrategyTests
     private static XisoMountStrategy CreateStrategy()
     {
         var logErrorsMock = new Mock<ILogger>();
-        var messageBoxMock = new Mock<IMessageBoxLibraryService>();
+        var messageBoxMock = new Mock<IUserDialogService>();
         var mountXisoFilesMock = new Mock<IMountXisoFiles>();
 
         return new XisoMountStrategy(

@@ -26,7 +26,7 @@ namespace SimpleLauncher.Core.Services.ExtractFiles;
 public class ExtractionService : IExtractionService
 {
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBoxLibrary;
+    private readonly IUserDialogService _messageBoxLibrary;
     private readonly IExternalLinkService _externalLinks;
     private readonly string _tempFolder = Path.Combine(Path.GetTempPath(), "SimpleLauncher");
 
@@ -36,7 +36,7 @@ public class ExtractionService : IExtractionService
     /// <param name="messageBoxLibrary">Service for displaying user-facing message boxes.</param>
     /// <param name="logger">Error logging service.</param>
     /// <param name="externalLinks">Optional external-link adapter used to open the temporary folder.</param>
-    public ExtractionService(IMessageBoxLibraryService messageBoxLibrary, ILogger logger,
+    public ExtractionService(IUserDialogService messageBoxLibrary, ILogger logger,
         IExternalLinkService? externalLinks = null)
     {
         _messageBoxLibrary = messageBoxLibrary;

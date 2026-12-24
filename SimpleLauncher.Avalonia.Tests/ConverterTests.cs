@@ -219,7 +219,7 @@ public class ConverterTests
             new ConfigurationBuilder().Build(),
             new Mock<ILogger>().Object,
             new Mock<ICredentialProtector>().Object,
-            new Mock<IMessageBoxLibraryService>().Object);
+            new Mock<IUserDialogService>().Object);
         // No aspect-ratio override → per-system box ratios apply.
         settings.ButtonAspectRatio = "";
         var converter = new ConsoleToCardHeightConverter();

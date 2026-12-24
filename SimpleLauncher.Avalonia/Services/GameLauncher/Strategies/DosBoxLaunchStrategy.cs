@@ -50,7 +50,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
     private readonly IConfiguration _configuration;
     private readonly IDiscConverter _discConverter;
     private readonly IExtractionService _extractionService;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly IMountChdFiles _mountChdFiles;
     private readonly IMountIsoFiles _mountIsoFiles;
     private readonly IExternalLinkService _externalLinks;
@@ -59,7 +59,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
     ///     Initializes a new instance of the <see cref="DosBoxLaunchStrategy" /> class.
     /// </summary>
     public DosBoxLaunchStrategy(IExtractionService extractionService, IConfiguration configuration,
-        IMessageBoxLibraryService messageBox, IMountChdFiles mountChdFiles, IMountIsoFiles mountIsoFiles,
+        IUserDialogService messageBox, IMountChdFiles mountChdFiles, IMountIsoFiles mountIsoFiles,
         IDiscConverter discConverter, ILogger logger, IServiceProvider? serviceProvider = null,
         IExternalLinkService? externalLinks = null)
     {

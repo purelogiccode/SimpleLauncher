@@ -18,7 +18,7 @@ internal partial class InjectXeniaConfigViewModel : ObservableObject
 {
     private readonly EmulatorPathResolver _emulatorPathResolver;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly SettingsManagerService _settings;
     private string _emulatorPath = null!;
     [ObservableProperty] public partial string XeniaAa { get; set; } = null!;
@@ -62,7 +62,7 @@ internal partial class InjectXeniaConfigViewModel : ObservableObject
     /// <param name="logger">The logger instance.</param>
     public InjectXeniaConfigViewModel(
         SettingsManagerService settings,
-        IMessageBoxLibraryService messageBox,
+        IUserDialogService messageBox,
         EmulatorPathResolver emulatorPathResolver,
         ILogger logger)
     {

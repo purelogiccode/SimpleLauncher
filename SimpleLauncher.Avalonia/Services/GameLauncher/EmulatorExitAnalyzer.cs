@@ -18,7 +18,7 @@ internal sealed class EmulatorExitAnalyzer
     private readonly IConfiguration _configuration;
     private readonly HashSet<string> _emulatorsToSkipErrorChecking;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly IExternalLinkService _externalLinks;
 
     /// <summary>
@@ -30,7 +30,7 @@ internal sealed class EmulatorExitAnalyzer
     /// <param name="askAiToFixParameters">The AI parameter-fix workflow.</param>
     /// <param name="externalLinks">The platform adapter used for help/download links.</param>
     public EmulatorExitAnalyzer(IConfiguration configuration, ILogger logger,
-        IMessageBoxLibraryService messageBox, AskAiToFixParameters askAiToFixParameters,
+        IUserDialogService messageBox, AskAiToFixParameters askAiToFixParameters,
         IExternalLinkService externalLinks)
     {
         _configuration = configuration;

@@ -15,7 +15,7 @@ namespace SimpleLauncher.Core.Services.GameLauncher.Strategies;
 public class XemuMountStrategy : ILaunchStrategy
 {
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly IMountXisoFiles _mountXisoFiles;
     private readonly IPlatformCapabilities _platformCapabilities;
     private readonly IExternalLinkService _externalLinks;
@@ -30,7 +30,7 @@ public class XemuMountStrategy : ILaunchStrategy
     /// <param name="platformCapabilities">Host platform capabilities.</param>
     /// <param name="externalLinks">Optional external-link adapter used for Dokan help pages.</param>
     /// <param name="configuration">Optional configuration containing the Dokan URL.</param>
-    public XemuMountStrategy(ILogger logErrors, IMessageBoxLibraryService messageBox,
+    public XemuMountStrategy(ILogger logErrors, IUserDialogService messageBox,
         IMountXisoFiles mountXisoFiles, IPlatformCapabilities platformCapabilities,
         IExternalLinkService? externalLinks = null, IConfiguration? configuration = null)
     {

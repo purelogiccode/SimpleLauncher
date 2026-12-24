@@ -20,7 +20,7 @@ public class InjectDolphinConfigViewModelTests : IDisposable
 {
     private readonly string _fakeExe;
     private readonly Mock<ILogger> _logger = new();
-    private readonly Mock<IMessageBoxLibraryService> _messageBox = new();
+    private readonly Mock<IUserDialogService> _messageBox = new();
     private readonly SettingsManagerService _settings;
     private readonly string _tempDir;
 

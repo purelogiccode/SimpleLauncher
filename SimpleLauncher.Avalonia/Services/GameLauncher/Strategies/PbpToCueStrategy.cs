@@ -17,12 +17,12 @@ internal class PbpToCueStrategy : ILaunchStrategy
     private readonly IConfiguration _configuration;
     private readonly IDiscConverter _discConverter;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="PbpToCueStrategy" /> class.
     /// </summary>
-    public PbpToCueStrategy(IMessageBoxLibraryService messageBox, ILogger logger, IDiscConverter discConverter,
+    public PbpToCueStrategy(IUserDialogService messageBox, ILogger logger, IDiscConverter discConverter,
         IConfiguration configuration)
     {
         _messageBox = messageBox;

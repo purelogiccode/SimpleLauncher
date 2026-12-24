@@ -23,7 +23,7 @@ internal partial class SetFuzzyMatchingViewModel : ObservableObject
     public const double TickFrequency = 0.05;
 
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly SettingsManagerService _settings;
 
     private double _thresholdValue;
@@ -34,7 +34,7 @@ internal partial class SetFuzzyMatchingViewModel : ObservableObject
     /// <param name="messageBox">The message box service.</param>
     /// <param name="resourceProvider">The resource provider for localized strings.</param>
     public SetFuzzyMatchingViewModel(SettingsManagerService settings, ILogger logErrors,
-        IMessageBoxLibraryService messageBox, IResourceProvider resourceProvider)
+        IUserDialogService messageBox, IResourceProvider resourceProvider)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _logger = logErrors;

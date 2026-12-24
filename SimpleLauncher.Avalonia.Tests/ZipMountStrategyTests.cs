@@ -15,7 +15,7 @@ public class ZipMountStrategyTests
     {
         var configurationMock = new Mock<IConfiguration>();
         var logErrorsMock = new Mock<ILogger>();
-        var messageBoxMock = new Mock<IMessageBoxLibraryService>();
+        var messageBoxMock = new Mock<IUserDialogService>();
         var mountZipFilesMock = new Mock<IMountZipFiles>();
 
         return new ZipMountStrategy(

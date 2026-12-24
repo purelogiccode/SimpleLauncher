@@ -15,13 +15,13 @@ namespace SimpleLauncher.Avalonia.Services.GameLauncher.Handlers;
 internal class Pcsx2ConfigHandler : IEmulatorConfigHandler
 {
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly IServiceScopeFactory _scopeFactory;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="Pcsx2ConfigHandler" /> class.
     /// </summary>
-    public Pcsx2ConfigHandler(IMessageBoxLibraryService messageBox, ILogger logger, IServiceScopeFactory scopeFactory)
+    public Pcsx2ConfigHandler(IUserDialogService messageBox, ILogger logger, IServiceScopeFactory scopeFactory)
     {
         _logger = logger;
         _messageBox = messageBox;

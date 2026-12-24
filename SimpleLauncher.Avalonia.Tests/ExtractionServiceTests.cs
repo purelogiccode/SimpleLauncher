@@ -589,7 +589,7 @@ public class ExtractionServiceTests
         // DirectoryNotFoundException on a destination whose parent became unavailable
         // (removable/network drive, antivirus quarantine). Timestamp metadata is optional
         // and must never abort the extraction.
-        var service = new ExtractionService(new Mock<IMessageBoxLibraryService>().Object,
+        var service = new ExtractionService(new Mock<IUserDialogService>().Object,
             new Mock<ILogger>().Object);
         var missingPath = Path.Combine(Path.GetTempPath(),
             "sl_missing_" + Guid.NewGuid().ToString("N"), "chinese-fallback-font.txt");

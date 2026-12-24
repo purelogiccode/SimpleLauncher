@@ -135,7 +135,7 @@ internal partial class MainWindow
 
             // WPF parity: LanguageMenuService.ChangeLanguageAsync restarts the app so
             // the new language applies everywhere (not just the partial live apply).
-            var messageBox = _serviceProvider.GetRequiredService<IMessageBoxLibraryService>();
+            var messageBox = _serviceProvider.GetRequiredService<IUserDialogService>();
             await _quitSimpleLauncher.RestartApplicationAsync(messageBox);
         }
         catch (Exception ex)
@@ -248,7 +248,7 @@ internal partial class MainWindow
 
             if (page is 1000 or 10000 or 1000000)
             {
-                var messageBox = _serviceProvider.GetRequiredService<IMessageBoxLibraryService>();
+                var messageBox = _serviceProvider.GetRequiredService<IUserDialogService>();
                 var confirmation = await messageBox.ShowDialogAsync(new UserDialogRequest("WarningSettingupaveryhighnumberofgamesperpage", "Warning", MessageBoxButton.YesNo, MessageBoxImage.Warning, ["AreYouSureYouWantToProceed"]));
                 if (confirmation != MessageBoxResult.Yes)
                 {
@@ -1084,7 +1084,7 @@ internal partial class MainWindow
     {
         try
         {
-            var messageBox = _serviceProvider.GetRequiredService<IMessageBoxLibraryService>();
+            var messageBox = _serviceProvider.GetRequiredService<IUserDialogService>();
             var result = await messageBox.ShowDialogAsync(UserDialogRequest.Question("Areyousureyouwanttodeletethis", "Confirmation"));
             if (result != MessageBoxResult.Yes) return;
 

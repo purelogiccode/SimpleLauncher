@@ -16,7 +16,7 @@ public class XemuMountStrategyTests
     private static XemuMountStrategy CreateStrategy(IMountXisoFiles? mountXisoFiles = null)
     {
         var logErrorsMock = new Mock<ILogger>();
-        var messageBoxMock = new Mock<IMessageBoxLibraryService>();
+        var messageBoxMock = new Mock<IUserDialogService>();
 
         return new XemuMountStrategy(
             logErrorsMock.Object,
@@ -155,7 +155,7 @@ public class XemuMountStrategyTests
     public async Task ExecuteAsyncWhenMountedLaunchesEmulatorWithImageIsoPath()
     {
         var logger = new Mock<ILogger>();
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         var mountXisoFiles = new Mock<IMountXisoFiles>();
         var launcher = new Mock<ILauncherService>();
 
@@ -197,7 +197,7 @@ public class XemuMountStrategyTests
     public async Task ExecuteAsyncWhenMountFailsDoesNotLaunchEmulator()
     {
         var logger = new Mock<ILogger>();
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         var mountXisoFiles = new Mock<IMountXisoFiles>();
         var launcher = new Mock<ILauncherService>();
 

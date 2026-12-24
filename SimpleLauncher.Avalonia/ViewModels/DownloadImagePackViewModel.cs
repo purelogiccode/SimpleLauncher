@@ -22,7 +22,7 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
     private readonly DownloadManager _downloadManager;
     private readonly EasyModeManager _easyModeManager;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly PlaySoundEffects _playSoundEffects;
     private readonly IResourceProvider _resourceProvider;
     private readonly IServiceScope _scope;
@@ -38,7 +38,7 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
     /// <param name="scopeFactory">The service scope factory for dependency resolution.</param>
     /// <param name="resourceProvider">The resource provider for localized strings.</param>
     public DownloadImagePackViewModel(PlaySoundEffects playSoundEffects, ILogger logger,
-        EasyModeManager easyModeManager, IMessageBoxLibraryService messageBox, IServiceScopeFactory scopeFactory,
+        EasyModeManager easyModeManager, IUserDialogService messageBox, IServiceScopeFactory scopeFactory,
         IResourceProvider resourceProvider)
     {
         _playSoundEffects = playSoundEffects;

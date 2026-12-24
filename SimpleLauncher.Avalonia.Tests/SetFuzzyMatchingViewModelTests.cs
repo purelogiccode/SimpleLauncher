@@ -11,7 +11,7 @@ namespace SimpleLauncher.Avalonia.Tests;
 /// </summary>
 public class SetFuzzyMatchingViewModelTests
 {
-    private static SetFuzzyMatchingViewModel CreateVm(out Mock<IMessageBoxLibraryService> messageBox,
+    private static SetFuzzyMatchingViewModel CreateVm(out Mock<IUserDialogService> messageBox,
         out SettingsManagerService settings)
     {
         messageBox = TestDependencies.MessageBox();

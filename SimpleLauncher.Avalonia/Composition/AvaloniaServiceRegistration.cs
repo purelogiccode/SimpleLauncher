@@ -183,8 +183,7 @@ internal static class AvaloniaServiceRegistration
         services.AddSingleton<IResourceProvider, AvaloniaResourceProvider>();
         services.AddSingleton<IWindowContext, AvaloniaWindowContext>();
         services.AddSingleton<IApplicationLifetime, AvaloniaApplicationLifetime>();
-        services.AddSingleton<IMessageBoxLibraryService, MessageBoxLibraryService>();
-        services.AddSingleton<IUserDialogService>(sp => sp.GetRequiredService<IMessageBoxLibraryService>());
+        services.AddSingleton<IUserDialogService, MessageBoxLibraryService>();
         services.AddSingleton<IExternalLinkService, AvaloniaExternalLinkService>();
 
         // ── Core services (from SimpleLauncher.Core) ──
@@ -201,7 +200,7 @@ internal static class AvaloniaServiceRegistration
                 sp.GetRequiredService<IConfiguration>(),
                 sp.GetRequiredService<ILogger>(),
                 sp.GetRequiredService<ICredentialProtector>(),
-                sp.GetRequiredService<IMessageBoxLibraryService>(),
+                sp.GetRequiredService<IUserDialogService>(),
                 // Avalonia persists settings in the unified SQLite database
                 // (settings.dat in AppData), like the WPF app.
                 useUnifiedDatabase: true,
@@ -348,7 +347,7 @@ internal static class AvaloniaServiceRegistration
 
         // NOTE: LocalizationService must stay parameterless in DI. Its factory used to
         // resolve SettingsManagerService here, which created a factory-level cycle
-        // (LocalizationService -> SettingsManagerService -> IMessageBoxLibraryService ->
+        // (LocalizationService -> SettingsManagerService -> IUserDialogService ->
         // LocalizationService). MS.DI cannot see cycles through factory lambdas, so
         // startup deadlocked inside StackGuard (no exception, hidden main window).
         // The saved language is applied below, right after the container is built.
@@ -496,7 +495,7 @@ internal static class AvaloniaServiceRegistration
             preSelectedSystemName => new EditSystemWindow(
                 sp.GetRequiredService<PlaySoundEffects>(),
                 sp.GetRequiredService<IConfiguration>(),
-                sp.GetRequiredService<IMessageBoxLibraryService>(),
+                sp.GetRequiredService<IUserDialogService>(),
                 sp.GetRequiredService<ILogger>(),
                 sp.GetRequiredService<ISystemConfigurationWriterService>(),
                 sp.GetRequiredService<SystemManagerService>(),

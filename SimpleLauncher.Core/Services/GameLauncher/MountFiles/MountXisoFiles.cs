@@ -47,7 +47,7 @@ public class MountXisoFiles : IMountXisoFiles
     ///     Mounts an XISO file and returns a disposable drive handle with the mounted default.xbe path.
     /// </summary>
     public Task<MountXisoDrive> MountAsync(string resolvedIsoFilePath, ILogger logErrors,
-        IMessageBoxLibraryService messageBox)
+        IUserDialogService messageBox)
     {
         return MountXisoFileAsync(resolvedIsoFilePath, "default.xbe", string.Empty, logErrors, messageBox);
     }
@@ -57,13 +57,13 @@ public class MountXisoFiles : IMountXisoFiles
     ///     returns a disposable drive handle with the mounted image.iso path.
     /// </summary>
     public Task<MountXisoDrive> MountImageIsoAsync(string resolvedFilePath, ILogger logErrors,
-        IMessageBoxLibraryService messageBox)
+        IUserDialogService messageBox)
     {
         return MountXisoFileAsync(resolvedFilePath, "image.iso", " --image-iso", logErrors, messageBox);
     }
 
     private async Task<MountXisoDrive> MountXisoFileAsync(string resolvedIsoFilePath, string expectedFileName,
-        string extraArguments, ILogger logErrors, IMessageBoxLibraryService messageBox)
+        string extraArguments, ILogger logErrors, IUserDialogService messageBox)
     {
         _logger.Debug($"[MountXisoFiles.MountAsync] Starting to mount ISO: {resolvedIsoFilePath}");
 

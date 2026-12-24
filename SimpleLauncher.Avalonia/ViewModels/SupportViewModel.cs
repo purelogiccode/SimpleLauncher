@@ -21,7 +21,7 @@ internal partial class SupportViewModel : ObservableObject
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IApiKeyProvider _apiKeyProvider;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly PlaySoundEffects _playSoundEffects;
     [ObservableProperty] public partial string Email { get; set; } = "";
 
@@ -40,7 +40,7 @@ internal partial class SupportViewModel : ObservableObject
     /// <param name="logger">The logger for recording errors and debug information.</param>
     /// <param name="apiKeyProvider">Optional API key provider; falls back to configuration.</param>
     public SupportViewModel(PlaySoundEffects playSoundEffects, IHttpClientFactory httpClientFactory,
-        IConfiguration configuration, IMessageBoxLibraryService messageBox, IResourceProvider resourceProvider,
+        IConfiguration configuration, IUserDialogService messageBox, IResourceProvider resourceProvider,
         ILogger logger, IApiKeyProvider? apiKeyProvider = null)
     {
         _playSoundEffects = playSoundEffects;

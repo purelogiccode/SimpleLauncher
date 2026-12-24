@@ -18,7 +18,7 @@ public interface IMountXisoFiles
     ///     default.xbe path.
     /// </returns>
     Task<MountXisoDrive> MountAsync(string resolvedIsoFilePath, ILogger logErrors,
-        IMessageBoxLibraryService messageBox);
+        IUserDialogService messageBox);
 
     /// <summary>
     ///     Whether the platform driver stack the mount needs is available (Dokan on Windows,
@@ -40,5 +40,5 @@ public interface IMountXisoFiles
     ///     image.iso path.
     /// </returns>
     Task<MountXisoDrive> MountImageIsoAsync(string resolvedFilePath, ILogger logErrors,
-        IMessageBoxLibraryService messageBox);
+        IUserDialogService messageBox);
 }

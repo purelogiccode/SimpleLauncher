@@ -4,7 +4,7 @@ namespace SimpleLauncher.Avalonia.Tests;
 
 /// <summary>
 ///     Contract tests for the keyed dialog request used to migrate away from per-message
-///     <c>IMessageBoxLibraryService</c> methods.
+///     <c>IUserDialogService</c> methods.
 /// </summary>
 public class UserDialogRequestTests
 {

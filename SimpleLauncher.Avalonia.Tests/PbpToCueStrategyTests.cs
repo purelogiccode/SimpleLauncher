@@ -13,7 +13,7 @@ public class PbpToCueStrategyTests
 {
     private static PbpToCueStrategy CreateStrategy()
     {
-        var messageBoxMock = new Mock<IMessageBoxLibraryService>();
+        var messageBoxMock = new Mock<IUserDialogService>();
         var debugLoggerMock = new Mock<ILogger>();
         var discConverterMock = new Mock<IDiscConverter>();
         var configurationMock = new Mock<IConfiguration>();

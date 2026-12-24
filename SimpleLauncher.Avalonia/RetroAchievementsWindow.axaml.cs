@@ -19,7 +19,7 @@ namespace SimpleLauncher.Avalonia;
 internal partial class RetroAchievementsWindow : Window
 {
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly PlaySoundEffects _playSoundEffects;
     private readonly IResourceProvider _resourceProvider;
     private readonly IServiceProvider _serviceProvider;
@@ -43,7 +43,7 @@ internal partial class RetroAchievementsWindow : Window
     /// <param name="localization">The localization service.</param>
     /// <param name="serviceProvider">The service provider used to create child dialogs.</param>
     public RetroAchievementsWindow(PlaySoundEffects playSoundEffects, ILogger logger, SettingsManagerService settings,
-        RetroAchievementsService raService, IMessageBoxLibraryService messageBox,
+        RetroAchievementsService raService, IUserDialogService messageBox,
         IResourceProvider resourceProvider, LocalizationService localization, IServiceProvider serviceProvider)
     {
         InitializeComponent();

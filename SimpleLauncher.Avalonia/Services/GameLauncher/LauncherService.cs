@@ -30,7 +30,7 @@ internal partial class LauncherService : ILauncherService
     private readonly IEnumerable<ILaunchStrategy> _launchStrategies;
     private readonly LocalizationService _localization;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly IMountChdFiles _mountChdFiles;
     private readonly IMountXisoFiles _mountXisoFiles;
     private readonly IMountZipFiles _mountZipFiles;
@@ -40,7 +40,7 @@ internal partial class LauncherService : ILauncherService
     private readonly Stats _stats;
 
     public LauncherService(
-        IMessageBoxLibraryService messageBox,
+        IUserDialogService messageBox,
         IEnumerable<IEmulatorConfigHandler> configHandlers,
         IConfiguration configuration,
         IExtractionService extractionService,

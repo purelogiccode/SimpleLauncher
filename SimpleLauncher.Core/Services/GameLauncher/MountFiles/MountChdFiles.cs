@@ -48,7 +48,7 @@ public class MountChdFiles : IMountChdFiles
     ///     Mounts a CHD file and returns a disposable drive handle with the mounted path and drive letter.
     /// </summary>
     public async Task<MountChdDrive> MountAsync(string resolvedChdFilePath, string? consoleAlias, ILogger logErrors,
-        IMessageBoxLibraryService messageBox)
+        IUserDialogService messageBox)
     {
         _logger.Debug(
             $"[MountChdFiles.MountAsync] Starting to mount CHD: {resolvedChdFilePath} (ConsoleAlias: {consoleAlias ?? "default"})");
@@ -190,7 +190,7 @@ public class MountChdFiles : IMountChdFiles
         IWindowContext windowContext,
         ILauncherService gameLauncher,
         ILogger logErrors,
-        IMessageBoxLibraryService messageBox)
+        IUserDialogService messageBox)
     {
         _logger.Debug($"[MountChdFiles] Starting to mount CHD for game loading: {resolvedChdFilePath}");
         _logger.Debug($"[MountChdFiles] System: {selectedSystemName}, Emulator: {selectedEmulatorName}");
@@ -339,7 +339,7 @@ public class MountChdFiles : IMountChdFiles
         ILauncherService gameLauncher,
         string? consoleAlias,
         ILogger logErrors,
-        IMessageBoxLibraryService messageBox)
+        IUserDialogService messageBox)
     {
         _logger.Debug(
             $"[MountChdFiles] Starting to mount CHD with console alias for game loading: {resolvedChdFilePath}");

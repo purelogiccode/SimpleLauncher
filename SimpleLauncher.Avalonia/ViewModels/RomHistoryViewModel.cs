@@ -16,7 +16,7 @@ namespace SimpleLauncher.Avalonia.ViewModels;
 internal partial class RomHistoryViewModel : ObservableObject
 {
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly IApplicationRecoveryService? _recovery;
     private readonly IResourceProvider _resourceProvider;
     [ObservableProperty] public partial string HistoryText { get; set; } = null!;
@@ -43,7 +43,7 @@ internal partial class RomHistoryViewModel : ObservableObject
     /// <param name="messageBox">The message box service.</param>
     /// <param name="resourceProvider">The resource provider for localized strings.</param>
     /// <param name="recovery">Optional host recovery actions for reinstall prompts.</param>
-    public RomHistoryViewModel(ILogger logErrors, IMessageBoxLibraryService messageBox,
+    public RomHistoryViewModel(ILogger logErrors, IUserDialogService messageBox,
         IResourceProvider resourceProvider, IApplicationRecoveryService? recovery = null)
     {
         _logger = logErrors;

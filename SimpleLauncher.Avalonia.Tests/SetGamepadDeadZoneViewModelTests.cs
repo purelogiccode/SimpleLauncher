@@ -11,7 +11,7 @@ namespace SimpleLauncher.Avalonia.Tests;
 /// </summary>
 public class SetGamepadDeadZoneViewModelTests
 {
-    private static SetGamepadDeadZoneViewModel CreateVm(out Mock<IMessageBoxLibraryService> messageBox,
+    private static SetGamepadDeadZoneViewModel CreateVm(out Mock<IUserDialogService> messageBox,
         out SettingsManagerService settings)
     {
         messageBox = TestDependencies.MessageBox();

@@ -22,7 +22,7 @@ namespace SimpleLauncher.Avalonia;
 internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 {
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly PlaySoundEffects _playSoundEffects;
     private readonly RetroAchievementsService _raService;
     private readonly IResourceProvider _resourceProvider;
@@ -50,7 +50,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
     /// <param name="localization">The localization service.</param>
     /// <param name="serviceProvider">The service provider used to create child windows.</param>
     public RetroAchievementsForAGameWindow(PlaySoundEffects playSoundEffects, SettingsManagerService settings,
-        RetroAchievementsService raService, ILogger logger, IMessageBoxLibraryService messageBox,
+        RetroAchievementsService raService, ILogger logger, IUserDialogService messageBox,
         IResourceProvider resourceProvider, LocalizationService localization, IServiceProvider serviceProvider)
     {
         InitializeComponent();

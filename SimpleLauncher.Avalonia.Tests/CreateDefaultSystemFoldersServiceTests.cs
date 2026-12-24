@@ -8,12 +8,12 @@ namespace SimpleLauncher.Avalonia.Tests;
 
 /// <summary>
 ///     Tests for <see cref="CreateDefaultSystemFoldersService" /> using real temp directories,
-///     a mocked <see cref="IMessageBoxLibraryService" /> and a mocked logger.
+///     a mocked <see cref="IUserDialogService" /> and a mocked logger.
 /// </summary>
 public class CreateDefaultSystemFoldersServiceTests : IDisposable
 {
     private readonly ILogger _logger = TestDependencies.Logger().Object;
-    private readonly Mock<IMessageBoxLibraryService> _messageBoxMock = new();
+    private readonly Mock<IUserDialogService> _messageBoxMock = new();
     private readonly string _testRoot;
 
     public CreateDefaultSystemFoldersServiceTests()

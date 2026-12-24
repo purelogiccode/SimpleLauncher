@@ -15,7 +15,7 @@ namespace SimpleLauncher.Avalonia.ViewModels;
 internal partial class RetroAchievementsViewModel : ObservableObject
 {
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly RetroAchievementsService _raService;
     private readonly IResourceProvider _resourceProvider;
     private readonly SettingsManagerService _settings;
@@ -95,7 +95,7 @@ internal partial class RetroAchievementsViewModel : ObservableObject
     /// <param name="raService">The RetroAchievements service.</param>
     /// <param name="logger">The logger instance.</param>
     public RetroAchievementsViewModel(
-        IMessageBoxLibraryService messageBox,
+        IUserDialogService messageBox,
         IResourceProvider resourceProvider,
         SettingsManagerService settings,
         RetroAchievementsService raService,

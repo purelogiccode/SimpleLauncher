@@ -18,7 +18,7 @@ internal partial class InjectStellaConfigViewModel : ObservableObject
 {
     private readonly EmulatorPathResolver _emulatorPathResolver;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly SettingsManagerService _settings;
     [ObservableProperty] public partial bool AudioEnabled { get; set; }
 
@@ -50,7 +50,7 @@ internal partial class InjectStellaConfigViewModel : ObservableObject
     /// <param name="logger">The logger instance.</param>
     public InjectStellaConfigViewModel(
         SettingsManagerService settings,
-        IMessageBoxLibraryService messageBox,
+        IUserDialogService messageBox,
         EmulatorPathResolver emulatorPathResolver,
         ILogger logger)
     {

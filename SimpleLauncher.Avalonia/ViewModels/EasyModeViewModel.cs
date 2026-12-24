@@ -36,7 +36,7 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
     private readonly IExternalLinkService _externalLinks;
     private readonly ILogger _logger;
     private readonly Services.LocalizationService _localization;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly PlaySoundEffects _playSoundEffects;
     private readonly SystemManagerService? _systemManager;
 
@@ -112,7 +112,7 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
     public EasyModeViewModel(
         EasyModeManager easyModeManager,
         DownloadManager downloadManager,
-        IMessageBoxLibraryService messageBox,
+        IUserDialogService messageBox,
         ILogger logger,
         IConfiguration configuration,
         PlaySoundEffects playSoundEffects,

@@ -25,7 +25,7 @@ public interface IMountIsoFiles
     Task MountIsoFileAsync(string resolvedIsoFilePath, string selectedSystemName, string selectedEmulatorName,
         ISystemManager selectedSystemManager, Emulator selectedEmulatorManager, string rawEmulatorParameters,
         IWindowContext windowContext, string logPath, ILauncherService gameLauncher, ILogger logErrors,
-        IMessageBoxLibraryService messageBox);
+        IUserDialogService messageBox);
 
     /// <summary>
     ///     Waits for a directory to exist by polling at regular intervals until a timeout is reached.
@@ -46,7 +46,7 @@ public interface IMountIsoFiles
     /// <param name="messageBox">The message box service for user notifications.</param>
     /// <returns>The drive letter assigned to the mounted ISO, or null if mounting failed.</returns>
     Task<string?> ExecutePowerShellMountCommandAsync(string isoPath, ILogger logErrors,
-        IMessageBoxLibraryService messageBox);
+        IUserDialogService messageBox);
 
     /// <summary>
     ///     Dismounts an ISO file using a PowerShell command.
@@ -55,5 +55,5 @@ public interface IMountIsoFiles
     /// <param name="logErrors">The error logger.</param>
     /// <param name="messageBox">The message box service for user notifications.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
-    Task ExecutePowerShellDismountCommandAsync(string isoPath, ILogger logErrors, IMessageBoxLibraryService messageBox);
+    Task ExecutePowerShellDismountCommandAsync(string isoPath, ILogger logErrors, IUserDialogService messageBox);
 }

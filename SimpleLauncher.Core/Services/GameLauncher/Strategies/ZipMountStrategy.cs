@@ -13,13 +13,13 @@ public class ZipMountStrategy : ILaunchStrategy
 {
     private readonly IConfiguration _configuration;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly IMountZipFiles _mountZipFiles;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="ZipMountStrategy" /> class.
     /// </summary>
-    public ZipMountStrategy(IConfiguration configuration, ILogger logErrors, IMessageBoxLibraryService messageBox,
+    public ZipMountStrategy(IConfiguration configuration, ILogger logErrors, IUserDialogService messageBox,
         IMountZipFiles mountZipFiles)
     {
         _configuration = configuration;

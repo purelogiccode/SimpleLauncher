@@ -14,7 +14,7 @@ namespace SimpleLauncher.Avalonia.Tests;
 public class SupportViewModelTests
 {
     private static SupportViewModel CreateVm(
-        Mock<IMessageBoxLibraryService> messageBox,
+        Mock<IUserDialogService> messageBox,
         HttpClient? httpClient = null,
         Mock<ILogger>? logger = null)
     {

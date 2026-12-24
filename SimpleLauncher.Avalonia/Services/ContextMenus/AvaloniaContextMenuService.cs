@@ -20,13 +20,13 @@ internal class AvaloniaContextMenuService
     private readonly AvaloniaContextMenuFunctions _functions;
     private readonly LocalizationService _localization;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly IRetroAchievementsHasherTool _raHasherTool;
 
     public AvaloniaContextMenuService(
         LocalizationService localization,
         ILogger logger,
-        IMessageBoxLibraryService messageBox,
+        IUserDialogService messageBox,
         AvaloniaContextMenuFunctions functions,
         IRetroAchievementsHasherTool raHasherTool)
     {

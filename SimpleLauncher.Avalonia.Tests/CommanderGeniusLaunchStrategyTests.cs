@@ -15,7 +15,7 @@ public class CommanderGeniusLaunchStrategyTests
     {
         var extractionServiceMock = new Mock<IExtractionService>();
         var configurationMock = new Mock<IConfiguration>();
-        var messageBoxMock = new Mock<IMessageBoxLibraryService>();
+        var messageBoxMock = new Mock<IUserDialogService>();
         var debugLoggerMock = new Mock<ILogger>();
 
         return new CommanderGeniusLaunchStrategy(

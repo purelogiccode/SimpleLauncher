@@ -20,7 +20,7 @@ public class RomHistoryViewModelTests
                                       </history>
                                       """;
 
-    private static RomHistoryViewModel CreateVm(out Mock<IMessageBoxLibraryService> messageBox)
+    private static RomHistoryViewModel CreateVm(out Mock<IUserDialogService> messageBox)
     {
         messageBox = TestDependencies.MessageBox();
         return new RomHistoryViewModel(TestDependencies.Logger().Object, messageBox.Object,

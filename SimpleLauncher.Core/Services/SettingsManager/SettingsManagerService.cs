@@ -30,7 +30,7 @@ public partial class SettingsManagerService : IDisposable
 
     private readonly DataFileLocation _fileLocation;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
 
     /// <summary>
     ///     Gets whether this instance persists to the unified SQLite database
@@ -84,7 +84,7 @@ public partial class SettingsManagerService : IDisposable
     ///     Optional unified-database storage boundary; defaults to the SQLite-backed store.
     /// </param>
     public SettingsManagerService(IConfiguration configuration, ILogger logErrors,
-        ICredentialProtector credentialProtector, IMessageBoxLibraryService? messageBox = null,
+        ICredentialProtector credentialProtector, IUserDialogService? messageBox = null,
         bool useUnifiedDatabase = false, IAppDataStore? appDataStore = null)
     {
         _appDataStore = appDataStore ?? new UnifiedSettingsDatabaseStore();

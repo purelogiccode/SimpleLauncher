@@ -12,7 +12,7 @@ namespace SimpleLauncher.Avalonia.Tests;
 /// </summary>
 public class SoundConfigurationViewModelTests
 {
-    private static SoundConfigurationViewModel CreateVm(out Mock<IMessageBoxLibraryService> messageBox,
+    private static SoundConfigurationViewModel CreateVm(out Mock<IUserDialogService> messageBox,
         out SettingsManagerService settings, out Mock<IFilePickerService> filePicker)
     {
         messageBox = TestDependencies.MessageBox();

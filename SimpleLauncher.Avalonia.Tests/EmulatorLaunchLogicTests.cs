@@ -43,7 +43,7 @@ public class EmulatorLaunchLogicTests : IDisposable
         return system.Object;
     }
 
-    private static AskAiToFixParameters CreateAskAi(IMessageBoxLibraryService messageBox, ILogger logger)
+    private static AskAiToFixParameters CreateAskAi(IUserDialogService messageBox, ILogger logger)
     {
         return new AskAiToFixParameters(
             messageBox,
@@ -151,7 +151,7 @@ public class EmulatorLaunchLogicTests : IDisposable
     [Fact]
     public async Task ValidateAsyncBlocksOotakeImageFormatsAndShowsDialog()
     {
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         var logger = TestDependencies.Logger();
         var validator = new EmulatorPreflightValidator(
             messageBox.Object, CreateAskAi(messageBox.Object, logger.Object), logger.Object,
@@ -171,7 +171,7 @@ public class EmulatorLaunchLogicTests : IDisposable
     [Fact]
     public async Task ValidateAsyncBlocksGeolithArchiveFormatsAndShowsDialog()
     {
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         var logger = TestDependencies.Logger();
         var validator = new EmulatorPreflightValidator(
             messageBox.Object, CreateAskAi(messageBox.Object, logger.Object), logger.Object,
@@ -201,7 +201,7 @@ public class EmulatorLaunchLogicTests : IDisposable
     [Fact]
     public async Task ValidateAsyncGeolithWarning_UserAccepts_OpensWikiHelpPage()
     {
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         messageBox.Setup(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r =>
                 r.ResolveMessage(k => k).StartsWith("GeolithLibretroDllDoesNotSupportZIP1", StringComparison.Ordinal))))
             .ReturnsAsync(MessageBoxResult.Yes);
@@ -230,7 +230,7 @@ public class EmulatorLaunchLogicTests : IDisposable
     [Fact]
     public async Task ValidateAsyncBlocksRetroArchWithoutStandaloneCoreFlag()
     {
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(MessageBoxResult.No);
         var logger = TestDependencies.Logger();
         var validator = new EmulatorPreflightValidator(
@@ -253,7 +253,7 @@ public class EmulatorLaunchLogicTests : IDisposable
     [Fact]
     public async Task ValidateAsyncBlocksXemuWithoutDvdPathAndReportsEmulatorFlags()
     {
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(MessageBoxResult.No);
         var logger = TestDependencies.Logger();
         var validator = new EmulatorPreflightValidator(

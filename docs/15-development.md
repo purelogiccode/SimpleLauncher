@@ -358,8 +358,8 @@ script renames it to `SimpleLauncher.exe`.
   `SystemExternalLinkService` as a Core fallback) and reinstall/quit actions through
   `IApplicationRecoveryService` (`AvaloniaApplicationRecoveryService` delegating to the update and
   quit services), keeping the dialog adapter free of process-launch and message-catalog logic.
-  `IMessageBoxLibraryService` is now an empty compatibility marker (down from 311 helpers), and
-  `MessageBoxLibraryService` is a ~128-line UI adapter; new code uses `IUserDialogService` directly.
+  `IMessageBoxLibraryService` has been retired (down from 311 helpers); all call sites depend
+  on `IUserDialogService`, implemented by the ~128-line `MessageBoxLibraryService` UI adapter.
   `IUserDialogAvailability` lets recovery workflows skip follow-up shutdown when no dialog owner is
   available. `DetectMissingResourceStringsTests` scans both keyed request factories and
   `UserDialogText.Localized` keys for missing resource strings; `EmulatorErrorDialogCoordinatorTests`,

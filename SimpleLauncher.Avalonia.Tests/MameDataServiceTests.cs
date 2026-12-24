@@ -27,7 +27,7 @@ public class MameDataServiceTests
         }));
         try
         {
-            var messageBox = new Mock<IMessageBoxLibraryService>();
+            var messageBox = new Mock<IUserDialogService>();
             var service = new MameDataService(TestDependencies.Logger().Object, messageBox.Object, path);
 
             Assert.Equal(MameDataLoadFailure.None, service.LoadFailure);
@@ -49,7 +49,7 @@ public class MameDataServiceTests
         File.WriteAllBytes(path, "not a mame dat"u8.ToArray());
         try
         {
-            var messageBox = new Mock<IMessageBoxLibraryService>();
+            var messageBox = new Mock<IUserDialogService>();
             var logger = TestDependencies.Logger();
             var service = new MameDataService(logger.Object, messageBox.Object, path);
 
@@ -83,7 +83,7 @@ public class MameDataServiceTests
     public async Task MissingDat_ReportsMissingButDoesNotNotify()
     {
         var path = Path.Combine(Path.GetTempPath(), $"mame-missing-{Guid.NewGuid():N}.dat");
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         var logger = TestDependencies.Logger();
         var service = new MameDataService(logger.Object, messageBox.Object, path);
 
@@ -110,7 +110,7 @@ public class MameDataServiceTests
         File.WriteAllBytes(path, "not a mame dat"u8.ToArray());
         try
         {
-            var messageBox = new Mock<IMessageBoxLibraryService>();
+            var messageBox = new Mock<IUserDialogService>();
             var machines = MameManagerService.LoadFromDat(TestDependencies.Logger().Object, path,
                 messageBox.Object, null, notifyUser: false, out var failure);
 

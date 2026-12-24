@@ -129,14 +129,14 @@ public class RetroAchievementsViewModelTests
         string? raUsername = "testuser",
         string? raApiKey = "testkey",
         Mock<IResourceProvider>? resourceProvider = null,
-        Mock<IMessageBoxLibraryService>? messageBox = null)
+        Mock<IUserDialogService>? messageBox = null)
     {
         TestEnvironment.EnsurePortableSettings();
         var logger = new Mock<ILogger>();
         var credProtector = new Mock<ICredentialProtector>();
         credProtector.Setup(p => p.Protect(It.IsAny<string>())).Returns<string>(s => s);
         credProtector.Setup(p => p.Unprotect(It.IsAny<string>())).Returns<string>(s => s);
-        var mb = messageBox ?? new Mock<IMessageBoxLibraryService>();
+        var mb = messageBox ?? new Mock<IUserDialogService>();
         var settings = new SettingsManagerService(Config, logger.Object, credProtector.Object, mb.Object);
         // Force portable settings isolation
         settings.RaUsername = raUsername ?? "";
@@ -405,7 +405,7 @@ public class RetroAchievementsViewModelTests
     [Fact]
     public async Task FetchUnlocksCommand_FromDateAfterToDate_ShowsErrorMessageBox()
     {
-        var mb = new Mock<IMessageBoxLibraryService>();
+        var mb = new Mock<IUserDialogService>();
         var vm = CreateVm(_ => JsonResponse("[]"), messageBox: mb);
         vm.FromDate = DateTime.Today;
         vm.ToDate = DateTime.Today.AddDays(-1);

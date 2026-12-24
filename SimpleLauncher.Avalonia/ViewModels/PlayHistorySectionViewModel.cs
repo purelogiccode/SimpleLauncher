@@ -22,7 +22,7 @@ internal partial class PlayHistorySectionViewModel : ObservableObject
     private readonly ILogger _logErrors;
     private readonly MainViewModel _mainViewModel;
     private readonly IMameDataService _mameData;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly PlayHistoryManager _playHistoryManager;
     private readonly PlaySoundEffects _playSoundEffects;
     private readonly SystemManagerService _systemManager;
@@ -42,7 +42,7 @@ internal partial class PlayHistorySectionViewModel : ObservableObject
         IMameDataService mameData,
         PlaySoundEffects playSoundEffects,
         MainViewModel mainViewModel,
-        IMessageBoxLibraryService messageBox,
+        IUserDialogService messageBox,
         ILogger logErrors,
         LocalizationService localization)
     {

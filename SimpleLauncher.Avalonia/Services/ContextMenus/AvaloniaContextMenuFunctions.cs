@@ -27,7 +27,7 @@ namespace SimpleLauncher.Avalonia.Services.ContextMenus;
 /// </summary>
 internal class AvaloniaContextMenuFunctions(
     ILogger logErrors,
-    IMessageBoxLibraryService messageBox,
+    IUserDialogService messageBox,
     PlaySoundEffects playSoundEffects,
     IMameDataService mameData,
     IConfiguration configuration,
@@ -40,7 +40,7 @@ internal class AvaloniaContextMenuFunctions(
     private readonly LocalizationService _localization = localization;
     private readonly ILogger _logErrors = logErrors;
     private readonly IMameDataService _mameData = mameData;
-    private readonly IMessageBoxLibraryService _messageBox = messageBox;
+    private readonly IUserDialogService _messageBox = messageBox;
     private readonly PlaySoundEffects _playSoundEffects = playSoundEffects;
     private readonly IServiceProvider? _serviceProvider = serviceProvider;
 

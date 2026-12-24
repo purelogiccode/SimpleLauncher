@@ -13,7 +13,7 @@ namespace SimpleLauncher.Avalonia.ViewModels;
 internal partial class SetGamepadDeadZoneViewModel : ObservableObject
 {
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly SettingsManagerService _settingsManager;
 
     private double _deadZoneX;
@@ -24,7 +24,7 @@ internal partial class SetGamepadDeadZoneViewModel : ObservableObject
     /// <param name="messageBox">The message box service for displaying dialogs.</param>
     /// <param name="resourceProvider">The resource provider for localized strings.</param>
     /// <param name="logErrors">The logger for recording errors.</param>
-    public SetGamepadDeadZoneViewModel(SettingsManagerService settingsManager, IMessageBoxLibraryService messageBox,
+    public SetGamepadDeadZoneViewModel(SettingsManagerService settingsManager, IUserDialogService messageBox,
         IResourceProvider resourceProvider, ILogger logErrors)
     {
         _settingsManager = settingsManager ?? throw new ArgumentNullException(nameof(settingsManager));

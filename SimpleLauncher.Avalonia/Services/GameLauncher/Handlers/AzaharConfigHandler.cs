@@ -15,13 +15,13 @@ namespace SimpleLauncher.Avalonia.Services.GameLauncher.Handlers;
 internal class AzaharConfigHandler : IEmulatorConfigHandler
 {
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly IServiceScopeFactory _scopeFactory;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="AzaharConfigHandler" /> class.
     /// </summary>
-    public AzaharConfigHandler(IMessageBoxLibraryService messageBox, ILogger logger, IServiceScopeFactory scopeFactory)
+    public AzaharConfigHandler(IUserDialogService messageBox, ILogger logger, IServiceScopeFactory scopeFactory)
     {
         _logger = logger;
         _messageBox = messageBox;

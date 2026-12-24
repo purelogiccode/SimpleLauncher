@@ -15,7 +15,7 @@ public class SetLinksViewModelTests
     private const string DefaultYouTube = "https://www.youtube.com/results?search_query=";
     private const string DefaultIgdb = "https://www.igdb.com/search?q=";
 
-    private static SetLinksViewModel CreateVm(out Mock<IMessageBoxLibraryService> messageBox,
+    private static SetLinksViewModel CreateVm(out Mock<IUserDialogService> messageBox,
         out SettingsManagerService settings)
     {
         messageBox = TestDependencies.MessageBox();

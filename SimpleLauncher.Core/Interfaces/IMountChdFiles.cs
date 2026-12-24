@@ -20,7 +20,7 @@ public interface IMountChdFiles
     ///     path and drive letter.
     /// </returns>
     Task<MountChdDrive> MountAsync(string resolvedChdFilePath, string? consoleAlias, ILogger logErrors,
-        IMessageBoxLibraryService messageBox);
+        IUserDialogService messageBox);
 
     /// <summary>
     ///     Mounts a CHD file, locates a game file within the mounted drive, launches the emulator, and unmounts on exit.
@@ -39,7 +39,7 @@ public interface IMountChdFiles
     Task MountChdFileAndLoadAsync(string resolvedChdFilePath, string selectedSystemName, string selectedEmulatorName,
         ISystemManager selectedSystemManager, Emulator selectedEmulatorManager, string rawEmulatorParameters,
         IWindowContext windowContext, ILauncherService gameLauncher, ILogger logErrors,
-        IMessageBoxLibraryService messageBox);
+        IUserDialogService messageBox);
 
     /// <summary>
     ///     Mounts a CHD file with an explicit console alias, locates a game file, launches the emulator, and unmounts on exit.
@@ -59,7 +59,7 @@ public interface IMountChdFiles
     Task MountChdFileAndLoadWithConsoleAliasAsync(string resolvedChdFilePath, string selectedSystemName,
         string selectedEmulatorName, ISystemManager selectedSystemManager, Emulator selectedEmulatorManager,
         string rawEmulatorParameters, IWindowContext windowContext, ILauncherService gameLauncher, string? consoleAlias,
-        ILogger logErrors, IMessageBoxLibraryService messageBox);
+        ILogger logErrors, IUserDialogService messageBox);
 
     /// <summary>
     ///     Determines the CHDMounter console alias for a given system name and emulator name.

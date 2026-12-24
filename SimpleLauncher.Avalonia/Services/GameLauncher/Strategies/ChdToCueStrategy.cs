@@ -17,12 +17,12 @@ internal class ChdToCueStrategy : ILaunchStrategy
     private readonly IConfiguration _configuration;
     private readonly IDiscConverter _discConverter;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="ChdToCueStrategy" /> class.
     /// </summary>
-    public ChdToCueStrategy(IMessageBoxLibraryService messageBox, ILogger logger, IDiscConverter discConverter,
+    public ChdToCueStrategy(IUserDialogService messageBox, ILogger logger, IDiscConverter discConverter,
         IConfiguration configuration)
     {
         _messageBox = messageBox;

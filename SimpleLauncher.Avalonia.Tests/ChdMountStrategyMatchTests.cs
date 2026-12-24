@@ -16,7 +16,7 @@ public class ChdMountStrategyMatchTests
     private static ChdMountStrategy CreateStrategy(IMountXisoFiles? mountXisoFiles = null)
     {
         var configurationMock = new Mock<IConfiguration>();
-        var messageBoxMock = new Mock<IMessageBoxLibraryService>();
+        var messageBoxMock = new Mock<IUserDialogService>();
         var mountChdMock = new Mock<IMountChdFiles>();
         var debugLoggerMock = new Mock<ILogger>();
 
@@ -336,7 +336,7 @@ public class ChdMountStrategyMatchTests
     public async Task ExecuteAsyncXemuChdMountsThroughSimpleXisoDriveWhenBackendAvailable()
     {
         var logger = new Mock<ILogger>();
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         var mountChd = new Mock<IMountChdFiles>();
         var mountXiso = new Mock<IMountXisoFiles>();
         mountXiso.SetupGet(m => m.IsMountBackendAvailable).Returns(true);
@@ -356,7 +356,7 @@ public class ChdMountStrategyMatchTests
             @"Z:\image.iso", "Xemu", context.SystemManagerService!, context.EmulatorManager!,
             context.Parameters, context.WindowContext!, context.LoadingState, @"C:\roms\game.chd"), Times.Once);
         mountChd.Verify(m => m.MountAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<ILogger>(),
-            It.IsAny<IMessageBoxLibraryService>()), Times.Never);
+            It.IsAny<IUserDialogService>()), Times.Never);
     }
 
     /// <summary>
@@ -367,7 +367,7 @@ public class ChdMountStrategyMatchTests
     public async Task ExecuteAsyncCxbxChdMountsThroughSimpleXisoDriveWhenBackendAvailable()
     {
         var logger = new Mock<ILogger>();
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         var mountChd = new Mock<IMountChdFiles>();
         var mountXiso = new Mock<IMountXisoFiles>();
         mountXiso.SetupGet(m => m.IsMountBackendAvailable).Returns(true);
@@ -387,7 +387,7 @@ public class ChdMountStrategyMatchTests
             @"Z:\default.xbe", "Cxbx-Reloaded", context.SystemManagerService!, context.EmulatorManager!,
             context.Parameters, context.WindowContext!, context.LoadingState, @"C:\roms\game.chd"), Times.Once);
         mountChd.Verify(m => m.MountAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<ILogger>(),
-            It.IsAny<IMessageBoxLibraryService>()), Times.Never);
+            It.IsAny<IUserDialogService>()), Times.Never);
     }
 
     /// <summary>
@@ -398,7 +398,7 @@ public class ChdMountStrategyMatchTests
     public async Task ExecuteAsyncXboxChdFallsBackToChdMounterWhenBackendUnavailable()
     {
         var logger = new Mock<ILogger>();
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
         var mountChd = new Mock<IMountChdFiles>();
         var mountXiso = new Mock<IMountXisoFiles>();
         mountXiso.SetupGet(m => m.IsMountBackendAvailable).Returns(false);
@@ -414,7 +414,7 @@ public class ChdMountStrategyMatchTests
         await strategy.ExecuteAsync(context, launcher.Object);
 
         mountXiso.Verify(m => m.MountImageIsoAsync(It.IsAny<string>(), It.IsAny<ILogger>(),
-            It.IsAny<IMessageBoxLibraryService>()), Times.Never);
+            It.IsAny<IUserDialogService>()), Times.Never);
         mountChd.Verify(m => m.MountAsync(@"C:\roms\game.chd", It.IsAny<string?>(), logger.Object,
             messageBox.Object), Times.Once);
         launcher.Verify(l => l.LaunchRegularEmulatorAsync(

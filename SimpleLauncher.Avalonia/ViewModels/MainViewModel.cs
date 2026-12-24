@@ -47,7 +47,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     private readonly AvaloniaLoadingOverlayService _loadingOverlay;
     private readonly LocalizationService _localization;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly IPaginationService _pagination;
     private readonly PlayHistoryManager _playHistoryManager;
     private readonly IRetroAchievementsHashScanner _raHashScanner;
@@ -224,7 +224,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         IRetroAchievementsHashScanner raHashScanner,
         IRetroAchievementsHashStore raHashStore,
         RetroAchievementsManager raManager,
-        IMessageBoxLibraryService messageBox,
+        IUserDialogService messageBox,
         IMameDataService mameData,
         AvaloniaGameFilterService gameFilter,
         AvaloniaLoadingOverlayService loadingOverlay,

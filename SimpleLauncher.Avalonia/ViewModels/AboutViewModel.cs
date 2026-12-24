@@ -15,7 +15,7 @@ namespace SimpleLauncher.Avalonia.ViewModels;
 internal partial class AboutViewModel : ObservableObject
 {
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly AvaloniaCheckForUpdatesService _updateChecker;
 
 
@@ -23,7 +23,7 @@ internal partial class AboutViewModel : ObservableObject
     /// <param name="logErrors">The logger instance.</param>
     /// <param name="messageBox">The message box service for user notifications.</param>
     /// <param name="updateChecker">The update checker service.</param>
-    public AboutViewModel(ILogger logErrors, IMessageBoxLibraryService messageBox,
+    public AboutViewModel(ILogger logErrors, IUserDialogService messageBox,
         AvaloniaCheckForUpdatesService updateChecker)
     {
         _logger = logErrors;

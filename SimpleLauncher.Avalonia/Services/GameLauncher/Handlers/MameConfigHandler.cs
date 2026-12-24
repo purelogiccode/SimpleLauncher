@@ -14,13 +14,13 @@ namespace SimpleLauncher.Avalonia.Services.GameLauncher.Handlers;
 internal class MameConfigHandler : IEmulatorConfigHandler
 {
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBoxLibrary;
+    private readonly IUserDialogService _messageBoxLibrary;
     private readonly IServiceScopeFactory _scopeFactory;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="MameConfigHandler" /> class.
     /// </summary>
-    public MameConfigHandler(ILogger logger, IMessageBoxLibraryService messageBoxLibrary,
+    public MameConfigHandler(ILogger logger, IUserDialogService messageBoxLibrary,
         IServiceScopeFactory scopeFactory)
     {
         _logger = logger;

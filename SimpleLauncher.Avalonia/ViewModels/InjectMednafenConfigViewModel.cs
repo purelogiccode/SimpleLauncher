@@ -17,7 +17,7 @@ internal partial class InjectMednafenConfigViewModel : ObservableObject
 {
     private readonly EmulatorPathResolver _emulatorPathResolver;
     private readonly ILogger _logger;
-    private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IUserDialogService _messageBox;
     private readonly SettingsManagerService _settings;
     private string _emulatorPath = null!;
     [ObservableProperty] public partial bool MednafenBilinear { get; set; }
@@ -49,7 +49,7 @@ internal partial class InjectMednafenConfigViewModel : ObservableObject
     /// <param name="messageBox">The message box service.</param>
     /// <param name="emulatorPathResolver">The emulator path resolver service.</param>
     /// <param name="logger">The logger instance.</param>
-    public InjectMednafenConfigViewModel(SettingsManagerService settings, IMessageBoxLibraryService messageBox,
+    public InjectMednafenConfigViewModel(SettingsManagerService settings, IUserDialogService messageBox,
         EmulatorPathResolver emulatorPathResolver, ILogger logger)
     {
         _settings = settings;

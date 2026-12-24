@@ -33,7 +33,7 @@ public class MameMachineData
     /// <param name="recovery">Optional host recovery actions for reinstall prompts.</param>
     /// <returns>The list of MAME machines, or an empty list if the file could not be loaded.</returns>
     public static IList<MameMachineData> LoadFromDat(ILogger logErrors, string? datPath = null,
-        IMessageBoxLibraryService? messageBox = null, IApplicationRecoveryService? recovery = null)
+        IUserDialogService? messageBox = null, IApplicationRecoveryService? recovery = null)
     {
         datPath ??= DefaultDatPath;
 

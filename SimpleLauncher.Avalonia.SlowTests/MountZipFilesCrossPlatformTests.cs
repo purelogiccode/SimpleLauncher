@@ -144,7 +144,7 @@ public class MountZipFilesCrossPlatformTests
                 _, _, _, _, _, _, _) => launchedPath = path)
             .Returns(Task.CompletedTask);
 
-        var messageBox = new Mock<IMessageBoxLibraryService>();
+        var messageBox = new Mock<IUserDialogService>();
 
         try
         {
