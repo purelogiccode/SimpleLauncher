@@ -77,12 +77,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task UpdaterLaunchFailedMessageBoxAsync();
 
     /// <summary>
-    ///     Displays an error message when file extraction fails, with troubleshooting suggestions.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ExtractionFailedMessageBoxAsync();
-
-    /// <summary>
     ///     Displays an error when a downloaded file is locked, with an option to open the temp folder.
     /// </summary>
     /// <param name="tempFolderPath">The path of the temporary folder involved in the operation.</param>
@@ -104,24 +98,11 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task ShowCoreDownloadErrorMessageBoxAsync(EasyModeSystemConfig selectedSystem);
 
     /// <summary>
-    ///     Displays an image pack download error with an option to open the image pack download page.
-    /// </summary>
-    /// <param name="selectedSystem">The system configuration for which the download failed.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ShowImagePackDownloadErrorMessageBoxAsync(EasyModeSystemConfig selectedSystem);
-
-    /// <summary>
     ///     Displays an error when required files are missing, with an option to reinstall the application.
     /// </summary>
     /// <param name="fileList">The list of missing required files.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task HandleMissingRequiredFilesMessageBoxAsync(string fileList);
-
-    /// <summary>
-    ///     Displays an error message when saving settings fails.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FailedToSaveSettingsMessageBoxAsync();
 
     /// <summary>
     ///     Displays an error when mounting a file fails, with an option to download Dokan if needed.
@@ -135,26 +116,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task DokanDriverNotInstalledMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error when file extraction fails after download, with an option to open the temp folder.
-    /// </summary>
-    /// <param name="tempFolderPath">The path of the temporary folder involved in the operation.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ShowExtractionFailedMessageBoxAsync(string tempFolderPath);
-
-    /// <summary>
-    ///     Displays a download failure message when the temporary file is locked, with an option to open the temp folder.
-    /// </summary>
-    /// <param name="tempFolderPath">The path of the temporary folder involved in the operation.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ShowDownloadFileLockedMessageBoxAsync(string tempFolderPath);
-
-    /// <summary>
-    ///     Displays a warning when PCSX2 configuration injection fails due to permission issues.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task Pcsx2ConfigurationInjectionPermissionErrorMessageBoxAsync();
 
     /// <summary>
     ///     Displays a MAME ROM set error with an option to visit the PleasureDome website.
@@ -180,11 +141,5 @@ public interface IMessageBoxLibraryService : IUserDialogService
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task GeolithDoesNotSupportCompressedFilesMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a warning when Azahar configuration injection fails due to permission issues.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task AzaharConfigurationInjectionPermissionErrorMessageBoxAsync();
 
 }

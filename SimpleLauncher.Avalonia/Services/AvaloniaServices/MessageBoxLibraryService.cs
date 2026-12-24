@@ -124,28 +124,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     }
 
 
-    public Task ExtractionFailedMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        var extractionfailed = _localization.GetString("Extractionfailed", "Extraction failed.");
-        var ensurethefileisnotcorrupted =
-            _localization.GetString("Ensurethefileisnotcorrupted", "Ensure the file is not corrupted.");
-        var ensureyouhaveenoughspaceintheHdd = _localization.GetString("EnsureyouhaveenoughspaceintheHDD",
-            "Ensure you have enough space in the HDD to extract the file.");
-        var grantSimpleLauncheradministrative = _localization.GetString("GrantSimpleLauncheradministrative",
-            "Grant 'Simple Launcher' administrative access and try again.");
-        var ensuretheSimpleLauncherfolder = _localization.GetString("EnsuretheSimpleLauncherfolder",
-            "Ensure the 'Simple Launcher' folder is a writable directory.");
-        var temporarilydisableyourantivirus = _localization.GetString("Temporarilydisableyourantivirus",
-            "Temporarily disable your antivirus software and try again.");
-        var error = _localization.GetString("Error", "Error");
-        return ShowAsync(O, $"{extractionfailed}\n\n{ensurethefileisnotcorrupted}\n" +
-                            $"{ensureyouhaveenoughspaceintheHdd}\n{grantSimpleLauncheradministrative}\n" +
-                            $"{ensuretheSimpleLauncherfolder}\n{temporarilydisableyourantivirus}", error,
-            MessageButtons.Ok, MessageIcon.Error);
-    }
-
-
     public async Task ReinstallSimpleLauncherFileMissingMessageBoxAsync()
     {
         if (O == null) return;
@@ -302,26 +280,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     }
 
 
-    public Task AzaharConfigurationInjectionPermissionErrorMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        var title = _localization.GetString("InjectionFailed", "Injection Failed");
-        var message1 = _localization.GetString("AzaharConfigPermissionError1",
-            "Failed to inject Azahar configuration. The emulator is installed in a protected system directory.");
-        var message2 = _localization.GetString("AzaharConfigPermissionError2",
-            "The configuration file could not be modified due to insufficient permissions.");
-        var message3 = _localization.GetString("AzaharConfigPermissionError3", "To fix this, either:");
-        var message4 = _localization.GetString("AzaharConfigPermissionError4",
-            "1. Run Simple Launcher as administrator, or");
-        var message5 = _localization.GetString("AzaharConfigPermissionError5",
-            @"2. Install Azahar in a user directory (e.g., C:\Users\YourName\Azahar)");
-        var message6 = _localization.GetString("AzaharConfigPermissionError6",
-            "The game will launch with the emulator's default settings.");
-        return ShowAsync(O, $"{message1}\n\n{message2}\n\n{message3}\n{message4}\n{message5}\n\n" +
-                            $"{message6}", title, MessageButtons.Ok, MessageIcon.Warning);
-    }
-
-
     public async Task SystemXmlIsCorruptedMessageBoxAsync(string? logPath)
     {
         if (O == null) return;
@@ -408,35 +366,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
         }
     }
 
-
-    public Task Pcsx2ConfigurationInjectionPermissionErrorMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        var title = _localization.GetString("InjectionFailed", "Injection Failed");
-        var message1 = _localization.GetString("Pcsx2ConfigPermissionError1",
-            "Failed to inject PCSX2 configuration. The emulator is installed in a protected system directory.");
-        var message2 = _localization.GetString("Pcsx2ConfigPermissionError2",
-            "The configuration file could not be modified due to insufficient permissions.");
-        var message3 = _localization.GetString("Pcsx2ConfigPermissionError3", "To fix this, either:");
-        var message4 = _localization.GetString("Pcsx2ConfigPermissionError4",
-            "1. Run Simple Launcher as administrator, or");
-        var message5 = _localization.GetString("Pcsx2ConfigPermissionError5",
-            @"2. Install PCSX2 in a user directory (e.g., C:\Users\YourName\PCSX2)");
-        var message6 = _localization.GetString("Pcsx2ConfigPermissionError6",
-            "The game will launch with the emulator's default settings.");
-        return ShowAsync(O, $"{message1}\n\n{message2}\n\n{message3}\n{message4}\n{message5}\n\n" +
-                            $"{message6}", title, MessageButtons.Ok, MessageIcon.Warning);
-    }
-
-
-    public Task FailedToSaveSettingsMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        return ShowAsync(O,
-            _localization.GetString("FailedToSaveSettings",
-                "Failed to save settings. Please check that the application folder is writable and not locked by another process."),
-            _localization.GetString("Error", "Error"), MessageButtons.Ok, MessageIcon.Error);
-    }
 
     public async Task ReinstallSimpleLauncherFileCorruptedMessageBoxAsync()
     {
@@ -563,19 +492,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
             _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
     }
 
-
-    public Task ShowDownloadFileLockedMessageBoxAsync(string tempFolderPath)
-    {
-        if (O == null) return Task.CompletedTask;
-        _logger?.Debug("Download file is locked. Temp folder: {TempFolderPath}", tempFolderPath);
-        var downloadFileLockedMessage = _localization.GetString("DownloadFileLockedMessage",
-            "The download could not be completed because the temporary file is locked by another process (e.g., antivirus software).");
-        var openTempFolderQuestion = _localization.GetString("OpenTempFolderQuestion",
-            "Would you like to open the temporary folder to inspect the file?");
-        var downloadFailedTitle = _localization.GetString("DownloadFailedTitle", "Download Failed");
-        return ShowAsync(O, $"{downloadFileLockedMessage}\n\n{openTempFolderQuestion}", downloadFailedTitle,
-            MessageButtons.YesNo, MessageIcon.Question);
-    }
 
     public async Task MameUnableToLoadImageMessageBoxAsync()
     {
@@ -781,34 +697,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
                 _logger?.Error(ex, "Could not open browser");
             }
         }
-    }
-
-
-    public Task ShowImagePackDownloadErrorMessageBoxAsync(EasyModeSystemConfig selectedSystem)
-    {
-        if (O == null) return Task.CompletedTask;
-        _logger?.Debug("Image pack download error for system '{System}'", selectedSystem?.SystemName);
-        var erroropeningthedownloadlink =
-            _localization.GetString("Erroropeningthedownloadlink", "Error opening the download link.");
-        var theerrorwasreportedtothedeveloper = _localization.GetString("Theerrorwasreportedtothedeveloper",
-            "The error was reported to the developer who will try to fix the issue.");
-        var error = _localization.GetString("Error", "Error");
-        return ShowAsync(O, $"{erroropeningthedownloadlink}\n\n{theerrorwasreportedtothedeveloper}", error,
-            MessageButtons.Ok, MessageIcon.Error);
-    }
-
-
-    public Task ShowExtractionFailedMessageBoxAsync(string tempFolderPath)
-    {
-        if (O == null) return Task.CompletedTask;
-        _logger?.Debug("Extraction failed. Temp folder: {TempFolderPath}", tempFolderPath);
-        var extractionFailedMessage = _localization.GetString("ExtractionFailedMessage",
-            "The file was downloaded successfully, but automatic extraction failed. This can happen if an antivirus program is scanning or locking the file.");
-        var openTempFolderQuestion = _localization.GetString("OpenTempFolderQuestion",
-            "Would you like to open the temporary folder to inspect the file?");
-        var extractionFailedTitle = _localization.GetString("ExtractionFailedTitle", "Extraction Failed");
-        return ShowAsync(O, $"{extractionFailedMessage}\n\n{openTempFolderQuestion}", extractionFailedTitle,
-            MessageButtons.YesNo, MessageIcon.Question);
     }
 
 

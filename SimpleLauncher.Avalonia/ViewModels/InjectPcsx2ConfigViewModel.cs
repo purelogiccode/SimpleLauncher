@@ -7,6 +7,7 @@ using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.InjectEmulatorConfig;
 using SimpleLauncher.Core.Services.SettingsManager;
 using SimpleLauncher.Core.Models;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -191,7 +192,7 @@ internal partial class InjectPcsx2ConfigViewModel : ObservableObject
         }
         catch (Pcsx2PermissionException)
         {
-            await _messageBox.Pcsx2ConfigurationInjectionPermissionErrorMessageBoxAsync();
+            await _messageBox.Pcsx2ConfigurationPermissionErrorAsync();
             throw;
         }
         catch (InvalidOperationException ex)

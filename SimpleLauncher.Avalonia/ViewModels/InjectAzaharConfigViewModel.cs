@@ -8,6 +8,7 @@ using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.InjectEmulatorConfig;
 using SimpleLauncher.Core.Services.SettingsManager;
 using SimpleLauncher.Core.Models;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -168,7 +169,7 @@ internal partial class InjectAzaharConfigViewModel : ObservableObject
         }
         catch (AzaharPermissionException)
         {
-            await _messageBox.AzaharConfigurationInjectionPermissionErrorMessageBoxAsync();
+            await _messageBox.AzaharConfigurationPermissionErrorAsync();
             throw;
         }
         catch (InvalidOperationException ex)

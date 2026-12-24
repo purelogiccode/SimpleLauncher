@@ -759,7 +759,7 @@ public partial class SettingsManagerService : IDisposable
         }
 
         _logger.Error(lastException, "Error saving settings.xml");
-        if (_messageBox != null) await _messageBox.FailedToSaveSettingsMessageBoxAsync();
+        if (_messageBox != null) await _messageBox.ShowAsync(UserDialogRequest.Error("FailedToSaveSettings", "Error"));
     }
 
     /// <summary>

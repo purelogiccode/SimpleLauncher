@@ -12,6 +12,7 @@ using SimpleLauncher.Core.Services.EasyMode;
 using SimpleLauncher.Core.Services.ExtractFiles;
 using SimpleLauncher.Core.Services.PlaySound;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -687,7 +688,7 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
                             componentName);
                         ErrorMessage = _localization.GetString("DownloadFileLockedMessage",
                             "The download could not be completed because the temporary file is locked by another process (e.g., antivirus software).");
-                        await _messageBox.ShowDownloadFileLockedMessageBoxAsync(_downloadManager.TempFolder);
+                        await _messageBox.DownloadFileLockedAsync(_downloadManager.TempFolder, _logger);
                         EndOperation();
                         SetDownloadState(type, DownloadButtonState.Failed);
                     }
@@ -698,7 +699,7 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
                         ErrorMessage = DownloadStatus;
                         EndOperation();
                         SetDownloadState(type, DownloadButtonState.Failed);
-                        await _messageBox.ShowExtractionFailedMessageBoxAsync(_downloadManager.TempFolder);
+                        await _messageBox.DownloadedFileExtractionFailedAsync(_downloadManager.TempFolder, _logger);
                     }
                     else
                     {
@@ -748,12 +749,12 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
                 if (_downloadManager.IsFileLockedDuringDownload)
                 {
                     EndOperation();
-                    await _messageBox.ShowDownloadFileLockedMessageBoxAsync(_downloadManager.TempFolder);
+                    await _messageBox.DownloadFileLockedAsync(_downloadManager.TempFolder, _logger);
                 }
                 else if (_downloadManager.IsDownloadCompleted)
                 {
                     EndOperation();
-                    await _messageBox.ShowExtractionFailedMessageBoxAsync(_downloadManager.TempFolder);
+                    await _messageBox.DownloadedFileExtractionFailedAsync(_downloadManager.TempFolder, _logger);
                 }
                 else
                 {
@@ -833,8 +834,8 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
             EasyModeManager.DownloadType.Core => _messageBox.ShowCoreDownloadErrorMessageBoxAsync(selectedSystem),
             EasyModeManager.DownloadType.ImagePack1 or EasyModeManager.DownloadType.ImagePack2
                 or EasyModeManager.DownloadType.ImagePack3 or EasyModeManager.DownloadType.ImagePack4
-                or EasyModeManager.DownloadType.ImagePack5 => _messageBox.ShowImagePackDownloadErrorMessageBoxAsync(
-                    selectedSystem),
+                or EasyModeManager.DownloadType.ImagePack5 => _messageBox.ImagePackDownloadErrorAsync(
+                    selectedSystem, _logger),
             _ => _messageBox.ShowAsync(UserDialogRequest.Compose([UserDialogText.Localized("DownloadorExtractionFailed"), UserDialogText.Localized("GrantSimpleLauncheradministrativeaccess"), UserDialogText.Localized("EnsuretheSimpleLauncherfolder"), UserDialogText.Localized("Youcanalsotemporarilydisableyourantivirussoftware")], UserDialogText.Localized("Error"), MessageBoxButton.Ok, MessageBoxImage.Error))
         };
     }

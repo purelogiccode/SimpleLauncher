@@ -5,6 +5,7 @@ using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.InjectEmulatorConfig;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Avalonia.Services.GameLauncher.Handlers;
 
@@ -66,7 +67,7 @@ internal class Pcsx2ConfigHandler : IEmulatorConfigHandler
                 catch (Pcsx2PermissionException)
                 {
                     // Show permission error message but allow the game to launch
-                    await _messageBox.Pcsx2ConfigurationInjectionPermissionErrorMessageBoxAsync();
+                    await _messageBox.Pcsx2ConfigurationPermissionErrorAsync();
                     // Return true to allow the game to launch with default settings
                 }
             }

@@ -436,7 +436,7 @@ internal class AvaloniaContextMenuFunctions(
                 }
                 else
                 {
-                    await _messageBox.ExtractionFailedMessageBoxAsync();
+                    await _messageBox.ExtractionFailedAsync();
                 }
 
                 return;

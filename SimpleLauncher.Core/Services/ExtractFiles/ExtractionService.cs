@@ -14,6 +14,7 @@ using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.CleanAndDeleteFiles;
 using FileLock = SimpleLauncher.Core.Services.CheckForFileLock.CheckForFileLockService;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Core.Services.ExtractFiles;
 
@@ -100,7 +101,7 @@ public class ExtractionService : IExtractionService
             _logger.Information(contextMessage);
 
             // Notify user
-            await _messageBoxLibrary.ExtractionFailedMessageBoxAsync();
+            await _messageBoxLibrary.ExtractionFailedAsync();
 
             return false;
         }
@@ -185,7 +186,7 @@ public class ExtractionService : IExtractionService
                 if (appOwnedDestination)
                     await _messageBoxLibrary.ShowAsync(UserDialogRequest.Warning("ItlookslikeSimpleLauncherisinstalled", "Warning", additionalMessageKeys: ["Itneedswriteaccesstoitsfolder", "Pleasemovetheapplicationfolder", "Ifpossiblerunitwithadministrative"]));
                 else
-                    await _messageBoxLibrary.ExtractionFailedMessageBoxAsync();
+                    await _messageBoxLibrary.ExtractionFailedAsync();
 
                 return false;
             }
@@ -198,7 +199,7 @@ public class ExtractionService : IExtractionService
                     resolvedDestinationFolder);
 
                 // Do not continue when the destination cannot be created (CORE-01).
-                await _messageBoxLibrary.ExtractionFailedMessageBoxAsync();
+                await _messageBoxLibrary.ExtractionFailedAsync();
 
                 return false;
             }
@@ -208,7 +209,7 @@ public class ExtractionService : IExtractionService
                 _logger.Error(ex, "Failed to create directory: {DestinationFolder}", resolvedDestinationFolder);
 
                 // Do not continue when the destination cannot be created (CORE-01).
-                await _messageBoxLibrary.ExtractionFailedMessageBoxAsync();
+                await _messageBoxLibrary.ExtractionFailedAsync();
 
                 return false;
             }
@@ -227,7 +228,7 @@ public class ExtractionService : IExtractionService
                 _logger.Information(ex,
                     "Cannot write the extraction tracking file in '{DestinationFolder}': the folder is not writable.",
                     resolvedDestinationFolder);
-                await _messageBoxLibrary.ExtractionFailedMessageBoxAsync();
+                await _messageBoxLibrary.ExtractionFailedAsync();
                 return false;
             }
 
@@ -455,7 +456,7 @@ public class ExtractionService : IExtractionService
 
             // Notify user
             if (!failureDialogShown)
-                await _messageBoxLibrary.ExtractionFailedMessageBoxAsync();
+                await _messageBoxLibrary.ExtractionFailedAsync();
 
             return false;
         }
@@ -583,7 +584,7 @@ public class ExtractionService : IExtractionService
             _logger.Warning(contextMessage);
 
             // Notify user
-            await _messageBoxLibrary.ExtractionFailedMessageBoxAsync();
+            await _messageBoxLibrary.ExtractionFailedAsync();
 
             return null;
         }
@@ -614,7 +615,7 @@ public class ExtractionService : IExtractionService
                 _logger.Warning(contextMessage);
 
                 // Notify user
-                await _messageBoxLibrary.ExtractionFailedMessageBoxAsync();
+                await _messageBoxLibrary.ExtractionFailedAsync();
 
                 return null;
             }
@@ -748,7 +749,7 @@ public class ExtractionService : IExtractionService
             _logger.Error(ex, contextMessage);
 
             // Notify user
-            await _messageBoxLibrary.ExtractionFailedMessageBoxAsync();
+            await _messageBoxLibrary.ExtractionFailedAsync();
 
             return null;
         }
@@ -1108,7 +1109,7 @@ public class ExtractionService : IExtractionService
             _logger.Debug($"[ValidateAndFindGameFileAsync] Error: {contextMessage}");
 
             // Notify user
-            await _messageBoxLibrary.ExtractionFailedMessageBoxAsync();
+            await _messageBoxLibrary.ExtractionFailedAsync();
 
             return null;
         }

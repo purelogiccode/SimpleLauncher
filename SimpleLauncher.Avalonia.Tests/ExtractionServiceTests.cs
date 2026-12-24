@@ -9,6 +9,7 @@ using Serilog.Events;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.ExtractFiles;
 using Xunit.Sdk;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -82,7 +83,7 @@ public class ExtractionServiceTests
                 .WriteTo.Sink(sink)
                 .CreateLogger();
             var messageBox = TestDependencies.MessageBox();
-            messageBox.Setup(m => m.ExtractionFailedMessageBoxAsync()).Returns(Task.CompletedTask);
+            messageBox.Setup(m => m.ShowAsync(It.IsAny<UserDialogRequest>())).Returns(Task.CompletedTask);
 
             var service = new ExtractionService(messageBox.Object, logger);
             var success = await service.ExtractToFolderAsync(archivePath, destination);
@@ -91,7 +92,7 @@ public class ExtractionServiceTests
             Assert.DoesNotContain(sink.Events, e => e.Level >= LogEventLevel.Error);
             Assert.Contains(sink.Events, e =>
                 e.Level == LogEventLevel.Information && e.Exception is IOException);
-            messageBox.Verify(m => m.ExtractionFailedMessageBoxAsync(), Times.Once);
+            messageBox.Verify(m => m.ShowAsync(It.Is<UserDialogRequest>(r => r.ResolveTitle(k => k) == "Error" && r.ResolveMessage(k => k).StartsWith("Extractionfailed", StringComparison.Ordinal))), Times.Once);
         }
         finally
         {
@@ -132,7 +133,7 @@ public class ExtractionServiceTests
                 .WriteTo.Sink(sink)
                 .CreateLogger();
             var messageBox = TestDependencies.MessageBox();
-            messageBox.Setup(m => m.ExtractionFailedMessageBoxAsync()).Returns(Task.CompletedTask);
+            messageBox.Setup(m => m.ShowAsync(It.IsAny<UserDialogRequest>())).Returns(Task.CompletedTask);
 
             var service = new ExtractionService(messageBox.Object, logger);
             var success = await service.ExtractToFolderAsync(archivePath, destination);
@@ -141,7 +142,7 @@ public class ExtractionServiceTests
             Assert.DoesNotContain(sink.Events, e => e.Level >= LogEventLevel.Error);
             Assert.Contains(sink.Events, e =>
                 e.Level == LogEventLevel.Information && e.Exception is IOException or UnauthorizedAccessException);
-            messageBox.Verify(m => m.ExtractionFailedMessageBoxAsync(), Times.Once);
+            messageBox.Verify(m => m.ShowAsync(It.Is<UserDialogRequest>(r => r.ResolveTitle(k => k) == "Error" && r.ResolveMessage(k => k).StartsWith("Extractionfailed", StringComparison.Ordinal))), Times.Once);
         }
         finally
         {

@@ -79,7 +79,7 @@ internal partial class RetroAchievementsSettingsViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.Error(ex, "Error saving RetroAchievements settings");
-            await _messageBox.FailedToSaveSettingsMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("FailedToSaveSettings", "Error"));
         }
     }
 

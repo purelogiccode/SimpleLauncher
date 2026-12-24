@@ -10,6 +10,7 @@ using SimpleLauncher.Core.Services.DownloadService;
 using SimpleLauncher.Core.Services.EasyMode;
 using SimpleLauncher.Core.Services.PlaySound;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -435,7 +436,7 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
                     var errorFailedtoextract =
                         _resourceProvider.GetString("ErrorFailedtoextract", "Error: Failed to extract");
                     StatusMessage = $"{errorFailedtoextract} {componentName}.";
-                    await _messageBox.ShowExtractionFailedMessageBoxAsync(_downloadManager.TempFolder);
+                    await _messageBox.DownloadedFileExtractionFailedAsync(_downloadManager.TempFolder, _logger);
                 }
                 else
                 {
@@ -443,7 +444,7 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
                         _resourceProvider.GetString("ErrorFailedtoextract", "Error: Failed to extract");
                     StatusMessage = $"{errorFailedtoextract} {componentName}.";
 
-                    await _messageBox.ShowImagePackDownloadErrorMessageBoxAsync(selectedSystem);
+                    await _messageBox.ImagePackDownloadErrorAsync(selectedSystem, _logger);
                     if (_disposed) return;
                 }
 
@@ -478,9 +479,9 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
             }
 
             if (_downloadManager.IsDownloadCompleted)
-                await _messageBox.ShowExtractionFailedMessageBoxAsync(_downloadManager.TempFolder);
+                await _messageBox.DownloadedFileExtractionFailedAsync(_downloadManager.TempFolder, _logger);
             else
-                await _messageBox.ShowImagePackDownloadErrorMessageBoxAsync(selectedSystem);
+                await _messageBox.ImagePackDownloadErrorAsync(selectedSystem, _logger);
 
             EndOperation();
 

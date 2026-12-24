@@ -345,11 +345,14 @@ script renames it to `SimpleLauncher.exe`.
   prompts, search/stats errors, the pure parameterless notifications, parameterized/dynamic
   notices and confirmations now use keyed/composed requests; `UserDialogRequest` compares by value
   for callers/tests. Launch-error dialogs and their optional open-log workflow live in
-  `Core/Services/Dialogs/LaunchErrorDialogCoordinator.cs` over `IUserDialogService`, keeping the
-  dialog adapter free of process-launch side effects. The remaining 28 helpers on
-  `IMessageBoxLibraryService` are compact UI-side-effect workflows (external URLs, reinstall/quit,
-  process prompts) that migrate incrementally. `DetectMissingResourceStringsTests` scans both
-  keyed request factories and `UserDialogText.Localized` keys for missing resource strings.
+  `Core/Services/Dialogs/LaunchErrorDialogCoordinator.cs`; download/extraction prompts and their
+  debug-log side effects live in `DownloadDialogCoordinator.cs`; Azahar/PCSX2 configuration
+  permission warnings live in `ConfigurationInjectionDialogCoordinator.cs`. All three sit over
+  `IUserDialogService`, keeping the dialog adapter free of process-launch and message-catalog
+  logic. The remaining 21 helpers on `IMessageBoxLibraryService` are compact UI-side-effect
+  workflows (reinstall/quit, external URL/folder prompts, and file-lock/mount notices) that
+  migrate incrementally. `DetectMissingResourceStringsTests` scans both keyed request factories
+  and `UserDialogText.Localized` keys for missing resource strings.
   `GamePadController` defers Windows XInput/DirectInput hardware initialization until
   `StartAsync`, so resolving the DI graph or constructing test doubles never probes or acquires a
   gamepad.

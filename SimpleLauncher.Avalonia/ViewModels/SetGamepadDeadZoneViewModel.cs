@@ -84,7 +84,7 @@ internal partial class SetGamepadDeadZoneViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.Error(ex, "Error saving gamepad dead zone settings");
-            await _messageBox.FailedToSaveSettingsMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("FailedToSaveSettings", "Error"));
         }
     }
 
