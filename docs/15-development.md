@@ -304,11 +304,14 @@ script renames it to `SimpleLauncher.exe`.
   temporary extraction through `LaunchSession`. The three `MountZipFiles` launch flows share
   archive validation and Windows Dokan process orchestration/cancellation helpers, with
   `MountZipFilesDokanTests` covering the pre-flight branches.
-  `SettingsManagerService` is partial: core settings/access and save orchestration stay in the
-  main file, unified-database exchange and per-system play-time persistence live in
+  `SettingsManagerService` is partial: core settings properties/access and disposal stay in the
+  ~300-line main file, unified-database exchange and per-system play-time persistence live in
   `SettingsManagerService.Persistence.cs`, legacy XML load/build lives in
-  `SettingsManagerService.Xml.cs`, and validation sets/rules live in
-  `SettingsManagerService.Validation.cs`. `AvaloniaCheckForUpdatesService` is likewise split into
+  `SettingsManagerService.Xml.cs`, validation sets/rules live in
+  `SettingsManagerService.Validation.cs`, legacy load/fallback/credential translation live in
+  `SettingsManagerService.Load.cs`, snapshot copy/default reset live in
+  `SettingsManagerService.State.cs`, and save orchestration lives in
+  `SettingsManagerService.Save.cs`. `AvaloniaCheckForUpdatesService` is likewise split into
   core, version/asset resolution, updater launch, and AppImage replacement partial files.
   Application windows, view models, and services receive an injected `ILogger`; static Serilog
   `Log.*` usage is restricted by architecture tests to the composition/bootstrap root and a small
