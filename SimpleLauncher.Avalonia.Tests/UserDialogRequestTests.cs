@@ -13,12 +13,11 @@ public class UserDialogRequestTests
     {
         var request = UserDialogRequest.Info("MessageKey", "TitleKey");
 
-        Assert.Equal("MessageKey", request.MessageKey);
-        Assert.Equal("TitleKey", request.TitleKey);
+        Assert.Single(request.MessageParts);
+        Assert.Equal("MessageKey", request.ResolveMessage(key => key));
+        Assert.Equal("TitleKey", request.ResolveTitle(key => key));
         Assert.Equal(MessageBoxButton.Ok, request.Buttons);
         Assert.Equal(MessageBoxImage.Information, request.Image);
-        Assert.Empty(request.AdditionalMessageKeys);
-        Assert.Empty(request.Arguments);
     }
 
     [Fact]
@@ -159,5 +158,65 @@ public class UserDialogRequestTests
         Assert.Equal(first, second);
         Assert.Equal(first.GetHashCode(), second.GetHashCode());
         Assert.NotEqual(first, different);
+    }
+
+    [Fact]
+    public void ComposeConcatenatesLocalizedAndLiteralPiecesForDynamicMessages()
+    {
+        var message = UserDialogText.Concat(
+            UserDialogText.Literal("game.zip "),
+            UserDialogText.Localized("Addedtofavorites"));
+        var request = UserDialogRequest.Compose(message, UserDialogText.Localized("Added"));
+        var equivalent = UserDialogRequest.Compose(UserDialogText.Concat(
+            UserDialogText.Literal("game.zip "),
+            UserDialogText.Localized("Addedtofavorites")), UserDialogText.Localized("Added"));
+        var localized = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Addedtofavorites"] = "added to favorites.",
+            ["Added"] = "Added"
+        };
+
+        Assert.Equal("game.zip added to favorites.", request.ResolveMessage(key => localized[key]));
+        Assert.Equal("Added", request.ResolveTitle(key => localized[key]));
+        Assert.Equal(request, equivalent);
+        Assert.Equal(request.GetHashCode(), equivalent.GetHashCode());
+    }
+
+    [Fact]
+    public void ComposeSupportsMultipleLocalizedParagraphsWithArguments()
+    {
+        var request = UserDialogRequest.Compose(
+            [
+                UserDialogText.Localized("Found", 3),
+                UserDialogText.Concat(UserDialogText.Localized("System"), UserDialogText.Literal(": PlayStation"))
+            ],
+            UserDialogText.Literal("Result"),
+            MessageBoxButton.Ok,
+            MessageBoxImage.Warning);
+        var localized = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Found"] = "Found {0} games.",
+            ["System"] = "System"
+        };
+
+        var message = request.ResolveMessage(key => localized[key]);
+
+        Assert.Equal("Found 3 games.\n\nSystem: PlayStation", message);
+        Assert.Equal("Result", request.ResolveTitle(_ => "unused"));
+        Assert.Equal(MessageBoxImage.Warning, request.Image);
+    }
+
+    [Fact]
+    public void TextEqualityComparesLocalizationKindSegmentsAndArguments()
+    {
+        var first = UserDialogText.Localized("Count", 2);
+        var same = UserDialogText.Localized("Count", 2);
+        var differentArgument = UserDialogText.Localized("Count", 3);
+        var literalWithSameText = UserDialogText.Literal("Count");
+
+        Assert.Equal(first, same);
+        Assert.Equal(first.GetHashCode(), same.GetHashCode());
+        Assert.NotEqual(first, differentArgument);
+        Assert.NotEqual(first, literalWithSameText);
     }
 }

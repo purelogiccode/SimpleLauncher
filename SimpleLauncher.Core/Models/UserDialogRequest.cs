@@ -1,11 +1,9 @@
-using System.Globalization;
-
 namespace SimpleLauncher.Core.Models;
 
 /// <summary>
-///     Describes a localized message dialog using localization keys for its message and title.
-///     The dialog service resolves the keys against the active language pack and formats any
-///     supplied arguments, so new messages do not require new service methods.
+///     Describes a message dialog from localized or literal text pieces. The dialog service
+///     resolves localization keys against the active language pack and formats supplied
+///     arguments, so new messages do not require new service methods.
 /// </summary>
 public sealed record UserDialogRequest
 {
@@ -30,38 +28,31 @@ public sealed record UserDialogRequest
         MessageBoxImage image = MessageBoxImage.Information,
         IReadOnlyList<string>? additionalMessageKeys = null,
         IReadOnlyList<object?>? arguments = null)
+        : this(BuildKeyedParts(messageKey, titleKey, additionalMessageKeys, arguments),
+            buttons, image)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(messageKey);
-        ArgumentException.ThrowIfNullOrWhiteSpace(titleKey);
-
-        MessageKey = messageKey;
-        TitleKey = titleKey;
-        Buttons = buttons;
-        Image = image;
-        AdditionalMessageKeys = additionalMessageKeys is null ? [] : [..additionalMessageKeys];
-        Arguments = arguments is null ? [] : [..arguments];
-
-        foreach (var key in AdditionalMessageKeys)
-            ArgumentException.ThrowIfNullOrWhiteSpace(key, nameof(additionalMessageKeys));
     }
 
-    /// <summary>Localization key for the primary message paragraph.</summary>
-    public string MessageKey { get; }
+    private UserDialogRequest((IReadOnlyList<UserDialogText> Messages, UserDialogText Title) content,
+        MessageBoxButton buttons, MessageBoxImage image)
+    {
+        MessageParts = content.Messages;
+        Title = content.Title;
+        Buttons = buttons;
+        Image = image;
+    }
 
-    /// <summary>Localization key for the dialog title.</summary>
-    public string TitleKey { get; }
+    /// <summary>Message paragraphs resolved and joined with blank lines when the dialog is shown.</summary>
+    public IReadOnlyList<UserDialogText> MessageParts { get; }
+
+    /// <summary>Dialog title resolved when the dialog is shown.</summary>
+    public UserDialogText Title { get; }
 
     /// <summary>Buttons displayed by the dialog.</summary>
     public MessageBoxButton Buttons { get; }
 
     /// <summary>Icon displayed by the dialog.</summary>
     public MessageBoxImage Image { get; }
-
-    /// <summary>Additional localization keys appended after the primary message as separate paragraphs.</summary>
-    public IReadOnlyList<string> AdditionalMessageKeys { get; }
-
-    /// <summary>Optional numeric composite-formatting arguments applied to each resolved message part.</summary>
-    public IReadOnlyList<object?> Arguments { get; }
 
     /// <summary>
     ///     Creates an informational dialog request with an OK button.
@@ -138,6 +129,54 @@ public sealed record UserDialogRequest
     }
 
     /// <summary>
+    ///     Creates a dialog request from explicitly composed localized/literal message and title pieces.
+    /// </summary>
+    /// <param name="message">The message paragraph.</param>
+    /// <param name="title">The dialog title.</param>
+    /// <param name="buttons">Buttons displayed by the dialog.</param>
+    /// <param name="image">Icon displayed by the dialog.</param>
+    /// <returns>The dialog request.</returns>
+    public static UserDialogRequest Compose(
+        UserDialogText message,
+        UserDialogText title,
+        MessageBoxButton buttons = MessageBoxButton.Ok,
+        MessageBoxImage image = MessageBoxImage.Information)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(title);
+        return new UserDialogRequest(([message], title), buttons, image);
+    }
+
+    /// <summary>
+    ///     Creates a dialog request from explicitly composed localized/literal message paragraphs and title.
+    /// </summary>
+    /// <param name="messageParts">Message paragraphs joined with blank lines when shown.</param>
+    /// <param name="title">The dialog title.</param>
+    /// <param name="buttons">Buttons displayed by the dialog.</param>
+    /// <param name="image">Icon displayed by the dialog.</param>
+    /// <returns>The dialog request.</returns>
+    public static UserDialogRequest Compose(
+        IReadOnlyList<UserDialogText> messageParts,
+        UserDialogText title,
+        MessageBoxButton buttons = MessageBoxButton.Ok,
+        MessageBoxImage image = MessageBoxImage.Information)
+    {
+        ArgumentNullException.ThrowIfNull(messageParts);
+        ArgumentNullException.ThrowIfNull(title);
+        if (messageParts.Count == 0)
+            throw new ArgumentException("At least one message paragraph is required.", nameof(messageParts));
+
+        var parts = new UserDialogText[messageParts.Count];
+        for (var index = 0; index < messageParts.Count; index++)
+        {
+            parts[index] = messageParts[index] ??
+                            throw new ArgumentException("Message paragraphs cannot be null.", nameof(messageParts));
+        }
+
+        return new UserDialogRequest((parts, title), buttons, image);
+    }
+
+    /// <summary>
     ///     Resolves and formats the message paragraphs from the supplied localized value lookup.
     /// </summary>
     /// <param name="resolveLocalized">Looks up the localized text for a localization key.</param>
@@ -145,15 +184,7 @@ public sealed record UserDialogRequest
     public string ResolveMessage(Func<string, string> resolveLocalized)
     {
         ArgumentNullException.ThrowIfNull(resolveLocalized);
-
-        var parts = new List<string>(1 + AdditionalMessageKeys.Count)
-        {
-            Format(resolveLocalized(MessageKey))
-        };
-        foreach (var key in AdditionalMessageKeys)
-            parts.Add(Format(resolveLocalized(key)));
-
-        return string.Join("\n\n", parts);
+        return string.Join("\n\n", MessageParts.Select(part => part.Resolve(resolveLocalized)));
     }
 
     /// <summary>
@@ -164,12 +195,12 @@ public sealed record UserDialogRequest
     public string ResolveTitle(Func<string, string> resolveLocalized)
     {
         ArgumentNullException.ThrowIfNull(resolveLocalized);
-        return resolveLocalized(TitleKey);
+        return Title.Resolve(resolveLocalized);
     }
 
     /// <summary>
-    ///     Compares two dialog requests by value, including the message key sequence and
-    ///     format arguments, so equivalent requests match in tests and callers.
+    ///     Compares two dialog requests by value, including composed message/title pieces,
+    ///     localization keys and format arguments, so equivalent requests match in tests and callers.
     /// </summary>
     /// <param name="other">The request to compare with.</param>
     /// <returns>True when both requests describe the same dialog.</returns>
@@ -179,10 +210,8 @@ public sealed record UserDialogRequest
         if (ReferenceEquals(this, other)) return true;
         return Buttons == other.Buttons &&
                Image == other.Image &&
-               string.Equals(MessageKey, other.MessageKey, StringComparison.Ordinal) &&
-               string.Equals(TitleKey, other.TitleKey, StringComparison.Ordinal) &&
-               AdditionalMessageKeys.SequenceEqual(other.AdditionalMessageKeys, StringComparer.Ordinal) &&
-               Arguments.SequenceEqual(other.Arguments);
+               MessageParts.SequenceEqual(other.MessageParts) &&
+               Title.Equals(other.Title);
     }
 
     /// <summary>
@@ -192,21 +221,37 @@ public sealed record UserDialogRequest
     public override int GetHashCode()
     {
         var hash = new HashCode();
-        hash.Add(MessageKey, StringComparer.Ordinal);
-        hash.Add(TitleKey, StringComparer.Ordinal);
         hash.Add(Buttons);
         hash.Add(Image);
-        foreach (var key in AdditionalMessageKeys)
-            hash.Add(key, StringComparer.Ordinal);
-        foreach (var argument in Arguments)
-            hash.Add(argument);
+        hash.Add(Title);
+        foreach (var part in MessageParts)
+            hash.Add(part);
         return hash.ToHashCode();
     }
 
-    private string Format(string template)
+    private static (IReadOnlyList<UserDialogText> Messages, UserDialogText Title) BuildKeyedParts(
+        string messageKey,
+        string titleKey,
+        IReadOnlyList<string>? additionalMessageKeys,
+        IReadOnlyList<object?>? arguments)
     {
-        return Arguments.Count == 0
-            ? template
-            : string.Format(CultureInfo.CurrentCulture, template, [.. Arguments]);
+        ArgumentException.ThrowIfNullOrWhiteSpace(messageKey);
+        ArgumentException.ThrowIfNullOrWhiteSpace(titleKey);
+
+        var formatArguments = arguments is null ? [] : arguments.ToArray();
+        var parts = new List<UserDialogText>
+        {
+            UserDialogText.Localized(messageKey, formatArguments)
+        };
+        if (additionalMessageKeys is not null)
+        {
+            foreach (var key in additionalMessageKeys)
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(key, nameof(additionalMessageKeys));
+                parts.Add(UserDialogText.Localized(key, formatArguments));
+            }
+        }
+
+        return (parts, UserDialogText.Localized(titleKey));
     }
 }

@@ -131,6 +131,10 @@ public partial class DetectMissingResourceStringsTests
                 result.TryAdd(Unescape(match.Groups[1].Value), "");
                 result.TryAdd(Unescape(match.Groups[2].Value), "");
             }
+
+            // Composed dialog text references localization keys via UserDialogText.Localized.
+            foreach (Match match in UserDialogTextLocalizedRegex().Matches(content))
+                result.TryAdd(Unescape(match.Groups[1].Value), "");
         }
 
         return result;
@@ -247,4 +251,9 @@ public partial class DetectMissingResourceStringsTests
     [GeneratedRegex("UserDialogRequest\\.(?:Info|Warning|Error|Question)\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"\\s*,\\s*\"((?:[^\"\\\\]|\\\\.)*)\"",
         RegexOptions.Compiled, 1000)]
     private static partial Regex UserDialogRequestKeysRegex();
+
+    [SuppressMessage("Meziantou.Analyzer", "MA0023:UseRegexOptionsExplicitCapture",
+        Justification = "Capturing group is needed to extract the key")]
+    [GeneratedRegex("UserDialogText\\.Localized\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"", RegexOptions.Compiled, 1000)]
+    private static partial Regex UserDialogTextLocalizedRegex();
 }
