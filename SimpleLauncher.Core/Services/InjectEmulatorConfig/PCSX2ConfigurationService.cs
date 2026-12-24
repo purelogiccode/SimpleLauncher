@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using SimpleLauncher.Core.Services.FileSystem;
 using SimpleLauncher.Core.Services.SettingsManager;
 
 namespace SimpleLauncher.Core.Services.InjectEmulatorConfig;
@@ -176,7 +177,7 @@ public static class Pcsx2ConfigurationService
         {
             try
             {
-                File.WriteAllLines(configPath, lines, new UTF8Encoding(false));
+                AtomicFileWriter.WriteAllLines(configPath, lines, new UTF8Encoding(false));
                 logger.Debug("[PCSX2Config] Injected configuration changes..");
             }
             catch (UnauthorizedAccessException ex)

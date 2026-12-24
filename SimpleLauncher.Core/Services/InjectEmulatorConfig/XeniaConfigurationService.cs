@@ -1,3 +1,4 @@
+using SimpleLauncher.Core.Services.FileSystem;
 using SimpleLauncher.Core.Services.SettingsManager;
 using Tomlyn;
 using Tomlyn.Model;
@@ -139,7 +140,7 @@ public static class XeniaConfigurationService
         var updatedToml = TomlSerializer.Serialize(model);
         try
         {
-            File.WriteAllText(configPath, updatedToml);
+            AtomicFileWriter.WriteAllText(configPath, updatedToml);
             logger.Debug("[XeniaConfig] Injected configuration changes");
             return true;
         }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using SimpleLauncher.Core.Services.FileSystem;
 using SimpleLauncher.Core.Services.SettingsManager;
 
 namespace SimpleLauncher.Core.Services.InjectEmulatorConfig;
@@ -137,7 +138,7 @@ public static class FlycastConfigurationService
         {
             try
             {
-                File.WriteAllLines(configPath, lines, new UTF8Encoding(false));
+                AtomicFileWriter.WriteAllLines(configPath, lines, new UTF8Encoding(false));
                 logger.Debug("[FlycastConfig] Injected configuration changes..");
             }
             catch (Exception ex)

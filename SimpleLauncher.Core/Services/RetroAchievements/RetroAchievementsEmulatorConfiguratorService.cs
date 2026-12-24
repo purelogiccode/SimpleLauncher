@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Services.FileSystem;
 
 namespace SimpleLauncher.Core.Services.RetroAchievements;
 
@@ -176,7 +177,7 @@ public class RetroAchievementsEmulatorConfiguratorService : IRetroAchievementsEm
             try
             {
                 var datFilePath = Path.Combine(configDir, "ppsspp_retroachievements.dat");
-                File.WriteAllText(datFilePath, token);
+                AtomicFileWriter.WriteAllText(datFilePath, token);
                 return iniUpdated;
             }
             catch (Exception ex)
@@ -220,7 +221,7 @@ public class RetroAchievementsEmulatorConfiguratorService : IRetroAchievementsEm
             }
 
             if (!Directory.Exists(configDir)) Directory.CreateDirectory(configDir);
-            if (!File.Exists(configPath)) File.WriteAllText(configPath, ""); // Create empty file if missing
+            if (!File.Exists(configPath)) AtomicFileWriter.WriteAllText(configPath, ""); // Create empty file if missing
         }
         catch (Exception ex)
         {
@@ -320,7 +321,7 @@ public class RetroAchievementsEmulatorConfiguratorService : IRetroAchievementsEm
                 jsonNode["RAAutostart"] = true;
 
                 var options = new JsonSerializerOptions { WriteIndented = true };
-                File.WriteAllText(configPath, jsonNode.ToJsonString(options));
+                AtomicFileWriter.WriteAllText(configPath, jsonNode.ToJsonString(options));
                 return true;
             }
             catch (Exception ex)
@@ -428,7 +429,7 @@ public class RetroAchievementsEmulatorConfiguratorService : IRetroAchievementsEm
             // Add any settings that were not found
             foreach (var key in updatedSettings) lines.Add($"{key}{separator}{FormatString(settingsToUpdate[key])}");
 
-            File.WriteAllLines(filePath, lines, new UTF8Encoding(false));
+            AtomicFileWriter.WriteAllLines(filePath, lines, new UTF8Encoding(false));
             return true;
         }
         catch (Exception ex)
@@ -519,7 +520,7 @@ public class RetroAchievementsEmulatorConfiguratorService : IRetroAchievementsEm
                 foreach (var kvp in settingsToUpdate) lines.Add($"{kvp.Key} = {kvp.Value}");
             }
 
-            File.WriteAllLines(filePath, lines, new UTF8Encoding(false));
+            AtomicFileWriter.WriteAllLines(filePath, lines, new UTF8Encoding(false));
             return true;
         }
         catch (Exception ex)

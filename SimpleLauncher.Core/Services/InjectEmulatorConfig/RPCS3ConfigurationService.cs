@@ -1,4 +1,5 @@
 using System.Text;
+using SimpleLauncher.Core.Services.FileSystem;
 using SimpleLauncher.Core.Services.SettingsManager;
 using YamlDotNet.Serialization;
 
@@ -74,7 +75,7 @@ public static class Rpcs3ConfigurationService
         SetValue("Miscellaneous", "Start games in fullscreen mode", settings.Rpcs3.StartFullscreen);
 
         var updatedYaml = serializer.Serialize(yamlObject);
-        File.WriteAllText(configPath, updatedYaml, new UTF8Encoding(false));
+        AtomicFileWriter.WriteAllText(configPath, updatedYaml, new UTF8Encoding(false));
         logger.Debug("[RPCS3Config] Injection successful");
         return;
 

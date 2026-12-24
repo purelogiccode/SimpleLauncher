@@ -1,3 +1,4 @@
+using SimpleLauncher.Core.Services.FileSystem;
 using SimpleLauncher.Core.Services.SettingsManager;
 using Tomlyn;
 using Tomlyn.Model;
@@ -77,7 +78,7 @@ public static class YumirConfigurationService
         var updatedToml = TomlSerializer.Serialize(model);
         try
         {
-            File.WriteAllText(configPath, updatedToml);
+            AtomicFileWriter.WriteAllText(configPath, updatedToml);
             logger.Debug("[YumirConfig] Injected configuration changes");
         }
         catch (Exception ex)

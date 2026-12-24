@@ -292,4 +292,24 @@ public class ArchitectureGuardTests
 
         Assert.Empty(violations);
     }
+
+    [Fact]
+    public void CoreEmulatorConfigWritersUseAtomicFileWriter()
+    {
+        var coreRoot = GetRepositoryFilePath("SimpleLauncher.Core");
+        var injectRoot = Path.Combine(coreRoot, "Services", "InjectEmulatorConfig");
+        var files = Directory.EnumerateFiles(injectRoot, "*.cs", SearchOption.AllDirectories)
+            .Append(Path.Combine(coreRoot, "Services", "RetroAchievements",
+                "RetroAchievementsEmulatorConfiguratorService.cs"));
+        var directWrite = new Regex(@"\bFile\.WriteAll(?:Text|Lines|Bytes)\s*\(",
+            RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+
+        var violations = files
+            .Where(path => File.ReadLines(path).Any(line =>
+                !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && directWrite.IsMatch(line)))
+            .Select(path => Path.GetRelativePath(coreRoot, path).Replace('\\', '/'))
+            .ToList();
+
+        Assert.Empty(violations);
+    }
 }

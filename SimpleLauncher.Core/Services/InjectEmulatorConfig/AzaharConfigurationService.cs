@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using SimpleLauncher.Core.Services.FileSystem;
 using SimpleLauncher.Core.Services.SettingsManager;
 
 namespace SimpleLauncher.Core.Services.InjectEmulatorConfig;
@@ -200,7 +201,7 @@ public static class AzaharConfigurationService
         {
             try
             {
-                File.WriteAllLines(configPath, lines, new UTF8Encoding(false));
+                AtomicFileWriter.WriteAllLines(configPath, lines, new UTF8Encoding(false));
                 logger.Debug("[AzaharConfig] Injected configuration changes..");
             }
             catch (UnauthorizedAccessException ex)
@@ -235,7 +236,7 @@ public static class AzaharConfigurationService
         try
         {
             var testFile = Path.Combine(dirPath, $".write_test_{Guid.NewGuid()}.tmp");
-            File.WriteAllText(testFile, "test");
+            AtomicFileWriter.WriteAllText(testFile, "test");
             File.Delete(testFile);
             return true;
         }

@@ -3,11 +3,12 @@ using System.Text;
 namespace SimpleLauncher.Core.Services.FileSystem;
 
 /// <summary>
-///     Writes small launch artifacts (shortcuts, scripts, extracted icons) atomically: the
-///     content goes to a unique temporary file next to the target and is then moved over it with
-///     retries. Real-time antivirus, cloud sync and overlapping scans can hold newly created
-///     files open for a few milliseconds; a direct <see cref="File.WriteAllText(string,string)" />
-///     fails with "the file is being used by another process" in that window (bugs 70960-70964).
+///     Writes durable and launch files (shortcuts, scripts, emulator configuration injections,
+///     extracted icons) atomically: the content goes to a unique temporary file next to the target
+///     and is then moved over it with retries. Real-time antivirus, cloud sync, emulators and
+///     overlapping scans can hold newly created or existing files open for a few milliseconds; a
+///     direct <see cref="File.WriteAllText(string,string)" /> fails with "the file is being used by
+///     another process" in that window (bugs 70960-70964).
 /// </summary>
 internal static class AtomicFileWriter
 {

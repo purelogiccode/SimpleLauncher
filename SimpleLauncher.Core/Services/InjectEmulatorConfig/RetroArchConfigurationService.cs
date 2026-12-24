@@ -1,4 +1,5 @@
 using System.Text;
+using SimpleLauncher.Core.Services.FileSystem;
 using SimpleLauncher.Core.Services.SettingsManager;
 
 namespace SimpleLauncher.Core.Services.InjectEmulatorConfig;
@@ -138,7 +139,7 @@ public static class RetroArchConfigurationService
 
         try
         {
-            File.WriteAllLines(configPath, lines, new UTF8Encoding(false));
+            AtomicFileWriter.WriteAllLines(configPath, lines, new UTF8Encoding(false));
             logger.Debug("[RetroArchConfig] Injected configuration changes..");
         }
         catch (Exception ex)

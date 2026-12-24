@@ -286,7 +286,10 @@ script renames it to `SimpleLauncher.exe`.
   `AsyncResourceScope` (conversion strategies, DOSBox/ISO flows, and CHD/ZIP mount processes
   register cleanup there instead of duplicating `try/finally` release blocks). Main-window
   bounds persistence lives in `WindowBoundsStore` and is written atomically through Core's
-  `AtomicFileWriter`; Theme menu population/application lives in `ThemeMenuCoordinator`.
+  `AtomicFileWriter`; Theme menu population/application lives in `ThemeMenuCoordinator`. All
+  emulator configuration injectors and the RetroAchievements emulator configurator also write
+  through `AtomicFileWriter` (guarded by an architecture test), so locked config files are
+  replaced with the shared retry/unique-temp strategy instead of direct `File.WriteAll*` calls.
   Emulator post-exit classification, dialogs, and AI-fix coordination live in `EmulatorExitAnalyzer`;
   ZIP/7Z/RAR archive validation, inspection, extraction, and mounted-tree lookup live in
   `ZipArchiveInspector` (separate from `MountZipFiles` process orchestration).

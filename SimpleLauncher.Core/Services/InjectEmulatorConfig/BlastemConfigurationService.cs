@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using SimpleLauncher.Core.Services.FileSystem;
 using SimpleLauncher.Core.Services.SettingsManager;
 
 namespace SimpleLauncher.Core.Services.InjectEmulatorConfig;
@@ -155,7 +156,7 @@ public static partial class BlastemConfigurationService
         {
             try
             {
-                File.WriteAllLines(configPath, lines, new UTF8Encoding(false));
+                AtomicFileWriter.WriteAllLines(configPath, lines, new UTF8Encoding(false));
                 logger.Debug("[BlastemConfig] Injected configuration changes..");
             }
             catch (Exception ex)

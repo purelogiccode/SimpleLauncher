@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using SimpleLauncher.Core.Services.FileSystem;
 using SimpleLauncher.Core.Services.SettingsManager;
 
 namespace SimpleLauncher.Core.Services.InjectEmulatorConfig;
@@ -95,7 +96,7 @@ public static class MesenConfigurationService
             emulation["RunAheadFrames"] = settings.Mesen.RunAhead;
 
             var options = new JsonSerializerOptions { WriteIndented = true };
-            File.WriteAllText(configPath, root.ToJsonString(options));
+            AtomicFileWriter.WriteAllText(configPath, root.ToJsonString(options));
 
             logger.Debug("[MesenConfig] Injection successful");
         }
