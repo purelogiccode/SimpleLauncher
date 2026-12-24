@@ -37,7 +37,7 @@ public class GamePadController : IDisposable
     private readonly Timer _timer;
     private readonly SemaphoreSlim _updateLock = new(1, 1);
 
-    private readonly Controller? _xinputController;
+    private Controller? _xinputController;
 
     // Non-Windows platforms run the managed SDL2 backend, which raises InputChanged
     // snapshots instead of simulating OS-level input (the WPF approach).
@@ -75,50 +75,12 @@ public class GamePadController : IDisposable
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
         // XInput (SharpDX) and DirectInput are Windows-only APIs; their native libraries
-        // (kernel32, dinput8) do not exist on Linux/macOS. Skip initialization there and
-        // leave the controllers null — UpdateAsync already handles null controllers.
-        if (OperatingSystem.IsWindows())
-        {
-            // Initialize Xbox Controller using XInput
-            _xinputController = new Controller(UserIndex.One);
-
-            // Initialize DirectInput object once
-            _directInput = new DirectInput();
-
-            // Initialize PlayStation Controller using DirectInput (find the first gamepad)
-            try
-            {
-                var devices = _directInput.GetDevices(DeviceType.Gamepad, DeviceEnumerationFlags.AllDevices);
-                if (devices.Count > 0)
-                {
-                    _directInputController = new Joystick(_directInput, devices[0].InstanceGuid);
-                    _directInputController.Acquire();
-                    _playStationControllerGuid = devices[0].InstanceGuid; // Store the GUID
-                }
-            }
-            catch (Exception ex)
-            {
-                // Log initialization errors but allow the application to continue
-                // as XInput might still work or the controller might be connected later.
-                // Notify developer
-                ErrorLogger?.Invoke(ex, $"Error during initial DirectInput controller setup.\n\n" +
-                                        $"Exception type: {ex.GetType().Name}\n" +
-                                        $"Exception details: {ex.Message}");
-
-                _directInputController = null; // Ensure it's null if setup failed
-                _playStationControllerGuid = Guid.Empty;
-            }
-        }
-        else
-        {
-            _xinputController = null;
-            _directInput = null;
-            _directInputController = null;
-            _playStationControllerGuid = Guid.Empty;
+        // (kernel32, dinput8) do not exist on Linux/macOS. Hardware initialization is deferred
+        // until StartAsync so constructing the controller (DI graph, tests, or disabled
+        // gamepad navigation) never probes or acquires a device.
 #if !WINDOWS
-            _sdlBackend = new SdlGamepadBackend(OnSdlState, OnSdlError, OnSdlDeviceChanged);
+        _sdlBackend = new SdlGamepadBackend(OnSdlState, OnSdlError, OnSdlDeviceChanged);
 #endif
-        }
 
         _inputSimulator = new InputSimulator();
         _mouseSimulator = _inputSimulator.Mouse;
@@ -193,6 +155,7 @@ public class GamePadController : IDisposable
 
             try
             {
+                InitializeWindowsControllers();
                 _timer.Change(0, 1000 / RefreshRate);
                 IsRunning = true;
             }
@@ -214,6 +177,51 @@ public class GamePadController : IDisposable
         }
 
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    ///     Initializes the Windows XInput/DirectInput controllers on first start. Caller holds
+    ///     <see cref="_stateLock" />. Initialization failures are contained to the controller
+    ///     so the app can continue without a gamepad.
+    /// </summary>
+    private void InitializeWindowsControllers()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        // Initialize Xbox Controller using XInput
+        _xinputController ??= new Controller(UserIndex.One);
+
+        // Initialize DirectInput object once
+        if (_directInput is null || _directInput.IsDisposed)
+        {
+            _directInput?.Dispose();
+            _directInput = new DirectInput();
+        }
+
+        if (_directInputController is not null) return;
+
+        // Initialize PlayStation Controller using DirectInput (find the first gamepad)
+        try
+        {
+            var devices = _directInput.GetDevices(DeviceType.Gamepad, DeviceEnumerationFlags.AllDevices);
+            if (devices.Count > 0)
+            {
+                _directInputController = new Joystick(_directInput, devices[0].InstanceGuid);
+                _directInputController.Acquire();
+                _playStationControllerGuid = devices[0].InstanceGuid; // Store the GUID
+            }
+        }
+        catch (Exception ex)
+        {
+            // Log initialization errors but allow the application to continue
+            // as XInput might still work or the controller might be connected later.
+            ErrorLogger?.Invoke(ex, $"Error during initial DirectInput controller setup.\n\n" +
+                                    $"Exception type: {ex.GetType().Name}\n" +
+                                    $"Exception details: {ex.Message}");
+
+            _directInputController = null; // Ensure it's null if setup failed
+            _playStationControllerGuid = Guid.Empty;
+        }
     }
 
     /// <summary>
