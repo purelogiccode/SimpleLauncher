@@ -150,19 +150,7 @@ public class MountZipFiles : IMountZipFiles
         _logger.Debug($"[MountZipFiles] Starting to mount ZIP for EBOOT.BIN: {resolvedZipFilePath}");
         _logger.Debug($"[MountZipFiles] System: {selectedSystemName}, Emulator: {selectedEmulatorName}");
 
-        try
-        {
-            _archiveInspector.ValidateZipForPathTraversal(resolvedZipFilePath);
-        }
-        catch (Exception ex)
-        {
-            var errorMessage =
-                $"The compressed file is corrupted or in an unsupported format and cannot be mounted: {resolvedZipFilePath}";
-            _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
-            logErrors.Information(ex, errorMessage);
-            await messageBox.CouldNotLaunchGameAsync(logPath, _logger);
-            return;
-        }
+        if (!await ValidateZipPathOrNotifyAsync(resolvedZipFilePath, logPath, logErrors, messageBox)) return;
 
         // The Dokan mount is Windows-only. Linux mounts through the bundled SimpleZipDrive FUSE
         // build when FUSE and the payload are present; elsewhere (macOS, no FUSE, no payload) the
@@ -184,6 +172,131 @@ public class MountZipFiles : IMountZipFiles
             return;
         }
 
+        await RunDokanZipMountAndLaunchAsync(resolvedZipFilePath, ZipMountMode.EbootBin, selectedEmulatorName,
+            selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters, windowContext, gameLauncher,
+            logErrors, messageBox, cancellationToken);
+    }
+
+    /// <summary>
+    ///     Mounts a ZIP archive and searches for a nested file to launch using the specified emulator.
+    /// </summary>
+    public async Task MountZipFileAndSearchForFileToLoadAsync(
+        string resolvedZipFilePath,
+        string selectedSystemName,
+        string selectedEmulatorName,
+        ISystemManager selectedSystemManager,
+        Emulator selectedEmulatorManager,
+        string rawEmulatorParameters,
+        IWindowContext windowContext,
+        string? logPath,
+        ILauncherService gameLauncher,
+        ILogger logErrors,
+        IUserDialogService messageBox,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _logger.Debug($"[MountZipFiles] Starting to mount ZIP for nested file search: {resolvedZipFilePath}");
+        _logger.Debug($"[MountZipFiles] System: {selectedSystemName}, Emulator: {selectedEmulatorName}");
+
+        if (!await ValidateZipPathOrNotifyAsync(resolvedZipFilePath, logPath, logErrors, messageBox)) return;
+
+        // The Dokan mount is Windows-only. Linux mounts through the bundled SimpleZipDrive FUSE
+        // build when FUSE and the payload are present; elsewhere (macOS, no FUSE, no payload) the
+        // archive is extracted to a temporary directory and the existing launch flow is reused
+        // (LB-01).
+        if (!_platformCapabilities.IsWindows)
+        {
+            if (await TryMountZipWithFuseAndLaunchAsync(resolvedZipFilePath, ZipMountMode.NestedFile,
+                    selectedEmulatorName, selectedSystemManager, selectedEmulatorManager,
+                    rawEmulatorParameters, windowContext, gameLauncher, logErrors, messageBox, cancellationToken))
+            {
+                return;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            await _extractedArchiveLauncher.LaunchNestedFileFromExtractedArchiveAsync(resolvedZipFilePath,
+                selectedEmulatorName, selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters,
+                windowContext, logPath, gameLauncher, logErrors, messageBox);
+            return;
+        }
+
+        await RunDokanZipMountAndLaunchAsync(resolvedZipFilePath, ZipMountMode.NestedFile, selectedEmulatorName,
+            selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters, windowContext, gameLauncher,
+            logErrors, messageBox, cancellationToken);
+    }
+
+    /// <summary>
+    ///     Mounts a ZIP archive and launches ScummVM with the mounted game path.
+    /// </summary>
+    public async Task MountZipFileAndLoadWithScummVmAsync(
+        string resolvedZipFilePath,
+        string selectedSystemName,
+        string selectedEmulatorName,
+        ISystemManager selectedSystemManager,
+        Emulator selectedEmulatorManager,
+        string selectedEmulatorParameters,
+        string? logPath,
+        ILogger logErrors,
+        IUserDialogService messageBox,
+        ILauncherService? gameLauncher = null,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _logger.Debug($"[MountZipFiles] Starting to mount ZIP for ScummVM: {resolvedZipFilePath}");
+        _logger.Debug($"[MountZipFiles] System: {selectedSystemName}, Emulator: {selectedEmulatorName}");
+
+        if (!await ValidateZipPathOrNotifyAsync(resolvedZipFilePath, logPath, logErrors, messageBox)) return;
+
+        // The Dokan mount is Windows-only. Linux mounts through the bundled SimpleZipDrive FUSE
+        // build when FUSE and the payload are present; elsewhere (macOS, no FUSE, no payload) the
+        // archive is extracted to a temporary directory and the existing launch flow is reused
+        // (LB-01).
+        if (!_platformCapabilities.IsWindows)
+        {
+            if (await TryMountZipWithFuseAndLaunchAsync(resolvedZipFilePath, ZipMountMode.ScummVm,
+                    selectedEmulatorName, selectedSystemManager, selectedEmulatorManager,
+                    selectedEmulatorParameters, null, gameLauncher, logErrors, messageBox, cancellationToken))
+            {
+                return;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            await _extractedArchiveLauncher.LaunchScummVmFromExtractedArchiveAsync(resolvedZipFilePath, selectedEmulatorName,
+                selectedSystemManager, selectedEmulatorManager, selectedEmulatorParameters, logPath, logErrors,
+                messageBox, gameLauncher);
+            return;
+        }
+
+        await RunDokanZipMountAndLaunchAsync(resolvedZipFilePath, ZipMountMode.ScummVm, selectedEmulatorName,
+            selectedSystemManager, selectedEmulatorManager, selectedEmulatorParameters, windowContext: null,
+            gameLauncher: gameLauncher, logErrors: logErrors, messageBox: messageBox,
+            cancellationToken: cancellationToken);
+    }
+
+    private async Task<bool> ValidateZipPathOrNotifyAsync(string resolvedZipFilePath, string? logPath,
+        ILogger logErrors, IUserDialogService messageBox)
+    {
+        try
+        {
+            _archiveInspector.ValidateZipForPathTraversal(resolvedZipFilePath);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            var errorMessage =
+                $"The compressed file is corrupted or in an unsupported format and cannot be mounted: {resolvedZipFilePath}";
+            _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
+            logErrors.Information(ex, errorMessage);
+            await messageBox.CouldNotLaunchGameAsync(logPath, _logger);
+            return false;
+        }
+    }
+
+    private async Task RunDokanZipMountAndLaunchAsync(string resolvedZipFilePath, ZipMountMode mode,
+        string selectedEmulatorName, ISystemManager selectedSystemManager, Emulator selectedEmulatorManager,
+        string launchParameters, IWindowContext? windowContext, ILauncherService? gameLauncher,
+        ILogger logErrors, IUserDialogService messageBox, CancellationToken cancellationToken)
+    {
         var resolvedZipMountExePath = PathHelper.ResolveRelativeToAppDirectory(_zipMountExecutableRelativePath);
 
         _logger.Debug($"[MountZipFiles] Path to {_zipMountExecutableName}: {resolvedZipMountExePath}");
@@ -234,9 +347,9 @@ public class MountZipFiles : IMountZipFiles
             // SimpleZipDrive uses positional arguments: "<PathToZipFile>" "<MountPoint>"
             Arguments = $"\"{resolvedZipFilePath}\" \"{mountPathArgument}\"",
             UseShellExecute = false,
-            CreateNoWindow = false,
             RedirectStandardOutput = false,
             RedirectStandardError = false,
+            CreateNoWindow = false,
             WorkingDirectory = Path.GetDirectoryName(resolvedZipMountExePath) ?? AppDomain.CurrentDomain.BaseDirectory
         };
 
@@ -253,14 +366,11 @@ public class MountZipFiles : IMountZipFiles
 
         try
         {
-            mountProcess = new Process();
+            mountProcess = new Process { StartInfo = psiMount, EnableRaisingEvents = true };
             mountState.Process = mountProcess;
-            mountProcess.StartInfo = psiMount;
-            mountProcess.EnableRaisingEvents = true;
 
             _logger.Debug($"[MountZipFiles] Starting {_zipMountExecutableName} process...");
-            var processStarted = mountProcess.Start();
-            if (!processStarted)
+            if (!mountProcess.Start())
                 throw new InvalidOperationException($"Failed to start the {_zipMountExecutableName} process.");
 
             var mountProcessId = mountProcess.Id;
@@ -269,53 +379,109 @@ public class MountZipFiles : IMountZipFiles
 
             await WaitForMountedDriveAsync(mountProcess, mountProcessId, mountDriveRootForChecks, cancellationToken);
 
-            _logger.Debug($"[MountZipFiles] Drive {mountDriveRootForChecks} detected. Searching for EBOOT.BIN...");
-
-            // The drive letter can appear before SimpleZipDrive has populated the virtual
-            // directory (and PS3 archives often wrap PS3_GAME in a title folder). Poll the
-            // bounded breadth-first search instead of failing on the first empty listing.
-            var ebootBinPath = await WaitForEbootBinAsync(mountDriveRootForChecks, mountProcess, logErrors,
-                cancellationToken);
-
-            if (string.IsNullOrEmpty(ebootBinPath))
+            switch (mode)
             {
-                // PS3 disc games are sometimes stored as an ISO inside the .7z rather than as
-                // a PS3_GAME folder. RPCS3 reads the ISO directly from the mounted drive.
-                var isoPath = _archiveInspector.FindIsoInMountedTree(mountDriveRootForChecks);
-                if (!string.IsNullOrEmpty(isoPath))
+                case ZipMountMode.EbootBin:
                 {
                     _logger.Debug(
-                        $"[MountZipFiles] No EBOOT.BIN found; launching nested PS3 ISO {isoPath} instead.");
-                    await gameLauncher.LaunchRegularEmulatorAsync(isoPath, selectedEmulatorName,
-                        selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters, windowContext,
-                        null, resolvedZipFilePath, cancellationToken);
-                    return;
+                        $"[MountZipFiles] Drive {mountDriveRootForChecks} detected. Searching for EBOOT.BIN...");
+
+                    // The drive letter can appear before SimpleZipDrive has populated the virtual
+                    // directory (and PS3 archives often wrap PS3_GAME in a title folder). Poll the
+                    // bounded breadth-first search instead of failing on the first empty listing.
+                    var ebootBinPath = await WaitForEbootBinAsync(mountDriveRootForChecks, mountProcess, logErrors,
+                        cancellationToken);
+
+                    if (string.IsNullOrEmpty(ebootBinPath))
+                    {
+                        // PS3 disc games are sometimes stored as an ISO inside the .7z rather than as
+                        // a PS3_GAME folder. RPCS3 reads the ISO directly from the mounted drive.
+                        var isoPath = _archiveInspector.FindIsoInMountedTree(mountDriveRootForChecks);
+                        if (!string.IsNullOrEmpty(isoPath))
+                        {
+                            _logger.Debug(
+                                $"[MountZipFiles] No EBOOT.BIN found; launching nested PS3 ISO {isoPath} instead.");
+                            await gameLauncher!.LaunchRegularEmulatorAsync(isoPath, selectedEmulatorName,
+                                selectedSystemManager, selectedEmulatorManager, launchParameters, windowContext!,
+                                null, resolvedZipFilePath, cancellationToken);
+                            return;
+                        }
+
+                        _logger.Debug($"[MountZipFiles] EBOOT.BIN not found in {mountDriveRootForChecks}.");
+                        throw new FileNotFoundException(
+                            $"EBOOT.BIN not found within the mounted ZIP file at {mountDriveRootForChecks}.");
+                    }
+
+                    _logger.Debug(
+                        $"[MountZipFiles] EBOOT.BIN found at: {ebootBinPath}. Proceeding to launch with {selectedEmulatorName}.");
+
+                    // Pass the original ZIP file path for display in notifications
+                    await gameLauncher!.LaunchRegularEmulatorAsync(ebootBinPath, selectedEmulatorName,
+                        selectedSystemManager, selectedEmulatorManager, launchParameters, windowContext!, null,
+                        resolvedZipFilePath, cancellationToken);
+
+                    _logger.Debug($"[MountZipFiles] Emulator for {ebootBinPath} has exited.");
+                    break;
                 }
+                case ZipMountMode.NestedFile:
+                {
+                    _logger.Debug(
+                        $"[MountZipFiles] Drive {mountDriveRootForChecks} detected. Searching for nested file...");
+                    var fileToLoad = _archiveInspector.FindNestedFile(mountDriveRootForChecks, logErrors);
 
-                _logger.Debug($"[MountZipFiles] EBOOT.BIN not found in {mountDriveRootForChecks}.");
-                throw new FileNotFoundException(
-                    $"EBOOT.BIN not found within the mounted ZIP file at {mountDriveRootForChecks}.");
+                    if (string.IsNullOrEmpty(fileToLoad))
+                    {
+                        _logger.Debug(
+                            $"[MountZipFiles] No suitable file found in nested directory structure in {mountDriveRootForChecks}.");
+                        throw new FileNotFoundException(
+                            $"Could not find a file to launch within the expected nested directory structure of the mounted ZIP at {mountDriveRootForChecks}.");
+                    }
+
+                    _logger.Debug(
+                        $"[MountZipFiles] Nested file found at: {fileToLoad}. Proceeding to launch with {selectedEmulatorName}.");
+
+                    // Pass the original ZIP file path for display in notifications
+                    await gameLauncher!.LaunchRegularEmulatorAsync(fileToLoad, selectedEmulatorName,
+                        selectedSystemManager, selectedEmulatorManager, launchParameters, windowContext!, null,
+                        resolvedZipFilePath, cancellationToken);
+
+                    _logger.Debug($"[MountZipFiles] Emulator for {fileToLoad} has exited.");
+                    break;
+                }
+                case ZipMountMode.ScummVm:
+                {
+                    _logger.Debug(
+                        $"[MountZipFiles] Drive {mountDriveRootForChecks} detected. Proceeding to launch with {selectedEmulatorName}.");
+
+                    // Navigate into nested single-folder directories to find the actual game files location
+                    var gamePath = _archiveInspector.FindScummVmGamePath(mountDriveRootForChecks, logErrors);
+                    // ScummVM -p expects just the drive letter (e.g. "Y:") for root paths, not "Y:\"
+                    var scummVmPath = string.Equals(gamePath, mountDriveRootForChecks, StringComparison.Ordinal)
+                        ? mountDriveRootForChecks.TrimEnd('\\')
+                        : gamePath;
+
+                    await _extractedArchiveLauncher.LaunchScummVmWithGameRootAsync(scummVmPath, resolvedZipFilePath,
+                        selectedEmulatorName, selectedSystemManager, selectedEmulatorManager, launchParameters,
+                        logErrors, gameLauncher);
+
+                    _logger.Debug($"[MountZipFiles] Emulator for {mountDriveRootForChecks} has exited.");
+                    break;
+                }
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(mode), mode, null);
             }
-
-            _logger.Debug(
-                $"[MountZipFiles] EBOOT.BIN found at: {ebootBinPath}. Proceeding to launch with {selectedEmulatorName}.");
-
-            // Pass the original ZIP file path for display in notifications
-            await gameLauncher.LaunchRegularEmulatorAsync(ebootBinPath, selectedEmulatorName, selectedSystemManager,
-                selectedEmulatorManager, rawEmulatorParameters, windowContext, null, resolvedZipFilePath,
-                cancellationToken);
-
-            _logger.Debug($"[MountZipFiles] Emulator for {ebootBinPath} has exited.");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _logger.Debug($"[MountZipFiles] ZIP EBOOT mount/launch preparation cancelled for {resolvedZipFilePath}.");
+            _logger.Debug(
+                $"[MountZipFiles] ZIP {GetMountModeLabel(mode)} mount/launch preparation cancelled for {resolvedZipFilePath}.");
             throw;
         }
         catch (Exception ex)
         {
+            var errorLabel = GetMountErrorLabel(mode);
             // Notify developer
-            _logger.Debug($"[MountZipFiles] Exception during ZIP mounting or launching: {ex}");
+            _logger.Debug($"[MountZipFiles] Exception during {errorLabel} mounting or launching: {ex}");
             // HasExited throws InvalidOperationException when Start() itself failed (no
             // process associated); treating "never started" as unknown keeps the original
             // error visible and the user-facing dialog reachable.
@@ -323,7 +489,7 @@ public class MountZipFiles : IMountZipFiles
             var exitCodeInfoInCatch = mountExitCode.HasValue
                 ? $"Exit Code: {mountExitCode.Value}"
                 : "Process was still running or state unknown.";
-            var contextMessage = $"Error during ZIP mount/launch process for {resolvedZipFilePath}.\n" +
+            var contextMessage = $"Error during {errorLabel} mount/launch process for {resolvedZipFilePath}.\n" +
                                  $"Exception: {ex.Message}\n" +
                                  $"The tool's output was not redirected. {exitCodeInfoInCatch}";
             logErrors.Error(ex, contextMessage);
@@ -334,367 +500,21 @@ public class MountZipFiles : IMountZipFiles
         }
     }
 
-    /// <summary>
-    ///     Mounts a ZIP archive and searches for a nested file to launch using the specified emulator.
-    /// </summary>
-    public async Task MountZipFileAndSearchForFileToLoadAsync(
-        string resolvedZipFilePath,
-        string selectedSystemName,
-        string selectedEmulatorName,
-        ISystemManager selectedSystemManager,
-        Emulator selectedEmulatorManager,
-        string rawEmulatorParameters,
-        IWindowContext windowContext,
-        string? logPath,
-        ILauncherService gameLauncher,
-        ILogger logErrors,
-        IUserDialogService messageBox,
-        CancellationToken cancellationToken = default)
+    private static string GetMountModeLabel(ZipMountMode mode)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        _logger.Debug($"[MountZipFiles] Starting to mount ZIP for nested file search: {resolvedZipFilePath}");
-        _logger.Debug($"[MountZipFiles] System: {selectedSystemName}, Emulator: {selectedEmulatorName}");
-
-        try
+        return mode switch
         {
-            _archiveInspector.ValidateZipForPathTraversal(resolvedZipFilePath);
-        }
-        catch (Exception ex)
-        {
-            var errorMessage =
-                $"The compressed file is corrupted or in an unsupported format and cannot be mounted: {resolvedZipFilePath}";
-            _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
-            logErrors.Information(ex, errorMessage);
-            await messageBox.CouldNotLaunchGameAsync(logPath, _logger);
-            return;
-        }
-
-        // The Dokan mount is Windows-only. Linux mounts through the bundled SimpleZipDrive FUSE
-        // build when FUSE and the payload are present; elsewhere (macOS, no FUSE, no payload) the
-        // archive is extracted to a temporary directory and the existing launch flow is reused
-        // (LB-01).
-        if (!_platformCapabilities.IsWindows)
-        {
-            if (await TryMountZipWithFuseAndLaunchAsync(resolvedZipFilePath, ZipMountMode.NestedFile,
-                    selectedEmulatorName, selectedSystemManager, selectedEmulatorManager,
-                    rawEmulatorParameters, windowContext, gameLauncher, logErrors, messageBox, cancellationToken))
-            {
-                return;
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            await _extractedArchiveLauncher.LaunchNestedFileFromExtractedArchiveAsync(resolvedZipFilePath, selectedEmulatorName,
-                selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters, windowContext, logPath,
-                gameLauncher, logErrors, messageBox);
-            return;
-        }
-
-        var resolvedZipMountExePath = PathHelper.ResolveRelativeToAppDirectory(_zipMountExecutableRelativePath);
-
-        _logger.Debug($"[MountZipFiles] Path to {_zipMountExecutableName}: {resolvedZipMountExePath}");
-
-        if (string.IsNullOrWhiteSpace(resolvedZipMountExePath) || !File.Exists(resolvedZipMountExePath))
-        {
-            // Notify developer
-            var errorMessage =
-                $"{_zipMountExecutableName} not found at {_zipMountExecutableRelativePath}. Cannot mount ZIP.";
-            _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
-            logErrors.Warning(errorMessage);
-
-            // Notify user
-            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
-
-            return;
-        }
-
-        if (!_platformCapabilities.SupportsDokanMounts)
-        {
-            const string errorMessage = "Dokan driver not found. Cannot mount ZIP.";
-            _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
-            logErrors.Information(errorMessage);
-            await messageBox.DokanDriverNotInstalledAsync(_externalLinks, _configuration, logger: _logger);
-            return;
-        }
-
-        // Get an available drive letter dynamically
-        var driveLetter = GetAvailableDriveLetter(logErrors);
-        if (driveLetter == null)
-        {
-            const string errorMessage = "No available drive letters found to mount the ZIP.";
-            _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
-            logErrors.Warning(errorMessage);
-            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
-            return;
-        }
-
-        var mountPathArgument = driveLetter.Value.ToString().ToLowerInvariant();
-        var mountDriveRootForChecks = $"{driveLetter.Value}:\\";
-
-        _logger.Debug($"[MountZipFiles] Selected drive letter for mounting: {driveLetter.Value}:");
-
-        var psiMount = new ProcessStartInfo
-        {
-            FileName = resolvedZipMountExePath,
-            Arguments = $"\"{resolvedZipFilePath}\" \"{mountPathArgument}\"",
-            UseShellExecute = false,
-            RedirectStandardOutput = false,
-            RedirectStandardError = false,
-            CreateNoWindow = false,
-            WorkingDirectory = Path.GetDirectoryName(resolvedZipMountExePath) ?? AppDomain.CurrentDomain.BaseDirectory
+            ZipMountMode.EbootBin => "EBOOT",
+            ZipMountMode.NestedFile => "nested-file",
+            ZipMountMode.ScummVm => "ScummVM",
+            _ => mode.ToString()
         };
-
-        _logger.Debug($"[MountZipFiles] ProcessStartInfo for {_zipMountExecutableName}:");
-        _logger.Debug($"[MountZipFiles] FileName: {psiMount.FileName}");
-        _logger.Debug($"[MountZipFiles] Arguments: {psiMount.Arguments}");
-        _logger.Debug($"[MountZipFiles] WorkingDirectory: {psiMount.WorkingDirectory}");
-
-        Process? mountProcess = null;
-        await using var resources = new AsyncResourceScope(logErrors);
-        var mountState = new ZipMountState();
-        resources.Add("mounted ZIP process", () =>
-            ReleaseMountedZipAsync(resolvedZipFilePath, mountState, mountDriveRootForChecks, logErrors));
-
-        try
-        {
-            mountProcess = new Process { StartInfo = psiMount, EnableRaisingEvents = true };
-            mountState.Process = mountProcess;
-
-            _logger.Debug($"[MountZipFiles] Starting {_zipMountExecutableName} process...");
-            if (!mountProcess.Start())
-                throw new InvalidOperationException($"Failed to start the {_zipMountExecutableName} process.");
-
-            var mountProcessId = mountProcess.Id;
-            mountState.ProcessId = mountProcessId;
-            _logger.Debug($"[MountZipFiles] {_zipMountExecutableName} process started (ID: {mountProcessId}).");
-
-            await WaitForMountedDriveAsync(mountProcess, mountProcessId, mountDriveRootForChecks, cancellationToken);
-
-            _logger.Debug($"[MountZipFiles] Drive {mountDriveRootForChecks} detected. Searching for nested file...");
-            var fileToLoad = _archiveInspector.FindNestedFile(mountDriveRootForChecks, logErrors);
-
-            if (string.IsNullOrEmpty(fileToLoad))
-            {
-                _logger.Debug(
-                    $"[MountZipFiles] No suitable file found in nested directory structure in {mountDriveRootForChecks}.");
-                throw new FileNotFoundException(
-                    $"Could not find a file to launch within the expected nested directory structure of the mounted ZIP at {mountDriveRootForChecks}.");
-            }
-
-            _logger.Debug(
-                $"[MountZipFiles] Nested file found at: {fileToLoad}. Proceeding to launch with {selectedEmulatorName}.");
-
-            // Pass the original ZIP file path for display in notifications
-            await gameLauncher.LaunchRegularEmulatorAsync(fileToLoad, selectedEmulatorName, selectedSystemManager,
-                selectedEmulatorManager, rawEmulatorParameters, windowContext, null, resolvedZipFilePath,
-                cancellationToken);
-
-            _logger.Debug($"[MountZipFiles] Emulator for {fileToLoad} has exited.");
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            _logger.Debug($"[MountZipFiles] ZIP nested-file mount/launch preparation cancelled for {resolvedZipFilePath}.");
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logger.Debug($"[MountZipFiles] Exception during ZIP mounting or launching: {ex}");
-
-            // Notify developer
-            // HasExited throws InvalidOperationException when Start() itself failed (no
-            // process associated); treating "never started" as unknown keeps the original
-            // error visible and the user-facing dialog reachable.
-            var mountExitCode = GetMountProcessExitCodeOrNull(mountProcess);
-            var exitCodeInfoInCatch = mountExitCode.HasValue
-                ? $"Exit Code: {mountExitCode.Value}"
-                : "Process was still running or state unknown.";
-            var contextMessage = $"Error during ZIP mount/launch process for {resolvedZipFilePath}.\n" +
-                                 $"Exception: {ex.Message}\n" +
-                                 $"The tool's output was not redirected. {exitCodeInfoInCatch}";
-            logErrors.Error(ex, contextMessage);
-
-            // Notify user
-            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration,
-                GetMountProcessExitCodeOrNull(mountProcess), _logger);
-        }
     }
 
-    /// <summary>
-    ///     Mounts a ZIP archive and launches ScummVM with the mounted game path.
-    /// </summary>
-    public async Task MountZipFileAndLoadWithScummVmAsync(
-        string resolvedZipFilePath,
-        string selectedSystemName,
-        string selectedEmulatorName,
-        ISystemManager selectedSystemManager,
-        Emulator selectedEmulatorManager,
-        string selectedEmulatorParameters,
-        string? logPath,
-        ILogger logErrors,
-        IUserDialogService messageBox,
-        ILauncherService? gameLauncher = null,
-        CancellationToken cancellationToken = default)
+    private static string GetMountErrorLabel(ZipMountMode mode)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        _logger.Debug($"[MountZipFiles] Starting to mount ZIP for ScummVM: {resolvedZipFilePath}");
-        _logger.Debug($"[MountZipFiles] System: {selectedSystemName}, Emulator: {selectedEmulatorName}");
-
-        try
-        {
-            _archiveInspector.ValidateZipForPathTraversal(resolvedZipFilePath);
-        }
-        catch (Exception ex)
-        {
-            var errorMessage =
-                $"The compressed file is corrupted or in an unsupported format and cannot be mounted: {resolvedZipFilePath}";
-            _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
-            logErrors.Information(ex, errorMessage);
-            await messageBox.CouldNotLaunchGameAsync(logPath, _logger);
-            return;
-        }
-
-        // The Dokan mount is Windows-only. Linux mounts through the bundled SimpleZipDrive FUSE
-        // build when FUSE and the payload are present; elsewhere (macOS, no FUSE, no payload) the
-        // archive is extracted to a temporary directory and the existing launch flow is reused
-        // (LB-01).
-        if (!_platformCapabilities.IsWindows)
-        {
-            if (await TryMountZipWithFuseAndLaunchAsync(resolvedZipFilePath, ZipMountMode.ScummVm,
-                    selectedEmulatorName, selectedSystemManager, selectedEmulatorManager,
-                    selectedEmulatorParameters, null, gameLauncher, logErrors, messageBox, cancellationToken))
-            {
-                return;
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            await _extractedArchiveLauncher.LaunchScummVmFromExtractedArchiveAsync(resolvedZipFilePath, selectedEmulatorName,
-                selectedSystemManager, selectedEmulatorManager, selectedEmulatorParameters, logPath, logErrors,
-                messageBox, gameLauncher);
-            return;
-        }
-
-        var resolvedZipMountExePath = PathHelper.ResolveRelativeToAppDirectory(_zipMountExecutableRelativePath);
-
-        _logger.Debug($"[MountZipFiles] Path to {_zipMountExecutableName}: {resolvedZipMountExePath}");
-
-        if (string.IsNullOrWhiteSpace(resolvedZipMountExePath) || !File.Exists(resolvedZipMountExePath))
-        {
-            // Notify developer
-            var errorMessage =
-                $"{_zipMountExecutableName} not found at {_zipMountExecutableRelativePath}. Cannot mount ZIP.";
-            _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
-            logErrors.Warning(errorMessage);
-
-            // Notify user
-            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
-
-            return;
-        }
-
-        if (!_platformCapabilities.SupportsDokanMounts)
-        {
-            const string errorMessage = "Dokan driver not found. Cannot mount ZIP.";
-            _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
-            logErrors.Information(errorMessage);
-            await messageBox.DokanDriverNotInstalledAsync(_externalLinks, _configuration, logger: _logger);
-            return;
-        }
-
-        // Get an available drive letter dynamically
-        var driveLetter = GetAvailableDriveLetter(logErrors);
-        if (driveLetter == null)
-        {
-            const string errorMessage = "No available drive letters found to mount the ZIP.";
-            _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
-            logErrors.Warning(errorMessage);
-            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
-            return;
-        }
-
-        var mountPathArgument = driveLetter.Value.ToString().ToLowerInvariant();
-        var mountDriveRootForChecks = $"{driveLetter.Value}:\\";
-
-        _logger.Debug($"[MountZipFiles] Selected drive letter for mounting: {driveLetter.Value}:");
-
-        var psiMount = new ProcessStartInfo
-        {
-            FileName = resolvedZipMountExePath,
-            Arguments = $"\"{resolvedZipFilePath}\" \"{mountPathArgument}\"",
-            UseShellExecute = false,
-            RedirectStandardOutput = false,
-            RedirectStandardError = false,
-            CreateNoWindow = false,
-            WorkingDirectory = Path.GetDirectoryName(resolvedZipMountExePath) ?? AppDomain.CurrentDomain.BaseDirectory
-        };
-
-        _logger.Debug($"[MountZipFiles] ProcessStartInfo for {_zipMountExecutableName}:");
-        _logger.Debug($"[MountZipFiles] FileName: {psiMount.FileName}");
-        _logger.Debug($"[MountZipFiles] Arguments: {psiMount.Arguments}");
-        _logger.Debug($"[MountZipFiles] WorkingDirectory: {psiMount.WorkingDirectory}");
-
-        Process? mountProcess = null;
-        await using var resources = new AsyncResourceScope(logErrors);
-        var mountState = new ZipMountState();
-        resources.Add("mounted ZIP process", () =>
-            ReleaseMountedZipAsync(resolvedZipFilePath, mountState, mountDriveRootForChecks, logErrors));
-
-        try
-        {
-            mountProcess = new Process { StartInfo = psiMount, EnableRaisingEvents = true };
-            mountState.Process = mountProcess;
-
-            _logger.Debug($"[MountZipFiles] Starting {_zipMountExecutableName} process...");
-            if (!mountProcess.Start())
-                throw new InvalidOperationException($"Failed to start the {_zipMountExecutableName} process.");
-
-            var mountProcessId = mountProcess.Id;
-            mountState.ProcessId = mountProcessId;
-            _logger.Debug($"[MountZipFiles] {_zipMountExecutableName} process started (ID: {mountProcessId}).");
-
-            await WaitForMountedDriveAsync(mountProcess, mountProcessId, mountDriveRootForChecks, cancellationToken);
-
-            _logger.Debug(
-                $"[MountZipFiles] Drive {mountDriveRootForChecks} detected. Proceeding to launch with {selectedEmulatorName}.");
-
-            // Navigate into nested single-folder directories to find the actual game files location
-            var gamePath = _archiveInspector.FindScummVmGamePath(mountDriveRootForChecks, logErrors);
-            // ScummVM -p expects just the drive letter (e.g. "Y:") for root paths, not "Y:\"
-            var scummVmPath = string.Equals(gamePath, mountDriveRootForChecks, StringComparison.Ordinal)
-                ? mountDriveRootForChecks.TrimEnd('\\')
-                : gamePath;
-
-            await _extractedArchiveLauncher.LaunchScummVmWithGameRootAsync(scummVmPath, resolvedZipFilePath, selectedEmulatorName,
-                selectedSystemManager, selectedEmulatorManager, selectedEmulatorParameters, logErrors, gameLauncher);
-
-            _logger.Debug($"[MountZipFiles] Emulator for {mountDriveRootForChecks} has exited.");
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            _logger.Debug($"[MountZipFiles] ZIP ScummVM mount/launch preparation cancelled for {resolvedZipFilePath}.");
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logger.Debug($"[MountZipFiles] Exception during ScummVM ZIP mounting or launching: {ex}");
-
-            // Notify developer
-            // HasExited throws InvalidOperationException when Start() itself failed (no
-            // process associated); treating "never started" as unknown keeps the original
-            // error visible and the user-facing dialog reachable.
-            var mountExitCode = GetMountProcessExitCodeOrNull(mountProcess);
-            var exitCodeInfoInCatch = mountExitCode.HasValue
-                ? $"Exit Code: {mountExitCode.Value}"
-                : "Process was still running or state unknown.";
-            var contextMessage = $"Error during ScummVM ZIP mount/launch process for {resolvedZipFilePath}.\n" +
-                                 $"Exception: {ex.Message}\n" +
-                                 $"The tool's output was not redirected. {exitCodeInfoInCatch}";
-            logErrors.Error(ex, contextMessage);
-
-            // Notify user
-            await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration,
-                GetMountProcessExitCodeOrNull(mountProcess), _logger);
-        }
+        return mode == ZipMountMode.ScummVm ? "ScummVM ZIP" : "ZIP";
     }
-
     /// <summary>
     ///     Gets the bundled SimpleZipDrive payload path for the running OS/architecture (for
     ///     example tools\SimpleZipDrive\win-x64\SimpleZipDrive.exe or

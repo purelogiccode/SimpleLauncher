@@ -301,7 +301,9 @@ script renames it to `SimpleLauncher.exe`.
   ZIP/7Z/RAR archive validation, inspection, extraction, and mounted-tree lookup live in
   `ZipArchiveInspector` (separate from `MountZipFiles` process orchestration); the Unix
   extracted-archive fallback launcher lives in `ZipExtractedArchiveLauncher` and cleans its
-  temporary extraction through `LaunchSession`.
+  temporary extraction through `LaunchSession`. The three `MountZipFiles` launch flows share
+  archive validation and Windows Dokan process orchestration/cancellation helpers, with
+  `MountZipFilesDokanTests` covering the pre-flight branches.
   `SettingsManagerService` is partial: core settings/access and save orchestration stay in the
   main file, unified-database exchange and per-system play-time persistence live in
   `SettingsManagerService.Persistence.cs`, legacy XML load/build lives in
