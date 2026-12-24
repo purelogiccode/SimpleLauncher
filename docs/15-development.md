@@ -321,8 +321,10 @@ script renames it to `SimpleLauncher.exe`.
   `IUserDialogService`/`UserDialogRequest` (`Core/Interfaces`, `Core/Models`) is the keyed dialog
   contract: callers pass localization keys, button/icon choices, optional extra paragraphs and
   format arguments, and the Avalonia adapter resolves them from the JSON packs through
-  `MessageBoxLibraryService`. Legacy per-message helpers remain on `IMessageBoxLibraryService`
-  while call sites migrate; `DetectMissingResourceStringsTests` also scans keyed request keys.
+  `MessageBoxLibraryService`. Context-menu media/browser errors, extraction/disk-space notices,
+  and ISO execution-policy warnings now use keyed requests; legacy per-message helpers remain on
+  `IMessageBoxLibraryService` while call sites migrate. `DetectMissingResourceStringsTests` also
+  scans keyed request keys.
   `GamePadController` defers Windows XInput/DirectInput hardware initialization until
   `StartAsync`, so resolving the DI graph or constructing test doubles never probes or acquires a
   gamepad.

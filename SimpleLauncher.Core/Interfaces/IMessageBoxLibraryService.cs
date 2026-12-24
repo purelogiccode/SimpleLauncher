@@ -30,46 +30,10 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task GameIsAlreadyInFavoritesMessageBoxAsync(string fileNameWithExtension);
 
     /// <summary>
-    ///     Displays an error message when adding a game to favorites fails.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ErrorWhileAddingFavoritesMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when removing a game from favorites fails.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ErrorWhileRemovingGameFromFavoriteMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when a video link fails to open in the browser.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ErrorOpeningVideoLinkMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when an info link fails to open in the browser.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ProblemOpeningInfoLinkMessageBoxAsync();
-
-    /// <summary>
     ///     Displays an error message when a URL fails to open in the browser.
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task ErrorOpeningUrlMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when the game manual fails to open.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task CouldNotOpenManualMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when no PDF viewer is installed to open a manual.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task NoPdfViewerInstalledMessageBoxAsync();
 
     /// <summary>
     ///     Displays a success message confirming a file was deleted.
@@ -335,12 +299,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task FileNeedToBeCompressedMessageBoxAsync();
 
     /// <summary>
-    ///     Displays an error message when a downloaded file is missing, with a OneDrive sync suggestion.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task DownloadedFileIsMissingMessageBoxAsync();
-
-    /// <summary>
     ///     Displays an error when a downloaded file is locked, with an option to open the temp folder.
     /// </summary>
     /// <param name="tempFolderPath">The path of the temporary folder involved in the operation.</param>
@@ -438,18 +396,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     /// <param name="filePath">The full path to the game file.</param>
     /// <returns>A task representing the asynchronous operation, resulting in the user's selection.</returns>
     Task<MessageBoxResult> FavoriteFileDoesNotExistAskToDeleteMessageBoxAsync(string filePath);
-
-    /// <summary>
-    ///     Displays an error message when the History window fails to open.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task CouldNotOpenHistoryWindowMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when the walkthrough file fails to open.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task CouldNotOpenWalkthroughMessageBoxAsync();
 
     /// <summary>
     ///     Displays an informational message that a new system can now be added.
@@ -714,18 +660,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task HandleMissingRequiredFilesMessageBoxAsync(string fileList);
 
     /// <summary>
-    ///     Displays an error message when there is not enough disk space for extraction.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task DiskSpaceErrorMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when disk space cannot be checked for the specified path.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task CouldNotCheckForDiskSpaceMessageBoxAsync();
-
-    /// <summary>
     ///     Displays an error message when saving the system configuration fails.
     /// </summary>
     /// <param name="details">Optional additional details about the failure.</param>
@@ -797,40 +731,10 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task DokanDriverNotInstalledMessageBoxAsync();
 
     /// <summary>
-    ///     Displays an error message that a screenshot cannot be taken of a minimized window.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task CannotScreenshotMinimizedWindowMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when the achievements window fails to open.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task CouldNotOpenAchievementsWindowMessageBoxAsync();
-
-    /// <summary>
     ///     Displays a prompt when a game is not supported by RetroAchievements, with an option to open the global window.
     /// </summary>
     /// <returns>A task representing the asynchronous operation, resulting in the user's selection.</returns>
     Task<MessageBoxResult> GameNotSupportedByRetroAchievementsMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when the game launch process times out.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task GameLaunchTimeoutMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an informational message prompting the user to add RetroAchievements login credentials.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task AddRaLoginMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when no default web browser is configured in the operating system.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task NoDefaultBrowserConfiguredMessageBoxAsync();
 
     /// <summary>
     ///     Displays a warning about high memory usage when setting a very high number of games per page in Grid mode.
@@ -870,12 +774,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task EasyModeUnavailableMessageBoxAsync();
 
     /// <summary>
-    ///     Displays an error that RetroAchievements hash is not supported for systems grouped by folder.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task SimpleLauncherDoesNotSupportRaHashOfSystemGroupedByFolderMessageBoxAsync();
-
-    /// <summary>
     ///     Displays a prompt asking whether to scan the game path for RetroAchievements
     ///     compatibility when no hash scan result exists for the selected system.
     /// </summary>
@@ -913,18 +811,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     /// </summary>
     /// <returns>A task representing the asynchronous operation, resulting in the user's selection.</returns>
     Task<MessageBoxResult> DoYouWantToCancelAndCloseMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a warning when an ISO file cannot be mounted due to PowerShell execution policy restrictions.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task UnabletomountIsOfileMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a warning when an ISO file cannot be dismounted due to PowerShell execution policy restrictions.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task UnabletoDismountIsOfileMessageBoxAsync();
 
     /// <summary>
     ///     Displays a warning when an application control policy blocks a file or link.

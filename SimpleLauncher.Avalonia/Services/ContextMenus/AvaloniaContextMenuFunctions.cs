@@ -119,7 +119,7 @@ internal class AvaloniaContextMenuFunctions(
         catch (Exception ex)
         {
             _logErrors.Error(ex, "An error occurred while adding a game to the favorites");
-            await _messageBox.ErrorWhileAddingFavoritesMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("Erroraddingtofavorites", "Error"));
         }
     }
 
@@ -156,7 +156,7 @@ internal class AvaloniaContextMenuFunctions(
         catch (Exception ex)
         {
             _logErrors.Error(ex, "An error occurred while removing a game from favorites");
-            await _messageBox.ErrorWhileRemovingGameFromFavoriteMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("Errorremovingfromfavorites", "Error"));
         }
     }
 
@@ -222,13 +222,13 @@ internal class AvaloniaContextMenuFunctions(
         {
             _logErrors.Error(ex,
                 "Win32Exception: No default application configured for opening web links (Video Link)");
-            await _messageBox.NoDefaultBrowserConfiguredMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("NoDefaultBrowserConfiguredMessage", "Error"));
         }
         catch (Exception ex)
         {
             _logErrors.Error(ex, "There was a problem opening the Video Link");
             context.MainViewModel.StatusText = GetStatus("ErrorOpeningVideoLink", "Error opening video link.");
-            await _messageBox.ErrorOpeningVideoLinkMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("TherewasaproblemopeningtheVideo", "Error", additionalMessageKeys: ["Ensureyouhaveadefaultbrowserinstalled"]));
         }
     }
 
@@ -253,13 +253,13 @@ internal class AvaloniaContextMenuFunctions(
         {
             _logErrors.Error(ex,
                 "Win32Exception: No default application configured for opening web links (Info Link)");
-            await _messageBox.NoDefaultBrowserConfiguredMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("NoDefaultBrowserConfiguredMessage", "Error"));
         }
         catch (Exception ex)
         {
             _logErrors.Error(ex, "There was a problem opening the Info Link");
             context.MainViewModel.StatusText = GetStatus("ErrorOpeningInfoLink", "Error opening info link.");
-            await _messageBox.ProblemOpeningInfoLinkMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("Therewasaproblemopeningthe", "Error", additionalMessageKeys: ["Ensureyouhaveadefaultbrowserinstalled"]));
         }
     }
 
@@ -284,7 +284,7 @@ internal class AvaloniaContextMenuFunctions(
         {
             _logErrors.Error(ex, "There was a problem opening the History window");
             context.MainViewModel.StatusText = GetStatus("ErrorOpeningROMHistory", "Error opening ROM history.");
-            await _messageBox.CouldNotOpenHistoryWindowMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("TherewasaproblemopeningtheHistorywindow", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
     }
 
@@ -311,7 +311,7 @@ internal class AvaloniaContextMenuFunctions(
 
             if (string.IsNullOrWhiteSpace(settings.RaApiKey) || string.IsNullOrWhiteSpace(settings.RaUsername))
             {
-                await _messageBox.AddRaLoginMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Info("YouneedtoaddRetroAchievementlogin", "Attention"));
                 _playSoundEffects.PlayNotificationSound();
 
                 var raSettingsWindow = Resolve<RetroAchievementsSettingsWindow>();
@@ -353,7 +353,7 @@ internal class AvaloniaContextMenuFunctions(
             // Disable Hash calculation for systems that Group Files by Folder
             if (system is { GroupByFolder: true })
             {
-                await _messageBox.SimpleLauncherDoesNotSupportRaHashOfSystemGroupedByFolderMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("simpleLauncherdoesnotsupportRetroAchievementshashofSystems", "Error", additionalMessageKeys: ["pleaseedittheSystemsettingsanddisablethe"]));
                 _logErrors.Debug(
                     "[RA Service] 'Simple Launcher' does not support RetroAchievements hash of systems Grouped by Folder");
                 _logErrors.Debug(
@@ -474,7 +474,7 @@ internal class AvaloniaContextMenuFunctions(
         {
             _logErrors.Error(ex,
                 $"[RA Service] An unexpected error occurred while processing achievements for {context.FileNameWithoutExtension}.");
-            await _messageBox.CouldNotOpenAchievementsWindowMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("CouldNotOpenAchievementsWindow", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
         finally
         {
@@ -578,7 +578,7 @@ internal class AvaloniaContextMenuFunctions(
         context.MainViewModel.StatusText = GetStatus("OpeningManual", "Opening manual...");
         await OpenPdfInSubfolderAsync(context, Path.Combine("manuals", context.SelectedSystemName),
             () => _messageBox.ShowAsync(UserDialogRequest.Info("Thereisnomanual", "Manualnotfound")),
-            () => _messageBox.CouldNotOpenManualMessageBoxAsync());
+            () => _messageBox.ShowAsync(UserDialogRequest.Error("Failedtoopenthemanual", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"])));
     }
 
     /// <summary>Opens the PDF walkthrough for the specified game using the default PDF viewer.</summary>
@@ -587,7 +587,7 @@ internal class AvaloniaContextMenuFunctions(
         context.MainViewModel.StatusText = GetStatus("OpeningWalkthrough", "Opening walkthrough...");
         await OpenPdfInSubfolderAsync(context, Path.Combine("walkthrough", context.SelectedSystemName),
             () => _messageBox.ShowAsync(UserDialogRequest.Info("Thereisnowalkthrough", "Walkthroughnotfound")),
-            () => _messageBox.CouldNotOpenWalkthroughMessageBoxAsync());
+            () => _messageBox.ShowAsync(UserDialogRequest.Error("Failedtoopenthewalkthroughfile", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"])));
     }
 
     /// <summary>Opens the cabinet image for the specified game in an image viewer window.</summary>
@@ -696,7 +696,7 @@ internal class AvaloniaContextMenuFunctions(
             // Timeout - no new windows appeared
             _logErrors.Debug(
                 $"[Screenshot] Timeout after {result.Elapsed.TotalSeconds:F1}s. No new windows detected.");
-            await _messageBox.GameLaunchTimeoutMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("GamelaunchtimedoutPleasetryagainorcheckiftheemulatorstarted", "Gamelaunchtimedout"));
             return;
         }
 
@@ -713,7 +713,7 @@ internal class AvaloniaContextMenuFunctions(
 
         if (AvaloniaWindowScreenshot.IsMinimized(hWnd))
         {
-            await _messageBox.CannotScreenshotMinimizedWindowMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("Cannottakeascreenshotofaminimizedwindow", "Error"));
             _logErrors.Debug("Cannot take a screenshot of a minimized window");
             return;
         }
@@ -729,7 +729,7 @@ internal class AvaloniaContextMenuFunctions(
         // Add a check for invalid dimensions (i.e., a minimized window)
         if (width <= 0 || height <= 0)
         {
-            await _messageBox.CannotScreenshotMinimizedWindowMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("Cannottakeascreenshotofaminimizedwindow", "Error"));
             _logErrors.Debug("Cannot take a screenshot of a minimized window");
             return;
         }
@@ -981,7 +981,7 @@ internal class AvaloniaContextMenuFunctions(
         {
             // No application is associated with the file format (no PDF viewer installed)
             _logErrors.Error(ex, "There was a problem opening the PDF. No PDF viewer is installed");
-            await _messageBox.NoPdfViewerInstalledMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("NoPDFViewerInstalled", "Error", additionalMessageKeys: ["PleaseInstallAPDFViewer"]));
         }
         catch (Exception ex)
         {

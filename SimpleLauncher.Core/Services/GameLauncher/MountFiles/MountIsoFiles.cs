@@ -11,6 +11,14 @@ namespace SimpleLauncher.Core.Services.GameLauncher.MountFiles;
 /// </summary>
 public class MountIsoFiles : IMountIsoFiles
 {
+    private static readonly UserDialogRequest UnableToMountIsoRequest = UserDialogRequest.Warning(
+        "UnabletomountISOfile", "PowerShellRestricted",
+        additionalMessageKeys: ["ThisistypicallycausedbyGroup", "SimpleLaunchercannotperform"]);
+
+    private static readonly UserDialogRequest UnableToDismountIsoRequest = UserDialogRequest.Warning(
+        "UnabletoDismountISOfile", "PowerShellRestricted",
+        additionalMessageKeys: ["ThisistypicallycausedbyGroup", "SimpleLaunchercannotperform"]);
+
     private readonly ILogger _logger;
 
     /// <summary>
@@ -261,7 +269,7 @@ public class MountIsoFiles : IMountIsoFiles
                 // Check for execution policy restrictions
                 if (IsExecutionPolicyRestricted(errors))
                 {
-                    await messageBox.UnabletomountIsOfileMessageBoxAsync();
+                    await messageBox.ShowAsync(UnableToMountIsoRequest);
 
                     return null;
                 }
@@ -295,7 +303,7 @@ public class MountIsoFiles : IMountIsoFiles
         {
             // Check if the error output contains execution policy restrictions
             var errorOutput = errorBuilder.ToString().Trim();
-            if (IsExecutionPolicyRestricted(errorOutput)) await messageBox.UnabletomountIsOfileMessageBoxAsync();
+            if (IsExecutionPolicyRestricted(errorOutput)) await messageBox.ShowAsync(UnableToMountIsoRequest);
 
             // Notify developer
             var timeoutMessage = $"PowerShell mount command timed out (30s) for ISO {isoPath}.";
@@ -320,7 +328,7 @@ public class MountIsoFiles : IMountIsoFiles
         catch (Exception ex)
         {
             // Check if the exception message indicates execution policy restrictions
-            if (IsExecutionPolicyRestricted(ex.Message)) await messageBox.UnabletomountIsOfileMessageBoxAsync();
+            if (IsExecutionPolicyRestricted(ex.Message)) await messageBox.ShowAsync(UnableToMountIsoRequest);
 
             // Notify developer
             var errorMessage =
@@ -378,7 +386,7 @@ public class MountIsoFiles : IMountIsoFiles
             if (process.ExitCode != 0 || !string.IsNullOrEmpty(errors))
             {
                 // Check for execution policy restrictions
-                if (IsExecutionPolicyRestricted(errors)) await messageBox.UnabletoDismountIsOfileMessageBoxAsync();
+                if (IsExecutionPolicyRestricted(errors)) await messageBox.ShowAsync(UnableToDismountIsoRequest);
 
                 var warningMessage =
                     $"PowerShell dismount command for ISO {isoPath} finished with Exit Code: {process.ExitCode} or reported errors (ErrorAction SilentlyContinue was used).\nErrors: {errors}";
@@ -393,7 +401,7 @@ public class MountIsoFiles : IMountIsoFiles
         {
             // Check if the error output contains execution policy restrictions
             var errorOutput = errorBuilder.ToString().Trim();
-            if (IsExecutionPolicyRestricted(errorOutput)) await messageBox.UnabletoDismountIsOfileMessageBoxAsync();
+            if (IsExecutionPolicyRestricted(errorOutput)) await messageBox.ShowAsync(UnableToDismountIsoRequest);
 
             // Notify developer
             var timeoutMessage = $"PowerShell dismount command timed out (30s) for ISO {isoPath}.";
@@ -416,7 +424,7 @@ public class MountIsoFiles : IMountIsoFiles
         catch (Exception ex)
         {
             // Check if the exception message indicates execution policy restrictions
-            if (IsExecutionPolicyRestricted(ex.Message)) await messageBox.UnabletoDismountIsOfileMessageBoxAsync();
+            if (IsExecutionPolicyRestricted(ex.Message)) await messageBox.ShowAsync(UnableToDismountIsoRequest);
 
             // Notify developer
             var errorMessage = $"Exception while executing PowerShell dismount command for ISO {isoPath}: {ex.Message}";

@@ -10,6 +10,7 @@ using SharpCompress.Archives.Tar;
 using SharpCompress.Common;
 using SharpCompress.Compressors.Xz;
 using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.CleanAndDeleteFiles;
 using FileLock = SimpleLauncher.Core.Services.CheckForFileLock.CheckForFileLockService;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
@@ -83,7 +84,7 @@ public class ExtractionService : IExtractionService
             _logger.Information(contextMessage);
 
             // Notify user
-            await _messageBoxLibrary.DownloadedFileIsMissingMessageBoxAsync();
+            await _messageBoxLibrary.ShowAsync(UserDialogRequest.Error("Downloadedfileismissing", "Error", additionalMessageKeys: ["oneDriveIssue"]));
 
             return false;
         }
@@ -261,7 +262,7 @@ public class ExtractionService : IExtractionService
                             _logger.Information(contextMessage);
 
                             // Notify user
-                            await _messageBoxLibrary.DiskSpaceErrorMessageBoxAsync();
+                            await _messageBoxLibrary.ShowAsync(UserDialogRequest.Error("Notenoughdiskspaceforextraction", "Error"));
 
                             guardFailure = true;
                             expectedEnvironmentFailure = true;
@@ -276,7 +277,7 @@ public class ExtractionService : IExtractionService
                             $"Unable to check disk space for path {resolvedDestinationFolder}: {ex.Message}");
 
                         // Notify user
-                        await _messageBoxLibrary.CouldNotCheckForDiskSpaceMessageBoxAsync();
+                        await _messageBoxLibrary.ShowAsync(UserDialogRequest.Error("SimpleLaunchercouldnotcheckdiskspace", "Error"));
 
                         guardFailure = true;
                         expectedEnvironmentFailure = true;

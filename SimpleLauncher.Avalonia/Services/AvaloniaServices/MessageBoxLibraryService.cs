@@ -249,16 +249,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     }
 
 
-    public async Task ErrorWhileRemovingGameFromFavoriteMessageBoxAsync()
-    {
-        if (O != null)
-        {
-            await ShowAsync(O, _localization.GetString("Errorremovingfromfavorites", "Error removing from favorites."),
-                _localization.GetString("Error", "Error"), MessageButtons.Ok, MessageIcon.Error);
-        }
-    }
-
-
     public async Task FileAddedToFavoritesMessageBoxAsync(string fileNameWithoutExtension)
     {
         if (O != null)
@@ -280,16 +270,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
                 _localization.GetString("Removed", "Removed"), MessageButtons.Ok,
                 MessageIcon.Information);
         }
-    }
-
-
-    public Task CouldNotCheckForDiskSpaceMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        return ShowAsync(O,
-            _localization.GetString("SimpleLaunchercouldnotcheckdiskspace",
-                "'Simple Launcher' could not check disk space for the specified path. Please check the path and try again."),
-            _localization.GetString("Error", "Error"), MessageButtons.Ok, MessageIcon.Error);
     }
 
 
@@ -660,19 +640,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     }
 
 
-    public Task CouldNotOpenHistoryWindowMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        var therewasaproblemopeningtheHistorywindow = _localization.GetString(
-            "TherewasaproblemopeningtheHistorywindow", "There was a problem opening the History window.");
-        var theerrorwasreportedtothedeveloper = _localization.GetString("Theerrorwasreportedtothedeveloper",
-            "The error was reported to the developer who will try to fix the issue.");
-        var error = _localization.GetString("Error", "Error");
-        return ShowAsync(O, $"{therewasaproblemopeningtheHistorywindow}\n\n{theerrorwasreportedtothedeveloper}",
-            error, MessageButtons.Ok, MessageIcon.Error);
-    }
-
-
     public Task FailedToSaveAzaharConfigurationMessageBoxAsync()
     {
         if (O == null) return Task.CompletedTask;
@@ -699,17 +666,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
         if (O == null) return Task.CompletedTask;
         return ShowAsync(O, _localization.GetString("Linkssavedsuccessfully", "Links saved successfully."),
             _localization.GetString("Info", "Info"), MessageButtons.Ok, MessageIcon.Information);
-    }
-
-
-    public Task CouldNotOpenManualMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        return ShowAsync(O,
-            $"{_localization.GetString("Failedtoopenthemanual", "Failed to open the manual.")}\n\n" +
-            $"{_localization.GetString("Theerrorwasreportedtothedeveloper", "The error was reported to the developer who will try to fix the issue.")}",
-            _localization.GetString("Error", "Error"), MessageButtons.Ok,
-            MessageIcon.Error);
     }
 
 
@@ -766,22 +722,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
                     "An error occurred while opening your browser."),
                 error, MessageButtons.Ok, MessageIcon.Error);
         }
-    }
-
-
-    public Task SimpleLauncherDoesNotSupportRaHashOfSystemGroupedByFolderMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        var simpleLauncherdoesnotsupportRetroAchievementshashofSystems = _localization.GetString(
-            "simpleLauncherdoesnotsupportRetroAchievementshashofSystems",
-            "'Simple Launcher' does not support RetroAchievements hash of systems Grouped by Folder.");
-        var pleaseedittheSystemsettingsanddisablethe = _localization.GetString(
-            "pleaseedittheSystemsettingsanddisablethe",
-            "Please edit the system settings and disable the 'Group Files by Folder' option.");
-        var error = _localization.GetString("Error", "Error");
-        return ShowAsync(O, $"{simpleLauncherdoesnotsupportRetroAchievementshashofSystems}\n\n" +
-                            $"{pleaseedittheSystemsettingsanddisablethe}", error, MessageButtons.Ok,
-            MessageIcon.Error);
     }
 
 
@@ -957,22 +897,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     }
 
 
-    public Task UnabletomountIsOfileMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        var unabletomountIsOfile = _localization.GetString("UnabletomountISOfile",
-            "Unable to mount ISO file due to PowerShell execution policy restrictions.");
-        var thisistypicallycausedbyGroup = _localization.GetString("ThisistypicallycausedbyGroup",
-            "This is typically caused by Group Policy settings on corporate or managed PCs.");
-        var simpleLaunchercannotperform = _localization.GetString("SimpleLaunchercannotperform",
-            "'Simple Launcher' cannot perform the requested task.");
-        var powerShellRestricted = _localization.GetString("PowerShellRestricted", "PowerShell Restricted");
-        return ShowAsync(O, $"{unabletomountIsOfile}\n\n{thisistypicallycausedbyGroup}\n\n" +
-                            $"{simpleLaunchercannotperform}", powerShellRestricted, MessageButtons.Ok,
-            MessageIcon.Warning);
-    }
-
-
     public Task ShowImageDownloadTimeoutMessageBoxAsync()
     {
         if (O == null) return Task.CompletedTask;
@@ -1057,16 +981,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
         return await ShowAsync(O,
             _localization.GetString("Areyousureyouwanttodeletethis", "Are you sure you want to delete this system?"),
             _localization.GetString("Confirmation", "Confirmation"), MessageButtons.YesNo, MessageIcon.Question);
-    }
-
-
-    public Task AddRaLoginMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        return ShowAsync(O,
-            _localization.GetString("YouneedtoaddRetroAchievementlogin",
-                "You need to add RetroAchievement login information to use this feature."),
-            _localization.GetString("Attention", "Attention"), MessageButtons.Ok, MessageIcon.Information);
     }
 
 
@@ -1430,19 +1344,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     }
 
 
-    public Task ProblemOpeningInfoLinkMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        var therewasaproblemopeningthe = _localization.GetString("Therewasaproblemopeningthe",
-            "There was a problem opening the Info Link.");
-        var ensureyouhaveadefaultbrowserinstalled = _localization.GetString("Ensureyouhaveadefaultbrowserinstalled",
-            "Ensure you have a default browser installed and configured correctly on your system.");
-        var error = _localization.GetString("Error", "Error");
-        return ShowAsync(O, $"{therewasaproblemopeningthe}\n\n{ensureyouhaveadefaultbrowserinstalled}", error,
-            MessageButtons.Ok, MessageIcon.Error);
-    }
-
-
     public async Task FileParametersMdIsEmptyMessageBoxAsync()
     {
         if (O == null) return;
@@ -1609,17 +1510,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     }
 
 
-    public Task GameLaunchTimeoutMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        return ShowAsync(O,
-            _localization.GetString("GamelaunchtimedoutPleasetryagainorcheckiftheemulatorstarted",
-                "Game launch timed out. Please try again or check if the emulator started."),
-            _localization.GetString("Gamelaunchtimedout", "Game launch timed out"), MessageButtons.Ok,
-            MessageIcon.Error);
-    }
-
-
     public Task ImageViewerErrorMessageBoxAsync()
     {
         if (O == null) return Task.CompletedTask;
@@ -1783,15 +1673,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     }
 
 
-    public Task DiskSpaceErrorMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        return ShowAsync(O,
-            _localization.GetString("Notenoughdiskspaceforextraction", "Not enough disk space for extraction."),
-            _localization.GetString("Error", "Error"), MessageButtons.Ok, MessageIcon.Error);
-    }
-
-
     public Task ErrorSettingSoundFileMessageBoxAsync()
     {
         if (O == null) return Task.CompletedTask;
@@ -1858,16 +1739,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
                                   $"{theUpdateVersionIs} {latestVersion}\n\n" +
                                   $"{doYouWantToDownloadAndInstall}", updateAvailable, MessageButtons.YesNo,
             MessageIcon.Information);
-    }
-
-
-    public Task CannotScreenshotMinimizedWindowMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        return ShowAsync(O,
-            _localization.GetString("Cannottakeascreenshotofaminimizedwindow",
-                "Cannot take a screenshot of a minimized window."),
-            _localization.GetString("Error", "Error"), MessageButtons.Ok, MessageIcon.Error);
     }
 
 
@@ -2173,16 +2044,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     }
 
 
-    public async Task ErrorWhileAddingFavoritesMessageBoxAsync()
-    {
-        if (O != null)
-        {
-            await ShowAsync(O, _localization.GetString("Erroraddingtofavorites", "Error adding to favorites."),
-                _localization.GetString("Error", "Error"), MessageButtons.Ok, MessageIcon.Error);
-        }
-    }
-
-
     public Task MameConfigurationInjectedSuccessfullyMessageBoxAsync()
     {
         if (O == null) return Task.CompletedTask;
@@ -2202,19 +2063,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
                 _localization.GetString("AlreadyFavorited", "Already Favorited"), MessageButtons.Ok,
                 MessageIcon.Information);
         }
-    }
-
-
-    public Task DownloadedFileIsMissingMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        var downloadedfileismissing =
-            _localization.GetString("Downloadedfileismissing", "Downloaded file is missing.");
-        var oneDriveIssue = _localization.GetString("oneDriveIssue",
-            "If the file is in OneDrive, ensure it is synced and downloaded to your device. Right-click the file in File Explorer and select 'Always keep on this device'.");
-        var error = _localization.GetString("Error", "Error");
-        return ShowAsync(O, $"{downloadedfileismissing}\n\n{oneDriveIssue}", error, MessageButtons.Ok,
-            MessageIcon.Error);
     }
 
 
@@ -2248,19 +2096,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
         return ShowAsync(O, $"{downloadFileLockedMessage}\n\n{openTempFolderQuestion}", downloadFailedTitle,
             MessageButtons.YesNo, MessageIcon.Question);
     }
-
-    public Task CouldNotOpenWalkthroughMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        var failedtoopenthewalkthroughfile =
-            _localization.GetString("Failedtoopenthewalkthroughfile", "Failed to open the walkthrough file.");
-        var theerrorwasreportedtothedeveloper = _localization.GetString("Theerrorwasreportedtothedeveloper",
-            "The error was reported to the developer who will try to fix the issue.");
-        var error = _localization.GetString("Error", "Error");
-        return ShowAsync(O, $"{failedtoopenthewalkthroughfile}\n\n{theerrorwasreportedtothedeveloper}", error,
-            MessageButtons.Ok, MessageIcon.Error);
-    }
-
 
     public Task XeniaconfigurationinjectedsuccessfullyMessageBoxAsync()
     {
@@ -2317,19 +2152,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
                 _logger?.Error(ex, "Could not open browser");
             }
         }
-    }
-
-
-    public Task NoPdfViewerInstalledMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        var nopdfviewerinstalled =
-            _localization.GetString("NoPDFViewerInstalled", "No PDF viewer is installed on your system.");
-        var pleaseinstallapdfviewer = _localization.GetString("PleaseInstallAPDFViewer",
-            "Please install a PDF viewer (such as Adobe Acrobat Reader, Sumatra PDF, or Microsoft Edge) to open this file.");
-        var error = _localization.GetString("Error", "Error");
-        return ShowAsync(O, $"{nopdfviewerinstalled}\n\n{pleaseinstallapdfviewer}", error, MessageButtons.Ok,
-            MessageIcon.Error);
     }
 
 
@@ -2431,16 +2253,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
             await ShowAsync(O, $"{anerroroccurredwhileopeningthebrowser}\n\n{theerrorwasreportedtothedeveloper}",
                 error, MessageButtons.Ok, MessageIcon.Error);
         }
-    }
-
-
-    public Task NoDefaultBrowserConfiguredMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        return ShowAsync(O,
-            _localization.GetString("NoDefaultBrowserConfiguredMessage",
-                "Your operating system does not have a default web browser configured. Please set one in Windows Settings (Apps > Default apps) to open web links."),
-            _localization.GetString("Error", "Error"), MessageButtons.Ok, MessageIcon.Error);
     }
 
 
@@ -2815,22 +2627,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     }
 
 
-    public Task UnabletoDismountIsOfileMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        var unabletodismountIsOfile = _localization.GetString("UnabletoDismountISOfile",
-            "Unable to dismount ISO file due to PowerShell execution policy restrictions.");
-        var thisistypicallycausedbyGroup = _localization.GetString("ThisistypicallycausedbyGroup",
-            "This is typically caused by Group Policy settings on corporate or managed PCs.");
-        var simpleLaunchercannotperform = _localization.GetString("SimpleLaunchercannotperform",
-            "'Simple Launcher' cannot perform the requested task.");
-        var powerShellRestricted = _localization.GetString("PowerShellRestricted", "PowerShell Restricted");
-        return ShowAsync(O, $"{unabletodismountIsOfile}\n\n{thisistypicallycausedbyGroup}\n\n" +
-                            $"{simpleLaunchercannotperform}", powerShellRestricted, MessageButtons.Ok,
-            MessageIcon.Warning);
-    }
-
-
     public Task ErrorCheckingForUpdatesMessageBoxAsync()
     {
         if (O == null) return Task.CompletedTask;
@@ -2893,19 +2689,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
                       $"{doYouWantToDeleteThisFavorite}\n" +
                       $"{clickNoToKeepTheFavorite}";
         return await ShowAsync(O, message, gameNotAvailable, MessageButtons.YesNo, MessageIcon.Question);
-    }
-
-
-    public Task CouldNotOpenAchievementsWindowMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        var couldNotOpenAchievementsWindow = _localization.GetString("CouldNotOpenAchievementsWindow",
-            "Could not open the achievements window.");
-        var theErrorWasReported = _localization.GetString("Theerrorwasreportedtothedeveloper",
-            "The error was reported to the developer who will try to fix the issue.");
-        var error = _localization.GetString("Error", "Error");
-        return ShowAsync(O, $"{couldNotOpenAchievementsWindow}\n\n{theErrorWasReported}", error, MessageButtons.Ok,
-            MessageIcon.Error);
     }
 
 
@@ -3075,18 +2858,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
             _localization.GetString("Success", "Success"), MessageButtons.Ok, MessageIcon.Information);
     }
 
-
-    public Task ErrorOpeningVideoLinkMessageBoxAsync()
-    {
-        if (O == null) return Task.CompletedTask;
-        var therewasaproblemopeningtheVideo = _localization.GetString("TherewasaproblemopeningtheVideo",
-            "There was a problem opening the Video Link.");
-        var ensureyouhaveadefaultbrowserinstalled = _localization.GetString("Ensureyouhaveadefaultbrowserinstalled",
-            "Ensure you have a default browser installed and configured correctly on your system.");
-        var error = _localization.GetString("Error", "Error");
-        return ShowAsync(O, $"{therewasaproblemopeningtheVideo}\n\n{ensureyouhaveadefaultbrowserinstalled}", error,
-            MessageButtons.Ok, MessageIcon.Error);
-    }
 
     private async Task<MessageBoxResult> ShowAsync(
         Window? owner, string message, string caption,
