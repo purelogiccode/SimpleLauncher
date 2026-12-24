@@ -321,7 +321,10 @@ script renames it to `SimpleLauncher.exe`.
   `Log.*` usage is restricted by architecture tests to the composition/bootstrap root and a small
   allowlist of static XAML-boundary bitmap/theme helpers. `EditSystemWindow` delegates pure
   normalization/validation rules (base-folder prefixes, path/format/emulator checks, default-folder
-  resolution, safe image paths) to `Services/SystemEditor/SystemEditorInput.cs`.
+  resolution, safe image paths) to `Services/SystemEditor/SystemEditorInput.cs`, and its loading,
+  actions, pickers, parameter suggestions, save pipeline, and validation helpers live in
+  `EditSystemWindow.Load.cs`, `.Actions.cs`, `.Pickers.cs`, `.Parameters.cs`, `.Save.cs`, and
+  `.Validation.cs` partials.
   Game card creation, display-title cleanup, favorite/play-history hydration, and Show Games
   filtering live in `Services/GameCards/GameCardLibraryService.cs`; RetroAchievements hash-scan
   matching lives in `Services/RetroAchievements/RetroAchievementsGameFilterService.cs`, leaving
