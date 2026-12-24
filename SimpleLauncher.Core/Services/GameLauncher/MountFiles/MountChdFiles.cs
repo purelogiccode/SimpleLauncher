@@ -737,17 +737,17 @@ public class MountChdFiles : IMountChdFiles
             .ToHashSet();
     }
 
-    private async Task<(bool Success, char? DriveLetter, int? ExitCode)> WaitForDriveMountAndDetectAsync(
+    internal async Task<(bool Success, char? DriveLetter, int? ExitCode)> WaitForDriveMountAndDetectAsync(
         HashSet<char> existingDrives, Process mountProcess, int processId, ILogger logErrors,
-        ConcurrentQueue<string> errorOutput, string chdFileName)
+        ConcurrentQueue<string> errorOutput, string chdFileName,
+        TimeSpan? timeout = null, TimeSpan? pollInterval = null, CancellationToken cancellationToken = default)
     {
-        const int maxRetries = 240;
-        const int pollIntervalMs = 500;
-        var timeout = TimeSpan.FromMilliseconds(maxRetries * pollIntervalMs);
+        var effectiveTimeout = timeout ?? TimeSpan.FromMilliseconds(240 * 500);
+        var effectivePollInterval = pollInterval ?? TimeSpan.FromMilliseconds(500);
         char? detectedDrive = null;
 
         _logger.Debug(
-            $"[MountChdFiles.WaitForDriveMountAndDetectAsync] Polling for new drive to appear for '{chdFileName}' (max {timeout.TotalSeconds:F0}s)...");
+            $"[MountChdFiles.WaitForDriveMountAndDetectAsync] Polling for new drive to appear for '{chdFileName}' (max {effectiveTimeout.TotalSeconds:0.###}s)...");
 
         var result = await PollingHelper.WaitUntilAsync(
             () =>
@@ -758,9 +758,10 @@ public class MountChdFiles : IMountChdFiles
                 detectedDrive = newDrives[0];
                 return true;
             },
-            timeout,
-            TimeSpan.FromMilliseconds(pollIntervalMs),
-            abortCondition: () => mountProcess.HasExited);
+            effectiveTimeout,
+            effectivePollInterval,
+            abortCondition: () => mountProcess.HasExited,
+            cancellationToken: cancellationToken);
 
         if (result.Succeeded && detectedDrive is { } drive)
         {
@@ -791,7 +792,7 @@ public class MountChdFiles : IMountChdFiles
         }
 
         _logger.Debug(
-            $"[MountChdFiles.WaitForDriveMountAndDetectAsync] Timed out waiting for new drive after {timeout.TotalSeconds:F0} seconds.");
+            $"[MountChdFiles.WaitForDriveMountAndDetectAsync] Timed out waiting for new drive after {effectiveTimeout.TotalSeconds:0.###} seconds.");
         var timeoutContextMessage = $"Timed out waiting for the CHD to mount '{chdFileName}'. No new drive detected.";
 
         if (errorOutput is { Count: > 0 })
@@ -922,22 +923,23 @@ public class MountChdFiles : IMountChdFiles
     ///     plain (empty) directory before the FUSE session is up, so a non-empty listing marks the
     ///     mount as ready; an early process exit reports the failure with its stderr output.
     /// </summary>
-    private async Task<(bool Success, int? ExitCode)> WaitForFuseMountAndDetectAsync(string mountPoint,
+    internal async Task<(bool Success, int? ExitCode)> WaitForFuseMountAndDetectAsync(string mountPoint,
         Process mountProcess, int processId, ILogger logErrors, ConcurrentQueue<string> errorOutput,
-        string chdFileName)
+        string chdFileName, TimeSpan? timeout = null, TimeSpan? pollInterval = null,
+        CancellationToken cancellationToken = default)
     {
-        const int maxRetries = 60;
-        const int pollIntervalMs = 500;
-        var timeout = TimeSpan.FromMilliseconds(maxRetries * pollIntervalMs);
+        var effectiveTimeout = timeout ?? TimeSpan.FromMilliseconds(60 * 500);
+        var effectivePollInterval = pollInterval ?? TimeSpan.FromMilliseconds(500);
 
         _logger.Debug(
-            $"[MountChdFiles.WaitForFuseMountAndDetectAsync] Polling for the FUSE mount at '{mountPoint}' for '{chdFileName}' (max {timeout.TotalSeconds:F0}s)...");
+            $"[MountChdFiles.WaitForFuseMountAndDetectAsync] Polling for the FUSE mount at '{mountPoint}' for '{chdFileName}' (max {effectiveTimeout.TotalSeconds:0.###}s)...");
 
         var result = await PollingHelper.WaitUntilAsync(
             () => IsFuseMountReady(mountPoint),
-            timeout,
-            TimeSpan.FromMilliseconds(pollIntervalMs),
-            abortCondition: () => mountProcess.HasExited);
+            effectiveTimeout,
+            effectivePollInterval,
+            abortCondition: () => mountProcess.HasExited,
+            cancellationToken: cancellationToken);
 
         if (result.Succeeded)
         {

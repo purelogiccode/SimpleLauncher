@@ -88,14 +88,17 @@ internal static class FuseMountHelper
     /// </summary>
     internal static async Task<bool> WaitForFuseMountReadyAsync(string mountPoint, string? expectedEntryName,
         Process process, string toolDisplayName, string sourceFileName, ILogger logErrors,
-        ConcurrentQueue<string> errorOutput)
+        ConcurrentQueue<string> errorOutput, TimeSpan? timeout = null, TimeSpan? pollInterval = null,
+        CancellationToken cancellationToken = default)
     {
-        var timeout = TimeSpan.FromMilliseconds(MountTimeoutAttempts * MountPollIntervalMs);
+        var effectiveTimeout = timeout ?? TimeSpan.FromMilliseconds(MountTimeoutAttempts * MountPollIntervalMs);
+        var effectivePollInterval = pollInterval ?? TimeSpan.FromMilliseconds(MountPollIntervalMs);
         var result = await PollingHelper.WaitUntilAsync(
             () => IsFuseMountReady(mountPoint, expectedEntryName),
-            timeout,
-            TimeSpan.FromMilliseconds(MountPollIntervalMs),
-            abortCondition: () => process.HasExited);
+            effectiveTimeout,
+            effectivePollInterval,
+            abortCondition: () => process.HasExited,
+            cancellationToken: cancellationToken);
 
         if (result.Succeeded)
         {
@@ -112,7 +115,7 @@ internal static class FuseMountHelper
         }
 
         logErrors.Information(DescribeFailure(toolDisplayName, sourceFileName,
-            $"timed out after {MountTimeoutAttempts * MountPollIntervalMs / 1000} seconds", errorOutput));
+            $"timed out after {effectiveTimeout.TotalSeconds:0.###} seconds", errorOutput));
         return false;
     }
 

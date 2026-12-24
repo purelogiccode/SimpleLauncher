@@ -314,22 +314,23 @@ public class MountXisoFiles : IMountXisoFiles
         }
     }
 
-    private async Task<MountWaitResult> WaitForDriveMountAsync(string defaultXbePath, string driveRoot,
+    internal async Task<MountWaitResult> WaitForDriveMountAsync(string defaultXbePath, string driveRoot,
         Process mountProcess, string toolName, int processId, ILogger logErrors,
-        StringBuilder stdoutBuffer, StringBuilder stderrBuffer, object outputLock)
+        StringBuilder stdoutBuffer, StringBuilder stderrBuffer, object outputLock,
+        TimeSpan? timeout = null, TimeSpan? pollInterval = null, CancellationToken cancellationToken = default)
     {
-        const int maxRetries = 240;
-        const int pollIntervalMs = 500;
-        var timeout = TimeSpan.FromMilliseconds(maxRetries * pollIntervalMs);
+        var effectiveTimeout = timeout ?? TimeSpan.FromMilliseconds(240 * 500);
+        var effectivePollInterval = pollInterval ?? TimeSpan.FromMilliseconds(500);
 
         _logger.Debug(
-            $"[MountXisoFiles.WaitForDriveMountAsync] Polling for '{defaultXbePath}' to appear (max {timeout.TotalSeconds:F0}s)...");
+            $"[MountXisoFiles.WaitForDriveMountAsync] Polling for '{defaultXbePath}' to appear (max {effectiveTimeout.TotalSeconds:0.###}s)...");
 
         var result = await PollingHelper.WaitUntilAsync(
             () => File.Exists(defaultXbePath),
-            timeout,
-            TimeSpan.FromMilliseconds(pollIntervalMs),
-            abortCondition: () => mountProcess.HasExited);
+            effectiveTimeout,
+            effectivePollInterval,
+            abortCondition: () => mountProcess.HasExited,
+            cancellationToken: cancellationToken);
 
         if (result.Succeeded)
         {
@@ -368,7 +369,7 @@ public class MountXisoFiles : IMountXisoFiles
 
         var timeoutDiagnostics = FormatToolDiagnostics(stdoutBuffer, stderrBuffer, outputLock);
         _logger.Debug(
-            $"[MountXisoFiles.WaitForDriveMountAsync] Timed out waiting for '{defaultXbePath}' after {timeout.TotalSeconds:F0} seconds.{timeoutDiagnostics}");
+            $"[MountXisoFiles.WaitForDriveMountAsync] Timed out waiting for '{defaultXbePath}' after {effectiveTimeout.TotalSeconds:0.###} seconds.{timeoutDiagnostics}");
         var timeoutContextMessage =
             $"Timed out waiting for the ISO to mount to '{driveRoot}'.{timeoutDiagnostics}";
 
@@ -412,5 +413,5 @@ public class MountXisoFiles : IMountXisoFiles
         }
     }
 
-    private readonly record struct MountWaitResult(bool MountSuccessful, int? ExitCode);
+    internal readonly record struct MountWaitResult(bool MountSuccessful, int? ExitCode);
 }
