@@ -69,9 +69,7 @@ using IApplicationLifetime = SimpleLauncher.Core.Interfaces.IApplicationLifetime
 using IResourceProvider = SimpleLauncher.Core.Interfaces.IResourceProvider;
 // ReSharper disable once RedundantUsingDirective
 using SimpleLauncher.Avalonia.Views;
-#if WINDOWS
 using SimpleLauncher.Avalonia.Services.TakeScreenshot;
-#endif
 
 namespace SimpleLauncher.Avalonia.Composition;
 
@@ -546,10 +544,13 @@ internal static class AvaloniaServiceRegistration
         // ── Phase 7: cross-platform + Windows-only services ──
         // Tray icon: cross-platform (Avalonia TrayIcon supports Windows and Linux)
         services.AddSingleton<AvaloniaTrayIconManager>();
+        // F8 global hotkey + active-window screenshot: Windows implementation, no-op elsewhere
 #if WINDOWS
-        // F8 global hotkey + active-window screenshot: Windows-only (net11.0-windows TFM)
-        services.AddSingleton<AvaloniaGlobalHotkeyService>();
-        services.AddSingleton<AvaloniaActiveWindowScreenshotService>();
+        services.AddSingleton<IGlobalHotkeyService, AvaloniaGlobalHotkeyService>();
+        services.AddSingleton<IActiveWindowScreenshotService, AvaloniaActiveWindowScreenshotService>();
+#else
+        services.AddSingleton<IGlobalHotkeyService, UnsupportedGlobalHotkeyService>();
+        services.AddSingleton<IActiveWindowScreenshotService, UnsupportedActiveWindowScreenshotService>();
 #endif
     }
 

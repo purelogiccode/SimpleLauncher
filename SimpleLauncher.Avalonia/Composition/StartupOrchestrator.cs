@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 // ReSharper disable once RedundantUsingDirective
+using SimpleLauncher.Avalonia.Interfaces;
 using SimpleLauncher.Avalonia.Models;
 using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Avalonia.Services.SettingsDatabase;
@@ -19,9 +20,6 @@ using SimpleLauncher.Core.Services.Lifecycle;
 using SimpleLauncher.Core.Services.SettingsManager;
 using SimpleLauncher.Core.Services.UnifiedSettings;
 using BugReportApiSink = SimpleLauncher.Core.Services.DebugAndBugReport.BugReportApiSink;
-#if WINDOWS
-using SimpleLauncher.Avalonia.Services.TakeScreenshot;
-#endif
 
 namespace SimpleLauncher.Avalonia.Composition;
 
@@ -153,11 +151,10 @@ internal sealed class StartupOrchestrator
         if (_isDebugMode) DebugWindow.ShowDebugWindow(_services);
 
         // F8 global hotkey → active window screenshot (Windows-only)
-#if WINDOWS
         try
         {
-            var hotkeyService = _services.GetRequiredService<AvaloniaGlobalHotkeyService>();
-            var screenshotService = _services.GetRequiredService<AvaloniaActiveWindowScreenshotService>();
+            var hotkeyService = _services.GetRequiredService<IGlobalHotkeyService>();
+            var screenshotService = _services.GetRequiredService<IActiveWindowScreenshotService>();
             hotkeyService.F8Pressed += async () =>
             {
                 try
@@ -171,7 +168,7 @@ internal sealed class StartupOrchestrator
             };
             hotkeyService.Initialize();
 
-            if (!hotkeyService.IsRegistered)
+            if (hotkeyService.IsSupported && !hotkeyService.IsRegistered)
             {
                 var localization = _services.GetService<LocalizationService>();
                 var msg = localization?.GetString("F8ShortcutInUse")
@@ -185,7 +182,6 @@ internal sealed class StartupOrchestrator
         {
             _logger.Error(ex, "Error initializing the F8 global hotkey. The screenshot functionality is turned off");
         }
-#endif
 
         // Tray icon (cross-platform)
         try

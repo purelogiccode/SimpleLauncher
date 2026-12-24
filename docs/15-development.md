@@ -404,7 +404,11 @@ script renames it to `SimpleLauncher.exe`.
   and reinstall/shutdown actions.
   `GamePadController` defers Windows XInput/DirectInput hardware initialization until
   `StartAsync`, so resolving the DI graph or constructing test doubles never probes or acquires a
-  gamepad.
+  gamepad. The F8 global hotkey and active-window screenshot use `IGlobalHotkeyService` and
+  `IActiveWindowScreenshotService` adapters: Windows registers `AvaloniaGlobalHotkeyService`/
+  `AvaloniaActiveWindowScreenshotService`, while portable/other targets register no-op
+  `Unsupported*` adapters. `StartupOrchestrator` resolves the interfaces (no `#if WINDOWS`) and
+  checks `IsSupported` before showing the shortcut-in-use warning (`TakeScreenshotPlatformTests`).
   `IPlatformCapabilities` (`Core/Interfaces`) exposes platform identity, Dokan/FUSE mount
   availability, and filesystem case-sensitivity; its default `SystemPlatformCapabilities`
   implementation (`Core/Services/PlatformServices`) owns the OS/native-driver probes. All mount

@@ -1,6 +1,11 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Moq;
+using SimpleLauncher.Avalonia.Composition;
+using SimpleLauncher.Avalonia.Interfaces;
 using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Avalonia.Services.ContextMenus;
+using SimpleLauncher.Avalonia.Services.TakeScreenshot;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 
@@ -43,5 +48,43 @@ public class TakeScreenshotPlatformTests
         messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Therewasanerror", "Error", additionalMessageKeys: new[] { "Theerrorwasreportedtothedeveloper" })), Times.Never);
         messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("PressPrintScreentocaptureascreenshot", "Screenshot")), Times.Never);
         messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Failedtosavescreenshot", "Error", additionalMessageKeys: new[] { "Theerrorwasreportedtothedeveloper" })), Times.Never);
+    }
+
+    [Fact]
+    public async Task UnsupportedPlatformAdapters_AreSafeNoOps()
+    {
+        using var hotkey = new UnsupportedGlobalHotkeyService();
+        var invoked = false;
+        hotkey.F8Pressed = () =>
+        {
+            invoked = true;
+            return Task.CompletedTask;
+        };
+
+        hotkey.Initialize();
+
+        Assert.False(hotkey.IsSupported);
+        Assert.False(hotkey.IsRegistered);
+        Assert.False(invoked);
+
+        var screenshot = new UnsupportedActiveWindowScreenshotService();
+        await screenshot.CaptureActiveWindowAsync();
+    }
+
+    [Fact]
+    public void PortableRegistration_ResolvesUnsupportedHotkeyAndScreenshotAdapters()
+    {
+        var services = new ServiceCollection();
+        AvaloniaServiceRegistration.ConfigureServices(services, new ConfigurationBuilder().Build());
+        using var provider = services.BuildServiceProvider();
+
+        var hotkey = Assert.IsType<UnsupportedGlobalHotkeyService>(
+            provider.GetRequiredService<IGlobalHotkeyService>());
+        var screenshot = Assert.IsType<UnsupportedActiveWindowScreenshotService>(
+            provider.GetRequiredService<IActiveWindowScreenshotService>());
+
+        Assert.False(hotkey.IsSupported);
+        Assert.False(hotkey.IsRegistered);
+        Assert.NotNull(screenshot);
     }
 }

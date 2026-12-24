@@ -9,6 +9,8 @@ using SimpleLauncher.Core.Interfaces;
 using WindowScreenshotModel = SimpleLauncher.Avalonia.Models.WindowScreenshot;
 
 #if WINDOWS
+using SimpleLauncher.Avalonia.Interfaces;
+
 namespace SimpleLauncher.Avalonia.Services.TakeScreenshot;
 
 /// <summary>
@@ -16,7 +18,7 @@ namespace SimpleLauncher.Avalonia.Services.TakeScreenshot;
 ///     to the .\screenshot folder relative to the application directory.
 ///     Windows-only port of the WPF ActiveWindowScreenshotService (net11.0-windows TFM).
 /// </summary>
-internal sealed partial class AvaloniaActiveWindowScreenshotService
+internal sealed partial class AvaloniaActiveWindowScreenshotService : IActiveWindowScreenshotService
 {
     private readonly ILogger _logger;
     private readonly IPlaySoundEffects _playSoundEffects;

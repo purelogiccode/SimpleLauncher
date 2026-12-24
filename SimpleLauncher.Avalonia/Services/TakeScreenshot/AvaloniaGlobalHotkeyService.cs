@@ -3,6 +3,8 @@
 using System.Runtime.InteropServices;
 
 #if WINDOWS
+using SimpleLauncher.Avalonia.Interfaces;
+
 namespace SimpleLauncher.Avalonia.Services.TakeScreenshot;
 
 /// <summary>
@@ -11,7 +13,7 @@ namespace SimpleLauncher.Avalonia.Services.TakeScreenshot;
 ///     Uses Win32 RegisterHotKey/UnregisterHotKey with a hidden message-only window,
 ///     so it does not depend on the host UI framework's message pump.
 /// </summary>
-internal sealed partial class AvaloniaGlobalHotkeyService : IDisposable
+internal sealed partial class AvaloniaGlobalHotkeyService : IGlobalHotkeyService
 {
     private const int WmHotkey = 0x0312;
     private const int HotkeyId = 9001;
@@ -30,6 +32,11 @@ internal sealed partial class AvaloniaGlobalHotkeyService : IDisposable
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
+
+    /// <summary>
+    ///     Whether the current platform supports a global hotkey. Always true for this adapter.
+    /// </summary>
+    public bool IsSupported => true;
 
     /// <summary>
     ///     Whether the F8 global hotkey was successfully registered.
