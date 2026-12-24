@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
@@ -7,6 +6,8 @@ using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services;
 using SimpleLauncher.Core.Services.CheckPaths;
+using SimpleLauncher.Core.Services.FileSystem;
+using SimpleLauncher.Core.Services.SystemConfiguration;
 using SimpleLauncher.Core.Services.UnifiedSettings;
 
 namespace SimpleLauncher.Avalonia.Services.SystemManager;
@@ -390,52 +391,14 @@ internal class SystemManagerService
 
         var doc = new XDocument(new XDeclaration("1.0", "utf-8", null), root);
 
-        const int maxRetries = 3;
-        var retryDelayMs = 500;
-        for (var attempt = 0; attempt < maxRetries; attempt++)
+        try
         {
-            try
-            {
-                var tempPath = path + ".tmp";
-                var writerSettings = new XmlWriterSettings
-                {
-                    Indent = true,
-                    IndentChars = "  ",
-                    NewLineHandling = NewLineHandling.Replace,
-                    Encoding = Encoding.UTF8
-                };
-
-                using (var ms = new MemoryStream())
-                {
-                    using var writer = XmlWriter.Create(ms, writerSettings);
-                    doc.Save(writer);
-                    File.WriteAllBytes(tempPath, ms.ToArray());
-                }
-
-                File.Move(tempPath, path, true);
-                return;
-            }
-            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
-            {
-                if (attempt < maxRetries - 1)
-                {
-                    try
-                    {
-                        File.Delete(path + ".tmp");
-                    }
-                    catch
-                    {
-                        /* ignore */
-                    }
-
-                    Thread.Sleep(retryDelayMs);
-                    retryDelayMs *= 2;
-                }
-                else
-                {
-                    _logger?.Error(ex, "Error saving cleaned 'system.xml'");
-                }
-            }
+            var xmlBytes = SystemXmlSerialization.Serialize(doc);
+            AtomicFileWriter.WriteAllBytes(path, xmlBytes);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            _logger?.Error(ex, "Error saving cleaned 'system.xml'");
         }
     }
 
@@ -672,51 +635,28 @@ internal class SystemManagerService
                     root.RemoveNodes();
                     root.Add(sorted);
 
-                    // Atomic write with retry
-                    const int maxRetries = 3;
-                    var retryDelayMs = 500;
-                    Exception? lastException = null;
+                    // Atomic write with retry-on-lock replace; in portable mode, a blocked
+                    // deployment falls back to LocalAppData once and retries there.
+                    var xmlBytes = SystemXmlSerialization.Serialize(xmlDoc);
+                    Exception? lastException;
+                    var attemptedFallback = false;
 
-                    for (var attempt = 0; attempt < maxRetries; attempt++)
+                    while (true)
                     {
                         try
                         {
-                            var tempPath = systemXmlPath + ".tmp";
-                            var writerSettings = new XmlWriterSettings
-                            {
-                                Indent = true,
-                                IndentChars = "  ",
-                                NewLineHandling = NewLineHandling.Replace,
-                                Encoding = Encoding.UTF8
-                            };
-
-                            byte[] xmlBytes;
-                            using (var ms = new MemoryStream())
-                            {
-                                using (var writer = XmlWriter.Create(ms, writerSettings))
-                                {
-                                    xmlDoc.Declaration ??= new XDeclaration("1.0", "utf-8", null);
-                                    xmlDoc.Save(writer);
-                                }
-
-                                xmlBytes = ms.ToArray();
-                            }
-
-                            if (xmlBytes.Length == 0)
-                                throw new InvalidOperationException("Generated system XML is empty.");
-
-                            File.WriteAllBytes(tempPath, xmlBytes);
-                            File.Move(tempPath, systemXmlPath, true);
+                            AtomicFileWriter.WriteAllBytes(systemXmlPath, xmlBytes);
                             return;
                         }
                         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
                         {
                             lastException = ex;
 
-                            // WPF parity: in portable mode, when the final in-place attempt fails
+                            // WPF parity: in portable mode, when the in-place write fails
                             // (read-only/blocked deployment), fall back to LocalAppData and retry.
-                            if (fileLocation.IsPortableMode && attempt == maxRetries - 1)
+                            if (!attemptedFallback && fileLocation.IsPortableMode)
                             {
+                                attemptedFallback = true;
                                 try
                                 {
                                     var oldSystemXmlPath = systemXmlPath;
@@ -724,33 +664,17 @@ internal class SystemManagerService
                                     {
                                         systemXmlPath = fileLocation.FilePath;
                                         if (!string.Equals(systemXmlPath, oldSystemXmlPath, StringComparison.Ordinal))
-                                        {
-                                            attempt--;
                                             continue;
-                                        }
                                     }
                                 }
                                 catch (Exception fallbackEx)
                                 {
-                                    logErrors?.Debug(fallbackEx, "Fallback to LocalAppData failed while saving system.xml");
+                                    logErrors?.Debug(fallbackEx,
+                                        "Fallback to LocalAppData failed while saving system.xml");
                                 }
                             }
 
-                            if (attempt < maxRetries - 1)
-                            {
-                                try
-                                {
-                                    File.Delete(systemXmlPath + ".tmp");
-                                }
-                                catch (Exception cleanupEx)
-                                {
-                                    logErrors?.Debug(cleanupEx, "Failed to delete stale system.xml temp file {Path}",
-                                        systemXmlPath + ".tmp");
-                                }
-
-                                Thread.Sleep(retryDelayMs);
-                                retryDelayMs *= 2;
-                            }
+                            break;
                         }
                         catch (Exception ex)
                         {

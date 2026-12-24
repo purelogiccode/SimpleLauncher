@@ -79,4 +79,18 @@ public class AtomicFileWriterTests : IDisposable
         Assert.DoesNotContain("first", text, StringComparison.Ordinal);
         Assert.Equal([path], Directory.GetFiles(_tempRoot));
     }
+
+    [Fact]
+    public void WriteAllBytes_OverwritesAtomicallyAndLeavesNoTemporaryFiles()
+    {
+        var path = Path.Combine(_tempRoot, "system.xml");
+        byte[] oldBytes = [1, 2, 3];
+        byte[] newBytes = [4, 5, 6, 7];
+
+        AtomicFileWriter.WriteAllBytes(path, oldBytes);
+        AtomicFileWriter.WriteAllBytes(path, newBytes);
+
+        Assert.Equal(newBytes, File.ReadAllBytes(path));
+        Assert.Equal([path], Directory.GetFiles(_tempRoot));
+    }
 }

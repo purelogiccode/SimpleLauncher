@@ -292,6 +292,8 @@ script renames it to `SimpleLauncher.exe`.
   emulator configuration injectors and the RetroAchievements emulator configurator also write
   through `AtomicFileWriter` (guarded by an architecture test), so locked config files are
   replaced with the shared retry/unique-temp strategy instead of direct `File.WriteAll*` calls.
+  System configuration XML read/write services share Core's `SystemXmlSerialization` and write
+  atomically through `AtomicFileWriter` while preserving the portable-mode LocalAppData fallback.
   Emulator post-exit classification, dialogs, and AI-fix coordination live in `EmulatorExitAnalyzer`;
   ZIP/7Z/RAR archive validation, inspection, extraction, and mounted-tree lookup live in
   `ZipArchiveInspector` (separate from `MountZipFiles` process orchestration); the Unix

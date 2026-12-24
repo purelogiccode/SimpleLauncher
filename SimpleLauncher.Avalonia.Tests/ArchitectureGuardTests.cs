@@ -311,4 +311,27 @@ public class ArchitectureGuardTests
 
         Assert.Empty(violations);
     }
+
+    [Fact]
+    public void SystemXmlWritersUseAtomicFileWriter()
+    {
+        var repositoryRoot = GetRepositoryFilePath(".");
+        var files = new[]
+        {
+            Path.Combine(repositoryRoot, "SimpleLauncher.Core", "Services", "SystemConfiguration",
+                "SystemConfigurationWriterService.cs"),
+            Path.Combine(repositoryRoot, "SimpleLauncher.Avalonia", "Services", "SystemManager",
+                "SystemManagerService.cs")
+        };
+        var directWrite = new Regex(@"\bFile\.WriteAll(?:Text|Lines|Bytes)\s*\(|\bFile\.Move\s*\(",
+            RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+
+        var violations = files
+            .Where(path => File.ReadLines(path).Any(line =>
+                !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && directWrite.IsMatch(line)))
+            .Select(path => Path.GetRelativePath(repositoryRoot, path).Replace('\\', '/'))
+            .ToList();
+
+        Assert.Empty(violations);
+    }
 }

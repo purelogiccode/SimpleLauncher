@@ -86,6 +86,25 @@ internal static class AtomicFileWriter
     /// </summary>
     /// <param name="path">The final file path.</param>
     /// <param name="content">The complete file content.</param>
+    public static void WriteAllBytes(string path, ReadOnlyMemory<byte> content)
+    {
+        var tempPath = CreateTemporaryPath(path);
+        try
+        {
+            File.WriteAllBytes(tempPath, content.ToArray());
+            Replace(tempPath, path);
+        }
+        finally
+        {
+            TryDelete(tempPath);
+        }
+    }
+
+    /// <summary>
+    ///     Writes binary content to <paramref name="path" /> through a temporary file.
+    /// </summary>
+    /// <param name="path">The final file path.</param>
+    /// <param name="content">The complete file content.</param>
     public static async Task WriteAllBytesAsync(string path, ReadOnlyMemory<byte> content)
     {
         var tempPath = CreateTemporaryPath(path);

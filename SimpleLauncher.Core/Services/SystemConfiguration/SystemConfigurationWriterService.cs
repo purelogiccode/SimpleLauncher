@@ -1,10 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
+using SimpleLauncher.Core.Services.FileSystem;
 using SimpleLauncher.Core.Services.UnifiedSettings;
 
 namespace SimpleLauncher.Core.Services.SystemConfiguration;
@@ -157,65 +157,16 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
                         root.Add(sortedSystems);
                     }
 
-                    // Save with retry logic
-                    const int maxRetries = 3;
-                    var retryDelayMs = 500;
-                    Exception? lastException = null;
-
-                    for (var attempt = 0; attempt < maxRetries; attempt++)
+                    // Write atomically with retry-on-lock replace.
+                    var xmlBytes = SystemXmlSerialization.Serialize(xmlDoc);
+                    try
                     {
-                        try
-                        {
-                            var tempPath = systemXmlPath + ".tmp";
-                            var settings = new XmlWriterSettings
-                            {
-                                Indent = true,
-                                IndentChars = "  ",
-                                NewLineHandling = NewLineHandling.Replace,
-                                Encoding = Encoding.UTF8
-                            };
-
-                            byte[] xmlBytes;
-                            using (var ms = new MemoryStream())
-                            {
-                                using (var writer = XmlWriter.Create(ms, settings))
-                                {
-                                    xmlDoc.Declaration ??= new XDeclaration("1.0", "utf-8", null);
-                                    xmlDoc.Save(writer);
-                                }
-
-                                xmlBytes = ms.ToArray();
-                            }
-
-                            if (xmlBytes.Length == 0)
-                                throw new InvalidOperationException("Generated system XML is empty.");
-
-                            File.WriteAllBytes(tempPath, xmlBytes);
-                            File.Move(tempPath, systemXmlPath, true);
-                            return;
-                        }
-                        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
-                        {
-                            lastException = ex;
-                            if (attempt < maxRetries - 1)
-                            {
-                                try
-                                {
-                                    var tempPath = systemXmlPath + ".tmp";
-                                    if (File.Exists(tempPath)) File.Delete(tempPath);
-                                }
-                                catch
-                                {
-                                    /* ignore cleanup errors */
-                                }
-
-                                Thread.Sleep(retryDelayMs);
-                                retryDelayMs *= 2;
-                            }
-                        }
+                        AtomicFileWriter.WriteAllBytes(systemXmlPath, xmlBytes);
                     }
-
-                    throw new InvalidOperationException("Failed to save system configuration.", lastException);
+                    catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+                    {
+                        throw new InvalidOperationException("Failed to save system configuration.", ex);
+                    }
                 }
             });
         }
@@ -297,33 +248,9 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
                     {
                         systemNode.Remove();
 
-                        // Atomic write via temp file (WPF SystemManagerService parity)
-                        var tempPath = systemXmlPath + ".tmp";
-                        var settings = new XmlWriterSettings
-                        {
-                            Indent = true,
-                            IndentChars = "  ",
-                            NewLineHandling = NewLineHandling.Replace,
-                            Encoding = Encoding.UTF8
-                        };
-
-                        byte[] xmlBytes;
-                        using (var ms = new MemoryStream())
-                        {
-                            using (var writer = XmlWriter.Create(ms, settings))
-                            {
-                                xmlDoc.Declaration ??= new XDeclaration("1.0", "utf-8", null);
-                                xmlDoc.Save(writer);
-                            }
-
-                            xmlBytes = ms.ToArray();
-                        }
-
-                        if (xmlBytes.Length == 0)
-                            throw new InvalidOperationException("Generated system XML is empty after delete.");
-
-                        File.WriteAllBytes(tempPath, xmlBytes);
-                        File.Move(tempPath, systemXmlPath, true);
+                        // Write atomically with retry-on-lock replace.
+                        var xmlBytes = SystemXmlSerialization.Serialize(xmlDoc);
+                        AtomicFileWriter.WriteAllBytes(systemXmlPath, xmlBytes);
                     }
                 }
             });
