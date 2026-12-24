@@ -3,6 +3,7 @@ using System.Text;
 using Moq;
 using SimpleLauncher.Avalonia.ViewModels;
 using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -42,9 +43,9 @@ public class SupportViewModelTests
 
         await vm.SendSupportRequestCommand.ExecuteAsync(null);
 
-        messageBox.Verify(m => m.EnterNameMessageBoxAsync(), Times.Once);
-        messageBox.Verify(m => m.EnterEmailMessageBoxAsync(), Times.Never);
-        messageBox.Verify(m => m.EnterSupportRequestMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Pleaseenterthename", "Info")), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Pleaseentertheemail", "Info")), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Pleaseenterthedetailsofthesupportrequest", "Info")), Times.Never);
     }
 
     [Fact]
@@ -56,9 +57,9 @@ public class SupportViewModelTests
 
         await vm.SendSupportRequestCommand.ExecuteAsync(null);
 
-        messageBox.Verify(m => m.EnterNameMessageBoxAsync(), Times.Never);
-        messageBox.Verify(m => m.EnterEmailMessageBoxAsync(), Times.Once);
-        messageBox.Verify(m => m.EnterSupportRequestMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Pleaseenterthename", "Info")), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Pleaseentertheemail", "Info")), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Pleaseenterthedetailsofthesupportrequest", "Info")), Times.Never);
     }
 
     [Fact]
@@ -71,9 +72,9 @@ public class SupportViewModelTests
 
         await vm.SendSupportRequestCommand.ExecuteAsync(null);
 
-        messageBox.Verify(m => m.EnterNameMessageBoxAsync(), Times.Never);
-        messageBox.Verify(m => m.EnterEmailMessageBoxAsync(), Times.Never);
-        messageBox.Verify(m => m.EnterSupportRequestMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Pleaseenterthename", "Info")), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Pleaseentertheemail", "Info")), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Pleaseenterthedetailsofthesupportrequest", "Info")), Times.Once);
     }
 
     [Fact]
@@ -94,8 +95,8 @@ public class SupportViewModelTests
         Assert.Equal("", vm.Email);
         Assert.Equal("", vm.SupportRequest);
         Assert.False(vm.IsLoading);
-        messageBox.Verify(m => m.SupportRequestSuccessMessageBoxAsync(), Times.Once);
-        messageBox.Verify(m => m.SupportRequestSendErrorMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Supportrequestsentsuccessfully", "Info")), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Anerroroccurredwhilesendingthesupportrequest", "Error", additionalMessageKeys: new[] { "Thebugwasreportedtothedeveloper" })), Times.Never);
     }
 
     [Fact]
@@ -114,8 +115,8 @@ public class SupportViewModelTests
 
         await vm.SendSupportRequestCommand.ExecuteAsync(null);
 
-        messageBox.Verify(m => m.SupportRequestSendErrorMessageBoxAsync(), Times.Once);
-        messageBox.Verify(m => m.SupportRequestSuccessMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Anerroroccurredwhilesendingthesupportrequest", "Error", additionalMessageKeys: new[] { "Thebugwasreportedtothedeveloper" })), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Supportrequestsentsuccessfully", "Info")), Times.Never);
         Assert.False(vm.IsLoading);
     }
 
@@ -131,7 +132,7 @@ public class SupportViewModelTests
 
         await vm.SendSupportRequestCommand.ExecuteAsync(null);
 
-        messageBox.Verify(m => m.SupportRequestSendErrorMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Anerroroccurredwhilesendingthesupportrequest", "Error", additionalMessageKeys: new[] { "Thebugwasreportedtothedeveloper" })), Times.Once);
         Assert.False(vm.IsLoading);
     }
 

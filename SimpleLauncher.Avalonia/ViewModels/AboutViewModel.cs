@@ -103,7 +103,7 @@ internal partial class AboutViewModel : ObservableObject
             _logger.Error(ex, contextMessage);
 
             // Notify user
-            await _messageBox.ErrorCheckingForUpdatesMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("Anerroroccurredwhilecheckingforupdates", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
         finally
         {

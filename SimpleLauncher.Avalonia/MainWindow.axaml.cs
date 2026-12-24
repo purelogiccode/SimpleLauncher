@@ -1109,7 +1109,7 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             _logger.Error(ex, "Error in RandomGameButton_Click");
             var messageBox = _serviceProvider.GetRequiredService<IMessageBoxLibraryService>();
-            await messageBox.ErrorMessageBoxAsync();
+            await messageBox.ShowAsync(UserDialogRequest.Error("Therewasanerror", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
     }
 

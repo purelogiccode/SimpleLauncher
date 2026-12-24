@@ -127,7 +127,7 @@ public class GlobalStatsViewModelTests
             var report = await File.ReadAllTextAsync(reportPath);
             Assert.Contains("NES", report, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("Total Systems: 1", report, StringComparison.OrdinalIgnoreCase);
-            messageBox.Verify(m => m.ReportSavedMessageBoxAsync(), Times.Once);
+            messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Reportsavedsuccessfully", "Success")), Times.Once);
         }
         finally
         {

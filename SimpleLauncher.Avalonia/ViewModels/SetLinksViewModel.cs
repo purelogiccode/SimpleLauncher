@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -64,7 +65,7 @@ internal partial class SetLinksViewModel : ObservableObject
 
         await _settingsManager.SaveAsync();
 
-        await _messageBox.LinksSavedMessageBoxAsync();
+        await _messageBox.ShowAsync(UserDialogRequest.Info("Linkssavedsuccessfully", "Info"));
 
         SaveCompleted?.Invoke(this, EventArgs.Empty);
     }
@@ -88,7 +89,7 @@ internal partial class SetLinksViewModel : ObservableObject
 
         await _settingsManager.SaveAsync();
 
-        await _messageBox.LinksRevertedMessageBoxAsync();
+        await _messageBox.ShowAsync(UserDialogRequest.Info("Linksrevertedtodefaultvalues", "Info"));
 
         CloseRequested?.Invoke(this, EventArgs.Empty);
     }

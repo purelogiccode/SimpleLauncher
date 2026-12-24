@@ -51,7 +51,7 @@ public class DosBoxCaseSensitivityTests : IDisposable
 
         Assert.NotNull(confContent);
         Assert.Contains("GAME.EXE", confContent);
-        messageBox.Verify(m => m.CouldNotFindAFileMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Couldnotfindafilewiththeextensiondefined", "Error", additionalMessageKeys: new[] { "Pleaseeditthissystemto" })), Times.Never);
         messageBox.Verify(m => m.CouldNotLaunchThisGameMessageBoxAsync(It.IsAny<string>()), Times.Never);
     }
 
@@ -86,7 +86,7 @@ public class DosBoxCaseSensitivityTests : IDisposable
 
         Assert.NotNull(confContent);
         Assert.Contains("GAME.EXE", confContent);
-        messageBox.Verify(m => m.CouldNotFindAFileMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Couldnotfindafilewiththeextensiondefined", "Error", additionalMessageKeys: new[] { "Pleaseeditthissystemto" })), Times.Never);
         messageBox.Verify(m => m.CouldNotLaunchThisGameMessageBoxAsync(It.IsAny<string>()), Times.Never);
     }
 

@@ -6,6 +6,9 @@ using SimpleLauncher.Avalonia.ViewModels;
 using SimpleLauncher.Core.Interfaces;
 using CoreMessageBoxResult = SimpleLauncher.Core.Models.MessageBoxResult;
 using ILogger = Serilog.ILogger;
+#if WINDOWS
+using SimpleLauncher.Core.Models;
+#endif
 
 namespace SimpleLauncher.Avalonia.Services.ContextMenus;
 
@@ -197,7 +200,7 @@ internal class AvaloniaContextMenuService
             _logger.Debug("[AvaloniaContextMenuService] Context menu action '{Action}' invoked for '{File}'",
                 "TakeScreenshot", context.FileNameWithExtension);
             context.MainViewModel.StatusText = GetStatusOrFallback("TakingScreenshot", "Taking screenshot...");
-            await _messageBox.TakeScreenShotMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Info("PressPrintScreentocaptureascreenshot", "Screenshot"));
             await _functions.TakeScreenshotOfSelectedWindowAsync(context);
         });
 #endif

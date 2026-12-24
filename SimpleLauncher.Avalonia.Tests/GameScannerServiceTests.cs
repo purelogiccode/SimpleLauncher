@@ -7,6 +7,7 @@ using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.FileSystem;
 using SimpleLauncher.Core.Services.SanitizeInputString;
 using SimpleLauncher.Core.Services.UnifiedSettings;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -316,7 +317,7 @@ public class GameScannerServiceTests : IDisposable
         Assert.Equal(0, result.ShortcutsCreated);
         Assert.False(result.SystemWasCreated);
         Assert.False(File.Exists(Path.Combine(blockedRoms, "Skyrim.url")));
-        messageBox.Verify(static m => m.MoveToWritableFolderMessageBoxAsync(), Times.Once);
+        messageBox.Verify(static m => m.ShowAsync(UserDialogRequest.Warning("ItlookslikeSimpleLauncherisinstalled", "Warning", additionalMessageKeys: new[] { "Itneedswriteaccesstoitsfolder", "Pleasemovetheapplicationfolder", "Ifpossiblerunitwithadministrative" })), Times.Once);
     }
 
     // ── IgnoredGameNames ──

@@ -336,9 +336,10 @@ script renames it to `SimpleLauncher.exe`.
   format arguments, and the Avalonia adapter resolves them from the JSON packs through
   `MessageBoxLibraryService`. Context-menu media/browser errors, extraction/disk-space notices,
   ISO execution-policy warnings, emulator configuration injection results, editor validation
-  prompts, and search/stats errors now use keyed requests; legacy per-message helpers remain on
-  `IMessageBoxLibraryService` while call sites migrate. `DetectMissingResourceStringsTests` also
-  scans keyed request keys.
+  prompts, search/stats errors, and the remaining pure parameterless notifications now use keyed
+  requests; `UserDialogRequest` compares by value for callers/tests. Legacy parameterized and
+  workflow helpers remain on `IMessageBoxLibraryService` while call sites migrate.
+  `DetectMissingResourceStringsTests` also scans keyed request keys.
   `GamePadController` defers Windows XInput/DirectInput hardware initialization until
   `StartAsync`, so resolving the DI graph or constructing test doubles never probes or acquires a
   gamepad.

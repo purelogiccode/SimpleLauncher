@@ -8,6 +8,7 @@ using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services;
 using SimpleLauncher.Core.Services.PlaySound;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -65,21 +66,21 @@ internal partial class SupportViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(Name))
         {
             _logger.Debug("[Support] Validation failed: Name is empty");
-            await _messageBox.EnterNameMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Info("Pleaseenterthename", "Info"));
             return;
         }
 
         if (string.IsNullOrWhiteSpace(Email))
         {
             _logger.Debug("[Support] Validation failed: Email is empty");
-            await _messageBox.EnterEmailMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Info("Pleaseentertheemail", "Info"));
             return;
         }
 
         if (string.IsNullOrWhiteSpace(SupportRequest))
         {
             _logger.Debug("[Support] Validation failed: SupportRequest is empty");
-            await _messageBox.EnterSupportRequestMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Info("Pleaseenterthedetailsofthesupportrequest", "Info"));
             return;
         }
 
@@ -187,7 +188,7 @@ internal partial class SupportViewModel : ObservableObject
 
                     FormCleared?.Invoke(this, EventArgs.Empty);
 
-                    await _messageBox.SupportRequestSuccessMessageBoxAsync();
+                    await _messageBox.ShowAsync(UserDialogRequest.Info("Supportrequestsentsuccessfully", "Info"));
                 }
                 else
                 {
@@ -200,7 +201,7 @@ internal partial class SupportViewModel : ObservableObject
                     // sees the error dialog, so log at Information to stay out of bug reports.
                     _logger.Information(contextMessage);
 
-                    await _messageBox.SupportRequestSendErrorMessageBoxAsync();
+                    await _messageBox.ShowAsync(UserDialogRequest.Info("Anerroroccurredwhilesendingthesupportrequest", "Error", additionalMessageKeys: ["Thebugwasreportedtothedeveloper"]));
                 }
             }
         }
@@ -209,13 +210,13 @@ internal partial class SupportViewModel : ObservableObject
             // Expected network condition; the user already sees the error dialog.
             _logger.Information(ex, "The support request timed out after 20 seconds");
 
-            await _messageBox.SupportRequestSendErrorMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Info("Anerroroccurredwhilesendingthesupportrequest", "Error", additionalMessageKeys: ["Thebugwasreportedtothedeveloper"]));
         }
         catch (Exception ex)
         {
             _logger.Error(ex, "Error sending the Support Request");
 
-            await _messageBox.SupportRequestSendErrorMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Info("Anerroroccurredwhilesendingthesupportrequest", "Error", additionalMessageKeys: ["Thebugwasreportedtothedeveloper"]));
         }
     }
 }

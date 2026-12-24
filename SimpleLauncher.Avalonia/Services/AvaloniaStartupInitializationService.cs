@@ -5,6 +5,7 @@ using SimpleLauncher.Core.Services;
 using SimpleLauncher.Core.Services.CheckIfDirectoryIsWritable;
 using SimpleLauncher.Core.Services.GamePad;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Services;
 
@@ -124,7 +125,7 @@ internal class AvaloniaStartupInitializationService
             _logger.Debug("Checking if the application directory is writable");
             if (!CheckIfDirectoryIsWritableService.IsWritableDirectory(AppContext.BaseDirectory, _logger))
             {
-                await _messageBox.MoveToWritableFolderMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Warning("ItlookslikeSimpleLauncherisinstalled", "Warning", additionalMessageKeys: ["Itneedswriteaccesstoitsfolder", "Pleasemovetheapplicationfolder", "Ifpossiblerunitwithadministrative"]));
                 _logger.Debug("Application does not have write access");
             }
         }

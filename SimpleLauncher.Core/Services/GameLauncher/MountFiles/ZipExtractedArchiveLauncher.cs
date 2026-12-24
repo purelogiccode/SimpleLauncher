@@ -67,7 +67,7 @@ internal sealed class ZipExtractedArchiveLauncher
             {
                 _logger.Debug($"[MountZipFiles] EBOOT.BIN not found in {extractedDirectory}.");
                 logErrors.Information($"EBOOT.BIN not found inside archive: {resolvedZipFilePath}");
-                await messageBox.CouldNotFindAFileMessageBoxAsync();
+                await messageBox.ShowAsync(UserDialogRequest.Error("Couldnotfindafilewiththeextensiondefined", "Error", additionalMessageKeys: ["Pleaseeditthissystemto"]));
                 return;
             }
 
@@ -113,7 +113,7 @@ internal sealed class ZipExtractedArchiveLauncher
                 _logger.Debug(
                     $"[MountZipFiles] No suitable file found in nested directory structure in {extractedDirectory}.");
                 logErrors.Information($"No launchable file found inside archive: {resolvedZipFilePath}");
-                await messageBox.CouldNotFindAFileMessageBoxAsync();
+                await messageBox.ShowAsync(UserDialogRequest.Error("Couldnotfindafilewiththeextensiondefined", "Error", additionalMessageKeys: ["Pleaseeditthissystemto"]));
                 return;
             }
 

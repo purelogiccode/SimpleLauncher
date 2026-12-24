@@ -2,6 +2,7 @@ using Moq;
 using SimpleLauncher.Avalonia.ViewModels;
 using SimpleLauncher.Core.Interfaces;
 using CoreMessageBoxResult = SimpleLauncher.Core.Models.MessageBoxResult;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -121,7 +122,7 @@ public class RomHistoryViewModelTests
 
             // A corrupt database is treated as "no entry" and falls back gracefully
             // instead of throwing to the UI (CORE-29).
-            messageBox.Verify(m => m.ErrorLoadingRomHistoryMessageBoxAsync(), Times.Never);
+            messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("AnerroroccurredwhileloadingROMhistory", "Error", additionalMessageKeys: new[] { "Theerrorwasreportedtothedeveloper" })), Times.Never);
             messageBox.Verify(m => m.SearchOnlineForRomHistoryMessageBoxAsync(), Times.Once);
         }
         finally

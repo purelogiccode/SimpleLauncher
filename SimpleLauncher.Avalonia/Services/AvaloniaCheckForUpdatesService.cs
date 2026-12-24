@@ -5,6 +5,7 @@ using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services;
 using CoreMessageBoxResult = SimpleLauncher.Core.Models.MessageBoxResult;
 using IApplicationLifetime = SimpleLauncher.Core.Interfaces.IApplicationLifetime;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Services;
 
@@ -253,7 +254,7 @@ internal partial class AvaloniaCheckForUpdatesService
                 // already notified via the message box below — not a bug report.
                 _logger.Information(
                     "Could not determine the latest version (GitHub and the secondary server are unreachable)");
-                await _messageBoxLibrary.ErrorCheckingForUpdatesMessageBoxAsync();
+                await _messageBoxLibrary.ShowAsync(UserDialogRequest.Error("Anerroroccurredwhilecheckingforupdates", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
                 return;
             }
 
@@ -293,7 +294,7 @@ internal partial class AvaloniaCheckForUpdatesService
                 _logger.Error(ex, "Error checking for updates (manual)");
             }
 
-            await _messageBoxLibrary.ErrorCheckingForUpdatesMessageBoxAsync();
+            await _messageBoxLibrary.ShowAsync(UserDialogRequest.Error("Anerroroccurredwhilecheckingforupdates", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
     }
 

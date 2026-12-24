@@ -4,6 +4,7 @@ using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.FileCopy;
 using SimpleLauncher.Core.Services.PlaySound;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -95,9 +96,9 @@ internal partial class SoundConfigurationViewModel : ObservableObject
                 _playSoundEffects.PlayConfiguredSound(NotificationSoundFile);
                 break;
             case false:
-                return _messageBox.NotificationSoundIsDisableMessageBoxAsync();
+                return _messageBox.ShowAsync(UserDialogRequest.Info("NotificationSoundIsDisable", "Info"));
             default:
-                return _messageBox.NoSoundFileIsSelectedMessageBoxAsync();
+                return _messageBox.ShowAsync(UserDialogRequest.Warning("NoSoundFileSelectedWarning", "Warning"));
         }
 
         return Task.CompletedTask;
@@ -117,7 +118,7 @@ internal partial class SoundConfigurationViewModel : ObservableObject
         _settings.CustomNotificationSoundFile = NotificationSoundFile;
         await _settings.SaveAsync();
 
-        await _messageBox.SettingsSavedSuccessfullyMessageBoxAsync();
+        await _messageBox.ShowAsync(UserDialogRequest.Info("SettingsSavedSuccessfully", "Info"));
 
         SaveCompleted?.Invoke(this, EventArgs.Empty);
     }

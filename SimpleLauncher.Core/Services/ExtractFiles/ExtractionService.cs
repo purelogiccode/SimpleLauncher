@@ -183,7 +183,7 @@ public class ExtractionService : IExtractionService
                 var appOwnedDestination = PathHelper.IsPathContainedInBaseFolder(
                     resolvedDestinationFolder, AppDomain.CurrentDomain.BaseDirectory);
                 if (appOwnedDestination)
-                    await _messageBoxLibrary.MoveToWritableFolderMessageBoxAsync();
+                    await _messageBoxLibrary.ShowAsync(UserDialogRequest.Warning("ItlookslikeSimpleLauncherisinstalled", "Warning", additionalMessageKeys: ["Itneedswriteaccesstoitsfolder", "Pleasemovetheapplicationfolder", "Ifpossiblerunitwithadministrative"]));
                 else
                     await _messageBoxLibrary.ExtractionFailedMessageBoxAsync();
 
@@ -1190,7 +1190,7 @@ public class ExtractionService : IExtractionService
         _logger.Error(new FileNotFoundException(notFoundContext), notFoundContext);
         _logger.Debug($"[ValidateAndFindGameFileAsync] Error: {notFoundContext}");
 
-        await _messageBoxLibrary.CouldNotFindAFileMessageBoxAsync(); // This message is now more general.
+        await _messageBoxLibrary.ShowAsync(UserDialogRequest.Error("Couldnotfindafilewiththeextensiondefined", "Error", additionalMessageKeys: ["Pleaseeditthissystemto"])); // This message is now more general.
 
         return null;
     }

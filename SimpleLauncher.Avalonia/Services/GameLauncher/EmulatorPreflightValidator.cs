@@ -56,7 +56,7 @@ internal sealed class EmulatorPreflightValidator
             _logger.Information(
                 "Ootake does not support CHD/ISO/CUE-BIN image files. Launch blocked. File: {Path}",
                 actualFilePath);
-            await _messageBox.OotakeDoesNotSupportImageFilesMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("OotakeemulatordoesnotsupportCHD", "Error"));
             return new EmulatorPreflightResult(false, false, false);
         }
 

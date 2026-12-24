@@ -164,7 +164,7 @@ public class EmulatorLaunchLogicTests : IDisposable
 
         Assert.False(blocked.Allowed);
         Assert.True(allowed.Allowed);
-        messageBox.Verify(m => m.OotakeDoesNotSupportImageFilesMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("OotakeemulatordoesnotsupportCHD", "Error")), Times.Once);
     }
 
     [Fact]

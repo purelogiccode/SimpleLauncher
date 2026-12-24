@@ -112,7 +112,7 @@ internal partial class RomHistoryViewModel : ObservableObject
         {
             const string contextMessage = "An error occurred while loading ROM history.";
             _logger.Error(ex, contextMessage);
-            await _messageBox.ErrorLoadingRomHistoryMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("AnerroroccurredwhileloadingROMhistory", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
     }
 

@@ -36,7 +36,7 @@ public class MessageBoxLibraryServiceThreadingTests
 
             // Store scanners run on the thread pool; the timeout dialog must be marshaled
             // to the UI thread instead of constructing an Avalonia window on the worker.
-            var dialogTask = Task.Run(() => service.ShowImageDownloadTimeoutMessageBoxAsync());
+            var dialogTask = Task.Run(() => service.ShowAsync(UserDialogRequest.Warning("SimpleLauncherCouldNotDownloadImages", "ImageDownloadError", additionalMessageKeys: new[] { "ThisMayBeDueToCountryFirewallRestrictions", "PleaseTryAgainBehindAVpn" })));
 
             dialog = await WaitForDialogAsync(owner, dialogTask);
             HeadlessAvalonia.RunOnUiThread(dialog.Close);

@@ -610,7 +610,7 @@ public class MainViewModelQuickActionsTests : IDisposable
 
         // The warning must not replace the currently displayed system with an empty grid.
         Assert.Equal(loadedCount, _viewModel.Games.Count);
-        _messageBox.Verify(m => m.EnterSearchQueryMessageBoxAsync(), Times.Once);
+        _messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Warning("Pleaseenterasearchquery", "Warning")), Times.Once);
     }
 
     [Fact]

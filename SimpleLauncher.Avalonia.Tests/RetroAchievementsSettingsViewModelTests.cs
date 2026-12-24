@@ -8,6 +8,7 @@ using SimpleLauncher.Avalonia.ViewModels;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.RetroAchievements;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -123,7 +124,7 @@ public class RetroAchievementsSettingsViewModelTests
         vm.Username = "";
         vm.Password = "";
         await vm.ConfigureEmulatorCommand.ExecuteAsync("RetroArch");
-        messageBox.Verify(m => m.EnterUsernamePasswordMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Warning("EnterUsernamePassword", "MissingInformation")), Times.Once);
     }
 
     [Fact]
@@ -133,7 +134,7 @@ public class RetroAchievementsSettingsViewModelTests
         vm.Username = "user";
         vm.Password = "   ";
         await vm.ConfigureEmulatorCommand.ExecuteAsync("PCSX2");
-        messageBox.Verify(m => m.EnterUsernamePasswordMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Warning("EnterUsernamePassword", "MissingInformation")), Times.Once);
     }
 
     [Fact]
@@ -149,7 +150,7 @@ public class RetroAchievementsSettingsViewModelTests
         await vm.ConfigureEmulatorCommand.ExecuteAsync("RetroArch");
 
         configurator.Verify(c => c.ConfigureRetroArch(@"C:\emu\retroarch.exe", "user", "pass"), Times.Once);
-        messageBox.Verify(m => m.EmulatorConfiguredSuccessfullyMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Emulatorconfiguredsuccessfullyfor", "Success")), Times.Once);
     }
 
     [Fact]
@@ -173,7 +174,7 @@ public class RetroAchievementsSettingsViewModelTests
 
         Assert.Equal("newToken", settings.RaToken);
         configurator.Verify(c => c.ConfigurePcsx2(@"C:\emu\pcsx2.exe", "user", "newToken"), Times.Once);
-        messageBox.Verify(m => m.EmulatorConfiguredSuccessfullyMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Emulatorconfiguredsuccessfullyfor", "Success")), Times.Once);
     }
 
     [Fact]
@@ -186,8 +187,8 @@ public class RetroAchievementsSettingsViewModelTests
 
         await vm.ConfigureEmulatorCommand.ExecuteAsync("PCSX2");
 
-        messageBox.Verify(m => m.FailedToLoginToRetroAchievementsMessageBoxAsync(), Times.Once);
-        messageBox.Verify(m => m.EmulatorConfiguredSuccessfullyMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("FailedtologintoRetroAchievements", "LoginFailed")), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Emulatorconfiguredsuccessfullyfor", "Success")), Times.Never);
     }
 
     [Fact]
@@ -209,7 +210,7 @@ public class RetroAchievementsSettingsViewModelTests
 
         Assert.False(httpCalled);
         configurator.Verify(c => c.ConfigureDuckStation(It.IsAny<string>(), "user", "existingToken"), Times.Once);
-        messageBox.Verify(m => m.EmulatorConfiguredSuccessfullyMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Emulatorconfiguredsuccessfullyfor", "Success")), Times.Once);
     }
 
     [Fact]
@@ -266,8 +267,8 @@ public class RetroAchievementsSettingsViewModelTests
 
         await vm.ConfigureEmulatorCommand.ExecuteAsync("Flycast");
 
-        messageBox.Verify(m => m.FailedToConfigureTheEmulatorMessageBoxAsync(), Times.Once);
-        messageBox.Verify(m => m.EmulatorConfiguredSuccessfullyMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Failedtoconfiguretheemulator", "ConfigurationFailed")), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Emulatorconfiguredsuccessfullyfor", "Success")), Times.Never);
     }
 
     [Fact]
@@ -282,8 +283,8 @@ public class RetroAchievementsSettingsViewModelTests
 
         await vm.ConfigureEmulatorCommand.ExecuteAsync("BizHawk");
 
-        messageBox.Verify(m => m.AnErrorOccurredWhileConfiguringTheEmulatorMessageBoxAsync(), Times.Once);
-        messageBox.Verify(m => m.EmulatorConfiguredSuccessfullyMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Anerroroccurredwhileconfiguringtheemulator", "Error")), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Emulatorconfiguredsuccessfullyfor", "Success")), Times.Never);
     }
 
     [Theory]

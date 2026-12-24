@@ -315,7 +315,7 @@ internal partial class RetroAchievementsViewModel : ObservableObject
 
         if (fromDate > toDate)
         {
-            await _messageBox.ErrorMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("Therewasanerror", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
             return;
         }
 

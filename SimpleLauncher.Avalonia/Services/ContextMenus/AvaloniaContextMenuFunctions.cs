@@ -305,7 +305,7 @@ internal class AvaloniaContextMenuFunctions(
             if (string.IsNullOrEmpty(fileNameWithoutExtension))
             {
                 _logErrors.Debug("[RA Service] File name without extension is empty");
-                await _messageBox.ErrorMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("Therewasanerror", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
                 return;
             }
 
@@ -367,7 +367,7 @@ internal class AvaloniaContextMenuFunctions(
                 // Expected user condition (the file was moved/deleted): Information so it
                 // never reaches the bug-report sink.
                 _logErrors.Information($"[RA Service] File not found at {context.FilePath}");
-                await _messageBox.CouldNotFindAFileMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("Couldnotfindafilewiththeextensiondefined", "Error", additionalMessageKeys: ["Pleaseeditthissystemto"]));
                 return;
             }
 
@@ -660,12 +660,12 @@ internal class AvaloniaContextMenuFunctions(
             // Expected race: the selected emulator window closed between selection and
             // capture — user timing, not an app bug.
             _logErrors.Information(ex, "[TakeScreenshotOfSelectedWindow] There was a problem saving the screenshot");
-            await _messageBox.CouldNotSaveScreenshotMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("Failedtosavescreenshot", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
         catch (Exception ex)
         {
             _logErrors.Error(ex, "[TakeScreenshotOfSelectedWindow] There was a problem saving the screenshot");
-            await _messageBox.CouldNotSaveScreenshotMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("Failedtosavescreenshot", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
 #endif
     }
@@ -741,7 +741,7 @@ internal class AvaloniaContextMenuFunctions(
         if (!AvaloniaWindowCapture.CaptureRectangleToPng(rectangle.Left, rectangle.Top, width, height, screenshotPath,
                 _logErrors))
         {
-            await _messageBox.CouldNotSaveScreenshotMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("Failedtosavescreenshot", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
             return;
         }
 

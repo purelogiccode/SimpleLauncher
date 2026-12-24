@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -126,7 +127,7 @@ internal partial class SetFuzzyMatchingViewModel : ObservableObject
             _logger.Error(ex, contextMessage);
 
             // Notify the user
-            await _messageBox.FuzzyMatchingErrorFailToSetThresholdMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("SetFuzzyMatchingThresholdFailureMessageBoxText", "Error"));
             // Do not close the window on error
         }
     }

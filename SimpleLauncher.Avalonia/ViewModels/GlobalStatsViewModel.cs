@@ -388,7 +388,7 @@ internal class GlobalStatsViewModel : ObservableObject, IDisposable
         {
             var systemStatsList = SystemStats.ToList();
             await File.WriteAllTextAsync(savePath, GenerateReportText(_globalStats, systemStatsList));
-            await _messageBox.ReportSavedMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Info("Reportsavedsuccessfully", "Success"));
         }
         catch (Exception ex)
         {

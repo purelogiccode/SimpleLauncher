@@ -230,7 +230,7 @@ internal partial class InjectDuckStationConfigViewModel : ObservableObject
         }
         catch (DuckStationPermissionException)
         {
-            await _messageBox.FailedToInjectDuckStationConfigurationMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("FailedToInjectDuckStationConfiguration", "InjectionFailed"));
             throw;
         }
         catch (InvalidOperationException ex)

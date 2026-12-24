@@ -2,6 +2,7 @@ using Moq;
 using SimpleLauncher.Avalonia.ViewModels;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -61,8 +62,8 @@ public class SoundConfigurationViewModelTests
 
         await vm.PlayCurrentSoundCommand.ExecuteAsync(null);
 
-        messageBox.Verify(m => m.NotificationSoundIsDisableMessageBoxAsync(), Times.Once);
-        messageBox.Verify(m => m.NoSoundFileIsSelectedMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("NotificationSoundIsDisable", "Info")), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Warning("NoSoundFileSelectedWarning", "Warning")), Times.Never);
     }
 
     [Fact]
@@ -74,8 +75,8 @@ public class SoundConfigurationViewModelTests
 
         await vm.PlayCurrentSoundCommand.ExecuteAsync(null);
 
-        messageBox.Verify(m => m.NoSoundFileIsSelectedMessageBoxAsync(), Times.Once);
-        messageBox.Verify(m => m.NotificationSoundIsDisableMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Warning("NoSoundFileSelectedWarning", "Warning")), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("NotificationSoundIsDisable", "Info")), Times.Never);
     }
 
     [Fact]
@@ -105,7 +106,7 @@ public class SoundConfigurationViewModelTests
         Assert.True(settings.EnableNotificationSound);
         Assert.Equal("custom.mp3", settings.CustomNotificationSoundFile);
         Assert.True(saved);
-        messageBox.Verify(m => m.SettingsSavedSuccessfullyMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("SettingsSavedSuccessfully", "Info")), Times.Once);
     }
 
     [Fact]

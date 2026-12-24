@@ -2,6 +2,7 @@ using Moq;
 using SimpleLauncher.Avalonia.ViewModels;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -51,7 +52,7 @@ public class SetGamepadDeadZoneViewModelTests
         Assert.Equal(0.2f, settings.DeadZoneX);
         Assert.Equal(0.1f, settings.DeadZoneY);
         Assert.True(saved);
-        messageBox.Verify(m => m.DeadZonesSavedMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("DeadZonevaluessavedsuccessfully", "Info")), Times.Once);
     }
 
     [Fact]
@@ -71,7 +72,7 @@ public class SetGamepadDeadZoneViewModelTests
         Assert.Equal(SettingsManagerService.DefaultDeadZoneY, vm.DeadZoneY);
         Assert.Equal(SettingsManagerService.DefaultDeadZoneX, settings.DeadZoneX);
         Assert.Equal(SettingsManagerService.DefaultDeadZoneY, settings.DeadZoneY);
-        messageBox.Verify(m => m.DeadZonesRevertedMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("DeadZonesRevertedToDefaultValues", "Info")), Times.Once);
         Assert.True(closed);
     }
 

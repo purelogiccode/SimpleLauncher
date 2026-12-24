@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using SimpleLauncher.Avalonia.Services.RetroAchievements;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -98,7 +99,7 @@ internal partial class RetroAchievementsSettingsViewModel : ObservableObject
 
             if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
             {
-                await _messageBox.EnterUsernamePasswordMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Warning("EnterUsernamePassword", "MissingInformation"));
                 return;
             }
 
@@ -118,7 +119,7 @@ internal partial class RetroAchievementsSettingsViewModel : ObservableObject
                     }
                     else
                     {
-                        await _messageBox.FailedToLoginToRetroAchievementsMessageBoxAsync();
+                        await _messageBox.ShowAsync(UserDialogRequest.Error("FailedtologintoRetroAchievements", "LoginFailed"));
                         return;
                     }
                 }
@@ -144,13 +145,13 @@ internal partial class RetroAchievementsSettingsViewModel : ObservableObject
                 }
 
                 if (success)
-                    await _messageBox.EmulatorConfiguredSuccessfullyMessageBoxAsync();
+                    await _messageBox.ShowAsync(UserDialogRequest.Info("Emulatorconfiguredsuccessfullyfor", "Success"));
                 else
-                    await _messageBox.FailedToConfigureTheEmulatorMessageBoxAsync();
+                    await _messageBox.ShowAsync(UserDialogRequest.Error("Failedtoconfiguretheemulator", "ConfigurationFailed"));
             }
             catch (Exception ex)
             {
-                await _messageBox.AnErrorOccurredWhileConfiguringTheEmulatorMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("Anerroroccurredwhileconfiguringtheemulator", "Error"));
                 _logger.Error(ex, $"Failed to configure {emulatorName}.");
             }
         }

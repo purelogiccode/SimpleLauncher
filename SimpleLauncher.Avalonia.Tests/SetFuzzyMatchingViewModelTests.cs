@@ -2,6 +2,7 @@ using Moq;
 using SimpleLauncher.Avalonia.ViewModels;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -68,7 +69,7 @@ public class SetFuzzyMatchingViewModelTests
 
         Assert.Equal(SetFuzzyMatchingViewModel.MaximumThreshold, settings.FuzzyMatchingThreshold);
         Assert.True(saved);
-        messageBox.Verify(m => m.FuzzyMatchingErrorFailToSetThresholdMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("SetFuzzyMatchingThresholdFailureMessageBoxText", "Error")), Times.Never);
     }
 
     [Fact]
@@ -83,7 +84,7 @@ public class SetFuzzyMatchingViewModelTests
 
         Assert.Equal(0.85, settings.FuzzyMatchingThreshold);
         Assert.True(saved);
-        messageBox.Verify(m => m.FuzzyMatchingErrorFailToSetThresholdMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("SetFuzzyMatchingThresholdFailureMessageBoxText", "Error")), Times.Never);
     }
 
     [Fact]

@@ -177,7 +177,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                         _logger.Debug($"[DosBoxLaunchStrategy] No game file (conf/bat/exe/com) found in {workingDir}");
                         // Expected user-input condition (archive contains no DOS executable): not a bug.
                         _logger.Information($"No DOS game executable found in: {context.ResolvedFilePath}");
-                        await _messageBox.CouldNotFindAFileMessageBoxAsync();
+                        await _messageBox.ShowAsync(UserDialogRequest.Error("Couldnotfindafilewiththeextensiondefined", "Error", additionalMessageKeys: ["Pleaseeditthissystemto"]));
                         return;
                     }
 
@@ -421,7 +421,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                             $"[DosBoxLaunchStrategy] No game file (conf/bat/exe/com) found on mounted ISO at {mountPath}");
                         // Expected user-input condition (ISO contains no DOS executable): not a bug.
                         _logger.Information($"No DOS game executable found in ISO: {context.ResolvedFilePath}");
-                        await _messageBox.CouldNotFindAFileMessageBoxAsync();
+                        await _messageBox.ShowAsync(UserDialogRequest.Error("Couldnotfindafilewiththeextensiondefined", "Error", additionalMessageKeys: ["Pleaseeditthissystemto"]));
                         return;
                     case 1:
                         selectedFile = gameFiles[0];
@@ -548,7 +548,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                 _logger.Debug($"[DosBoxLaunchStrategy] No game file (bat/exe/com) found in ISO image at {isoPath}");
                 // Expected user-input condition (ISO contains no DOS executable): not a bug.
                 _logger.Information($"No DOS game executable found in ISO: {isoPath}");
-                await _messageBox.CouldNotFindAFileMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("Couldnotfindafilewiththeextensiondefined", "Error", additionalMessageKeys: ["Pleaseeditthissystemto"]));
                 return;
             }
 
@@ -625,7 +625,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                     $"[DosBoxLaunchStrategy] No game file (conf/bat/exe/com) found on mounted CHD at {mountPath}");
                 // Expected user-input condition (CHD contains no DOS executable): not a bug.
                 _logger.Information($"No DOS game executable found in CHD: {context.ResolvedFilePath}");
-                await _messageBox.CouldNotFindAFileMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("Couldnotfindafilewiththeextensiondefined", "Error", additionalMessageKeys: ["Pleaseeditthissystemto"]));
                 return;
             }
 
@@ -735,7 +735,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                 _logger.Debug($"[DosBoxLaunchStrategy] No game file (bat/exe/com) found in CHD image at {listingPath}");
                 // Expected user-input condition (image contains no DOS executable): not a bug.
                 _logger.Information($"No DOS game executable found in CHD: {chdPath}");
-                await _messageBox.CouldNotFindAFileMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("Couldnotfindafilewiththeextensiondefined", "Error", additionalMessageKeys: ["Pleaseeditthissystemto"]));
                 return;
             }
 

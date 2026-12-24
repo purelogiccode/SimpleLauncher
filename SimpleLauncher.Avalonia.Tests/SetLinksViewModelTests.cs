@@ -3,6 +3,7 @@ using Moq;
 using SimpleLauncher.Avalonia.ViewModels;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -57,7 +58,7 @@ public class SetLinksViewModelTests
 
         Assert.Equal(DefaultYouTube, settings.VideoUrl);
         Assert.Equal(DefaultIgdb, settings.InfoUrl);
-        messageBox.Verify(m => m.LinksSavedMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Linkssavedsuccessfully", "Info")), Times.Once);
     }
 
     [Fact]
@@ -91,7 +92,7 @@ public class SetLinksViewModelTests
 
         Assert.Equal(DefaultYouTube, vm.VideoUrl);
         Assert.Equal(DefaultIgdb, vm.InfoUrl);
-        messageBox.Verify(m => m.LinksRevertedMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("Linksrevertedtodefaultvalues", "Info")), Times.Once);
         Assert.True(closed);
     }
 

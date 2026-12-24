@@ -151,7 +151,7 @@ internal class GameScannerService
             var imagesReady = TryEnsureDirectory(_windowsImagesPath, "images", _logger);
 
             if (!romsWritable || !imagesReady)
-                await _messageBoxLibrary.MoveToWritableFolderMessageBoxAsync();
+                await _messageBoxLibrary.ShowAsync(UserDialogRequest.Warning("ItlookslikeSimpleLauncherisinstalled", "Warning", additionalMessageKeys: ["Itneedswriteaccesstoitsfolder", "Pleasemovetheapplicationfolder", "Ifpossiblerunitwithadministrative"]));
 
             if (!romsWritable)
             {
@@ -477,7 +477,7 @@ internal class GameScannerService
                     if (attempt == 1 && !_timeoutMessageShown)
                     {
                         _timeoutMessageShown = true;
-                        await _messageBoxLibrary.ShowImageDownloadTimeoutMessageBoxAsync();
+                        await _messageBoxLibrary.ShowAsync(UserDialogRequest.Warning("SimpleLauncherCouldNotDownloadImages", "ImageDownloadError", additionalMessageKeys: ["ThisMayBeDueToCountryFirewallRestrictions", "PleaseTryAgainBehindAVpn"]));
                     }
                 }
             }

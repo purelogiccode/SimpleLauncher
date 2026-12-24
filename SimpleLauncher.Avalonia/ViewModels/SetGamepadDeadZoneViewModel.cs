@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -76,7 +77,7 @@ internal partial class SetGamepadDeadZoneViewModel : ObservableObject
             _settingsManager.DeadZoneY = (float)DeadZoneY;
             await _settingsManager.SaveAsync();
 
-            await _messageBox.DeadZonesSavedMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Info("DeadZonevaluessavedsuccessfully", "Info"));
 
             SaveCompleted?.Invoke(this, EventArgs.Empty);
         }
@@ -103,7 +104,7 @@ internal partial class SetGamepadDeadZoneViewModel : ObservableObject
         DeadZoneX = SettingsManagerService.DefaultDeadZoneX;
         DeadZoneY = SettingsManagerService.DefaultDeadZoneY;
 
-        await _messageBox.DeadZonesRevertedMessageBoxAsync();
+        await _messageBox.ShowAsync(UserDialogRequest.Info("DeadZonesRevertedToDefaultValues", "Info"));
 
         CloseRequested?.Invoke(this, EventArgs.Empty);
     }

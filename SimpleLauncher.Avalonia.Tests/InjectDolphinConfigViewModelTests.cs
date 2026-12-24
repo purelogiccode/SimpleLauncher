@@ -5,6 +5,7 @@ using SimpleLauncher.Avalonia.Services.SystemManager;
 using SimpleLauncher.Avalonia.ViewModels;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -99,7 +100,7 @@ public class InjectDolphinConfigViewModelTests : IDisposable
     public async Task Save_InjectsPortableIniAndCloses()
     {
         _settings.Dolphin.GfxBackend = "Vulkan";
-        _messageBox.Setup(m => m.DolphinConfigurationSavedSuccessfullyMessageBoxAsync()).Returns(Task.CompletedTask);
+        _messageBox.Setup(m => m.ShowAsync(UserDialogRequest.Info("DolphinConfigurationSavedSuccessfully", "Success"))).Returns(Task.CompletedTask);
 
         var vm = CreateViewModel();
         vm.Initialize(_fakeExe, true);
@@ -113,7 +114,7 @@ public class InjectDolphinConfigViewModelTests : IDisposable
         Assert.True(File.Exists(iniPath), "Dolphin.ini should have been injected next to the portable emulator");
         Assert.Contains("Vulkan", File.ReadAllText(iniPath), StringComparison.OrdinalIgnoreCase);
         Assert.True(raised, "Save should request window close");
-        _messageBox.Verify(m => m.DolphinConfigurationSavedSuccessfullyMessageBoxAsync(), Times.Once);
+        _messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("DolphinConfigurationSavedSuccessfully", "Success")), Times.Once);
     }
 
     [Fact]

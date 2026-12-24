@@ -71,7 +71,7 @@ internal class DuckStationConfigHandler : IEmulatorConfigHandler
                         // Expected user-environment condition (the Documents\DuckStation folder could
                         // not be created or written). Show guidance but let the game launch with the
                         // emulator's default settings instead of aborting the launch pipeline.
-                        await _messageBox.FailedToInjectDuckStationConfigurationMessageBoxAsync();
+                        await _messageBox.ShowAsync(UserDialogRequest.Error("FailedToInjectDuckStationConfiguration", "InjectionFailed"));
                     }
                 }
             }

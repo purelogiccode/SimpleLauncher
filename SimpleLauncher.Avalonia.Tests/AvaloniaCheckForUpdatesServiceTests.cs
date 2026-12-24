@@ -6,6 +6,7 @@ using Moq;
 using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Core.Interfaces;
 using CoreMessageBoxResult = SimpleLauncher.Core.Models.MessageBoxResult;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -396,7 +397,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
         await service.ManualCheckForUpdatesAsync(null);
 
         messageBox.Verify(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), "9.9.9.0"), Times.Once);
-        messageBox.Verify(m => m.ErrorCheckingForUpdatesMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Anerroroccurredwhilecheckingforupdates", "Error", additionalMessageKeys: new[] { "Theerrorwasreportedtothedeveloper" })), Times.Never);
         messageBox.Verify(m => m.InstallUpdateManuallyMessageBoxAsync(), Times.Once); // updater zip is not a valid zip
     }
 
@@ -450,7 +451,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
         logger.Verify(l => l.Warning(It.IsAny<string>()), Times.Never);
         messageBox.Verify(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), It.IsAny<string>()),
             Times.Never);
-        messageBox.Verify(m => m.ErrorCheckingForUpdatesMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Anerroroccurredwhilecheckingforupdates", "Error", additionalMessageKeys: new[] { "Theerrorwasreportedtothedeveloper" })), Times.Never);
         lifetime.Verify(m => m.Shutdown(), Times.Never);
     }
 
@@ -462,7 +463,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
 
         await service.ManualCheckForUpdatesAsync(null);
 
-        messageBox.Verify(m => m.ErrorCheckingForUpdatesMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Anerroroccurredwhilecheckingforupdates", "Error", additionalMessageKeys: new[] { "Theerrorwasreportedtothedeveloper" })), Times.Once);
         messageBox.Verify(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 
@@ -476,7 +477,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
 
         await service.ManualCheckForUpdatesAsync(null);
 
-        messageBox.Verify(m => m.ErrorCheckingForUpdatesMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Anerroroccurredwhilecheckingforupdates", "Error", additionalMessageKeys: new[] { "Theerrorwasreportedtothedeveloper" })), Times.Once);
     }
 
     [Fact]
@@ -487,7 +488,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
 
         await service.ManualCheckForUpdatesAsync(null);
 
-        messageBox.Verify(m => m.ErrorCheckingForUpdatesMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Anerroroccurredwhilecheckingforupdates", "Error", additionalMessageKeys: new[] { "Theerrorwasreportedtothedeveloper" })), Times.Once);
     }
 
     private sealed class FakeMessageHandler : HttpMessageHandler

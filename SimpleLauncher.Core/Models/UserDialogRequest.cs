@@ -167,6 +167,42 @@ public sealed record UserDialogRequest
         return resolveLocalized(TitleKey);
     }
 
+    /// <summary>
+    ///     Compares two dialog requests by value, including the message key sequence and
+    ///     format arguments, so equivalent requests match in tests and callers.
+    /// </summary>
+    /// <param name="other">The request to compare with.</param>
+    /// <returns>True when both requests describe the same dialog.</returns>
+    public bool Equals(UserDialogRequest? other)
+    {
+        if (other is null) return false;
+        if (ReferenceEquals(this, other)) return true;
+        return Buttons == other.Buttons &&
+               Image == other.Image &&
+               string.Equals(MessageKey, other.MessageKey, StringComparison.Ordinal) &&
+               string.Equals(TitleKey, other.TitleKey, StringComparison.Ordinal) &&
+               AdditionalMessageKeys.SequenceEqual(other.AdditionalMessageKeys, StringComparer.Ordinal) &&
+               Arguments.SequenceEqual(other.Arguments);
+    }
+
+    /// <summary>
+    ///     Computes a content-based hash code matching <see cref="Equals(UserDialogRequest?)" />.
+    /// </summary>
+    /// <returns>The request's hash code.</returns>
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(MessageKey, StringComparer.Ordinal);
+        hash.Add(TitleKey, StringComparer.Ordinal);
+        hash.Add(Buttons);
+        hash.Add(Image);
+        foreach (var key in AdditionalMessageKeys)
+            hash.Add(key, StringComparer.Ordinal);
+        foreach (var argument in Arguments)
+            hash.Add(argument);
+        return hash.ToHashCode();
+    }
+
     private string Format(string template)
     {
         return Arguments.Count == 0

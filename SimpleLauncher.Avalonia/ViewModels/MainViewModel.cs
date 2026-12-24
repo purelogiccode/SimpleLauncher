@@ -1454,7 +1454,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
             {
                 StatusText = _localization.GetString("Enterasearchquery", "Enter a search query.");
                 if (_messageBox != null)
-                    await _messageBox.EnterSearchQueryMessageBoxAsync();
+                    await _messageBox.ShowAsync(UserDialogRequest.Warning("Pleaseenterasearchquery", "Warning"));
             }
 
             return;

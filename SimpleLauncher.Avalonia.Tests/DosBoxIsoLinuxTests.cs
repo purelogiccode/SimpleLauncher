@@ -74,7 +74,7 @@ public class DosBoxIsoLinuxTests : IDisposable
         mountIso.Verify(m => m.ExecutePowerShellDismountCommandAsync(
             It.IsAny<string>(), It.IsAny<ILogger>(), It.IsAny<IMessageBoxLibraryService>()), Times.Never);
         messageBox.Verify(m => m.ThereWasAnErrorMountingTheFileMessageBoxAsync(It.IsAny<int?>()), Times.Never);
-        messageBox.Verify(m => m.CouldNotFindAFileMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Couldnotfindafilewiththeextensiondefined", "Error", additionalMessageKeys: new[] { "Pleaseeditthissystemto" })), Times.Never);
         messageBox.Verify(m => m.ThereWasAnErrorLaunchingThisGameMessageBoxAsync(It.IsAny<string>()), Times.Never);
         messageBox.Verify(m => m.CouldNotLaunchThisGameMessageBoxAsync(It.IsAny<string>()), Times.Never);
     }
@@ -112,7 +112,7 @@ public class DosBoxIsoLinuxTests : IDisposable
 
         await strategy.ExecuteAsync(CreateContext(isoPath), launcher.Object);
 
-        messageBox.Verify(m => m.CouldNotFindAFileMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Couldnotfindafilewiththeextensiondefined", "Error", additionalMessageKeys: new[] { "Pleaseeditthissystemto" })), Times.Once);
         messageBox.Verify(m => m.ThereWasAnErrorMountingTheFileMessageBoxAsync(It.IsAny<int?>()), Times.Never);
         mountIso.Verify(m => m.ExecutePowerShellMountCommandAsync(
             It.IsAny<string>(), It.IsAny<ILogger>(), It.IsAny<IMessageBoxLibraryService>()), Times.Never);

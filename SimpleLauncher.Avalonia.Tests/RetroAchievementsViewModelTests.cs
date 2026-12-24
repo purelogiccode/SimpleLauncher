@@ -8,6 +8,7 @@ using SimpleLauncher.Avalonia.ViewModels;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.RetroAchievements;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -409,7 +410,7 @@ public class RetroAchievementsViewModelTests
         vm.FromDate = DateTime.Today;
         vm.ToDate = DateTime.Today.AddDays(-1);
         await vm.FetchUnlocksCommand.ExecuteAsync(null);
-        mb.Verify(m => m.ErrorMessageBoxAsync(), Times.Once);
+        mb.Verify(m => m.ShowAsync(UserDialogRequest.Error("Therewasanerror", "Error", additionalMessageKeys: new[] { "Theerrorwasreportedtothedeveloper" })), Times.Once);
     }
 
     [Fact]

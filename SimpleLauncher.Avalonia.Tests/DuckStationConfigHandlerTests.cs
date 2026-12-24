@@ -71,6 +71,6 @@ public class DuckStationConfigHandlerTests : IDisposable
         var shouldRun = await handler.HandleConfigurationAsync(context);
 
         Assert.True(shouldRun, "A configuration permission failure must not abort the game launch.");
-        messageBox.Verify(m => m.FailedToInjectDuckStationConfigurationMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("FailedToInjectDuckStationConfiguration", "InjectionFailed")), Times.Once);
     }
 }

@@ -2,6 +2,7 @@ using Moq;
 using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Avalonia.Services.ContextMenus;
 using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -39,8 +40,8 @@ public class TakeScreenshotPlatformTests
         logger.Verify(l => l.Error(It.IsAny<string>()), Times.Never);
         logger.Verify(l => l.Error(It.IsAny<Exception>(), It.IsAny<string>()), Times.Never);
 
-        messageBox.Verify(m => m.ErrorMessageBoxAsync(), Times.Never);
-        messageBox.Verify(m => m.TakeScreenShotMessageBoxAsync(), Times.Never);
-        messageBox.Verify(m => m.CouldNotSaveScreenshotMessageBoxAsync(), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Therewasanerror", "Error", additionalMessageKeys: new[] { "Theerrorwasreportedtothedeveloper" })), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Info("PressPrintScreentocaptureascreenshot", "Screenshot")), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Failedtosavescreenshot", "Error", additionalMessageKeys: new[] { "Theerrorwasreportedtothedeveloper" })), Times.Never);
     }
 }

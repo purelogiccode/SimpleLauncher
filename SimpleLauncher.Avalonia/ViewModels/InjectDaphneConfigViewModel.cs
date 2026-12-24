@@ -111,7 +111,7 @@ internal partial class InjectDaphneConfigViewModel : ObservableObject
         {
             ShouldRun = true;
             _logger.Error(ex, "Error saving Daphne configuration");
-            await _messageBox.ErrorMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("Therewasanerror", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
     }
 

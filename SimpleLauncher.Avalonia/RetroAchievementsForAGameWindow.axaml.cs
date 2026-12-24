@@ -321,7 +321,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
             {
                 // Log and potentially inform the user if the image source is not a valid URI
                 _logger.Warning("Clicked image has no valid URI source to display in viewer");
-                await _messageBox.ErrorMessageBoxAsync(); // Generic error for the user
+                await _messageBox.ShowAsync(UserDialogRequest.Error("Therewasanerror", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"])); // Generic error for the user
             }
         }
         catch (Exception ex)
@@ -1094,7 +1094,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
             if (fromDate > toDate)
             {
-                await _messageBox.ErrorMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("Therewasanerror", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
                 return; // Exit without fetching
             }
 

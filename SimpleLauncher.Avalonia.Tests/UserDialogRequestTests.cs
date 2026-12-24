@@ -72,14 +72,14 @@ public class UserDialogRequestTests
     public void RejectsMissingAdditionalMessageKey()
     {
         Assert.ThrowsAny<ArgumentException>(() =>
-            new UserDialogRequest("MessageKey", "TitleKey", additionalMessageKeys: ["ValidKey", " "]));
+            new UserDialogRequest("MessageKey", "TitleKey", additionalMessageKeys: new[] { "ValidKey", " " }));
     }
 
     [Fact]
     public void ResolveMessageJoinsAdditionalKeysAsParagraphs()
     {
         var request = new UserDialogRequest("FirstKey", "TitleKey",
-            additionalMessageKeys: ["SecondKey", "ThirdKey"]);
+            additionalMessageKeys: new[] { "SecondKey", "ThirdKey" });
         var localized = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["FirstKey"] = "First paragraph.",
@@ -96,7 +96,7 @@ public class UserDialogRequestTests
     public void ResolveMessageFormatsArgumentsInEveryPart()
     {
         var request = new UserDialogRequest("CountKey", "TitleKey",
-            additionalMessageKeys: ["DetailKey"],
+            additionalMessageKeys: new[] { "DetailKey" },
             arguments: [3, "PlayStation"]);
         var localized = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -144,5 +144,20 @@ public class UserDialogRequestTests
         var request = UserDialogRequest.Info("MessageKey", "TitleKey");
 
         Assert.Throws<ArgumentNullException>(() => request.ResolveTitle(null!));
+    }
+
+    [Fact]
+    public void EqualityComparesMessagePartsAndArgumentsByContent()
+    {
+        var first = new UserDialogRequest("MessageKey", "TitleKey",
+            MessageBoxButton.YesNo, MessageBoxImage.Warning, ["ExtraKey"], [3, "PlayStation"]);
+        var second = new UserDialogRequest("MessageKey", "TitleKey",
+            MessageBoxButton.YesNo, MessageBoxImage.Warning, ["ExtraKey"], [3, "PlayStation"]);
+        var different = new UserDialogRequest("MessageKey", "TitleKey",
+            MessageBoxButton.YesNo, MessageBoxImage.Warning, ["OtherKey"], [3, "PlayStation"]);
+
+        Assert.Equal(first, second);
+        Assert.Equal(first.GetHashCode(), second.GetHashCode());
+        Assert.NotEqual(first, different);
     }
 }
