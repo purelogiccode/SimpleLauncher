@@ -437,7 +437,8 @@ public class RetroAchievementsHashScanner : IRetroAchievementsHashScanner
             }
 
             var (extractedGameFilePath, extractedTempDirPath) =
-                await _extractionService.ExtractToTempAndGetLaunchFileAsync(archivePath, fileFormatsToLaunch);
+                await _extractionService.ExtractToTempAndGetLaunchFileAsync(archivePath, fileFormatsToLaunch,
+                    cancellationToken);
             tempExtractionPath = extractedTempDirPath;
 
             if (string.IsNullOrEmpty(extractedGameFilePath))

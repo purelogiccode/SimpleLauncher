@@ -193,6 +193,96 @@ public class ExtractionServiceTests
     }
 
     [Fact]
+    public async Task ExtractToFolderAsync_PreCancelled_ThrowsWithoutPrompt()
+    {
+        var messageBox = TestDependencies.MessageBox();
+        var service = new ExtractionService(messageBox.Object, TestDependencies.Logger().Object);
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.ExtractToFolderAsync("unused.zip", "unused-destination", cts.Token));
+
+        messageBox.Verify(m => m.ShowAsync(It.IsAny<UserDialogRequest>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ExtractToFolderAsync_CancelledDuringLockRetry_ThrowsWithoutPrompt()
+    {
+        var folder = Directory.CreateTempSubdirectory("sl-extract-cancel-lock-");
+        try
+        {
+            var archivePath = Path.Combine(folder.FullName, "locked.zip");
+            await File.WriteAllTextAsync(archivePath, "archive");
+            await using var lockedArchive = new FileStream(archivePath, FileMode.Open, FileAccess.Read,
+                FileShare.None);
+            var messageBox = TestDependencies.MessageBox();
+            var service = new ExtractionService(messageBox.Object, TestDependencies.Logger().Object);
+            using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(60));
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                service.ExtractToFolderAsync(archivePath, Path.Combine(folder.FullName, "out"), cts.Token));
+
+            messageBox.Verify(m => m.ShowAsync(It.IsAny<UserDialogRequest>()), Times.Never);
+        }
+        finally
+        {
+            Directory.Delete(folder.FullName, true);
+        }
+    }
+
+    [Fact]
+    public async Task ExtractToFolderAsync_CancelledMidExtraction_CleansPartialFilesAndKeepsPreexisting()
+    {
+        var folder = Directory.CreateTempSubdirectory("sl-extract-cancel-mid-");
+        try
+        {
+            var archivePath = Path.Combine(folder.FullName, "large-entry.zip");
+            await using (var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create))
+            {
+                var entry = archive.CreateEntry("payload.bin", CompressionLevel.Fastest);
+                await using var stream = entry.Open();
+                var chunk = new byte[64 * 1024];
+                for (var index = 0; index < 1024; index++) await stream.WriteAsync(chunk);
+            }
+
+            var destination = Path.Combine(folder.FullName, "out");
+            Directory.CreateDirectory(destination);
+            var preexisting = Path.Combine(destination, "user-keep.txt");
+            await File.WriteAllTextAsync(preexisting, "keep me");
+            var messageBox = TestDependencies.MessageBox();
+            var service = new ExtractionService(messageBox.Object, TestDependencies.Logger().Object);
+            using var cts = new CancellationTokenSource();
+
+            var extraction = service.ExtractToFolderAsync(archivePath, destination, cts.Token);
+            var firstExtracted = Path.Combine(destination, "payload.bin");
+            var stopwatch = Stopwatch.StartNew();
+            while (!File.Exists(firstExtracted) && !extraction.IsCompleted &&
+                   stopwatch.Elapsed < TimeSpan.FromSeconds(5))
+            {
+                await Task.Delay(1);
+            }
+
+            Assert.False(extraction.IsCompleted, "Extraction finished before the test could cancel it.");
+            cts.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => extraction);
+
+            var remainingFiles = Directory.GetFileSystemEntries(destination)
+                .Select(Path.GetFileName)
+                .OrderBy(static name => name, StringComparer.Ordinal)
+                .ToList();
+            Assert.Equal(["user-keep.txt"], remainingFiles);
+            Assert.Equal("keep me", await File.ReadAllTextAsync(preexisting));
+            messageBox.Verify(m => m.ShowAsync(It.IsAny<UserDialogRequest>()), Times.Never);
+        }
+        finally
+        {
+            Directory.Delete(folder.FullName, true);
+        }
+    }
+
+    [Fact]
     public async Task ExtractToFolderAsync_ExtractsTarGzAndRestoresUnixExecuteBits()
     {
         var folder = Directory.CreateTempSubdirectory("sl-extract-targz-");

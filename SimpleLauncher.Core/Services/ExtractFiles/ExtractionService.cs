@@ -44,14 +44,16 @@ public class ExtractionService : IExtractionService
     /// </summary>
     /// <param name="archivePath">The full path to the archive file.</param>
     /// <param name="fileFormatsToLaunch">The list of file formats to look for after extraction.</param>
+    /// <param name="cancellationToken">Token to cancel extraction and clean up temporary staging.</param>
     /// <returns>
     ///     A tuple containing the path of the game file to launch and the temporary extraction directory, or null values
     ///     on failure.
     /// </returns>
     public async Task<(string? gameFilePath, string? tempDirectoryPath)> ExtractToTempAndGetLaunchFileAsync(
-        string archivePath, IList<string> fileFormatsToLaunch)
+        string archivePath, IList<string> fileFormatsToLaunch, CancellationToken cancellationToken = default)
     {
-        var pathToExtractionDirectory = await ExtractToTempAsync(archivePath);
+        cancellationToken.ThrowIfCancellationRequested();
+        var pathToExtractionDirectory = await ExtractToTempAsync(archivePath, cancellationToken);
 
         if (string.IsNullOrEmpty(pathToExtractionDirectory) || !Directory.Exists(pathToExtractionDirectory))
         {
@@ -60,12 +62,22 @@ public class ExtractionService : IExtractionService
             return (null, null);
         }
 
-        var extractedFileToLaunch = await ValidateAndFindGameFileAsync(pathToExtractionDirectory, fileFormatsToLaunch);
-        if (!string.IsNullOrEmpty(extractedFileToLaunch)) return (extractedFileToLaunch, pathToExtractionDirectory);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var extractedFileToLaunch = await ValidateAndFindGameFileAsync(pathToExtractionDirectory,
+                fileFormatsToLaunch, cancellationToken);
+            if (!string.IsNullOrEmpty(extractedFileToLaunch)) return (extractedFileToLaunch, pathToExtractionDirectory);
 
-        _logger.Debug(
-            $"[ExtractionService] No suitable game file found in extracted directory {pathToExtractionDirectory}.");
-        return (null, pathToExtractionDirectory);
+            _logger.Debug(
+                $"[ExtractionService] No suitable game file found in extracted directory {pathToExtractionDirectory}.");
+            return (null, pathToExtractionDirectory);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            await CleanTempFolder.CleanupTempDirectoryAsync(pathToExtractionDirectory);
+            throw;
+        }
     }
 
     /// <summary>
@@ -74,9 +86,13 @@ public class ExtractionService : IExtractionService
     /// </summary>
     /// <param name="archivePath">The full path to the archive file.</param>
     /// <param name="destinationFolder">The target folder for extraction.</param>
+    /// <param name="cancellationToken">Token to cancel extraction and remove files written by this run.</param>
     /// <returns>True if extraction succeeded; otherwise false.</returns>
-    public async Task<bool> ExtractToFolderAsync(string archivePath, string destinationFolder)
+    public async Task<bool> ExtractToFolderAsync(string archivePath, string destinationFolder,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         if (string.IsNullOrEmpty(archivePath) || !File.Exists(archivePath) || new FileInfo(archivePath).Length == 0)
         {
             // Notify developer
@@ -111,6 +127,7 @@ public class ExtractionService : IExtractionService
         const int retryDelayMs = 1000;
         for (var i = 0; i < maxRetries; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!FileLock.IsFileLocked(archivePath)) break; // File is not locked, proceed
 
             if (i == maxRetries - 1)
@@ -128,7 +145,7 @@ public class ExtractionService : IExtractionService
                 return false;
             }
 
-            await Task.Delay(retryDelayMs); // Wait before retrying
+            await Task.Delay(retryDelayMs, cancellationToken); // Wait before retrying
         }
 
         var extension = Path.GetExtension(archivePath).ToLowerInvariant();
@@ -234,6 +251,7 @@ public class ExtractionService : IExtractionService
 
             await Task.Run(async () =>
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 using var openedArchive = OpenArchive(archivePath, _logger);
                 var archive = openedArchive.Archive;
                 var entries = archive.Entries.ToList();
@@ -297,6 +315,7 @@ public class ExtractionService : IExtractionService
 
                 foreach (var entry in entries)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (entry.Key != null)
                     {
                         // Fail closed: any unresolvable path is treated as dangerous (CORE-02).
@@ -318,12 +337,13 @@ public class ExtractionService : IExtractionService
                 if (archive.IsSolid)
                 {
                     await ExtractSolidEntriesToFolderAsync(archive, resolvedDestinationFolder,
-                        fullResolvedDestFolder, extractedFiles, archivePath);
+                        fullResolvedDestFolder, extractedFiles, archivePath, cancellationToken);
                 }
                 else
                 {
                     foreach (var entry in entries)
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
                         if (entry.IsDirectory) continue;
 
                         if (entry.Key != null)
@@ -351,7 +371,7 @@ public class ExtractionService : IExtractionService
                             await using (var fileStream = File.Create(destinationPath))
                             {
                                 if (!destinationExistedBefore) extractedFiles.Add(destinationPath);
-                                await entryStream.CopyToAsync(fileStream);
+                                await entryStream.CopyToAsync(fileStream, cancellationToken);
                             }
 
                             // Preserve file time if available
@@ -364,11 +384,16 @@ public class ExtractionService : IExtractionService
                         }
                     }
                 }
-            });
+            }, cancellationToken);
 
             if (File.Exists(extractionTrackingFile)) await DeleteFiles.TryDeleteFileAsync(extractionTrackingFile, _logger);
 
             return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            await CleanupPartialExtractionAsync(resolvedDestinationFolder, extractedFiles);
+            throw;
         }
         catch (Exception ex)
         {
@@ -385,7 +410,18 @@ public class ExtractionService : IExtractionService
             {
                 _logger.Debug(
                     $"[ExtractionService] SharpCompress failed for .7z file, trying 7za fallback: {archivePath}");
-                var fallbackSuccess = await ExtractWith7ZipAsync(archivePath, resolvedDestinationFolder);
+                bool fallbackSuccess;
+                try
+                {
+                    fallbackSuccess = await ExtractWith7ZipAsync(archivePath, resolvedDestinationFolder,
+                        cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    await CleanupPartialExtractionAsync(resolvedDestinationFolder, extractedFiles);
+                    throw;
+                }
+
                 if (fallbackSuccess)
                 {
                     _logger.Debug($"[ExtractionService] 7za fallback extraction succeeded for: {archivePath}");
@@ -399,38 +435,7 @@ public class ExtractionService : IExtractionService
                 _logger.Debug($"[ExtractionService] 7za fallback extraction also failed for: {archivePath}");
             }
 
-            if (!string.IsNullOrEmpty(resolvedDestinationFolder)) // Only attempt cleanup if resolution was successful
-            {
-                try
-                {
-                    // Only remove files written by this run plus the tracking marker.
-                    // Never wipe the whole destination folder: it may contain pre-existing
-                    // user files (CORE-01). The marker is removed last so a failed cleanup
-                    // stays recognizable for CleanupPartialExtractionAsync.
-                    foreach (var extractedFile in extractedFiles)
-                    {
-                        try
-                        {
-                            if (File.Exists(extractedFile))
-                                await DeleteFiles.TryDeleteFileAsync(extractedFile, _logger);
-                        }
-                        catch (Exception cleanupEx)
-                        {
-                            _logger.Error(cleanupEx, $"Failed to clean up partial extraction file: {extractedFile}");
-                        }
-                    }
-
-                    var extractionTrackingFile = Path.Combine(resolvedDestinationFolder, ".extraction_in_progress");
-                    if (File.Exists(extractionTrackingFile))
-                        await DeleteFiles.TryDeleteFileAsync(extractionTrackingFile, _logger);
-                }
-                catch (Exception cleanupEx)
-                {
-                    // Notify developer
-                    var contextMessage = $"Failed to clean up partial extraction in: {resolvedDestinationFolder}";
-                    _logger.Error(cleanupEx, contextMessage);
-                }
-            }
+            await CleanupPartialExtractionAsync(resolvedDestinationFolder, extractedFiles);
 
             // Notify developer
             var exceptionDetails = GetDetailedExceptionInfo(ex);
@@ -459,6 +464,40 @@ public class ExtractionService : IExtractionService
                 await _messageBoxLibrary.ExtractionFailedAsync();
 
             return false;
+        }
+    }
+
+    /// <summary>
+    ///     Removes only the files written by the current extraction run plus the tracking
+    ///     marker. Never wipes the destination folder: it may contain pre-existing user files
+    ///     (CORE-01). The marker is removed last so a failed cleanup stays recognizable.
+    /// </summary>
+    private async Task CleanupPartialExtractionAsync(string? resolvedDestinationFolder, List<string> extractedFiles)
+    {
+        if (string.IsNullOrEmpty(resolvedDestinationFolder)) return;
+
+        try
+        {
+            foreach (var extractedFile in extractedFiles)
+            {
+                try
+                {
+                    if (File.Exists(extractedFile))
+                        await DeleteFiles.TryDeleteFileAsync(extractedFile, _logger);
+                }
+                catch (Exception cleanupEx)
+                {
+                    _logger.Error(cleanupEx, $"Failed to clean up partial extraction file: {extractedFile}");
+                }
+            }
+
+            var extractionTrackingFile = Path.Combine(resolvedDestinationFolder, ".extraction_in_progress");
+            if (File.Exists(extractionTrackingFile))
+                await DeleteFiles.TryDeleteFileAsync(extractionTrackingFile, _logger);
+        }
+        catch (Exception cleanupEx)
+        {
+            _logger.Error(cleanupEx, $"Failed to clean up partial extraction in: {resolvedDestinationFolder}");
         }
     }
 
@@ -534,11 +573,13 @@ public class ExtractionService : IExtractionService
         string resolvedDestinationFolder,
         string? fullResolvedDestFolder,
         List<string> extractedFiles,
-        string archivePath)
+        string archivePath,
+        CancellationToken cancellationToken)
     {
         using var reader = archive.ExtractAllEntries();
         while (reader.MoveToNextEntry())
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var entry = reader.Entry;
             if (entry.IsDirectory) continue;
             if (entry.Key == null) continue;
@@ -564,7 +605,7 @@ public class ExtractionService : IExtractionService
                 // Track the file as soon as it exists on disk: if the copy fails
                 // halfway the partial file must still be cleaned up.
                 if (!destinationExistedBefore) extractedFiles.Add(destinationPath);
-                await entryStream.CopyToAsync(fileStream);
+                await entryStream.CopyToAsync(fileStream, cancellationToken);
             }
 
             // Preserve file time if available
@@ -575,8 +616,11 @@ public class ExtractionService : IExtractionService
         }
     }
 
-    private async Task<string?> ExtractToTempAsync(string archivePath)
+    private async Task<string?> ExtractToTempAsync(string archivePath,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         if (string.IsNullOrEmpty(archivePath) || !File.Exists(archivePath))
         {
             // Notify developer
@@ -630,8 +674,9 @@ public class ExtractionService : IExtractionService
             tempDirectory = Path.Combine(_tempFolder, randomName);
             Directory.CreateDirectory(tempDirectory);
 
-            await Task.Run(() =>
+            await Task.Run(async () =>
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 using var openedArchive = OpenArchive(archivePath, _logger);
                 var archive = openedArchive.Archive;
 
@@ -642,6 +687,7 @@ public class ExtractionService : IExtractionService
 
                 foreach (var entry in archive.Entries)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (entry.IsDirectory) continue;
 
                     if (entry.Key != null)
@@ -663,6 +709,7 @@ public class ExtractionService : IExtractionService
                     using var reader = archive.ExtractAllEntries();
                     while (reader.MoveToNextEntry())
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
                         var entry = reader.Entry;
                         if (entry.IsDirectory) continue;
                         if (entry.Key == null) continue;
@@ -680,10 +727,10 @@ public class ExtractionService : IExtractionService
                         if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
                             Directory.CreateDirectory(directory);
 
-                        using (var entryStream = reader.OpenEntryStream())
-                        using (var fileStream = File.Create(destinationPath))
+                        await using (var entryStream = reader.OpenEntryStream())
+                        await using (var fileStream = File.Create(destinationPath))
                         {
-                            entryStream.CopyTo(fileStream);
+                            await entryStream.CopyToAsync(fileStream, cancellationToken);
                         }
 
                         // Preserve file time if available
@@ -695,6 +742,7 @@ public class ExtractionService : IExtractionService
                 {
                     foreach (var entry in archive.Entries)
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
                         if (entry.IsDirectory) continue;
 
                         if (entry.Key != null)
@@ -704,10 +752,10 @@ public class ExtractionService : IExtractionService
                             if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
                                 Directory.CreateDirectory(directory);
 
-                            using (var entryStream = entry.OpenEntryStream())
-                            using (var fileStream = File.Create(destinationPath))
+                            await using (var entryStream = entry.OpenEntryStream())
+                            await using (var fileStream = File.Create(destinationPath))
                             {
-                                entryStream.CopyTo(fileStream);
+                                await entryStream.CopyToAsync(fileStream, cancellationToken);
                             }
 
                             // Preserve file time if available
@@ -716,9 +764,14 @@ public class ExtractionService : IExtractionService
                         }
                     }
                 }
-            });
+            }, cancellationToken);
 
             return tempDirectory;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            await CleanTempFolder.CleanupTempDirectoryAsync(tempDirectory);
+            throw;
         }
         catch (Exception ex)
         {
@@ -731,7 +784,17 @@ public class ExtractionService : IExtractionService
             {
                 _logger.Debug(
                     $"[ExtractionService] SharpCompress failed for .7z file, trying 7za fallback: {archivePath}");
-                var fallbackSuccess = await ExtractWith7ZipAsync(archivePath, tempDirectory);
+                bool fallbackSuccess;
+                try
+                {
+                    fallbackSuccess = await ExtractWith7ZipAsync(archivePath, tempDirectory, cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    await CleanTempFolder.CleanupTempDirectoryAsync(tempDirectory);
+                    throw;
+                }
+
                 if (fallbackSuccess)
                 {
                     _logger.Debug($"[ExtractionService] 7za fallback extraction succeeded for: {archivePath}");
@@ -918,8 +981,11 @@ public class ExtractionService : IExtractionService
         }
     }
 
-    private async Task<bool> ExtractWith7ZipAsync(string archivePath, string destinationFolder)
+    private async Task<bool> ExtractWith7ZipAsync(string archivePath, string destinationFolder,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         var exeName = GetSevenZipExecutableName(RuntimeInformation.ProcessArchitecture, OperatingSystem.IsWindows());
         var exePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "SevenZip", exeName);
 
@@ -991,14 +1057,17 @@ public class ExtractionService : IExtractionService
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
 
-            using var timeoutCts = new CancellationTokenSource(TimeSpan.FromMinutes(30));
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(TimeSpan.FromMinutes(30));
             try
             {
                 await process.WaitForExitAsync(timeoutCts.Token);
             }
             catch (OperationCanceledException)
             {
-                _logger.Debug("[ExtractionService] 7za extraction timed out after 30 minutes");
+                var canceledByCaller = cancellationToken.IsCancellationRequested;
+                if (!canceledByCaller)
+                    _logger.Debug("[ExtractionService] 7za extraction timed out after 30 minutes");
                 try
                 {
                     process.Kill();
@@ -1008,6 +1077,7 @@ public class ExtractionService : IExtractionService
                     _logger.Debug($"[ExtractionService] process.Kill() failed: {ex.Message}");
                 }
 
+                if (canceledByCaller) cancellationToken.ThrowIfCancellationRequested();
                 return false;
             }
 
@@ -1038,6 +1108,10 @@ public class ExtractionService : IExtractionService
             _logger.Debug(
                 $"[ExtractionService] 7za extraction failed. ExitCode: {process.ExitCode}. Error: {errorText} Output: {outputText}");
             return false;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -1098,8 +1172,9 @@ public class ExtractionService : IExtractionService
     }
 
     private async Task<string?> ValidateAndFindGameFileAsync(string tempExtractLocation,
-        IList<string> fileFormatsToLaunch)
+        IList<string> fileFormatsToLaunch, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         _logger.Debug($"[ValidateAndFindGameFileAsync] Validating extracted path: {tempExtractLocation}");
         if (string.IsNullOrEmpty(tempExtractLocation) || !Directory.Exists(tempExtractLocation))
         {
@@ -1123,6 +1198,7 @@ public class ExtractionService : IExtractionService
                 $"[ValidateAndFindGameFileAsync] Searching for formats: {string.Join(", ", fileFormatsToLaunch)} in {tempExtractLocation}");
             foreach (var formatToLaunch in fileFormatsToLaunch)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
                     var searchPattern = $"*{formatToLaunch}";
@@ -1146,6 +1222,10 @@ public class ExtractionService : IExtractionService
                             $"[ValidateAndFindGameFileAsync] Found file matching format '{formatToLaunch}': {foundFile}");
                         return foundFile;
                     }
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch (Exception ex)
                 {
@@ -1177,6 +1257,10 @@ public class ExtractionService : IExtractionService
                         $"[ValidateAndFindGameFileAsync] No specific format found/specified, picked first file: {foundFile}");
                     return foundFile;
                 }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {

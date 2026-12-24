@@ -680,7 +680,8 @@ public class RetroAchievementsHashScannerTests : IDisposable
 
         public Task<(string? gameFilePath, string? tempDirectoryPath)> ExtractToTempAndGetLaunchFileAsync(
             string archivePath,
-            IList<string> fileFormatsToLaunch)
+            IList<string> fileFormatsToLaunch,
+            CancellationToken cancellationToken = default)
         {
             ExtractedArchives.Add(archivePath);
 
@@ -693,7 +694,8 @@ public class RetroAchievementsHashScannerTests : IDisposable
             return Task.FromResult<(string?, string?)>((extractedPath, _fakeTempFolder));
         }
 
-        public Task<bool> ExtractToFolderAsync(string archivePath, string destinationFolder)
+        public Task<bool> ExtractToFolderAsync(string archivePath, string destinationFolder,
+            CancellationToken cancellationToken = default)
         {
             return Task.FromResult(true);
         }

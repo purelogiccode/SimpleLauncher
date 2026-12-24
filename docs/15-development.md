@@ -362,7 +362,7 @@ script renames it to `SimpleLauncher.exe`.
   services (`MountChdFiles`, `MountZipFiles`, `MountXisoFiles`, `MountXisoDrive`), the XISO/Xemu
   launch strategies, and `ZipArchiveInspector` consume the injected capability contract instead
   of calling `OperatingSystem.Is*`, `DokanValidation`, or `FuseValidation` directly;
-  `PlatformCapabilitiesTests` uses fake capabilities to exercise Unix/unsupported branches on
+  `SystemPlatformCapabilitiesTests` uses fake capabilities to exercise Unix/unsupported branches on
   Windows, and `ArchitectureGuardTests.MountServicesUsePlatformCapabilitiesInsteadOfDirectOsProbes`
   guards the boundary.
   Bounded waits use Core's cancellable `PollingHelper` (`PollResult` with timeout/abort outcomes)
@@ -370,6 +370,12 @@ script renames it to `SimpleLauncher.exe`.
   bounded timeout/poll/cancellation seams, and `MountRaceTests` covers mount timeout diagnostics,
   missing mount paths, early process exit/abort, wait cancellation, invalid-tool process start
   failure, and cleanup of Unix mount points when the mount process already exited.
+  `IExtractionService`/`ExtractionService` accept optional cancellation tokens on both extraction
+  paths, check them through SharpCompress entry copies, path validation, lock-retry delays and
+  7za waits, and clean up only files written by the cancelled run plus tracking markers/temp
+  staging (`ExtractionServiceTests` covers pre-cancel, lock-retry cancellation, and mid-extraction
+  cancellation preserving pre-existing files). The RetroAchievements hash scanner forwards its
+  scan token to archive extraction.
   Remote-service credentials come from
   the immutable `IApiKeyProvider` (`ApiKeyProvider`, registered in DI) decoded from configuration;
   there is no process-wide mutable API-key state. Windows receive their dependencies (including an
