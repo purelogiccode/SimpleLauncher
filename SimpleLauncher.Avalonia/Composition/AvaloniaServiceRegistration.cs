@@ -185,6 +185,7 @@ internal static class AvaloniaServiceRegistration
         services.AddSingleton<IApplicationLifetime, AvaloniaApplicationLifetime>();
         services.AddSingleton<IMessageBoxLibraryService, MessageBoxLibraryService>();
         services.AddSingleton<IUserDialogService>(sp => sp.GetRequiredService<IMessageBoxLibraryService>());
+        services.AddSingleton<IExternalLinkService, AvaloniaExternalLinkService>();
 
         // ── Core services (from SimpleLauncher.Core) ──
         services.AddSingleton<InputSanitizerService>();

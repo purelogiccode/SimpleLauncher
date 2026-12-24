@@ -92,38 +92,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     }
 
 
-    public async Task ShowEmulatorDownloadErrorMessageBoxAsync(EasyModeSystemConfig selectedSystem)
-    {
-        if (O == null) return;
-        var downloaderror = _localization.GetString("Downloaderror", "Download error.");
-        var wouldyouliketoberedirected = _localization.GetString("Wouldyouliketoberedirected",
-            "Would you like to be redirected to the download page?");
-        var error = _localization.GetString("Error", "Error");
-
-        var result = await ShowAsync(O, $"{downloaderror}\n\n{wouldyouliketoberedirected}", error,
-            MessageButtons.YesNo, MessageIcon.Error);
-        if (result != MessageBoxResult.Yes) return;
-
-        var downloadLink = selectedSystem.Emulators?.Emulator?.EmulatorDownloadLink;
-        if (string.IsNullOrEmpty(downloadLink)) return;
-
-        try
-        {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = downloadLink,
-                UseShellExecute = true
-            });
-        }
-        catch (Exception ex)
-        {
-            // Expected condition (no default browser / broken link): not a bug report.
-            _logger?.Information(ex, "Error opening the emulator download link");
-            await ShowAsync(UserDialogRequest.Error("SimpleLaunchercouldnotopenthedownloadlink", "Error"));
-        }
-    }
-
-
     public async Task ReinstallSimpleLauncherFileMissingMessageBoxAsync()
     {
         if (O == null) return;
@@ -135,37 +103,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
 
         if (result == MessageBoxResult.Yes)
             _ = Resolve<AvaloniaCheckForUpdatesService>().ReinstallAndShutdownAsync();
-    }
-
-    public async Task ShowCoreDownloadErrorMessageBoxAsync(EasyModeSystemConfig selectedSystem)
-    {
-        if (O == null) return;
-        var downloaderror = _localization.GetString("Downloaderror", "Download error.");
-        var wouldyouliketoberedirected = _localization.GetString("Wouldyouliketoberedirected",
-            "Would you like to be redirected to the download page?");
-        var error = _localization.GetString("Error", "Error");
-
-        var result = await ShowAsync(O, $"{downloaderror}\n\n{wouldyouliketoberedirected}", error,
-            MessageButtons.YesNo, MessageIcon.Error);
-        if (result != MessageBoxResult.Yes) return;
-
-        var downloadLink = selectedSystem.Emulators?.Emulator?.CoreDownloadLink;
-        if (string.IsNullOrEmpty(downloadLink)) return;
-
-        try
-        {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = downloadLink,
-                UseShellExecute = true
-            });
-        }
-        catch (Exception ex)
-        {
-            // Expected condition (no default browser / broken link): not a bug report.
-            _logger?.Information(ex, "Error opening the core download link");
-            await ShowAsync(UserDialogRequest.Error("SimpleLaunchercouldnotopenthedownloadlink", "Error"));
-        }
     }
 
     public async Task NoHistoryXmlOrDatFoundMessageBoxAsync()
@@ -333,40 +270,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     }
 
 
-    public async Task GeolithDoesNotSupportCompressedFilesMessageBoxAsync()
-    {
-        if (O == null) return;
-        var title = _localization.GetString("Error", "Error");
-        var message1 = _localization.GetString("GeolithLibretroDllDoesNotSupportZIP1",
-            "'geolith_libretro.dll' does not support ZIP, 7Z or RAR files.");
-        var message2 = _localization.GetString("GeolithLibretroDllDoesNotSupportZIP2", "It only support NEO files.");
-        var message3 = _localization.GetString("GeolithLibretroDllDoesNotSupportZIP3",
-            "Please ensure you are running a compatible ROM set.");
-        var message4 = _localization.GetString("GeolithLibretroDllDoesNotSupportZIP4",
-            "Would you like to visit the url 'wiki.terraonion.com' to get more info about that?");
-        var result = await ShowAsync(O, $"{message1}\n\n{message2}\n\n{message3}\n\n{message4}", title,
-            MessageButtons.YesNo, MessageIcon.Warning);
-        if (result == MessageBoxResult.Yes)
-        {
-            try
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "https://wiki.terraonion.com/index.php/Neobuilder_Guide",
-                    UseShellExecute = true
-                });
-            }
-            catch (Exception ex)
-            {
-                _logger?.Error(ex, "Could not open browser");
-                await ShowAsync(O,
-                    $"{_localization.GetString("Couldnotopenbrowser", "Could not open browser: ")}{ex.Message}",
-                    _localization.GetString("Error", "Error"), MessageButtons.Ok, MessageIcon.Error);
-            }
-        }
-    }
-
-
     public async Task ReinstallSimpleLauncherFileCorruptedMessageBoxAsync()
     {
         if (O == null) return;
@@ -493,44 +396,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     }
 
 
-    public async Task MameUnableToLoadImageMessageBoxAsync()
-    {
-        if (O == null) return;
-
-        var title = _localization.GetString("UnableToLoadImage", "Unable to Load Image");
-        var message1 = _localization.GetString("MameUnableToLoadImageError1",
-            "MAME emulator could not load the image file.");
-        var message2 = _localization.GetString("MameUnableToLoadImageError2",
-            "MAME is very restrictive about the filename of the game.");
-        var message3 = _localization.GetString("MameUnableToLoadImageError3",
-            "The filename of your game must match the expected filename to run on MAME.");
-        var message4 = _localization.GetString("MameUnableToLoadImageError4",
-            "Please ensure you are running a compatible ROM set.");
-        var message5 = _localization.GetString("MameUnableToLoadImageError5",
-            "Would you like to visit the PleasureDome website to download a compatible ROM set?");
-        var result = await ShowAsync(O,
-            $"{message1}\n\n" +
-            $"{message2}\n\n" +
-            $"{message3}\n\n" +
-            $"{message4}\n\n" +
-            $"{message5}", title, MessageButtons.YesNo, MessageIcon.Warning);
-
-        if (result == MessageBoxResult.Yes)
-        {
-            try
-            {
-                var url = _configuration.GetValue<string>("Urls:PleasureDomeWebsite") ??
-                          "https://pleasuredome.github.io/pleasuredome/index.html";
-                Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                _logger?.Error(ex, "Could not open browser");
-            }
-        }
-    }
-
-
     public async Task FileParametersMdIsMissingMessageBoxAsync()
     {
         if (O == null) return;
@@ -587,44 +452,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
     }
 
 
-    public async Task MameUnknownSystemErrorMessageBoxAsync()
-    {
-        if (O == null) return;
-
-        var title = _localization.GetString("UnknownSystemError", "Unknown System Error");
-        var message1 = _localization.GetString("MameUnknownSystemError1",
-            "MAME emulator could not find a matching compatible system to launch.");
-        var message2 = _localization.GetString("MameUnknownSystemError2",
-            "MAME is very restrictive about the filename of the game.");
-        var message3 = _localization.GetString("MameUnknownSystemError3",
-            "The filename of your game must match the expected filename to run on MAME.");
-        var message4 = _localization.GetString("MameUnknownSystemError4",
-            "Please ensure you are running a compatible ROM set.");
-        var message5 = _localization.GetString("MameUnknownSystemError5",
-            "Would you like to visit the PleasureDome website to download a compatible ROM set?");
-        var result = await ShowAsync(O,
-            $"{message1}\n\n" +
-            $"{message2}\n\n" +
-            $"{message3}\n\n" +
-            $"{message4}\n\n" +
-            $"{message5}", title, MessageButtons.YesNo, MessageIcon.Warning);
-
-        if (result == MessageBoxResult.Yes)
-        {
-            try
-            {
-                var url = _configuration.GetValue<string>("Urls:PleasureDomeWebsite") ??
-                          "https://pleasuredome.github.io/pleasuredome/index.html";
-                Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                _logger?.Error(ex, "Could not open browser");
-            }
-        }
-    }
-
-
     public async Task UpdaterLaunchFailedMessageBoxAsync()
     {
         if (O == null) return;
@@ -661,41 +488,6 @@ internal class MessageBoxLibraryService : IMessageBoxLibraryService
                 "The error was reported to the developer who will try to fix the issue.");
             await ShowAsync(O, $"{anerroroccurredwhileopeningthebrowser}\n\n{theerrorwasreportedtothedeveloper}",
                 error, MessageButtons.Ok, MessageIcon.Error);
-        }
-    }
-
-
-    public async Task MameRomSetErrorMessageBoxAsync()
-    {
-        if (O == null) return;
-
-        var title = _localization.GetString("ROMFilesNotFound", "ROM Files Not Found");
-        var message1 = _localization.GetString("MameRomSetError1",
-            "MAME emulator could not find required files to launch this game.");
-        var message2 = _localization.GetString("MameRomSetError2x",
-            "MAME is very restrictive about the filename of the game.");
-        var message3 = _localization.GetString("MameRomSetError3",
-            "Please ensure you are running a compatible ROM set.");
-        var message4 = _localization.GetString("MameRomSetError4",
-            "Would you like to visit the PleasureDome website to download a compatible ROM set?");
-        var result = await ShowAsync(O,
-            $"{message1}\n\n" +
-            $"{message2}\n\n" +
-            $"{message3}\n\n" +
-            $"{message4}", title, MessageButtons.YesNo, MessageIcon.Warning);
-
-        if (result == MessageBoxResult.Yes)
-        {
-            try
-            {
-                var url = _configuration.GetValue<string>("Urls:PleasureDomeWebsite") ??
-                          "https://pleasuredome.github.io/pleasuredome/index.html";
-                Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                _logger?.Error(ex, "Could not open browser");
-            }
         }
     }
 

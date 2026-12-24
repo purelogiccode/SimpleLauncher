@@ -10,6 +10,7 @@ using SimpleLauncher.Core.Services;
 using SimpleLauncher.Core.Services.DownloadService;
 using SimpleLauncher.Core.Services.EasyMode;
 using SimpleLauncher.Core.Services.ExtractFiles;
+using SimpleLauncher.Core.Services.PlatformServices;
 using SimpleLauncher.Core.Services.PlaySound;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
 using SimpleLauncher.Core.Services.Dialogs;
@@ -32,6 +33,7 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
 
     private readonly Dictionary<string, DownloadButtonState> _downloadStates = new(StringComparer.Ordinal);
     private readonly EasyModeManager _easyModeManager;
+    private readonly IExternalLinkService _externalLinks;
     private readonly ILogger _logger;
     private readonly Services.LocalizationService _localization;
     private readonly IMessageBoxLibraryService _messageBox;
@@ -115,12 +117,14 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
         IConfiguration configuration,
         PlaySoundEffects playSoundEffects,
         SystemManagerService? systemManager = null,
-        Services.LocalizationService? localization = null)
+        Services.LocalizationService? localization = null,
+        IExternalLinkService? externalLinks = null)
     {
         _easyModeManager = easyModeManager;
         _downloadManager = downloadManager;
         _messageBox = messageBox;
         _logger = logger;
+        _externalLinks = externalLinks ?? new SystemExternalLinkService();
         _configuration = configuration;
         _playSoundEffects = playSoundEffects;
         _systemManager = systemManager;
@@ -829,9 +833,10 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
     {
         return type switch
         {
-            EasyModeManager.DownloadType.Emulator => _messageBox.ShowEmulatorDownloadErrorMessageBoxAsync(
-                selectedSystem),
-            EasyModeManager.DownloadType.Core => _messageBox.ShowCoreDownloadErrorMessageBoxAsync(selectedSystem),
+            EasyModeManager.DownloadType.Emulator => _messageBox.EmulatorDownloadErrorAsync(
+                _externalLinks, selectedSystem, _logger),
+            EasyModeManager.DownloadType.Core => _messageBox.CoreDownloadErrorAsync(
+                _externalLinks, selectedSystem, _logger),
             EasyModeManager.DownloadType.ImagePack1 or EasyModeManager.DownloadType.ImagePack2
                 or EasyModeManager.DownloadType.ImagePack3 or EasyModeManager.DownloadType.ImagePack4
                 or EasyModeManager.DownloadType.ImagePack5 => _messageBox.ImagePackDownloadErrorAsync(

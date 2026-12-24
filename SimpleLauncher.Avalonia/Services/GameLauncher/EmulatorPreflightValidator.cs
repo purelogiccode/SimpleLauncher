@@ -1,5 +1,6 @@
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
+using SimpleLauncher.Core.Services.Dialogs;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
 
 namespace SimpleLauncher.Avalonia.Services.GameLauncher;
@@ -24,15 +25,18 @@ internal sealed class EmulatorPreflightValidator
     private readonly AskAiToFixParameters _askAiToFixParameters;
     private readonly ILogger _logger;
     private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IExternalLinkService _externalLinks;
 
     public EmulatorPreflightValidator(
         IMessageBoxLibraryService messageBox,
         AskAiToFixParameters askAiToFixParameters,
-        ILogger logger)
+        ILogger logger,
+        IExternalLinkService externalLinks)
     {
         _messageBox = messageBox;
         _askAiToFixParameters = askAiToFixParameters;
         _logger = logger;
+        _externalLinks = externalLinks;
     }
 
     /// <summary>
@@ -67,7 +71,7 @@ internal sealed class EmulatorPreflightValidator
             _logger.Information(
                 "The Geolith libretro core only supports NEO files. Launch blocked. File: {Path}",
                 actualFilePath);
-            await _messageBox.GeolithDoesNotSupportCompressedFilesMessageBoxAsync();
+            await _messageBox.GeolithCompressedFilesWarningAsync(_externalLinks, _logger);
             return new EmulatorPreflightResult(false, false, false);
         }
 

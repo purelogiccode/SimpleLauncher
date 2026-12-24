@@ -189,7 +189,8 @@ public class EmulatorExitCodeTests
             new SystemManagerService(configuration),
             logger,
             new LocalizationService());
-        return new EmulatorExitAnalyzer(configuration, logger, messageBox, askAi);
+        return new EmulatorExitAnalyzer(configuration, logger, messageBox, askAi,
+            new Mock<IExternalLinkService>().Object);
     }
 
     private static Task InvokeAnalyzeProcessExitAsync(EmulatorExitAnalyzer analyzer, int exitCode, string stdout,

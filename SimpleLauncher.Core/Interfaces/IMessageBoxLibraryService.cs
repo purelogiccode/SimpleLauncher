@@ -1,5 +1,3 @@
-using SimpleLauncher.Core.Models;
-
 namespace SimpleLauncher.Core.Interfaces;
 
 /// <summary>
@@ -84,20 +82,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task FileIsLockedMessageBoxAsync(string? tempFolderPath);
 
     /// <summary>
-    ///     Displays an emulator download error with an option to open the emulator download page.
-    /// </summary>
-    /// <param name="selectedSystem">The system configuration for which the download failed.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ShowEmulatorDownloadErrorMessageBoxAsync(EasyModeSystemConfig selectedSystem);
-
-    /// <summary>
-    ///     Displays a core download error with an option to open the core download page.
-    /// </summary>
-    /// <param name="selectedSystem">The system configuration for which the download failed.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ShowCoreDownloadErrorMessageBoxAsync(EasyModeSystemConfig selectedSystem);
-
-    /// <summary>
     ///     Displays an error when required files are missing, with an option to reinstall the application.
     /// </summary>
     /// <param name="fileList">The list of missing required files.</param>
@@ -116,30 +100,5 @@ public interface IMessageBoxLibraryService : IUserDialogService
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task DokanDriverNotInstalledMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a MAME ROM set error with an option to visit the PleasureDome website.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task MameRomSetErrorMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a MAME unknown system error with an option to visit the PleasureDome website.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task MameUnknownSystemErrorMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error when MAME cannot load an image file, with an option to visit the PleasureDome website.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task MameUnableToLoadImageMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error that the Geolith libretro DLL does not support compressed files, with an option to visit a wiki
-    ///     page.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task GeolithDoesNotSupportCompressedFilesMessageBoxAsync();
 
 }

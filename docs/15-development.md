@@ -345,14 +345,19 @@ script renames it to `SimpleLauncher.exe`.
   prompts, search/stats errors, the pure parameterless notifications, parameterized/dynamic
   notices and confirmations now use keyed/composed requests; `UserDialogRequest` compares by value
   for callers/tests. Launch-error dialogs and their optional open-log workflow live in
-  `Core/Services/Dialogs/LaunchErrorDialogCoordinator.cs`; download/extraction prompts and their
-  debug-log side effects live in `DownloadDialogCoordinator.cs`; Azahar/PCSX2 configuration
-  permission warnings live in `ConfigurationInjectionDialogCoordinator.cs`. All three sit over
-  `IUserDialogService`, keeping the dialog adapter free of process-launch and message-catalog
-  logic. The remaining 21 helpers on `IMessageBoxLibraryService` are compact UI-side-effect
-  workflows (reinstall/quit, external URL/folder prompts, and file-lock/mount notices) that
-  migrate incrementally. `DetectMissingResourceStringsTests` scans both keyed request factories
-  and `UserDialogText.Localized` keys for missing resource strings.
+  `Core/Services/Dialogs/LaunchErrorDialogCoordinator.cs`; download/extraction prompts,
+  emulator/core download-link errors, and their debug-log side effects live in
+  `DownloadDialogCoordinator.cs`; Azahar/PCSX2 configuration permission warnings live in
+  `ConfigurationInjectionDialogCoordinator.cs`; MAME and Geolith help warnings live in
+  `EmulatorErrorDialogCoordinator.cs`. All sit over `IUserDialogService` with external URL/folder
+  launching through `IExternalLinkService` (`AvaloniaExternalLinkService` wrapping
+  `ExternalLinkHelper` and the window's `TopLevel`, with `SystemExternalLinkService` as a Core
+  fallback), keeping the dialog adapter free of process-launch and message-catalog logic. The
+  remaining 15 helpers on `IMessageBoxLibraryService` are compact UI-side-effect workflows
+  (reinstall/quit, manual-update/updater URLs, folder-lock, and mount/Dokan notices) that migrate
+  incrementally. `DetectMissingResourceStringsTests` scans both keyed request factories and
+  `UserDialogText.Localized` keys for missing resource strings; `EmulatorErrorDialogCoordinatorTests`
+  covers the coordinator requests and external-link behavior.
   `GamePadController` defers Windows XInput/DirectInput hardware initialization until
   `StartAsync`, so resolving the DI graph or constructing test doubles never probes or acquires a
   gamepad.

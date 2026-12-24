@@ -98,4 +98,62 @@ public static class DownloadDialogCoordinator
             UserDialogText.Localized("Theerrorwasreportedtothedeveloper"));
         return dialogs.ShowAsync(UserDialogRequest.Error(message, UserDialogText.Localized("Error")));
     }
+
+    /// <summary>
+    ///     Shows the emulator download error and opens the emulator download link when requested.
+    /// </summary>
+    /// <param name="dialogs">The dialog service used to display the message.</param>
+    /// <param name="externalLinks">The platform adapter used to open the download link.</param>
+    /// <param name="selectedSystem">The system whose emulator failed to download.</param>
+    /// <param name="logger">Optional logger for link-open failures.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    public static Task EmulatorDownloadErrorAsync(this IUserDialogService dialogs,
+        IExternalLinkService externalLinks, EasyModeSystemConfig selectedSystem, ILogger? logger = null)
+    {
+        ArgumentNullException.ThrowIfNull(dialogs);
+        ArgumentNullException.ThrowIfNull(externalLinks);
+        ArgumentNullException.ThrowIfNull(selectedSystem);
+
+        return ShowDownloadErrorAsync(dialogs, externalLinks, selectedSystem.Emulators?.Emulator?.EmulatorDownloadLink,
+            logger, "Error opening the emulator download link");
+    }
+
+    /// <summary>
+    ///     Shows the core download error and opens the core download link when requested.
+    /// </summary>
+    /// <param name="dialogs">The dialog service used to display the message.</param>
+    /// <param name="externalLinks">The platform adapter used to open the download link.</param>
+    /// <param name="selectedSystem">The system whose core failed to download.</param>
+    /// <param name="logger">Optional logger for link-open failures.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    public static Task CoreDownloadErrorAsync(this IUserDialogService dialogs,
+        IExternalLinkService externalLinks, EasyModeSystemConfig selectedSystem, ILogger? logger = null)
+    {
+        ArgumentNullException.ThrowIfNull(dialogs);
+        ArgumentNullException.ThrowIfNull(externalLinks);
+        ArgumentNullException.ThrowIfNull(selectedSystem);
+
+        return ShowDownloadErrorAsync(dialogs, externalLinks, selectedSystem.Emulators?.Emulator?.CoreDownloadLink,
+            logger, "Error opening the core download link");
+    }
+
+    private static async Task ShowDownloadErrorAsync(IUserDialogService dialogs,
+        IExternalLinkService externalLinks, string? downloadLink, ILogger? logger, string logContext)
+    {
+        var request = UserDialogRequest.Compose(
+            [
+                UserDialogText.Localized("Downloaderror"),
+                UserDialogText.Localized("Wouldyouliketoberedirected")
+            ],
+            UserDialogText.Localized("Error"), MessageBoxButton.YesNo, MessageBoxImage.Error);
+        if (await dialogs.ShowDialogAsync(request) != MessageBoxResult.Yes) return;
+        if (string.IsNullOrEmpty(downloadLink)) return;
+
+        if (!await externalLinks.TryOpenUrlAsync(downloadLink))
+        {
+            logger?.Information(logContext);
+            await dialogs.ShowAsync(
+                UserDialogRequest.Error("SimpleLaunchercouldnotopenthedownloadlink", "Error"));
+        }
+    }
 }

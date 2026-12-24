@@ -4,6 +4,7 @@ using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.GamePad;
 using SimpleLauncher.Core.Services.Lifecycle;
+using SimpleLauncher.Core.Services.PlatformServices;
 using SimpleLauncher.Core.Services.SettingsManager;
 using SimpleLauncher.Core.Services.UsageStats;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
@@ -53,10 +54,12 @@ internal partial class LauncherService : ILauncherService
         Stats stats,
         GamePadController gamePadController,
         LocalizationService localization,
-        ILogger logger)
+        ILogger logger,
+        IExternalLinkService? externalLinks = null)
     {
         _messageBox = messageBox;
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        externalLinks ??= new SystemExternalLinkService();
         _configHandlers = configHandlers;
         _configuration = configuration;
         _extractionService = extractionService;
@@ -67,8 +70,10 @@ internal partial class LauncherService : ILauncherService
         _settings = settings;
         _launchStrategies = launchStrategies.OrderBy(static s => s.Priority).ToList();
         _localization = localization;
-        _exitAnalyzer = new EmulatorExitAnalyzer(configuration, _logger, messageBox, askAiToFixParameters);
-        _preflightValidator = new EmulatorPreflightValidator(messageBox, askAiToFixParameters, _logger);
+        _exitAnalyzer = new EmulatorExitAnalyzer(configuration, _logger, messageBox, askAiToFixParameters,
+            externalLinks);
+        _preflightValidator = new EmulatorPreflightValidator(messageBox, askAiToFixParameters, _logger,
+            externalLinks);
 
         _playHistoryManager = playHistoryManager;
         _stats = stats;

@@ -154,7 +154,8 @@ public class EmulatorLaunchLogicTests : IDisposable
         var messageBox = new Mock<IMessageBoxLibraryService>();
         var logger = TestDependencies.Logger();
         var validator = new EmulatorPreflightValidator(
-            messageBox.Object, CreateAskAi(messageBox.Object, logger.Object), logger.Object);
+            messageBox.Object, CreateAskAi(messageBox.Object, logger.Object), logger.Object,
+            new Mock<IExternalLinkService>().Object);
         var emulator = new Emulator { EmulatorName = "Ootake", EmulatorLocation = "/usr/bin/ootake.exe" };
 
         var blocked = await validator.ValidateAsync(CreateSystem(), emulator, "Ootake", "/usr/bin/ootake.exe",
@@ -173,7 +174,8 @@ public class EmulatorLaunchLogicTests : IDisposable
         var messageBox = new Mock<IMessageBoxLibraryService>();
         var logger = TestDependencies.Logger();
         var validator = new EmulatorPreflightValidator(
-            messageBox.Object, CreateAskAi(messageBox.Object, logger.Object), logger.Object);
+            messageBox.Object, CreateAskAi(messageBox.Object, logger.Object), logger.Object,
+            new Mock<IExternalLinkService>().Object);
         var emulator = new Emulator
         {
             EmulatorName = "RetroArch",
@@ -188,7 +190,41 @@ public class EmulatorLaunchLogicTests : IDisposable
 
         Assert.False(blocked.Allowed);
         Assert.True(allowed.Allowed);
-        messageBox.Verify(m => m.GeolithDoesNotSupportCompressedFilesMessageBoxAsync(), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r =>
+            r.ResolveTitle(k => k) == "Error" &&
+            r.Buttons == MessageBoxButton.YesNo &&
+            r.Image == MessageBoxImage.Warning &&
+            r.ResolveMessage(k => k).StartsWith("GeolithLibretroDllDoesNotSupportZIP1",
+                StringComparison.Ordinal))), Times.Once);
+    }
+
+    [Fact]
+    public async Task ValidateAsyncGeolithWarning_UserAccepts_OpensWikiHelpPage()
+    {
+        var messageBox = new Mock<IMessageBoxLibraryService>();
+        messageBox.Setup(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r =>
+                r.ResolveMessage(k => k).StartsWith("GeolithLibretroDllDoesNotSupportZIP1", StringComparison.Ordinal))))
+            .ReturnsAsync(MessageBoxResult.Yes);
+        var externalLinks = new Mock<IExternalLinkService>();
+        externalLinks.Setup(e => e.TryOpenUrlAsync("https://wiki.terraonion.com/index.php/Neobuilder_Guide"))
+            .ReturnsAsync(true);
+        var logger = TestDependencies.Logger();
+        var validator = new EmulatorPreflightValidator(
+            messageBox.Object, CreateAskAi(messageBox.Object, logger.Object), logger.Object,
+            externalLinks.Object);
+        var emulator = new Emulator
+        {
+            EmulatorName = "RetroArch",
+            EmulatorLocation = "/usr/bin/retroarch",
+            EmulatorParameters = "-L geolith_libretro.so"
+        };
+
+        var blocked = await validator.ValidateAsync(CreateSystem(), emulator, "RetroArch",
+            "/usr/bin/retroarch", Path.Combine(_tempRoot, "game.zip"), "-L geolith_libretro.so", null);
+
+        Assert.False(blocked.Allowed);
+        externalLinks.Verify(e => e.TryOpenUrlAsync("https://wiki.terraonion.com/index.php/Neobuilder_Guide"),
+            Times.Once);
     }
 
     [Fact]
@@ -198,7 +234,8 @@ public class EmulatorLaunchLogicTests : IDisposable
         messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(MessageBoxResult.No);
         var logger = TestDependencies.Logger();
         var validator = new EmulatorPreflightValidator(
-            messageBox.Object, CreateAskAi(messageBox.Object, logger.Object), logger.Object);
+            messageBox.Object, CreateAskAi(messageBox.Object, logger.Object), logger.Object,
+            new Mock<IExternalLinkService>().Object);
         var emulator = new Emulator { EmulatorName = "RetroArch", EmulatorLocation = "/usr/bin/retroarch" };
 
         var blocked = await validator.ValidateAsync(CreateSystem(), emulator, "RetroArch",
@@ -220,7 +257,8 @@ public class EmulatorLaunchLogicTests : IDisposable
         messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(MessageBoxResult.No);
         var logger = TestDependencies.Logger();
         var validator = new EmulatorPreflightValidator(
-            messageBox.Object, CreateAskAi(messageBox.Object, logger.Object), logger.Object);
+            messageBox.Object, CreateAskAi(messageBox.Object, logger.Object), logger.Object,
+            new Mock<IExternalLinkService>().Object);
         var xemu = new Emulator { EmulatorName = "Xemu", EmulatorLocation = "/usr/bin/xemu" };
 
         var blocked = await validator.ValidateAsync(CreateSystem(), xemu, "Xemu", "/usr/bin/xemu",

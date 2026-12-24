@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Services.Dialogs;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.CheckPaths;
 using SimpleLauncher.Core.Services.InjectEmulatorConfig;
-using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Avalonia.Services.GameLauncher;
 
@@ -19,6 +19,7 @@ internal sealed class EmulatorExitAnalyzer
     private readonly HashSet<string> _emulatorsToSkipErrorChecking;
     private readonly ILogger _logger;
     private readonly IMessageBoxLibraryService _messageBox;
+    private readonly IExternalLinkService _externalLinks;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="EmulatorExitAnalyzer" /> class.
@@ -27,13 +28,16 @@ internal sealed class EmulatorExitAnalyzer
     /// <param name="logger">The logger used for outcome reporting.</param>
     /// <param name="messageBox">The message box service used for error dialogs.</param>
     /// <param name="askAiToFixParameters">The AI parameter-fix workflow.</param>
+    /// <param name="externalLinks">The platform adapter used for help/download links.</param>
     public EmulatorExitAnalyzer(IConfiguration configuration, ILogger logger,
-        IMessageBoxLibraryService messageBox, AskAiToFixParameters askAiToFixParameters)
+        IMessageBoxLibraryService messageBox, AskAiToFixParameters askAiToFixParameters,
+        IExternalLinkService externalLinks)
     {
         _configuration = configuration;
         _logger = logger;
         _messageBox = messageBox;
         _askAiToFixParameters = askAiToFixParameters;
+        _externalLinks = externalLinks;
 
         // WPF parity: read EmulatorsToSkipErrorChecking from config with hardcoded fallback
         var configEmulatorsToSkip = configuration
@@ -225,7 +229,7 @@ internal sealed class EmulatorExitAnalyzer
 
                 if (selectedEmulatorManager.ReceiveANotificationOnEmulatorError)
                 {
-                    await _messageBox.MameRomSetErrorMessageBoxAsync();
+                    await _messageBox.MameRomSetErrorAsync(_externalLinks, _configuration, _logger);
                     await _messageBox.WouldYouLikeToOpenTheLogAsync(LogFilePath(), _logger);
                     await _askAiToFixParameters.ExecuteAsync(selectedSystemManager, selectedEmulatorManager,
                         loadingStateProvider);
@@ -256,7 +260,7 @@ internal sealed class EmulatorExitAnalyzer
 
                 if (selectedEmulatorManager.ReceiveANotificationOnEmulatorError)
                 {
-                    await _messageBox.MameUnknownSystemErrorMessageBoxAsync();
+                    await _messageBox.MameUnknownSystemErrorAsync(_externalLinks, _configuration, _logger);
                     await _messageBox.WouldYouLikeToOpenTheLogAsync(LogFilePath(), _logger);
 
                     var launchFailureContext = BuildMameLaunchFailureContext(exitCode, stdout, stderr, mameDiagnosis);
@@ -279,7 +283,7 @@ internal sealed class EmulatorExitAnalyzer
 
                 if (selectedEmulatorManager.ReceiveANotificationOnEmulatorError)
                 {
-                    await _messageBox.MameUnableToLoadImageMessageBoxAsync();
+                    await _messageBox.MameUnableToLoadImageAsync(_externalLinks, _configuration, _logger);
                     await _messageBox.WouldYouLikeToOpenTheLogAsync(LogFilePath(), _logger);
                     await _askAiToFixParameters.ExecuteAsync(selectedSystemManager, selectedEmulatorManager,
                         loadingStateProvider);
