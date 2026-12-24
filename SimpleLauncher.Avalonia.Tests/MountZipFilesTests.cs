@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using SimpleLauncher.Core.Services.GameLauncher.MountFiles;
+using SimpleLauncher.Core.Services.PlatformServices;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -12,7 +13,7 @@ public class MountZipFilesTests
 
     private static void InvokeValidateZipForPathTraversal(string zipPath)
     {
-        var inspector = new ZipArchiveInspector(Logger);
+        var inspector = new ZipArchiveInspector(Logger, new PlatformCapabilities());
         inspector.ValidateZipForPathTraversal(zipPath);
     }
 
@@ -178,7 +179,7 @@ public class MountZipFilesTests
         {
             Directory.CreateDirectory(Path.GetDirectoryName(iso)!);
             File.WriteAllText(iso, "iso");
-            Assert.Equal(iso, ZipArchiveInspector.FindIsoInMountedTree(root));
+            Assert.Equal(iso, new ZipArchiveInspector(Logger, new PlatformCapabilities()).FindIsoInMountedTree(root));
         }
         finally
         {

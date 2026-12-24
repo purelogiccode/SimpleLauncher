@@ -16,24 +16,22 @@ namespace SimpleLauncher.Core.Services.GameLauncher.MountFiles;
 public class MountXisoFiles : IMountXisoFiles
 {
     private readonly ILogger _logger;
+    private readonly IPlatformCapabilities _platformCapabilities;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="MountXisoFiles" /> class.
     /// </summary>
-    public MountXisoFiles(ILogger logger)
+    /// <param name="logger">The logger instance.</param>
+    /// <param name="platformCapabilities">Host platform capabilities for mount backend selection.</param>
+    public MountXisoFiles(ILogger logger, IPlatformCapabilities platformCapabilities)
     {
         _logger = logger;
+        _platformCapabilities = platformCapabilities;
     }
 
     /// <inheritdoc />
-    public bool IsMountBackendAvailable
-    {
-        get
-        {
-            if (OperatingSystem.IsWindows()) return DokanValidation.IsDokanInstalled();
-            return OperatingSystem.IsLinux() && FuseValidation.IsFuseAvailable();
-        }
-    }
+    public bool IsMountBackendAvailable =>
+        _platformCapabilities.SupportsDokanMounts || _platformCapabilities.SupportsFuseMounts;
 
     /// <summary>
     ///     Mounts an XISO file and returns a disposable drive handle with the mounted default.xbe path.
@@ -61,9 +59,9 @@ public class MountXisoFiles : IMountXisoFiles
 
         // Windows mounts through Dokan; Linux through FUSE 3 with the bundled SimpleXisoDrive
         // build. macOS has no payload and reports the platform as unsupported (LB-14).
-        if (!OperatingSystem.IsWindows())
+        if (!_platformCapabilities.IsWindows)
         {
-            if (OperatingSystem.IsLinux() && FuseValidation.IsFuseAvailable())
+            if (_platformCapabilities.SupportsFuseMounts)
             {
                 return await MountXisoFileWithFuseAsync(resolvedIsoFilePath, expectedFileName, extraArguments,
                     logErrors);
@@ -76,7 +74,7 @@ public class MountXisoFiles : IMountXisoFiles
             return new MountXisoDrive(logErrors, _logger);
         }
 
-        if (!DokanValidation.IsDokanInstalled())
+        if (!_platformCapabilities.SupportsDokanMounts)
         {
             const string errorMessage = "Dokan driver not found. Cannot mount ISO.";
             _logger.Debug($"[MountXisoFiles.MountAsync] Error: {errorMessage}");
@@ -281,7 +279,7 @@ public class MountXisoFiles : IMountXisoFiles
 
             var mountedPath = Path.Combine(mountPoint, expectedFileName);
             _logger.Debug($"[MountXisoFiles.MountXisoFileWithFuseAsync] ISO mounted successfully. Path: {mountedPath}");
-            return new MountXisoDrive(mountProcess, mountedPath, logErrors, _logger);
+            return new MountXisoDrive(mountProcess, mountedPath, logErrors, _logger, isUnixFuseMount: true);
         }
         catch (Exception ex)
         {

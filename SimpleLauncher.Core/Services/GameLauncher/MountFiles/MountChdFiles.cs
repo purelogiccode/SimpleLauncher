@@ -19,16 +19,20 @@ public class MountChdFiles : IMountChdFiles
     private static readonly string ChdMounterRelativeDirectory = Path.Combine("tools", "CHDMounter");
 
     private readonly ILogger _logger;
+    private readonly IPlatformCapabilities _platformCapabilities;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="MountChdFiles" /> class.
     /// </summary>
-    public MountChdFiles(ILogger logger)
+    /// <param name="logger">The logger instance.</param>
+    /// <param name="platformCapabilities">Host platform capabilities for mount backend selection.</param>
+    public MountChdFiles(ILogger logger, IPlatformCapabilities platformCapabilities)
     {
         _logger = logger;
+        _platformCapabilities = platformCapabilities;
     }
 
-    private static string ChdMounterRelativePath => GetPlatformExecutableRelativePath();
+    private string ChdMounterRelativePath => GetPlatformExecutableRelativePath();
 
     /// <summary>
     ///     Mounts a CHD file and returns a disposable drive handle with the mounted path and drive letter.
@@ -42,10 +46,10 @@ public class MountChdFiles : IMountChdFiles
         // Windows mounts through Dokan/WinFsp; Linux mounts through FUSE 3. The caller
         // (ChdMountStrategy) falls back to the managed CHDSharp conversion when this returns an
         // unmounted drive, so the Unix path logs at Information level and shows no message box.
-        if (!OperatingSystem.IsWindows())
+        if (!_platformCapabilities.IsWindows)
             return await MountWithFuseAsync(resolvedChdFilePath, consoleAlias, logErrors);
 
-        if (!DokanValidation.IsDokanInstalled())
+        if (!_platformCapabilities.SupportsDokanMounts)
         {
             const string errorMessage = "Dokan driver not found. Cannot mount CHD.";
             _logger.Debug($"[MountChdFiles.MountAsync] Error: {errorMessage}");
@@ -182,7 +186,7 @@ public class MountChdFiles : IMountChdFiles
         _logger.Debug($"[MountChdFiles] System: {selectedSystemName}, Emulator: {selectedEmulatorName}");
 
         // Platform first: the Windows tools are pruned from the Linux/macOS package (LB-14).
-        if (!OperatingSystem.IsWindows())
+        if (!_platformCapabilities.IsWindows)
         {
             const string errorMessage = "Mounting CHD is not supported on this platform.";
             _logger.Debug($"[MountChdFiles] {errorMessage}");
@@ -191,7 +195,7 @@ public class MountChdFiles : IMountChdFiles
             return;
         }
 
-        if (!DokanValidation.IsDokanInstalled())
+        if (!_platformCapabilities.SupportsDokanMounts)
         {
             const string errorMessage = "Dokan driver not found. Cannot mount CHD.";
             _logger.Debug($"[MountChdFiles] Error: {errorMessage}");
@@ -333,7 +337,7 @@ public class MountChdFiles : IMountChdFiles
             $"[MountChdFiles] System: {selectedSystemName}, Emulator: {selectedEmulatorName}, ConsoleAlias: {consoleAlias ?? "auto"}");
 
         // Platform first: the Windows tools are pruned from the Linux/macOS package (LB-14).
-        if (!OperatingSystem.IsWindows())
+        if (!_platformCapabilities.IsWindows)
         {
             const string errorMessage = "Mounting CHD is not supported on this platform.";
             _logger.Debug($"[MountChdFiles] {errorMessage}");
@@ -342,7 +346,7 @@ public class MountChdFiles : IMountChdFiles
             return;
         }
 
-        if (!DokanValidation.IsDokanInstalled())
+        if (!_platformCapabilities.SupportsDokanMounts)
         {
             const string errorMessage = "Dokan driver not found. Cannot mount CHD.";
             _logger.Debug($"[MountChdFiles] Error: {errorMessage}");
@@ -717,11 +721,11 @@ public class MountChdFiles : IMountChdFiles
     ///     else falls back to the x64 name so DI construction stays inert and the tool check
     ///     reports the problem (LB-14).
     /// </summary>
-    private static string GetPlatformExecutableRelativePath()
+    private string GetPlatformExecutableRelativePath()
     {
-        var operatingSystem = OperatingSystem.IsWindows() ? "win" : "linux";
+        var operatingSystem = _platformCapabilities.IsWindows ? "win" : "linux";
         var architecture = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x64";
-        var executableName = OperatingSystem.IsWindows() ? "CHDMounter.exe" : "CHDMounter";
+        var executableName = _platformCapabilities.IsWindows ? "CHDMounter.exe" : "CHDMounter";
 
         return Path.Combine(ChdMounterRelativeDirectory, $"{operatingSystem}-{architecture}", executableName);
     }
@@ -813,7 +817,7 @@ public class MountChdFiles : IMountChdFiles
     private async Task<MountChdDrive> MountWithFuseAsync(string resolvedChdFilePath, string? consoleAlias,
         ILogger logErrors)
     {
-        if (!FuseValidation.IsFuseAvailable())
+        if (!_platformCapabilities.SupportsFuseMounts)
         {
             const string message = "FUSE is not available on this system; skipping the CHDMounter mount.";
             _logger.Debug($"[MountChdFiles.MountWithFuseAsync] {message}");

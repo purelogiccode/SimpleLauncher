@@ -1,4 +1,5 @@
 using SharpCompress.Archives;
+using SimpleLauncher.Core.Interfaces;
 
 namespace SimpleLauncher.Core.Services.GameLauncher.MountFiles;
 
@@ -10,12 +11,15 @@ namespace SimpleLauncher.Core.Services.GameLauncher.MountFiles;
 internal sealed class ZipArchiveInspector
 {
     private readonly ILogger _logger;
+    private readonly IPlatformCapabilities _platformCapabilities;
 
     /// <summary>Initializes a new instance of the <see cref="ZipArchiveInspector" /> class.</summary>
     /// <param name="logger">The logger used for archive diagnostics.</param>
-    internal ZipArchiveInspector(ILogger logger)
+    /// <param name="platformCapabilities">Host platform capabilities for path case-sensitivity.</param>
+    internal ZipArchiveInspector(ILogger logger, IPlatformCapabilities platformCapabilities)
     {
         _logger = logger;
+        _platformCapabilities = platformCapabilities;
     }
 
     /// <summary>
@@ -268,9 +272,11 @@ internal sealed class ZipArchiveInspector
         return false;
     }
 
-    private static bool IsPathContainedIn(string candidatePath, string rootPath)
+    private bool IsPathContainedIn(string candidatePath, string rootPath)
     {
-        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var comparison = _platformCapabilities.IsFileSystemCaseInsensitive
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
 
         var normalizedRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootPath));
         var normalizedCandidate = Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidatePath));
@@ -289,11 +295,11 @@ internal sealed class ZipArchiveInspector
     /// </summary>
     /// <param name="root">The mounted volume root.</param>
     /// <returns>The ISO path, or null when none is present.</returns>
-    internal static string? FindIsoInMountedTree(string root)
+    internal string? FindIsoInMountedTree(string root)
     {
         if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)) return null;
 
-        var comparer = OperatingSystem.IsWindows()
+        var comparer = _platformCapabilities.IsFileSystemCaseInsensitive
             ? StringComparer.OrdinalIgnoreCase
             : StringComparer.Ordinal;
         var visited = new HashSet<string>(comparer);

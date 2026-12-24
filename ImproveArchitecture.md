@@ -75,7 +75,7 @@ Status markers:
 - [ ] Ensure mount/launch failures, early process exits, and cancellation always release resources. *(Progress: conversion, DOSBox, CHD, and ZIP failures/cancellation now release temp artifacts and mount processes through the scope, with regression tests; dedicated mount timeout/early-exit tests remain.)*
 - [x] Replace ad-hoc polling loops with a shared cancellable wait/poll helper with explicit timeouts. *(Added `PollingHelper`/`PollResult` with timeout, abort, cancellation, and injectable clock support; migrated FUSE/ISO/CHD/XISO/ZIP mount waits, ZIP drive readiness, and the screenshot window-detection poll. Remaining `Task.Delay` loops are backoff retries or short UI paint delays.)*
 - [ ] Add tests for common failure races: mount timeout, missing file in mount, process start failure, early process exit, cancellation during extraction/conversion. *(Progress: `PollingHelperTests` covers immediate success, polling success, timeout, abort, and cancellation; `ConversionStrategyCleanupTests` covers launch failure and cancellation cleanup.)*
-- [ ] Keep platform differences out of session ownership rules; platforms provide adapters, the session owns the lifecycle.
+- [ ] Keep platform differences out of session ownership rules; platforms provide adapters, the session owns the lifecycle. *(Progress: mount backend selection and platform error reporting are now capability-driven through `IPlatformCapabilities`, so strategies/services no longer probe the OS/driver directly.)*
 
 ## 6. Make outcome and error classification explicit
 
@@ -113,11 +113,11 @@ Status markers:
 ## 9. Separate platform adapters cleanly
 
 - [ ] Keep platform-neutral domain contracts in Core and move platform-specific behavior behind adapters for Windows, Linux, and macOS.
-- [ ] Extract adapters for process launching, filesystem/mount behavior, audio, gamepad input, credential protection, hotkeys, screenshots, and store scanning. *(Progress: `GamePadController` now defers Windows XInput/DirectInput hardware initialization to `StartAsync`, so constructing the controller or test doubles never probes/acquires a gamepad; full adapter extraction remains.)*
-- [ ] Prefer capability checks (`IPlatformCapabilities` or feature interfaces) over `#if WINDOWS` in business services.
+- [ ] Extract adapters for process launching, filesystem/mount behavior, audio, gamepad input, credential protection, hotkeys, screenshots, and store scanning. *(Progress: `GamePadController` now defers Windows XInput/DirectInput hardware initialization to `StartAsync`, so constructing the controller or test doubles never probes/acquires a gamepad; mount backend probes (Windows/Dokan/FUSE/case-sensitivity) now live behind `IPlatformCapabilities`/`PlatformCapabilities` and `MountChdFiles`, `MountZipFiles`, `MountXisoFiles`, `MountXisoDrive`, `ZipArchiveInspector`, `XemuMountStrategy`, and `XisoMountStrategy` consume the injected capability contract; full adapter extraction remains.)*
+- [ ] Prefer capability checks (`IPlatformCapabilities` or feature interfaces) over `#if WINDOWS` in business services. *(Progress: added `IPlatformCapabilities` with `IsWindows`/`IsLinux`/`IsMacOs`, `SupportsDokanMounts`, `SupportsFuseMounts`, and `IsFileSystemCaseInsensitive`; migrated the CHD/ZIP/XISO mount services, XISO/Xemu strategies, and ZIP archive path inspection to injected capabilities; `ArchitectureGuardTests.MountServicesUsePlatformCapabilitiesInsteadOfDirectOsProbes` prevents direct OS/Dokan/FUSE probes from returning to those files.)*
 - [ ] Confine `#if WINDOWS` to platform adapter implementation files where possible.
-- [ ] Review Core’s Windows-oriented dependencies (`SharpDX`, `ProtectedData`, Windows-only audio packages) and isolate them in platform-specific projects or conditional adapter assemblies if the split remains worthwhile.
-- [ ] Keep cross-platform tests able to run against fake/in-memory platform adapters.
+- [ ] Review Core's Windows-oriented dependencies (`SharpDX`, `ProtectedData`, Windows-only audio packages) and isolate them in platform-specific projects or conditional adapter assemblies if the split remains worthwhile.
+- [ ] Keep cross-platform tests able to run against fake/in-memory platform adapters. *(Progress: `PlatformCapabilitiesTests` supplies fake capabilities to exercise Unix/unsupported mount and strategy branches on Windows, including backend availability and error-dialog ownership.)*
 
 ## 10. Add architecture fitness tests and documentation guards
 

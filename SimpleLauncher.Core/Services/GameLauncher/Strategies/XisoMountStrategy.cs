@@ -15,16 +15,22 @@ public class XisoMountStrategy : ILaunchStrategy
     private readonly ILogger _logger;
     private readonly IMessageBoxLibraryService _messageBox;
     private readonly IMountXisoFiles _mountXisoFiles;
+    private readonly IPlatformCapabilities _platformCapabilities;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="XisoMountStrategy" /> class.
     /// </summary>
+    /// <param name="logErrors">The error logger.</param>
+    /// <param name="messageBox">The dialog service.</param>
+    /// <param name="mountXisoFiles">The Xbox image mount service.</param>
+    /// <param name="platformCapabilities">Host platform capabilities.</param>
     public XisoMountStrategy(ILogger logErrors, IMessageBoxLibraryService messageBox,
-        IMountXisoFiles mountXisoFiles)
+        IMountXisoFiles mountXisoFiles, IPlatformCapabilities platformCapabilities)
     {
         _logger = logErrors;
         _messageBox = messageBox;
         _mountXisoFiles = mountXisoFiles;
+        _platformCapabilities = platformCapabilities;
     }
 
     /// <inheritdoc />
@@ -72,7 +78,7 @@ public class XisoMountStrategy : ILaunchStrategy
 
         // The Windows mount path reports failures itself; the Linux FUSE path logs quietly, so
         // surface the error dialog here.
-        if (!OperatingSystem.IsWindows())
+        if (!_platformCapabilities.IsWindows)
         {
             await _messageBox.ThereWasAnErrorMountingTheFileMessageBoxAsync();
         }

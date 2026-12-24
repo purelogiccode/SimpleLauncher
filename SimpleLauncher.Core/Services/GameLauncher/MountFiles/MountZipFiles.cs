@@ -18,6 +18,7 @@ public class MountZipFiles : IMountZipFiles
     private readonly ZipArchiveInspector _archiveInspector;
     private readonly ZipExtractedArchiveLauncher _extractedArchiveLauncher;
     private readonly ILogger _logger;
+    private readonly IPlatformCapabilities _platformCapabilities;
     private readonly string _preferredMountDriveLetterOnly;
     private readonly string? _zipMountExecutableName;
     private readonly string? _zipMountExecutableRelativePath;
@@ -27,10 +28,12 @@ public class MountZipFiles : IMountZipFiles
     /// </summary>
     /// <param name="configuration">The application configuration for mount settings.</param>
     /// <param name="logger">The logger instance.</param>
-    public MountZipFiles(IConfiguration configuration, ILogger logger)
+    /// <param name="platformCapabilities">Host platform capabilities for mount backend selection.</param>
+    public MountZipFiles(IConfiguration configuration, ILogger logger, IPlatformCapabilities platformCapabilities)
     {
         _logger = logger;
-        _archiveInspector = new ZipArchiveInspector(logger);
+        _platformCapabilities = platformCapabilities;
+        _archiveInspector = new ZipArchiveInspector(logger, platformCapabilities);
         _extractedArchiveLauncher = new ZipExtractedArchiveLauncher(_archiveInspector, logger);
 
         var mountPathFromConfig = configuration.GetValue("ZipMountOptions:MountDriveLetter", "Z:");
@@ -156,7 +159,7 @@ public class MountZipFiles : IMountZipFiles
         // build when FUSE and the payload are present; elsewhere (macOS, no FUSE, no payload) the
         // archive is extracted to a temporary directory and the existing launch flow is reused
         // (LB-01).
-        if (!OperatingSystem.IsWindows())
+        if (!_platformCapabilities.IsWindows)
         {
             if (await TryMountZipWithFuseAndLaunchAsync(resolvedZipFilePath, ZipMountMode.EbootBin,
                     selectedEmulatorName, selectedSystemManager, selectedEmulatorManager,
@@ -189,7 +192,7 @@ public class MountZipFiles : IMountZipFiles
             return;
         }
 
-        if (!OperatingSystem.IsWindows() || !DokanValidation.IsDokanInstalled())
+        if (!_platformCapabilities.SupportsDokanMounts)
         {
             const string errorMessage = "Dokan driver not found. Cannot mount ZIP.";
             _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
@@ -267,7 +270,7 @@ public class MountZipFiles : IMountZipFiles
             {
                 // PS3 disc games are sometimes stored as an ISO inside the .7z rather than as
                 // a PS3_GAME folder. RPCS3 reads the ISO directly from the mounted drive.
-                var isoPath = ZipArchiveInspector.FindIsoInMountedTree(mountDriveRootForChecks);
+                var isoPath = _archiveInspector.FindIsoInMountedTree(mountDriveRootForChecks);
                 if (!string.IsNullOrEmpty(isoPath))
                 {
                     _logger.Debug(
@@ -351,7 +354,7 @@ public class MountZipFiles : IMountZipFiles
         // build when FUSE and the payload are present; elsewhere (macOS, no FUSE, no payload) the
         // archive is extracted to a temporary directory and the existing launch flow is reused
         // (LB-01).
-        if (!OperatingSystem.IsWindows())
+        if (!_platformCapabilities.IsWindows)
         {
             if (await TryMountZipWithFuseAndLaunchAsync(resolvedZipFilePath, ZipMountMode.NestedFile,
                     selectedEmulatorName, selectedSystemManager, selectedEmulatorManager,
@@ -384,7 +387,7 @@ public class MountZipFiles : IMountZipFiles
             return;
         }
 
-        if (!OperatingSystem.IsWindows() || !DokanValidation.IsDokanInstalled())
+        if (!_platformCapabilities.SupportsDokanMounts)
         {
             const string errorMessage = "Dokan driver not found. Cannot mount ZIP.";
             _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
@@ -525,7 +528,7 @@ public class MountZipFiles : IMountZipFiles
         // build when FUSE and the payload are present; elsewhere (macOS, no FUSE, no payload) the
         // archive is extracted to a temporary directory and the existing launch flow is reused
         // (LB-01).
-        if (!OperatingSystem.IsWindows())
+        if (!_platformCapabilities.IsWindows)
         {
             if (await TryMountZipWithFuseAndLaunchAsync(resolvedZipFilePath, ZipMountMode.ScummVm,
                     selectedEmulatorName, selectedSystemManager, selectedEmulatorManager,
@@ -558,7 +561,7 @@ public class MountZipFiles : IMountZipFiles
             return;
         }
 
-        if (!OperatingSystem.IsWindows() || !DokanValidation.IsDokanInstalled())
+        if (!_platformCapabilities.SupportsDokanMounts)
         {
             const string errorMessage = "Dokan driver not found. Cannot mount ZIP.";
             _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
@@ -754,7 +757,7 @@ public class MountZipFiles : IMountZipFiles
         Emulator selectedEmulatorManager, string rawEmulatorParameters, IWindowContext? windowContext,
         ILauncherService? gameLauncher, ILogger logErrors, IMessageBoxLibraryService messageBox)
     {
-        if (!OperatingSystem.IsLinux() || !FuseValidation.IsFuseAvailable()) return false;
+        if (!_platformCapabilities.SupportsFuseMounts) return false;
 
         var relativePath = _zipMountExecutableRelativePath;
         if (string.IsNullOrEmpty(relativePath))
@@ -808,7 +811,7 @@ public class MountZipFiles : IMountZipFiles
                     var ebootBinPath = await WaitForEbootBinAsync(mountPoint, mountProcess, logErrors);
                     if (string.IsNullOrEmpty(ebootBinPath))
                     {
-                        var isoPath = ZipArchiveInspector.FindIsoInMountedTree(mountPoint);
+                        var isoPath = _archiveInspector.FindIsoInMountedTree(mountPoint);
                         if (!string.IsNullOrEmpty(isoPath))
                         {
                             _logger.Debug(

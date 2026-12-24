@@ -4,6 +4,7 @@ using Moq;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.GameLauncher.MountFiles;
+using SimpleLauncher.Core.Services.PlatformServices;
 
 namespace SimpleLauncher.Avalonia.SlowTests;
 
@@ -18,12 +19,12 @@ public class MountZipFilesCrossPlatformTests
 {
     private static MountZipFiles CreateMountZipFiles()
     {
-        return new MountZipFiles(new ConfigurationBuilder().Build(), Log.Logger);
+        return new MountZipFiles(new ConfigurationBuilder().Build(), Log.Logger, new PlatformCapabilities());
     }
 
     private static ZipArchiveInspector CreateInspector()
     {
-        return new ZipArchiveInspector(Log.Logger);
+        return new ZipArchiveInspector(Log.Logger, new PlatformCapabilities());
     }
 
     private static string CreateTestZip(params string[] entryNames)

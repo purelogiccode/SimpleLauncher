@@ -3,6 +3,7 @@ using SimpleLauncher.Avalonia.Services.GameLauncher.Strategies;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.GameLauncher.Strategies;
+using SimpleLauncher.Core.Services.PlatformServices;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -120,7 +121,7 @@ public class LaunchStrategyTests
     {
         var strategy = new XemuMountStrategy(
             TestDependencies.Logger().Object, TestDependencies.MessageBox().Object,
-            new Mock<IMountXisoFiles>().Object);
+            new Mock<IMountXisoFiles>().Object, new PlatformCapabilities());
 
         Assert.True(strategy.IsMatch(Context(@"C:\games\game.cso", "Xemu")));
         Assert.True(strategy.IsMatch(Context(@"C:\games\game.zar", "xemu")));
@@ -133,7 +134,7 @@ public class LaunchStrategyTests
     {
         var strategy = new XemuMountStrategy(
             TestDependencies.Logger().Object, TestDependencies.MessageBox().Object,
-            new Mock<IMountXisoFiles>().Object);
+            new Mock<IMountXisoFiles>().Object, new PlatformCapabilities());
 
         Assert.False(strategy.IsMatch(Context(@"C:\games\game.cso", "PPSSPP")));
         Assert.False(strategy.IsMatch(Context(@"C:\games\game.zar", "Cxbx-Reloaded")));
@@ -253,8 +254,8 @@ public class LaunchStrategyTests
         {
             new DefaultLaunchStrategy(), // 999
             new ZipMountStrategy(config, logger, messageBox, new Mock<IMountZipFiles>().Object), // 30
-            new XisoMountStrategy(logger, messageBox, new Mock<IMountXisoFiles>().Object), // 20
-            new XemuMountStrategy(logger, messageBox, new Mock<IMountXisoFiles>().Object), // 20
+            new XisoMountStrategy(logger, messageBox, new Mock<IMountXisoFiles>().Object, new PlatformCapabilities()), // 20
+            new XemuMountStrategy(logger, messageBox, new Mock<IMountXisoFiles>().Object, new PlatformCapabilities()), // 20
             new ChdMountStrategy(config, messageBox, chd, new Mock<IMountXisoFiles>().Object, converter, logger), // 10
             new PbpToCueStrategy(messageBox, logger, converter, config), // 15
             new CommanderGeniusLaunchStrategy(extraction, config, messageBox, logger), // 20
@@ -292,8 +293,8 @@ public class LaunchStrategyTests
         {
             new DefaultLaunchStrategy(),
             new ZipMountStrategy(config, logger, messageBox, new Mock<IMountZipFiles>().Object),
-            new XisoMountStrategy(logger, messageBox, new Mock<IMountXisoFiles>().Object),
-            new XemuMountStrategy(logger, messageBox, new Mock<IMountXisoFiles>().Object),
+            new XisoMountStrategy(logger, messageBox, new Mock<IMountXisoFiles>().Object, new PlatformCapabilities()),
+            new XemuMountStrategy(logger, messageBox, new Mock<IMountXisoFiles>().Object, new PlatformCapabilities()),
             new ChdMountStrategy(config, messageBox, chd, new Mock<IMountXisoFiles>().Object, converter, logger),
             new PbpToCueStrategy(messageBox, logger, converter, config),
             new CommanderGeniusLaunchStrategy(extraction, config, messageBox, logger),

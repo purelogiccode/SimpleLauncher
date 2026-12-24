@@ -3,6 +3,7 @@ using Moq;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.GameLauncher.MountFiles;
+using SimpleLauncher.Core.Services.PlatformServices;
 using SimpleLauncher.Core.Services.GameLauncher.Strategies;
 
 namespace SimpleLauncher.Avalonia.Tests;
@@ -20,7 +21,8 @@ public class XemuMountStrategyTests
         return new XemuMountStrategy(
             logErrorsMock.Object,
             messageBoxMock.Object,
-            mountXisoFiles ?? new Mock<IMountXisoFiles>().Object);
+            mountXisoFiles ?? new Mock<IMountXisoFiles>().Object,
+            new PlatformCapabilities());
     }
 
     private static LaunchContext CreateContext(string filePath, string emulatorName, string? emulatorLocation = null)
@@ -172,7 +174,8 @@ public class XemuMountStrategyTests
             .ReturnsAsync(mountedDrive);
 
         var context = CreateContext(@"C:\xbox\game.cso", "Xemu");
-        var strategy = new XemuMountStrategy(logger.Object, messageBox.Object, mountXisoFiles.Object);
+        var strategy = new XemuMountStrategy(logger.Object, messageBox.Object, mountXisoFiles.Object,
+            new PlatformCapabilities());
 
         await strategy.ExecuteAsync(context, launcher.Object);
 
@@ -203,7 +206,8 @@ public class XemuMountStrategyTests
             .ReturnsAsync(new MountXisoDrive(logger.Object, logger.Object));
 
         var context = CreateContext(@"C:\xbox\game.zar", "Xemu");
-        var strategy = new XemuMountStrategy(logger.Object, messageBox.Object, mountXisoFiles.Object);
+        var strategy = new XemuMountStrategy(logger.Object, messageBox.Object, mountXisoFiles.Object,
+            new PlatformCapabilities());
 
         await strategy.ExecuteAsync(context, launcher.Object);
 

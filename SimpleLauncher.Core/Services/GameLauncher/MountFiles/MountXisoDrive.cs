@@ -19,7 +19,16 @@ public class MountXisoDrive : IAsyncDisposable
     /// <summary>
     ///     Constructor for a successful mount.
     /// </summary>
-    public MountXisoDrive(Process mountProcess, string mountedPath, ILogger logErrors, ILogger logger)
+    /// <param name="mountProcess">The running mount helper process.</param>
+    /// <param name="mountedPath">The path exposed by the mount.</param>
+    /// <param name="logErrors">The error logger.</param>
+    /// <param name="logger">The diagnostic logger.</param>
+    /// <param name="isUnixFuseMount">
+    ///     Whether the mount is backed by a Unix FUSE mount-point directory that must be unmounted
+    ///     and removed on disposal; Windows drive-letter mounts pass <see langword="false" />.
+    /// </param>
+    public MountXisoDrive(Process mountProcess, string mountedPath, ILogger logErrors, ILogger logger,
+        bool isUnixFuseMount = false)
     {
         _mountProcess = mountProcess;
         _mountProcessId = mountProcess?.Id ?? -1;
@@ -31,7 +40,7 @@ public class MountXisoDrive : IAsyncDisposable
         // Unix (FUSE) mounts expose a file inside a launcher-owned mount-point directory; the
         // directory must be released and removed after the mount tool exits (Windows mounts a
         // drive root instead and needs none of this).
-        _isUnixFuseMount = !OperatingSystem.IsWindows() && IsMounted;
+        _isUnixFuseMount = isUnixFuseMount && IsMounted;
         if (_isUnixFuseMount) _mountPointDirectory = Path.GetDirectoryName(mountedPath) ?? "";
     }
 

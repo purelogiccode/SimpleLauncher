@@ -105,6 +105,34 @@ public class ArchitectureGuardTests
     }
 
     [Fact]
+    public void MountServicesUsePlatformCapabilitiesInsteadOfDirectOsProbes()
+    {
+        var repositoryRoot = GetRepositoryFilePath(".");
+        var mountRoot = Path.Combine(repositoryRoot, "SimpleLauncher.Core", "Services", "GameLauncher");
+        var files = new[]
+        {
+            Path.Combine(mountRoot, "MountFiles", "MountChdFiles.cs"),
+            Path.Combine(mountRoot, "MountFiles", "MountZipFiles.cs"),
+            Path.Combine(mountRoot, "MountFiles", "MountXisoFiles.cs"),
+            Path.Combine(mountRoot, "MountFiles", "MountXisoDrive.cs"),
+            Path.Combine(mountRoot, "MountFiles", "ZipArchiveInspector.cs"),
+            Path.Combine(mountRoot, "Strategies", "XemuMountStrategy.cs"),
+            Path.Combine(mountRoot, "Strategies", "XisoMountStrategy.cs")
+        };
+        var directProbe = new Regex(
+            @"\bOperatingSystem\.Is(?:Windows|Linux|MacOS)\s*\(|\bDokanValidation\.IsDokanInstalled\s*\(|\bFuseValidation\.IsFuseAvailable\s*\(",
+            RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+
+        var violations = files
+            .Where(path => File.ReadLines(path).Any(line =>
+                !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && directProbe.IsMatch(line)))
+            .Select(path => Path.GetRelativePath(repositoryRoot, path).Replace('\\', '/'))
+            .ToList();
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
     public void AvaloniaWindowsConditionalCompilationIsConfinedToPlatformAdaptersAndComposition()
     {
         var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

@@ -349,6 +349,15 @@ script renames it to `SimpleLauncher.exe`.
   `GamePadController` defers Windows XInput/DirectInput hardware initialization until
   `StartAsync`, so resolving the DI graph or constructing test doubles never probes or acquires a
   gamepad.
+  `IPlatformCapabilities` (`Core/Interfaces`) exposes platform identity, Dokan/FUSE mount
+  availability, and filesystem case-sensitivity; its default `PlatformCapabilities`
+  implementation (`Core/Services/PlatformServices`) owns the OS/native-driver probes. All mount
+  services (`MountChdFiles`, `MountZipFiles`, `MountXisoFiles`, `MountXisoDrive`), the XISO/Xemu
+  launch strategies, and `ZipArchiveInspector` consume the injected capability contract instead
+  of calling `OperatingSystem.Is*`, `DokanValidation`, or `FuseValidation` directly;
+  `PlatformCapabilitiesTests` uses fake capabilities to exercise Unix/unsupported branches on
+  Windows, and `ArchitectureGuardTests.MountServicesUsePlatformCapabilitiesInsteadOfDirectOsProbes`
+  guards the boundary.
   Bounded waits use Core's cancellable `PollingHelper` (`PollResult` with timeout/abort outcomes)
   instead of hand-rolled delay loops in the mount services. Remote-service credentials come from
   the immutable `IApiKeyProvider` (`ApiKeyProvider`, registered in DI) decoded from configuration;
@@ -365,6 +374,7 @@ script renames it to `SimpleLauncher.exe`.
 - `ArchitectureGuardTests` protects key boundaries: `SimpleLauncher.Core` cannot reference or
   import UI frameworks, `SimpleLauncher.Diagnostics` has no project references, `#if WINDOWS` is
   restricted to approved platform-adapter/composition files in both Core and the Avalonia app,
+  mount services and strategies keep platform probes behind `IPlatformCapabilities`,
   `UnifiedSettingsDatabase` calls stay behind `IAppDataStore`, and `App.ServiceProvider` lookups
   stay limited to XAML boundaries. Core keeps helper/implementation types out of the public
   surface unless a contract or serialized model requires it (tests access internals through

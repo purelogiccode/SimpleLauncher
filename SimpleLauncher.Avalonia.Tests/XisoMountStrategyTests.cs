@@ -2,6 +2,7 @@ using Moq;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.GameLauncher.Strategies;
+using SimpleLauncher.Core.Services.PlatformServices;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -19,7 +20,8 @@ public class XisoMountStrategyTests
         return new XisoMountStrategy(
             logErrorsMock.Object,
             messageBoxMock.Object,
-            mountXisoFilesMock.Object);
+            mountXisoFilesMock.Object,
+            new PlatformCapabilities());
     }
 
     /// <summary>
