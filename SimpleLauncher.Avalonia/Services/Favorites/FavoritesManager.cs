@@ -3,6 +3,7 @@ using MessagePack;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services;
 using SimpleLauncher.Core.Services.CheckPaths;
+using SimpleLauncher.Core.Services.FileSystem;
 using SimpleLauncher.Core.Services.UnifiedSettings;
 using ILogger = Serilog.ILogger;
 
@@ -31,7 +32,6 @@ internal partial class FavoritesManager
     [Key(1)] public int Version { get; set; } = 1;
 
     private static string DatFilePath => FileLocation.FilePath;
-    private static string TempDatFilePath => FileLocation.TempFilePath;
     public static bool IsPortableMode => FileLocation.IsPortableMode;
 
     /// <summary>Loads favorites from the unified database (callers must have verified it is valid).</summary>
@@ -199,88 +199,36 @@ internal partial class FavoritesManager
                 .ToList();
         }
 
-        const int maxRetries = 3;
-        var retryDelayMs = 500;
-        Exception? lastException = null;
-        var attempt = 0;
+        var bytes = SerializeSnapshot(sortedSnapshot);
+        Exception? lastException;
+        var attemptedFallback = false;
 
-        while (attempt < maxRetries)
+        while (true)
         {
             try
             {
-                // Serialize the sorted snapshot
-                byte[] bytes;
-                lock (ListLock)
-                {
-                    var snapshotManager = new FavoritesManager
-                        { FavoriteList = new ObservableCollection<Favorite>(sortedSnapshot), Version = Version };
-                    bytes = MessagePackSerializer.Serialize(snapshotManager);
-                }
-
-                // Write to a temporary file first to prevent corruption on crash
-                File.WriteAllBytes(TempDatFilePath, bytes);
-
-                // Atomically replace the main file with the temp file
-                File.Move(TempDatFilePath, DatFilePath, true);
-                return; // Success
+                AtomicFileWriter.WriteAllBytes(DatFilePath, bytes);
+                return;
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
                 lastException = ex;
-                attempt++;
-
-                // If in portable mode, try falling back to LocalAppData and reset retries
-                if (IsPortableMode && attempt >= maxRetries)
+                if (!attemptedFallback && IsPortableMode)
                 {
-                    try
-                    {
-                        if (FileLocation.TryFallbackToLocalAppData())
-                        {
-                            attempt = 0;
-                            continue;
-                        }
-                    }
-                    catch (Exception fallbackEx)
-                    {
-                        _logger?.Debug($"[FavoritesManager] FallbackToLocalAppData failed: {fallbackEx.Message}");
-                    }
+                    attemptedFallback = true;
+                    if (TryFallbackToLocalAppData(_logger)) continue;
                 }
 
-                if (attempt < maxRetries)
-                {
-                    // Attempt to clean up temp file before retrying
-                    try
-                    {
-                        if (File.Exists(TempDatFilePath)) File.Delete(TempDatFilePath);
-                    }
-                    catch (Exception cleanupEx)
-                    {
-                        _logger?.Debug($"[FavoritesManager] Temp file cleanup failed: {cleanupEx.Message}");
-                    }
-
-                    Thread.Sleep(retryDelayMs);
-                    retryDelayMs *= 2; // Exponential backoff
-                }
+                break;
             }
             catch (Exception ex)
             {
                 lastException = ex;
-                break; // Don't retry non-transient errors
+                break;
             }
         }
 
-        // All retries exhausted or non-transient error
         _logger?.Error(lastException, "Error saving favorites.dat");
-
-        // Attempt to clean up temp file if it exists
-        try
-        {
-            if (File.Exists(TempDatFilePath)) File.Delete(TempDatFilePath);
-        }
-        catch (Exception cleanupEx)
-        {
-            _logger?.Error(cleanupEx, "Error cleaning up temporary favorites file after failed save");
-        }
     }
 
     /// <summary>
@@ -323,85 +271,61 @@ internal partial class FavoritesManager
                 .ToList();
         }
 
-        const int maxRetries = 3;
-        var retryDelayMs = 500;
-        Exception? lastException = null;
-        var attempt = 0;
+        var bytes = SerializeSnapshot(sortedSnapshot);
+        Exception? lastException;
+        var attemptedFallback = false;
 
-        while (attempt < maxRetries)
+        while (true)
         {
             try
             {
-                // Serialize using the sorted snapshot
-                byte[] bytes;
-                lock (ListLock)
-                {
-                    var snapshotManager = new FavoritesManager
-                        { FavoriteList = new ObservableCollection<Favorite>(sortedSnapshot), Version = Version };
-                    bytes = MessagePackSerializer.Serialize(snapshotManager);
-                }
-
-                await File.WriteAllBytesAsync(TempDatFilePath, bytes);
-
-                File.Move(TempDatFilePath, DatFilePath, true);
-                return; // Success
+                await AtomicFileWriter.WriteAllBytesAsync(DatFilePath, bytes);
+                return;
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
                 lastException = ex;
-                attempt++;
-
-                // If in portable mode, try falling back to LocalAppData and reset retries
-                if (IsPortableMode && attempt >= maxRetries)
+                if (!attemptedFallback && IsPortableMode)
                 {
-                    try
-                    {
-                        if (FileLocation.TryFallbackToLocalAppData())
-                        {
-                            attempt = 0;
-                            continue;
-                        }
-                    }
-                    catch (Exception fallbackEx)
-                    {
-                        _logger?.Debug($"[FavoritesManager] FallbackToLocalAppData failed: {fallbackEx.Message}");
-                    }
+                    attemptedFallback = true;
+                    if (TryFallbackToLocalAppData(_logger)) continue;
                 }
 
-                if (attempt < maxRetries)
-                {
-                    // Attempt to clean up temp file before retrying
-                    try
-                    {
-                        if (File.Exists(TempDatFilePath)) File.Delete(TempDatFilePath);
-                    }
-                    catch (Exception cleanupEx)
-                    {
-                        _logger?.Debug($"[FavoritesManager] Temp file cleanup failed: {cleanupEx.Message}");
-                    }
-
-                    await Task.Delay(retryDelayMs);
-                    retryDelayMs *= 2; // Exponential backoff
-                }
+                break;
             }
             catch (Exception ex)
             {
                 lastException = ex;
-                break; // Don't retry non-transient errors
+                break;
             }
         }
 
-        // All retries exhausted or non-transient error
         _logger?.Error(lastException, "Error saving favorites.dat");
+    }
 
-        // Attempt to clean up temp file if it exists
+    private byte[] SerializeSnapshot(List<Favorite> sortedSnapshot)
+    {
+        lock (ListLock)
+        {
+            var snapshotManager = new FavoritesManager
+            {
+                FavoriteList = new ObservableCollection<Favorite>(sortedSnapshot),
+                Version = Version
+            };
+            return MessagePackSerializer.Serialize(snapshotManager);
+        }
+    }
+
+    private static bool TryFallbackToLocalAppData(ILogger? logger)
+    {
         try
         {
-            if (File.Exists(TempDatFilePath)) File.Delete(TempDatFilePath);
+            return FileLocation.TryFallbackToLocalAppData();
         }
-        catch (Exception cleanupEx)
+        catch (Exception fallbackEx)
         {
-            _logger?.Error(cleanupEx, "Error cleaning up temporary favorites file after failed save");
+            logger?.Debug($"[FavoritesManager] FallbackToLocalAppData failed: {fallbackEx.Message}");
+            return false;
         }
     }
 

@@ -293,7 +293,9 @@ script renames it to `SimpleLauncher.exe`.
   through `AtomicFileWriter` (guarded by an architecture test), so locked config files are
   replaced with the shared retry/unique-temp strategy instead of direct `File.WriteAll*` calls.
   System configuration XML read/write services share Core's `SystemXmlSerialization` and write
-  atomically through `AtomicFileWriter` while preserving the portable-mode LocalAppData fallback.
+  atomically through `AtomicFileWriter` while preserving the portable-mode LocalAppData fallback;
+  legacy favorites/play-history/settings saves likewise use `AtomicFileWriter` with the same
+  fallback semantics instead of duplicated retry/temp-file loops.
   Emulator post-exit classification, dialogs, and AI-fix coordination live in `EmulatorExitAnalyzer`;
   ZIP/7Z/RAR archive validation, inspection, extraction, and mounted-tree lookup live in
   `ZipArchiveInspector` (separate from `MountZipFiles` process orchestration); the Unix

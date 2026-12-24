@@ -313,6 +313,31 @@ public class ArchitectureGuardTests
     }
 
     [Fact]
+    public void LegacyPersistenceWritersUseAtomicFileWriter()
+    {
+        var repositoryRoot = GetRepositoryFilePath(".");
+        var files = new[]
+        {
+            Path.Combine(repositoryRoot, "SimpleLauncher.Avalonia", "Services", "Favorites", "FavoritesManager.cs"),
+            Path.Combine(repositoryRoot, "SimpleLauncher.Avalonia", "Services", "PlayHistory", "PlayHistoryManager.cs"),
+            Path.Combine(repositoryRoot, "SimpleLauncher.Core", "Services", "SettingsManager",
+                "SettingsManagerService.cs"),
+            Path.Combine(repositoryRoot, "SimpleLauncher.Core", "Services", "SettingsManager",
+                "SettingsManagerService.Persistence.cs")
+        };
+        var directWrite = new Regex(@"\bFile\.WriteAll(?:Text|Lines|Bytes)\s*\(|\bFile\.Move\s*\(",
+            RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+
+        var violations = files
+            .Where(path => File.ReadLines(path).Any(line =>
+                !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && directWrite.IsMatch(line)))
+            .Select(path => Path.GetRelativePath(repositoryRoot, path).Replace('\\', '/'))
+            .ToList();
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
     public void SystemXmlWritersUseAtomicFileWriter()
     {
         var repositoryRoot = GetRepositoryFilePath(".");

@@ -4,6 +4,7 @@ using MessagePack;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services;
 using SimpleLauncher.Core.Services.CheckPaths;
+using SimpleLauncher.Core.Services.FileSystem;
 using SimpleLauncher.Core.Services.UnifiedSettings;
 using ILogger = Serilog.ILogger;
 
@@ -31,7 +32,6 @@ internal partial class PlayHistoryManager
     [Key(1)] public int Version { get; set; } = 1;
 
     private static string FilePath => FileLocation.FilePath;
-    private static string TempFilePath => FileLocation.TempFilePath;
     public static bool IsPortableMode => FileLocation.IsPortableMode;
 
     /// <summary>Loads play history from the unified database (callers must have verified it is valid).</summary>
@@ -207,63 +207,38 @@ internal partial class PlayHistoryManager
             }
         }
 
-        const int maxRetries = 3;
-        var retryDelayMs = 100;
-        var attempt = 0;
+        var bytes = SerializeSnapshot();
+        Exception? lastException;
+        var attemptedFallback = false;
 
-        while (attempt < maxRetries)
+        while (true)
         {
             try
             {
-                var bytes = SerializeSnapshot();
-                File.WriteAllBytes(TempFilePath, bytes);
-                AtomicReplace(TempFilePath, FilePath);
+                AtomicFileWriter.WriteAllBytes(FilePath, bytes);
                 return;
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
-                _logger?.Warning(ex, "Error saving playhistory.dat (attempt {Attempt})", attempt + 1);
-                attempt++;
-
-                // If in portable mode and retries exhausted, fall back to LocalAppData
-                if (IsPortableMode && attempt >= maxRetries)
+                lastException = ex;
+                _logger?.Warning(ex, "Error saving playhistory.dat");
+                if (!attemptedFallback && IsPortableMode)
                 {
-                    try
-                    {
-                        if (FileLocation.TryFallbackToLocalAppData())
-                        {
-                            attempt = 0;
-                            continue;
-                        }
-                    }
-                    catch (Exception fallbackEx)
-                    {
-                        _logger?.Debug(fallbackEx, "FallbackToLocalAppData failed:");
-                    }
+                    attemptedFallback = true;
+                    if (TryFallbackToLocalAppData(_logger)) continue;
                 }
 
-                if (attempt < maxRetries)
-                {
-                    try
-                    {
-                        if (File.Exists(TempFilePath)) File.Delete(TempFilePath);
-                    }
-                    catch
-                    {
-                        // Ignore cleanup failures
-                    }
-
-                    Thread.Sleep(retryDelayMs);
-                    retryDelayMs *= 2;
-                }
+                break;
             }
             catch (Exception ex)
             {
-                _logger?.Error(ex, "Error saving playhistory.dat (attempt {Attempt})", attempt + 1);
-                attempt++;
-                if (attempt < maxRetries) Thread.Sleep(retryDelayMs);
+                lastException = ex;
+                _logger?.Error(ex, "Error saving playhistory.dat");
+                break;
             }
         }
+
+        _logger?.Error(lastException, "Error saving playhistory.dat");
     }
 
     /// <summary>
@@ -279,21 +254,16 @@ internal partial class PlayHistoryManager
         }
     }
 
-    /// <summary>
-    ///     Replaces the destination file atomically. Falls back to delete-then-move
-    ///     when the OS refuses an in-place overwrite (e.g. file locked by another handle).
-    /// </summary>
-    private static void AtomicReplace(string tempPath, string destPath)
+    private static bool TryFallbackToLocalAppData(ILogger? logger)
     {
         try
         {
-            File.Move(tempPath, destPath, true);
+            return FileLocation.TryFallbackToLocalAppData();
         }
-        catch (IOException)
+        catch (Exception fallbackEx)
         {
-            // Destination may be locked — delete first, then move.
-            if (File.Exists(destPath)) File.Delete(destPath);
-            File.Move(tempPath, destPath, false);
+            logger?.Debug(fallbackEx, "FallbackToLocalAppData failed:");
+            return false;
         }
     }
 
@@ -328,63 +298,38 @@ internal partial class PlayHistoryManager
             }
         }
 
-        const int maxRetries = 3;
-        var retryDelayMs = 100;
-        var attempt = 0;
+        var bytes = SerializeSnapshot();
+        Exception? lastException;
+        var attemptedFallback = false;
 
-        while (attempt < maxRetries)
+        while (true)
         {
             try
             {
-                var bytes = SerializeSnapshot();
-                await File.WriteAllBytesAsync(TempFilePath, bytes);
-                AtomicReplace(TempFilePath, FilePath);
+                await AtomicFileWriter.WriteAllBytesAsync(FilePath, bytes);
                 return;
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
-                _logger?.Warning(ex, "Error saving playhistory.dat (attempt {Attempt})", attempt + 1);
-                attempt++;
-
-                // If in portable mode and retries exhausted, fall back to LocalAppData
-                if (IsPortableMode && attempt >= maxRetries)
+                lastException = ex;
+                _logger?.Warning(ex, "Error saving playhistory.dat");
+                if (!attemptedFallback && IsPortableMode)
                 {
-                    try
-                    {
-                        if (FileLocation.TryFallbackToLocalAppData())
-                        {
-                            attempt = 0;
-                            continue;
-                        }
-                    }
-                    catch (Exception fallbackEx)
-                    {
-                        _logger?.Debug(fallbackEx, "FallbackToLocalAppData failed:");
-                    }
+                    attemptedFallback = true;
+                    if (TryFallbackToLocalAppData(_logger)) continue;
                 }
 
-                if (attempt < maxRetries)
-                {
-                    try
-                    {
-                        if (File.Exists(TempFilePath)) File.Delete(TempFilePath);
-                    }
-                    catch
-                    {
-                        // Ignore cleanup failures
-                    }
-
-                    await Task.Delay(retryDelayMs);
-                    retryDelayMs *= 2;
-                }
+                break;
             }
             catch (Exception ex)
             {
-                _logger?.Error(ex, "Error saving playhistory.dat (attempt {Attempt})", attempt + 1);
-                attempt++;
-                if (attempt < maxRetries) await Task.Delay(retryDelayMs);
+                lastException = ex;
+                _logger?.Error(ex, "Error saving playhistory.dat");
+                break;
             }
         }
+
+        _logger?.Error(lastException, "Error saving playhistory.dat");
     }
 
     /// <summary>

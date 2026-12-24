@@ -4,6 +4,7 @@ using System.Xml.Linq;
 using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
+using SimpleLauncher.Core.Services.FileSystem;
 using SimpleLauncher.Core.Services.SettingsManager.EmulatorSettings;
 using SimpleLauncher.Core.Services.UnifiedSettings;
 
@@ -973,59 +974,36 @@ public partial class SettingsManagerService : IDisposable
             }
         }
 
-        var tempPath = _fileLocation.TempFilePath;
-        const int maxRetries = 3;
-        var retryDelayMs = 500;
-        Exception? lastException = null;
+        var root = BuildXElement(snapshot);
 
-        var settingsDirectory = Path.GetDirectoryName(_fileLocation.FilePath);
-        if (!string.IsNullOrEmpty(settingsDirectory) && !Directory.Exists(settingsDirectory))
+        byte[] xmlBytes;
+        using (var ms = new MemoryStream())
         {
-            try
-            {
-                Directory.CreateDirectory(settingsDirectory);
-            }
-            catch (Exception ex)
-            {
-                _logger.Error(ex, "Error creating settings directory");
-            }
+            root.Save(ms);
+            xmlBytes = ms.ToArray();
         }
 
-        var attempt = 0;
-        while (attempt < maxRetries)
+        if (xmlBytes.Length == 0) throw new InvalidOperationException("Generated settings XML is empty.");
+
+        Exception? lastException;
+        var attemptedFallback = false;
+        while (true)
         {
             try
             {
-                var root = BuildXElement(snapshot);
-
-                byte[] xmlBytes;
-                using (var ms = new MemoryStream())
-                {
-                    root.Save(ms);
-                    xmlBytes = ms.ToArray();
-                }
-
-                if (xmlBytes.Length == 0) throw new InvalidOperationException("Generated settings XML is empty.");
-
-                await File.WriteAllBytesAsync(tempPath, xmlBytes);
-                File.Move(tempPath, _fileLocation.FilePath, true);
+                await AtomicFileWriter.WriteAllBytesAsync(_fileLocation.FilePath, xmlBytes);
                 return;
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
                 lastException = ex;
-                attempt++;
 
-                if (IsPortableMode && attempt >= maxRetries)
+                if (!attemptedFallback && IsPortableMode)
                 {
+                    attemptedFallback = true;
                     try
                     {
-                        if (_fileLocation.TryFallbackToLocalAppData())
-                        {
-                            tempPath = _fileLocation.TempFilePath;
-                            attempt = 0;
-                            continue;
-                        }
+                        if (_fileLocation.TryFallbackToLocalAppData()) continue;
                     }
                     catch
                     {
@@ -1033,20 +1011,7 @@ public partial class SettingsManagerService : IDisposable
                     }
                 }
 
-                if (attempt < maxRetries)
-                {
-                    try
-                    {
-                        if (File.Exists(tempPath)) File.Delete(tempPath);
-                    }
-                    catch
-                    {
-                        // Ignore cleanup errors
-                    }
-
-                    Thread.Sleep(retryDelayMs);
-                    retryDelayMs *= 2;
-                }
+                break;
             }
             catch (Exception ex)
             {
@@ -1056,16 +1021,6 @@ public partial class SettingsManagerService : IDisposable
         }
 
         _logger.Error(lastException, "Error saving settings.xml");
-
-        try
-        {
-            if (File.Exists(tempPath)) File.Delete(tempPath);
-        }
-        catch
-        {
-            // Ignore cleanup errors
-        }
-
         if (_messageBox != null) await _messageBox.FailedToSaveSettingsMessageBoxAsync();
     }
 
