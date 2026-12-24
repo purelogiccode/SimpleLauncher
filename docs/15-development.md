@@ -292,6 +292,12 @@ script renames it to `SimpleLauncher.exe`.
   `SystemImageResolverService` also take an optional `TimeProvider` for reconnect throttling,
   gamepad repeat timing, and the image-file cache lifetime (`GamepadNavigationServiceTests`,
   `SystemImageResolverServiceTests`, guarded by `GamepadAndImageResolverUseInjectedClockInsteadOfAmbientTime`).
+  UI-thread marshaling in ViewModels and non-view services uses Core's `IDispatcherService`
+  (`Invoke`, `InvokeAsync`, `Post`, `CheckAccess`) implemented by `AvaloniaDispatcherService`
+  instead of direct `Dispatcher.UIThread` calls; the loading overlay/status bar, gamepad
+  navigation, and Easy Mode/Global Stats/Download Image Pack/Debug/Main ViewModels use the
+  injected dispatcher, guarded by `ViewModelsAndUiServicesUseDispatcherServiceInsteadOfDirectDispatcher`
+  and verified with a recording dispatcher (`AvaloniaLoadingOverlayServiceTests`).
   Stale async work
   is rejected through Core's thread-safe `OperationGeneration` token, used by
   `ViewLoadCoordinator` for `MainViewModel` view loads, both RetroAchievements windows,

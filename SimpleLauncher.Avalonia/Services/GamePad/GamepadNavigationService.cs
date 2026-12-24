@@ -2,9 +2,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
-// ReSharper disable once RedundantUsingDirective
-using Avalonia.Threading;
 using Avalonia.VisualTree;
+using SimpleLauncher.Avalonia.Services.AvaloniaServices;
+using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.GamePad;
 
 namespace SimpleLauncher.Avalonia.Services.GamePad;
@@ -31,6 +31,8 @@ internal sealed class GamepadNavigationService : IDisposable
     // apps drive input through the WPF-compatible OS-level mouse simulation instead.
     // ReSharper disable once NotAccessedField.Local
     private readonly GamePadController _controller;
+    // ReSharper disable once NotAccessedField.Local
+    private readonly IDispatcherService _dispatcher;
     private readonly ILogger _logger;
     private readonly TimeProvider _timeProvider;
 
@@ -50,11 +52,14 @@ internal sealed class GamepadNavigationService : IDisposable
     /// <param name="controller">The controller whose input is translated into navigation.</param>
     /// <param name="logger">The logger instance.</param>
     /// <param name="timeProvider">Optional clock for repeat timing; defaults to <see cref="TimeProvider.System"/>.</param>
-    public GamepadNavigationService(GamePadController controller, ILogger logger, TimeProvider? timeProvider = null)
+    /// <param name="dispatcherService">Optional UI dispatcher; defaults to the Avalonia dispatcher.</param>
+    public GamepadNavigationService(GamePadController controller, ILogger logger, TimeProvider? timeProvider = null,
+        IDispatcherService? dispatcherService = null)
     {
         _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _dispatcher = dispatcherService ?? new AvaloniaDispatcherService();
 #if !WINDOWS
         _controller.InputChanged += OnInputChanged;
 #endif
@@ -101,10 +106,10 @@ internal sealed class GamepadNavigationService : IDisposable
         if (_disposed) return;
 
         // Raised on the SDL polling thread; the actual input dispatch happens on the UI thread.
-        Dispatcher.UIThread.Post(() =>
+        _dispatcher.Post(() =>
         {
             if (!_disposed) ProcessInput(state);
-        }, DispatcherPriority.Input);
+        });
     }
 #endif
 

@@ -1,8 +1,8 @@
 using System.Collections.ObjectModel;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Configuration;
+using SimpleLauncher.Avalonia.Services.AvaloniaServices;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using MessageBoxResult = SimpleLauncher.Core.Models.MessageBoxResult;
@@ -16,6 +16,7 @@ namespace SimpleLauncher.Avalonia.ViewModels;
 internal class GlobalStatsViewModel : ObservableObject, IDisposable
 {
     private readonly IConfiguration _configuration;
+    private readonly IDispatcherService _dispatcher;
     private readonly IFilePickerService _filePicker;
     private readonly IGetListOfFilesService _getListOfFiles;
     private readonly ILogger _logger;
@@ -34,10 +35,13 @@ internal class GlobalStatsViewModel : ObservableObject, IDisposable
     /// <param name="messageBox">The message box service.</param>
     /// <param name="resourceProvider">The resource provider for localized strings.</param>
     /// <param name="filePicker">The file picker service for saving reports.</param>
+    /// <param name="dispatcherService">Optional UI dispatcher; defaults to the Avalonia dispatcher.</param>
     public GlobalStatsViewModel(IConfiguration configuration, ILogger logErrors, IGetListOfFilesService getListOfFiles,
-        IUserDialogService messageBox, IResourceProvider resourceProvider, IFilePickerService filePicker)
+        IUserDialogService messageBox, IResourceProvider resourceProvider, IFilePickerService filePicker,
+        IDispatcherService? dispatcherService = null)
     {
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
+        _dispatcher = dispatcherService ?? new AvaloniaDispatcherService();
         _logger = logErrors;
         _getListOfFiles = getListOfFiles;
         _messageBox = messageBox;
@@ -212,7 +216,7 @@ internal class GlobalStatsViewModel : ObservableObject, IDisposable
         _hasStats = true;
         cancellationToken.ThrowIfCancellationRequested();
 
-        await Dispatcher.UIThread.InvokeAsync(() =>
+        await _dispatcher.InvokeAsync(() =>
         {
             SystemStats = new ObservableCollection<SystemStatsData>(systemStatsList);
 
@@ -272,7 +276,7 @@ internal class GlobalStatsViewModel : ObservableObject, IDisposable
                 cancellationToken.ThrowIfCancellationRequested();
 
                 // Update UI overlay text to show current system
-                await Dispatcher.UIThread.InvokeAsync(() =>
+                await _dispatcher.InvokeAsync(() =>
                     BusyOverlayText = $"{processingText}\n{processingSystemText} {systemManager.SystemName}");
 
                 var allRomFiles = new List<string>();

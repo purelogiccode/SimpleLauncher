@@ -4,10 +4,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SimpleLauncher.Avalonia.Services;
+using SimpleLauncher.Avalonia.Services.AvaloniaServices;
+using SimpleLauncher.Core.Interfaces;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -29,6 +30,7 @@ namespace SimpleLauncher.Avalonia.ViewModels;
 internal partial class DebugViewModel : ObservableObject
 {
     private const int MaxMessageCount = 5000;
+    private readonly IDispatcherService _dispatcher;
     private readonly StringBuilder _logBuilder = new();
     private readonly Lock _logLock = new();
     private readonly ILogger? _logger;
@@ -37,9 +39,11 @@ internal partial class DebugViewModel : ObservableObject
 
     /// <summary>Initializes a new instance of the <see cref="DebugViewModel" /> and connects to the debug window sink.</summary>
     /// <param name="logger">Optional logger for clipboard diagnostics.</param>
-    public DebugViewModel(ILogger? logger = null)
+    /// <param name="dispatcherService">Optional UI dispatcher; defaults to the Avalonia dispatcher.</param>
+    public DebugViewModel(ILogger? logger = null, IDispatcherService? dispatcherService = null)
     {
         _logger = logger;
+        _dispatcher = dispatcherService ?? new AvaloniaDispatcherService();
         DebugWindowSink.Connect(this);
     }
 
@@ -88,7 +92,7 @@ internal partial class DebugViewModel : ObservableObject
             _flushScheduled = true;
         }
 
-        Dispatcher.UIThread.Post(FlushPendingMessages);
+        _dispatcher.Post(FlushPendingMessages);
     }
 
     /// <summary>
@@ -160,9 +164,9 @@ internal partial class DebugViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanClearLog))]
     private void ClearLog()
     {
-        if (!Dispatcher.UIThread.CheckAccess())
+        if (!_dispatcher.CheckAccess())
         {
-            Dispatcher.UIThread.InvokeAsync(ClearLog);
+            _ = _dispatcher.InvokeAsync(ClearLog);
             return;
         }
 

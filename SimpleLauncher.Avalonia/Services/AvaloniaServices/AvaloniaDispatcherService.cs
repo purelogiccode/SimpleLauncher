@@ -43,4 +43,8 @@ internal class AvaloniaDispatcherService : IDispatcherService
 
         return UiDispatcher.InvokeAsync(func).GetTask();
     }
+
+    public bool CheckAccess() => UiDispatcher.CheckAccess();
+
+    public void Post(Action action) => UiDispatcher.Post(action);
 }

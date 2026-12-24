@@ -20,6 +20,18 @@ public interface IDispatcherService
     Task<T> InvokeAsync<T>(Func<T> func);
 
     /// <summary>
+    ///     Gets a value indicating whether the current thread can access the UI thread.
+    /// </summary>
+    /// <returns>True when called from the UI thread.</returns>
+    bool CheckAccess();
+
+    /// <summary>
+    ///     Queues the specified action on the UI thread without waiting for it to run.
+    /// </summary>
+    /// <param name="action">The action to execute on the UI thread.</param>
+    void Post(Action action);
+
+    /// <summary>
     ///     Asynchronously invokes the specified async function on the UI thread and
     ///     awaits its completion (e.g. an awaited modal <c>ShowDialog</c>).
     /// </summary>

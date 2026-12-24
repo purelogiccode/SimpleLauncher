@@ -20,6 +20,27 @@ public class AvaloniaLoadingOverlayServiceTests
     }
 
     [Fact]
+    public void SetLoadingState_PostsToInjectedDispatcher()
+    {
+        var settings = TestDependencies.Settings();
+        var dispatcher = new RecordingDispatcherService();
+        var service = new AvaloniaLoadingOverlayService(TestDependencies.PlaySound(settings),
+            dispatcherService: dispatcher);
+        var host = new FakeLoadingOverlayHost();
+        service.Initialize(host);
+
+        service.SetLoadingState(true, "Working");
+
+        Assert.Equal(1, dispatcher.PostedCount);
+        Assert.False(host.IsLoading);
+
+        dispatcher.RunAll();
+
+        Assert.True(host.IsLoading);
+        Assert.Equal("Working", host.Message);
+    }
+
+    [Fact]
     public async Task SetLoadingState_ReferenceCountsNestedOperations()
     {
         var (service, host) = Create();

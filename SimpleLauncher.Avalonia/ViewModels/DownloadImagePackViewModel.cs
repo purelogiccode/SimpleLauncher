@@ -1,9 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using SimpleLauncher.Avalonia.Services.AvaloniaServices;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.DownloadService;
@@ -19,6 +19,7 @@ namespace SimpleLauncher.Avalonia.ViewModels;
 /// </summary>
 internal partial class DownloadImagePackViewModel : ObservableObject, IDisposable
 {
+    private readonly IDispatcherService _dispatcher;
     private readonly DownloadManager _downloadManager;
     private readonly EasyModeManager _easyModeManager;
     private readonly ILogger _logger;
@@ -37,10 +38,12 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
     /// <param name="messageBox">The message box service for user notifications.</param>
     /// <param name="scopeFactory">The service scope factory for dependency resolution.</param>
     /// <param name="resourceProvider">The resource provider for localized strings.</param>
+    /// <param name="dispatcherService">Optional UI dispatcher; defaults to the Avalonia dispatcher.</param>
     public DownloadImagePackViewModel(PlaySoundEffects playSoundEffects, ILogger logger,
         EasyModeManager easyModeManager, IUserDialogService messageBox, IServiceScopeFactory scopeFactory,
-        IResourceProvider resourceProvider)
+        IResourceProvider resourceProvider, IDispatcherService? dispatcherService = null)
     {
+        _dispatcher = dispatcherService ?? new AvaloniaDispatcherService();
         _playSoundEffects = playSoundEffects;
         _logger = logger;
         _easyModeManager = easyModeManager;
@@ -502,7 +505,7 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
 
     private void DownloadManager_ProgressChanged(object? sender, DownloadProgressEventArgs e)
     {
-        _ = Dispatcher.UIThread.InvokeAsync(() =>
+        _ = _dispatcher.InvokeAsync(() =>
         {
             if (_disposed) return;
 

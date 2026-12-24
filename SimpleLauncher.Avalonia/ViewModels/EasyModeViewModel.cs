@@ -1,8 +1,8 @@
 using System.Collections.ObjectModel;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Configuration;
+using SimpleLauncher.Avalonia.Services.AvaloniaServices;
 using SimpleLauncher.Avalonia.Services.SystemManager;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
@@ -31,6 +31,7 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
 
     // ── Download state tracking ───────────────────────────────────────
 
+    private readonly IDispatcherService _dispatcher;
     private readonly Dictionary<string, DownloadButtonState> _downloadStates = new(StringComparer.Ordinal);
     private readonly EasyModeManager _easyModeManager;
     private readonly IExternalLinkService _externalLinks;
@@ -118,8 +119,10 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
         PlaySoundEffects playSoundEffects,
         SystemManagerService? systemManager = null,
         Services.LocalizationService? localization = null,
-        IExternalLinkService? externalLinks = null)
+        IExternalLinkService? externalLinks = null,
+        IDispatcherService? dispatcherService = null)
     {
+        _dispatcher = dispatcherService ?? new AvaloniaDispatcherService();
         _easyModeManager = easyModeManager;
         _downloadManager = downloadManager;
         _messageBox = messageBox;
@@ -630,7 +633,7 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
                     // WPF parity: the extracting text resolves from resources.
                     var extracting = _localization.GetString("Extracting", "Extracting");
 
-                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    await _dispatcher.InvokeAsync(() =>
                     {
                         DownloadStatus = $"{extracting} {componentName}...";
                         DownloadProgress = 0;
@@ -645,7 +648,7 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
                     finally
                     {
                         // Closed on every path (including exceptions) so the overlay cannot stick.
-                        await Dispatcher.UIThread.InvokeAsync(() => IsLoading = false);
+                        await _dispatcher.InvokeAsync(() => IsLoading = false);
                     }
                 }
 
@@ -932,13 +935,13 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
         // DownloadManager raises progress events on the download worker thread (same as the WPF
         // app, which marshals via Dispatcher.InvokeAsync). Marshal to the UI thread before
         // touching bound properties so the progress bar and status text update reliably.
-        if (Dispatcher.UIThread.CheckAccess())
+        if (_dispatcher.CheckAccess())
         {
             ApplyProgressUpdate(e);
         }
         else
         {
-            Dispatcher.UIThread.Post(() =>
+            _dispatcher.Post(() =>
             {
                 if (_disposed) return;
 

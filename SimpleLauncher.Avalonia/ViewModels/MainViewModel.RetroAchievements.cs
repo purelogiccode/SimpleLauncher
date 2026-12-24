@@ -1,5 +1,4 @@
 using System.Globalization;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using SimpleLauncher.Core.Models;
 
@@ -143,7 +142,7 @@ internal partial class MainViewModel
     /// </summary>
     private void OnHashScanCompleted(string systemName)
     {
-        Dispatcher.UIThread.Post(() =>
+        _windowContext.Dispatcher.Post(() =>
         {
             _logger.Information("RetroAchievements hash calculation completed for {System}", systemName);
             var raCompleteTemplate = _localization.GetString("RaHashCalculationComplete",

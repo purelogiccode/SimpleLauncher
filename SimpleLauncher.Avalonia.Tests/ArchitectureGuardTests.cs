@@ -413,6 +413,29 @@ public class ArchitectureGuardTests
     }
 
     [Fact]
+    public void ViewModelsAndUiServicesUseDispatcherServiceInsteadOfDirectDispatcher()
+    {
+        var repositoryRoot = GetRepositoryFilePath(".");
+        var viewModelsDirectory = Path.Combine(repositoryRoot, "SimpleLauncher.Avalonia", "ViewModels");
+        var files = Directory.EnumerateFiles(viewModelsDirectory, "*.cs", SearchOption.TopDirectoryOnly)
+            .Append(Path.Combine(repositoryRoot, "SimpleLauncher.Avalonia", "Services", "LoadingOverlay",
+                "AvaloniaLoadingOverlayService.cs"))
+            .Append(Path.Combine(repositoryRoot, "SimpleLauncher.Avalonia", "Services", "UpdateStatusBar",
+                "AvaloniaUpdateStatusBarService.cs"))
+            .Append(Path.Combine(repositoryRoot, "SimpleLauncher.Avalonia", "Services", "GamePad",
+                "GamepadNavigationService.cs"));
+        var directDispatcher = new Regex(@"\bDispatcher\.UIThread\b", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+
+        var violations = files
+            .Where(path => File.ReadLines(path).Any(line =>
+                !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && directDispatcher.IsMatch(line)))
+            .Select(path => Path.GetRelativePath(repositoryRoot, path).Replace('\\', '/'))
+            .ToList();
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
     public void SystemSelectionOrchestratorUsesAsyncSelectionHandling()
     {
         var orchestratorPath = GetRepositoryFilePath(

@@ -1,5 +1,7 @@
 using Avalonia.Threading;
 using SimpleLauncher.Avalonia.Interfaces;
+using SimpleLauncher.Avalonia.Services.AvaloniaServices;
+using SimpleLauncher.Core.Interfaces;
 
 namespace SimpleLauncher.Avalonia.Services.UpdateStatusBar;
 
@@ -10,13 +12,15 @@ namespace SimpleLauncher.Avalonia.Services.UpdateStatusBar;
 /// </summary>
 internal class AvaloniaUpdateStatusBarService
 {
+    private readonly IDispatcherService _dispatcher;
     private readonly int _timeoutSeconds;
     private DispatcherTimer? _clearTimer;
     private IAvaloniaStatusBarHost? _host;
 
-    public AvaloniaUpdateStatusBarService(int timeoutSeconds = 3)
+    public AvaloniaUpdateStatusBarService(int timeoutSeconds = 3, IDispatcherService? dispatcherService = null)
     {
         _timeoutSeconds = timeoutSeconds;
+        _dispatcher = dispatcherService ?? new AvaloniaDispatcherService();
     }
 
     /// <summary>Initializes the service with the specified UI host.</summary>
@@ -33,7 +37,7 @@ internal class AvaloniaUpdateStatusBarService
         var host = _host;
         if (host == null) return;
 
-        Dispatcher.UIThread.Post(() =>
+        _dispatcher.Post(() =>
         {
             host.SetStatusText(content);
 
@@ -58,6 +62,6 @@ internal class AvaloniaUpdateStatusBarService
     {
         _clearTimer?.Stop();
         var host = _host;
-        if (host != null) Dispatcher.UIThread.Post(() => host.SetStatusText(""));
+        if (host != null) _dispatcher.Post(() => host.SetStatusText(""));
     }
 }

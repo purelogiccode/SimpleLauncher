@@ -1,5 +1,6 @@
-using Avalonia.Threading;
 using SimpleLauncher.Avalonia.Interfaces;
+using SimpleLauncher.Avalonia.Services.AvaloniaServices;
+using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.PlaySound;
 
 namespace SimpleLauncher.Avalonia.Services.LoadingOverlay;
@@ -13,16 +14,19 @@ namespace SimpleLauncher.Avalonia.Services.LoadingOverlay;
 /// </summary>
 internal class AvaloniaLoadingOverlayService
 {
+    private readonly IDispatcherService _dispatcher;
     private readonly Lock _loadingStateLock = new();
     private readonly ILogger? _logger;
     private readonly PlaySoundEffects _playSoundEffects;
     private IAvaloniaLoadingOverlayHost? _host;
     private int _loadingOperationsCount;
 
-    public AvaloniaLoadingOverlayService(PlaySoundEffects playSoundEffects, ILogger? logger = null)
+    public AvaloniaLoadingOverlayService(PlaySoundEffects playSoundEffects, ILogger? logger = null,
+        IDispatcherService? dispatcherService = null)
     {
         _playSoundEffects = playSoundEffects;
         _logger = logger;
+        _dispatcher = dispatcherService ?? new AvaloniaDispatcherService();
     }
 
     /// <summary>Initializes the service with the specified UI host.</summary>
@@ -64,7 +68,7 @@ internal class AvaloniaLoadingOverlayService
             shouldShowOverlay = _loadingOperationsCount > 0;
         }
 
-        Dispatcher.UIThread.Post(() =>
+        _dispatcher.Post(() =>
         {
             host.SetIsLoading(shouldShowOverlay);
 
@@ -93,7 +97,7 @@ internal class AvaloniaLoadingOverlayService
         // WPF parity: cancel in-flight background work and recreate the token
         host.CancelAndRecreateToken();
 
-        Dispatcher.UIThread.Post(() =>
+        _dispatcher.Post(() =>
         {
             host.SetIsLoading(false);
             host.SetLoadingMessage("Loading\u2026");
