@@ -5,6 +5,7 @@ using SimpleLauncher.Avalonia.Services.SystemManager;
 using SimpleLauncher.Core;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Services.SystemSelectionOrchestrator;
 
@@ -103,7 +104,7 @@ internal class AvaloniaSystemSelectionOrchestratorService
                 _logger.Warning("Selected system or its configuration is null.");
 
                 if (_messageBox is { } invalidConfigMessageBox)
-                    await invalidConfigMessageBox.InvalidSystemConfigMessageBoxAsync();
+                    await invalidConfigMessageBox.ShowAsync(UserDialogRequest.Error("Therewasanerrorwhileloading", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
 
                 _host.IsPlayTimeVisible = false;
                 _host.PlayTime = "00:00:00";

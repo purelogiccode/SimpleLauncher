@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Services.QuitOrReinstall;
 
@@ -57,7 +58,7 @@ internal class AvaloniaQuitSimpleLauncher
             _logger.Information(ex, "Application restart was canceled by the user");
 
             // Notify user and don't shut down the current instance if the new one couldn't start
-            await messageBox.FailedToRestartMessageBoxAsync();
+            await messageBox.ShowAsync(UserDialogRequest.Error("Failedtorestarttheapplication", "RestartError"));
             return;
         }
         catch (Exception ex)
@@ -66,7 +67,7 @@ internal class AvaloniaQuitSimpleLauncher
             _logger.Error(ex, "Failed to start new process during application restart");
 
             // Notify user
-            await messageBox.FailedToRestartMessageBoxAsync();
+            await messageBox.ShowAsync(UserDialogRequest.Error("Failedtorestarttheapplication", "RestartError"));
 
             // Don't shut down the current instance if the new one couldn't start
             return;

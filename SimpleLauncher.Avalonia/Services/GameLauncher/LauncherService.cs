@@ -356,7 +356,7 @@ internal partial class LauncherService : ILauncherService
 
             if (!isMame && !isDosBox)
             {
-                await _messageBox.GroupByFolderOnlyForMameAndDosBoxMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Warning("TheGroupFilesbyFolderoptionisonlycompatiblewith", "CompatibilityWarning"));
                 return false;
             }
         }

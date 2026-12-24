@@ -6,6 +6,7 @@ using SimpleLauncher.Avalonia.Services.InjectEmulatorConfig;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.InjectEmulatorConfig;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -120,7 +121,7 @@ internal partial class InjectFlycastConfigViewModel : ObservableObject
             return _emulatorPath;
         }
 
-        await _messageBox.FlycastEmulatorNotFoundMessageBoxAsync();
+        await _messageBox.ShowAsync(UserDialogRequest.Error("Flycastemulatornotfound", "EmulatorNotFound"));
 
         if (RequestEmulatorPath is not { } request) return null;
 
@@ -187,7 +188,7 @@ internal partial class InjectFlycastConfigViewModel : ObservableObject
         {
             if (await InjectConfigAsync())
             {
-                await _messageBox.FlycastConfigurationSavedSuccessfullyMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Info("FlycastConfigurationSavedSuccessfully", "Success"));
                 CloseRequested?.Invoke(this, EventArgs.Empty);
             }
             else

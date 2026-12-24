@@ -7,6 +7,7 @@ using SimpleLauncher.Avalonia.Services.InjectEmulatorConfig;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.InjectEmulatorConfig;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -173,7 +174,7 @@ internal partial class InjectAzaharConfigViewModel : ObservableObject
         catch (InvalidOperationException ex)
         {
             _logger.Error(ex, "Azahar injection failed");
-            await _messageBox.FailedToSaveAzaharConfigurationMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("FailedToSaveAzaharConfiguration", "SaveFailed"));
             return false;
         }
     }
@@ -221,7 +222,7 @@ internal partial class InjectAzaharConfigViewModel : ObservableObject
         {
             if (await InjectConfigAsync())
             {
-                await _messageBox.AzaharConfigurationSavedSuccessfullyMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Info("AzaharConfigurationSavedSuccessfully", "Success"));
                 CloseRequested?.Invoke(this, EventArgs.Empty);
             }
             else

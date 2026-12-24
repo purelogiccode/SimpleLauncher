@@ -7,6 +7,7 @@ using SimpleLauncher.Avalonia.Services.InjectEmulatorConfig;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SettingsManager;
 using BlastemConfigurationService = SimpleLauncher.Core.Services.InjectEmulatorConfig.BlastemConfigurationService;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -155,7 +156,7 @@ internal partial class InjectBlastemConfigViewModel : ObservableObject
             return _emulatorPath;
         }
 
-        await _messageBox.BlastemEmulatorNotFoundMessageBoxAsync();
+        await _messageBox.ShowAsync(UserDialogRequest.Error("BlastememulatornotfoundPleaselocate", "EmulatorNotFound"));
 
         if (RequestEmulatorPath is not { } request) return null;
 
@@ -241,7 +242,7 @@ internal partial class InjectBlastemConfigViewModel : ObservableObject
         {
             if (await InjectConfigAsync())
             {
-                await _messageBox.BlastemConfigurationSavedSuccessfullyMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Info("BlastemConfigurationSavedSuccessfully", "Success"));
                 CloseRequested?.Invoke(this, EventArgs.Empty);
             }
             else

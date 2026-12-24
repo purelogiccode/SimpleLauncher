@@ -174,7 +174,7 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
 
             if (_manager is not { Systems.Count: > 0 })
             {
-                await _messageBox.ImagePackDownloaderUnavailableMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("SimpleLaunchercouldnotaccesstheWebAPI", "Error"));
                 IsSystemDropdownEnabled = false;
                 return;
             }
@@ -184,7 +184,7 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
         catch (Exception ex)
         {
             _logger.Error(ex, "Error initializing image pack downloader");
-            await _messageBox.ImagePackDownloaderUnavailableMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("SimpleLaunchercouldnotaccesstheWebAPI", "Error"));
             IsSystemDropdownEnabled = false;
         }
         finally
@@ -413,7 +413,7 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
                     "hasbeensuccessfullydownloadedandinstalled", "has been successfully downloaded and installed.");
                 StatusMessage = $"{componentName} {hasbeensuccessfullydownloadedandinstalled}";
 
-                await _messageBox.DownloadAndExtractionWereSuccessfulMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Info("Downloadandextractioncompletedsuccessfully", "Info"));
 
                 IsStopEnabled = false;
                 EndOperation();
@@ -547,7 +547,7 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
         {
             _logger.Error(ex, "Error opening the download link");
 
-            await _messageBox.CouldNotOpenTheDownloadLinkMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("SimpleLaunchercouldnotopenthedownloadlink", "Error"));
         }
     }
 

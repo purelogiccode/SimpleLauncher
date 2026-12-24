@@ -283,13 +283,13 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
             if (!await ExternalLinkHelper.TryOpenUrlAsync(url, GetTopLevel(this)))
             {
                 _logger.Error("Unable to open URL: invalid or unreachable URL");
-                await _messageBox.UnableToOpenLinkMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("Unabletoopenthelink", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
             }
         }
         catch (Exception ex)
         {
             _logger.Error(ex, $"Error opening URL: {url}");
-            await _messageBox.UnableToOpenLinkMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("Unabletoopenthelink", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
     }
 

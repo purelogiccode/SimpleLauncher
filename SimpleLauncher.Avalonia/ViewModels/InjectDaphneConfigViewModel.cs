@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -120,13 +121,13 @@ internal partial class InjectDaphneConfigViewModel : ObservableObject
         try
         {
             SaveSettings();
-            await _messageBox.DaphnesettingssavedsuccessfullyMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Info("Daphnesettingssavedsuccessfully", "Success"));
             CloseRequested?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception ex)
         {
             _logger.Error(ex, "Error saving Daphne configuration");
-            await _messageBox.DaphneConfigurationSaveFailedMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("Failedtosaveconfiguration", "Error"));
         }
     }
 }

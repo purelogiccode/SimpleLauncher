@@ -153,7 +153,7 @@ internal partial class GlobalSearchSectionViewModel : ObservableObject
 
             if (!hasMeaningfulKeywords)
             {
-                await _messageBox.EnterValidSearchTermsMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Warning("EnterValidSearchTerms", "InvalidSearch"));
                 return;
             }
 
@@ -200,7 +200,7 @@ internal partial class GlobalSearchSectionViewModel : ObservableObject
             catch (Exception ex)
             {
                 _logErrors.Error(ex, "Error during the global search operation");
-                await _messageBox.GlobalSearchErrorMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("Searcherror", "Error"));
                 SearchResults = [];
                 SelectedResult = null;
                 NoResultsVisible = true;

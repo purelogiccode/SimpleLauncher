@@ -6,6 +6,7 @@ using SimpleLauncher.Avalonia.Services.InjectEmulatorConfig;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.InjectEmulatorConfig;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -211,7 +212,7 @@ internal partial class InjectRetroArchConfigViewModel : ObservableObject
             return _emulatorPath;
         }
 
-        await _messageBox.RetroArchemulatorpathnotfoundMessageBoxAsync();
+        await _messageBox.ShowAsync(UserDialogRequest.Info("RetroArchemulatorpathnotfoundPlease", "EmulatorRequired"));
 
         if (RequestEmulatorPath is not { } request) return null;
 
@@ -279,7 +280,7 @@ internal partial class InjectRetroArchConfigViewModel : ObservableObject
         {
             if (await InjectConfigAsync())
             {
-                await _messageBox.RetroArchConfigurationInjectedSuccessfullyMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Info("RetroArchconfigurationinjectedsuccessfully", "Success"));
                 CloseRequested?.Invoke(this, EventArgs.Empty);
             }
             else

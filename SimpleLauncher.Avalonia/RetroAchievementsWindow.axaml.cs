@@ -9,6 +9,7 @@ using SimpleLauncher.Core.Services.Lifecycle;
 using SimpleLauncher.Core.Services.PlaySound;
 using SimpleLauncher.Core.Services.SettingsManager;
 using IResourceProvider = SimpleLauncher.Core.Interfaces.IResourceProvider;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia;
 
@@ -319,13 +320,13 @@ internal partial class RetroAchievementsWindow : Window
             if (!await ExternalLinkHelper.TryOpenUrlAsync(url, GetTopLevel(this)))
             {
                 _logger.Error("Unable to open URL: invalid or unreachable URL");
-                await _messageBox.UnableToOpenLinkMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("Unabletoopenthelink", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
             }
         }
         catch (Exception ex)
         {
             _logger.Error(ex, $"Error opening URL: {url}");
-            await _messageBox.UnableToOpenLinkMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("Unabletoopenthelink", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
     }
 

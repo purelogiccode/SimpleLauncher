@@ -6,6 +6,7 @@ using SimpleLauncher.Avalonia.Services.InjectEmulatorConfig;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.InjectEmulatorConfig;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -242,7 +243,7 @@ internal partial class InjectPcsx2ConfigViewModel : ObservableObject
         {
             if (await InjectConfigAsync())
             {
-                await _messageBox.Pcsx2SettingssavedMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Info("PCSX2settingssaved", "Success"));
                 CloseRequested?.Invoke(this, EventArgs.Empty);
             }
             else

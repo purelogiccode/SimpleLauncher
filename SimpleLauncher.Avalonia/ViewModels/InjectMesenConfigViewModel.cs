@@ -6,6 +6,7 @@ using SimpleLauncher.Avalonia.Services.InjectEmulatorConfig;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.InjectEmulatorConfig;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -150,7 +151,7 @@ internal partial class InjectMesenConfigViewModel : ObservableObject
             return _emulatorPath;
         }
 
-        await _messageBox.MesenEmulatorNotFoundMessageBoxAsync();
+        await _messageBox.ShowAsync(UserDialogRequest.Error("Mesenemulatornotfound", "EmulatorNotFound"));
 
         if (RequestEmulatorPath is not { } request) return null;
 
@@ -217,7 +218,7 @@ internal partial class InjectMesenConfigViewModel : ObservableObject
         {
             if (await InjectConfigAsync())
             {
-                await _messageBox.MesenConfigurationSavedSuccessfullyMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Info("MesenConfigurationSavedSuccessfully", "Success"));
                 CloseRequested?.Invoke(this, EventArgs.Empty);
             }
             else

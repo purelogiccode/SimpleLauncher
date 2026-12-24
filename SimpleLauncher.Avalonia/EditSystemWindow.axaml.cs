@@ -313,7 +313,7 @@ internal partial class EditSystemWindow : Window
             }
             else
             {
-                await _messageBox.SystemNotFoundInTheXmlMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Warning("Selectedsystemnotfound", "Alert"));
                 ClearFieldsForNoSelection();
                 DisableAllEditableFields();
                 SaveSystemButton.IsEnabled = false;
@@ -424,7 +424,7 @@ internal partial class EditSystemWindow : Window
                 _localization.GetString("AddinganewsystemfillinthefieldsandclickSave",
                     "Adding a new system — fill in the fields and click Save.");
 
-            await _messageBox.YouCanAddANewSystemMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Info("Youcanaddanewsystem", "Info"));
         }
         catch (Exception ex)
         {
@@ -440,7 +440,7 @@ internal partial class EditSystemWindow : Window
 
             if (SystemNameDropdown.SelectedItem == null)
             {
-                await _messageBox.SelectASystemToDeleteMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Warning("Pleaseselectasystemtodelete", "Warning"));
                 return;
             }
 
@@ -753,7 +753,7 @@ internal partial class EditSystemWindow : Window
             var systemName = SystemNameTextBox.Text?.Trim() ?? "";
             if (string.IsNullOrEmpty(systemName))
             {
-                await _messageBox.SystemNameRequiredBeforeChoosingImageMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Info("SystemNameRequiredBeforeChoosingImage", "SystemNameRequired"));
                 return;
             }
 
@@ -765,7 +765,7 @@ internal partial class EditSystemWindow : Window
             var extension = Path.GetExtension(sourceFilePath).ToLowerInvariant();
             if (extension is not (".png" or ".jpg" or ".jpeg"))
             {
-                await _messageBox.InvalidImageFormatMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Warning("InvalidImageFormat", "InvalidImageFormatTitle"));
                 return;
             }
 
@@ -910,7 +910,7 @@ internal partial class EditSystemWindow : Window
             if (!await ExternalLinkHelper.TryOpenUrlAsync(searchUrl, GetTopLevel(this)))
             {
                 _logger.Error("Unable to open help URL: invalid or unreachable URL");
-                await _messageBox.ErrorOpeningUrlMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("Couldnotopenthelink", "Error"));
             }
         }
         catch (Exception ex)
@@ -1343,7 +1343,7 @@ internal partial class EditSystemWindow : Window
                 await LoadSystemDetailsAsync(systemNameText);
 
                 StatusTextBlock.Text = $"{_localization.GetString("Systemsaved", "System saved: ")}{systemNameText}";
-                await _messageBox.SystemSavedSuccessfullyMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Info("Systemsavedsuccessfully", "Info"));
 
                 // Keep favorites and play history in sync when the system was renamed:
                 // both store the system name as a plain string, so without this migration
@@ -1453,7 +1453,7 @@ internal partial class EditSystemWindow : Window
     {
         if (validation.AllValid) return false;
 
-        await _messageBox.PathOrParameterInvalidMessageBoxAsync();
+        await _messageBox.ShowAsync(UserDialogRequest.Error("Oneormorepathsorparameters", "Error", additionalMessageKeys: ["Pleasefixthemtoproceed"]));
         return true;
     }
 
@@ -1461,7 +1461,7 @@ internal partial class EditSystemWindow : Window
     {
         if (!string.IsNullOrEmpty(emulator1NameText)) return false;
 
-        await _messageBox.Emulator1RequiredMessageBoxAsync();
+        await _messageBox.ShowAsync(UserDialogRequest.Error("Emulator1Nameisrequired", "Error", additionalMessageKeys: ["Pleasefixthisfield"]));
         return true;
     }
 
@@ -1486,7 +1486,7 @@ internal partial class EditSystemWindow : Window
         var result = SystemEditorInput.ValidateFormatsToLaunch(formatToLaunchText, extractFileBeforeLaunch);
         if (result.Failure == FormatValidationFailure.Required)
         {
-            await _messageBox.ExtensionToLaunchIsRequiredMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("ExtensiontoLaunchAfterExtraction", "Error", additionalMessageKeys: ["Pleasefixthisfield"]));
             return (true, result.Formats);
         }
 
@@ -1499,13 +1499,13 @@ internal partial class EditSystemWindow : Window
         var result = SystemEditorInput.ValidateFormatsToSearch(formatToSearchText, extractFileBeforeLaunch);
         if (result.Failure == FormatValidationFailure.Required)
         {
-            await _messageBox.ExtensionToSearchIsRequiredMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("ExtensiontoSearchintheSystemFolder", "Error", additionalMessageKeys: ["Pleasefixthisfield"]));
             return (true, result.Formats);
         }
 
         if (result.Failure == FormatValidationFailure.MustBeCompressed)
         {
-            await _messageBox.FileMustBeCompressedMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("WhenExtractFileBeforeLaunch", "Error", additionalMessageKeys: ["Itwillnotacceptotherextensions"]));
             return (true, result.Formats);
         }
 
@@ -1525,7 +1525,7 @@ internal partial class EditSystemWindow : Window
 
         if (string.IsNullOrEmpty(systemImageFolderText))
         {
-            await _messageBox.SystemImageFolderCanNotBeEmptyMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("SystemImageFoldercannotbeempty", "Error", additionalMessageKeys: ["Pleasefixthisfield"]));
             return (true, systemImageFolderText);
         }
 
@@ -1579,7 +1579,7 @@ internal partial class EditSystemWindow : Window
 
         if (string.IsNullOrEmpty(systemFolderText))
         {
-            await _messageBox.SystemFolderCanNotBeEmptyMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("SystemFoldercannotbeempty", "Error", additionalMessageKeys: ["Pleasefixthisfield"]));
             return (true, systemFolderText);
         }
 
@@ -1632,7 +1632,7 @@ internal partial class EditSystemWindow : Window
 
         if (!string.IsNullOrEmpty(systemNameText)) return false;
 
-        await _messageBox.SystemNameCanNotBeEmptyMessageBoxAsync();
+        await _messageBox.ShowAsync(UserDialogRequest.Error("SystemNamecannotbeemptyor", "Error", additionalMessageKeys: ["Pleasefixthisfield"]));
         return true;
     }
 

@@ -6,6 +6,7 @@ using SimpleLauncher.Avalonia.Services.InjectEmulatorConfig;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SettingsManager;
 using MameConfigurationService = SimpleLauncher.Core.Services.InjectEmulatorConfig.MameConfigurationService;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -183,7 +184,7 @@ internal partial class InjectMameConfigViewModel : ObservableObject
             return _emulatorPath;
         }
 
-        await _messageBox.MameEmulatorPathNotFoundMessageBoxAsync();
+        await _messageBox.ShowAsync(UserDialogRequest.Info("MAMEemulatorpathnotfoundPleaseselect", "EmulatorRequired"));
 
         if (RequestEmulatorPath is not { } request) return null;
 
@@ -251,7 +252,7 @@ internal partial class InjectMameConfigViewModel : ObservableObject
         {
             if (await InjectConfigAsync())
             {
-                await _messageBox.MameConfigurationInjectedSuccessfullyMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Info("MAMEconfigurationinjectedsuccessfully", "Success"));
                 CloseRequested?.Invoke(this, EventArgs.Empty);
             }
             else

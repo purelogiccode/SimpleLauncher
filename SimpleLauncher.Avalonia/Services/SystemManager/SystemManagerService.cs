@@ -272,7 +272,7 @@ internal class SystemManagerService
             catch (Exception ex)
             {
                 _logger?.Error(ex, "Failed to restore 'system.xml' from backup '{Backup}'", backup);
-                _ = _messageBox.SimpleLauncherWasUnableToRestoreBackupMessageBoxAsync();
+                _ = _messageBox.ShowAsync(UserDialogRequest.Error("SimpleLauncherwasunabletorestore", "Error"));
             }
         }
         catch (Exception ex)

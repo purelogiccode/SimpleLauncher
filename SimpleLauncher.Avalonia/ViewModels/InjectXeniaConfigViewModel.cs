@@ -238,7 +238,7 @@ internal partial class InjectXeniaConfigViewModel : ObservableObject
             return _emulatorPath;
         }
 
-        await _messageBox.XeniaemulatorpathnotfoundMessageBoxAsync();
+        await _messageBox.ShowAsync(UserDialogRequest.Info("Xeniaemulatorpathnotfound", "EmulatorRequired"));
 
         if (RequestEmulatorPath is not { } request) return null;
 
@@ -305,7 +305,7 @@ internal partial class InjectXeniaConfigViewModel : ObservableObject
         {
             if (await InjectConfigAsync())
             {
-                await _messageBox.XeniaconfigurationinjectedsuccessfullyMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Info("Xeniaconfigurationinjectedsuccessfully", "Success"));
                 CloseRequested?.Invoke(this, EventArgs.Empty);
             }
             else

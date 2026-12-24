@@ -206,7 +206,7 @@ internal partial class InjectDuckStationConfigViewModel : ObservableObject
             return _emulatorPath;
         }
 
-        await _messageBox.DuckStationEmulatorNotFoundMessageBoxAsync();
+        await _messageBox.ShowAsync(UserDialogRequest.Error("DuckStationemulatornotfound", "EmulatorNotFound"));
 
         if (RequestEmulatorPath is not { } request) return null;
 
@@ -285,7 +285,7 @@ internal partial class InjectDuckStationConfigViewModel : ObservableObject
         {
             if (await InjectConfigAsync())
             {
-                await _messageBox.DuckStationConfigurationSavedSuccessfullyMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Info("DuckStationConfigurationSavedSuccessfully", "Success"));
                 CloseRequested?.Invoke(this, EventArgs.Empty);
             }
             else

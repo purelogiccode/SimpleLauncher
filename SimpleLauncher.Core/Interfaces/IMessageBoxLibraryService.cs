@@ -30,12 +30,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task GameIsAlreadyInFavoritesMessageBoxAsync(string fileNameWithExtension);
 
     /// <summary>
-    ///     Displays an error message when a URL fails to open in the browser.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ErrorOpeningUrlMessageBoxAsync();
-
-    /// <summary>
     ///     Displays a success message confirming a file was deleted.
     /// </summary>
     /// <param name="fileNameWithExtension">The file name with extension of the game file.</param>
@@ -55,12 +49,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     /// <param name="fileNameWithExtension">The file name with extension of the game file.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task FileNoLongerExistsMessageBoxAsync(string fileNameWithExtension);
-
-    /// <summary>
-    ///     Displays an error message when the global search encounters an error.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task GlobalSearchErrorMessageBoxAsync();
 
     /// <summary>
     ///     Displays an error message when a game fails to launch, with an option to open the error log.
@@ -111,18 +99,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task InvalidExecutableFileMessageBoxAsync();
 
     /// <summary>
-    ///     Displays an error message when calculating global statistics fails.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ErrorCalculatingStatsMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when saving a statistics report fails.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FailedSaveReportMessageBoxAsync();
-
-    /// <summary>
     ///     Displays a success message confirming a statistics report was saved.
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
@@ -139,18 +115,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task MoveToWritableFolderMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when the system configuration could not be loaded.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task InvalidSystemConfigMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a warning prompting the user to select a system before searching.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task SelectSystemBeforeSearchMessageBoxAsync();
 
     /// <summary>
     ///     Displays a warning prompting the user to enter a search query.
@@ -189,12 +153,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task FileParametersMdIsEmptyMessageBoxAsync();
 
     /// <summary>
-    ///     Displays an error message when the image viewer fails to load an image.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ImageViewerErrorMessageBoxAsync();
-
-    /// <summary>
     ///     Displays an error when mame.dat is corrupted, with an option to reinstall the application.
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
@@ -223,12 +181,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task NoHistoryXmlOrDatFoundMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when the browser fails to open.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ErrorOpeningBrowserMessageBoxAsync();
 
     /// <summary>
     ///     Displays an error when system.xml is corrupted, with an option to open the error log, then shuts down.
@@ -330,22 +282,10 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task LinksRevertedMessageBoxAsync();
 
     /// <summary>
-    ///     Displays an error message when the main window search engine encounters an error.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task MainWindowSearchEngineErrorMessageBoxAsync();
-
-    /// <summary>
     ///     Displays an error message when download or extraction of a file fails.
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task DownloadExtractionFailedMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message confirming that download and extraction completed.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task DownloadAndExtractionWereSuccessfulMessageBoxAsync();
 
     /// <summary>
     ///     Displays an emulator download error with an option to open the emulator download page.
@@ -398,12 +338,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task<MessageBoxResult> FavoriteFileDoesNotExistAskToDeleteMessageBoxAsync(string filePath);
 
     /// <summary>
-    ///     Displays an informational message that a new system can now be added.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task YouCanAddANewSystemMessageBoxAsync();
-
-    /// <summary>
     ///     Displays an informational message that a specific emulator name is required because related data was provided.
     /// </summary>
     /// <param name="i">The 1-based index of the emulator.</param>
@@ -416,60 +350,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     /// <param name="emulatorName">The name of the emulator.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task EmulatorNameMustBeUniqueMessageBoxAsync(string emulatorName);
-
-    /// <summary>
-    ///     Displays a success message confirming the system configuration was saved.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task SystemSavedSuccessfullyMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when one or more paths or parameters are invalid.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task PathOrParameterInvalidMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message that Emulator 1 name is required.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task Emulator1RequiredMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message that the extension to launch after extraction is required.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ExtensionToLaunchIsRequiredMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message that the extension to search in the system folder is required.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ExtensionToSearchIsRequiredMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message that the search extension must include zip, 7z, or rar when extraction is enabled.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FileMustBeCompressedMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message that the system image folder field cannot be empty.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task SystemImageFolderCanNotBeEmptyMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message that the system folder field cannot be empty.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task SystemFolderCanNotBeEmptyMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message that the system name field cannot be empty.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task SystemNameCanNotBeEmptyMessageBoxAsync();
 
     /// <summary>
     ///     Displays an error message listing invalid characters found in the system name.
@@ -490,18 +370,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task FolderCreationFailedMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a warning prompting the user to select a system before deleting.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task SelectASystemToDeleteMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a warning that the selected system was not found in the XML document.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task SystemNotFoundInTheXmlMessageBoxAsync();
 
     /// <summary>
     ///     Displays an error when the gamepad controller encounters an error, with an option to open the error log.
@@ -541,12 +409,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     /// <param name="missingPaths">The list of file paths that are missing.</param>
     /// <returns>A task representing the asynchronous operation, resulting in a value indicating the user's response.</returns>
     Task<bool> BatchFilePathsMissingMessageBoxAsync(IList<string> missingPaths);
-
-    /// <summary>
-    ///     Displays an error message when administrator privileges are required to launch a game.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ElevationRequiredMessageBoxAsync();
 
     /// <summary>
     ///     Displays an error when no file matching the configured extension is found in the extracted folder.
@@ -594,12 +456,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task<MessageBoxResult> WouldYouLikeToSaveAReportMessageBoxAsync();
 
     /// <summary>
-    ///     Displays an error message when the application is unable to restore the last backup.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task SimpleLauncherWasUnableToRestoreBackupMessageBoxAsync();
-
-    /// <summary>
     ///     Displays a prompt asking whether to restore a backup when system.xml is missing.
     /// </summary>
     /// <returns>A task representing the asynchronous operation, resulting in the user's selection.</returns>
@@ -611,12 +467,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     /// <param name="errorMessage">The error message to display.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task InvalidSystemConfigurationMessageBoxAsync(string errorMessage);
-
-    /// <summary>
-    ///     Displays an error message when a link fails to open.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task UnableToOpenLinkMessageBoxAsync();
 
     /// <summary>
     ///     Displays an error message when setting the fuzzy matching threshold fails.
@@ -639,12 +489,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task ThereIsNoUpdateAvailableMessageBoxAsync(string currentVersion);
 
     /// <summary>
-    ///     Displays an error message when the application fails to restart.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FailedToRestartMessageBoxAsync();
-
-    /// <summary>
     ///     Displays a prompt asking whether to download and install an available update.
     /// </summary>
     /// <param name="currentVersion">The currently installed version of the application.</param>
@@ -665,12 +509,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     /// <param name="details">Optional additional details about the failure.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task SaveSystemFailedMessageBoxAsync(string? details = null);
-
-    /// <summary>
-    ///     Displays an error message when the download link could not be opened.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task CouldNotOpenTheDownloadLinkMessageBoxAsync();
 
     /// <summary>
     ///     Displays a security warning when a potential path manipulation (Zip Slip) is detected in an archive.
@@ -743,12 +581,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task<MessageBoxResult> WarnUserAboutMemoryConsumptionMessageBoxAsync();
 
     /// <summary>
-    ///     Displays a compatibility warning that the Group Files by Folder option only works with MAME or DOSBox emulators.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task GroupByFolderOnlyForMameAndDosBoxMessageBoxAsync();
-
-    /// <summary>
     ///     Displays a configuration warning when Group Files by Folder is enabled without a compatible emulator.
     /// </summary>
     /// <returns>A task representing the asynchronous operation, resulting in the user's selection.</returns>
@@ -760,12 +592,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     /// <param name="emulatorNumber">The 1-based emulator number whose path is required.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task EmulatorLocationRequiredMessageBoxAsync(int emulatorNumber);
-
-    /// <summary>
-    ///     Displays an error when the image pack downloader Web API is unavailable.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ImagePackDownloaderUnavailableMessageBoxAsync();
 
     /// <summary>
     ///     Displays a warning when Easy Mode is unavailable due to Web API access issues, with troubleshooting suggestions.
@@ -793,18 +619,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     /// <param name="tempFolderPath">The path of the temporary folder involved in the operation.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task ShowDownloadFileLockedMessageBoxAsync(string tempFolderPath);
-
-    /// <summary>
-    ///     Displays a warning prompting the user to enter valid search terms.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task EnterValidSearchTermsMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a notification that the operation was cancelled.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task OperationCancelledMessageBoxAsync();
 
     /// <summary>
     ///     Displays a confirmation dialog asking whether to cancel processing and close.
@@ -849,70 +663,10 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task FileSystemXmlIsLockedMessageBoxAsync();
 
     /// <summary>
-    ///     Displays a warning when injecting MAME configuration fails.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FailedToInjectMameConfigurationMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message after MAME configuration has been injected.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task MameConfigurationInjectedSuccessfullyMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a prompt to locate the MAME emulator executable.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task MameEmulatorPathNotFoundMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a prompt to locate the RetroArch emulator executable.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task RetroArchemulatorpathnotfoundMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message after RetroArch configuration has been injected.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task RetroArchConfigurationInjectedSuccessfullyMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a prompt to locate the Xenia emulator executable.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task XeniaemulatorpathnotfoundMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message after Xenia configuration has been injected.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task XeniaconfigurationinjectedsuccessfullyMessageBoxAsync();
-
-    /// <summary>
     ///     Displays a warning prompting the user to enter RetroAchievements username and password first.
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task EnterUsernamePasswordMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when the Ares emulator cannot be found.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task AresemulatornotfoundMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message after Daphne settings have been saved.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task DaphnesettingssavedsuccessfullyMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message after PCSX2 settings have been saved.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task Pcsx2SettingssavedMessageBoxAsync();
 
     /// <summary>
     ///     Displays a warning when PCSX2 configuration injection fails due to permission issues.
@@ -921,184 +675,16 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task Pcsx2ConfigurationInjectionPermissionErrorMessageBoxAsync();
 
     /// <summary>
-    ///     Displays an error message when the Cemu emulator cannot be found.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task CemuEmulatorNotFoundMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message after Cemu configuration has been saved.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task CemuConfigurationSavedMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when the Flycast emulator cannot be found.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FlycastEmulatorNotFoundMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message after Ares configuration has been saved.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task AresConfigurationSavedSuccessfullyMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message after Flycast configuration has been saved.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FlycastConfigurationSavedSuccessfullyMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when the Dolphin emulator cannot be found.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task DolphinEmulatorNotFoundMessageBoxAsync();
-
-    /// <summary>
     ///     Displays a success message after Dolphin configuration has been saved.
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task DolphinConfigurationSavedSuccessfullyMessageBoxAsync();
 
     /// <summary>
-    ///     Displays an error message when the SEGA Model 2 emulator cannot be found.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task SegaModel2EmulatorNotFoundMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message after SEGA Model 2 configuration has been saved.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task SegaModel2ConfigurationSavedSuccessfullyMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when the Blastem emulator cannot be found.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task BlastemEmulatorNotFoundMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message after Blastem configuration has been saved.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task BlastemConfigurationSavedSuccessfullyMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when the RPCS3 emulator cannot be found.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task Rpcs3EmulatorNotFoundPleaseLocateMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message after RPCS3 configuration has been saved.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task Rpcs3ConfigurationSavedSuccessfullyMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when the Stella emulator cannot be found.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task StellaEmulatorNotFoundMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when the Supermodel emulator cannot be found.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task SupermodelEmulatorNotFoundMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message after Stella configuration has been saved.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task StellaConfigurationSavedSuccessfullyMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message after Supermodel configuration has been saved.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task SupermodelConfigurationSavedSuccessfullyMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when the Mednafen emulator cannot be found.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task MednafenEmulatorNotFoundMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when the Mesen emulator cannot be found.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task MesenEmulatorNotFoundMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when the DuckStation emulator cannot be found.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task DuckStationEmulatorNotFoundMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message after Mednafen configuration has been saved.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task MednafenConfigurationSavedSuccessfullyMessageBoxAsync();
-
-    /// <summary>
     ///     Displays an error message when injecting DuckStation configuration fails.
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task FailedToInjectDuckStationConfigurationMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message after DuckStation configuration has been saved.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task DuckStationConfigurationSavedSuccessfullyMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message after Mesen configuration has been saved.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task MesenConfigurationSavedSuccessfullyMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message after Yumir configuration has been saved.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task YumirConfigurationSavedSuccessfullyMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message after Raine configuration has been injected.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task RaineSettingsSavedAndInjectedMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when the Raine executable cannot be found.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task RaineExecutableNotFoundMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when the Yumir executable cannot be found.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task YumirEmulatorNotFoundMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when the ReDream executable cannot be found.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ReDreamEmulatorPathNotFoundMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message after ReDream configuration has been injected.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ReDreamConfigurationInjectedSuccessfullyMessageBoxAsync();
 
     /// <summary>
     ///     Displays a MAME ROM set error with an option to visit the PleasureDome website.
@@ -1139,28 +725,10 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task RetroArchParameterIssueMessageBoxAsync(string? logPath);
 
     /// <summary>
-    ///     Displays an error when special characters in the file path prevent RetroArch from launching.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task RetroArchSpecialCharactersInPathMessageBoxAsync();
-
-    /// <summary>
     ///     Displays a warning when Azahar configuration injection fails due to permission issues.
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task AzaharConfigurationInjectionPermissionErrorMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message after Azahar configuration has been saved.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task AzaharConfigurationSavedSuccessfullyMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when saving Azahar configuration fails.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FailedToSaveAzaharConfigurationMessageBoxAsync();
 
     /// <summary>
     ///     Displays a generic error message when configuration injection fails.
@@ -1169,28 +737,10 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task InjectionFailedGenericMessageBoxAsync();
 
     /// <summary>
-    ///     Displays an error message when saving Daphne configuration fails.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task DaphneConfigurationSaveFailedMessageBoxAsync();
-
-    /// <summary>
     ///     Displays a warning when image download times out due to Cloudflare access issues.
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task ShowImageDownloadTimeoutMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a prompt asking the user to enter a system name before choosing an image.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task SystemNameRequiredBeforeChoosingImageMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a warning when the selected image format is not supported.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task InvalidImageFormatMessageBoxAsync();
 
     /// <summary>
     ///     Displays an error message when copying the system image fails.

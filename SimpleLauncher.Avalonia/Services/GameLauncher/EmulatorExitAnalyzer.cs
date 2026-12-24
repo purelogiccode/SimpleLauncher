@@ -174,7 +174,7 @@ internal sealed class EmulatorExitAnalyzer
 
                 if (selectedEmulatorManager.ReceiveANotificationOnEmulatorError)
                 {
-                    await _messageBox.RetroArchSpecialCharactersInPathMessageBoxAsync();
+                    await _messageBox.ShowAsync(UserDialogRequest.Error("RetroArchSpecialCharactersInPath1", "Error", additionalMessageKeys: ["RetroArchSpecialCharactersInPath2", "RetroArchSpecialCharactersInPath3"]));
                     await _messageBox.WouldYouLikeToOpenTheLogMessageBoxAsync(LogFilePath());
                     await _askAiToFixParameters.ExecuteAsync(
                         selectedSystemManager, selectedEmulatorManager, loadingStateProvider);

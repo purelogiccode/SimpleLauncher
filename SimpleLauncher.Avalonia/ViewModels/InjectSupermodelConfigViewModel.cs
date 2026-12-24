@@ -7,6 +7,7 @@ using SimpleLauncher.Avalonia.Services.InjectEmulatorConfig;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.InjectEmulatorConfig;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -172,7 +173,7 @@ internal partial class InjectSupermodelConfigViewModel : ObservableObject
             return _emulatorPath;
         }
 
-        await _messageBox.SupermodelEmulatorNotFoundMessageBoxAsync();
+        await _messageBox.ShowAsync(UserDialogRequest.Error("SupermodelEmulatorNotFound", "EmulatorNotFound"));
 
         if (RequestEmulatorPath is not { } request) return null;
 
@@ -240,7 +241,7 @@ internal partial class InjectSupermodelConfigViewModel : ObservableObject
         {
             if (await InjectConfigAsync())
             {
-                await _messageBox.SupermodelConfigurationSavedSuccessfullyMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Info("Supermodelconfigurationsavedsuccessfully", "Success"));
                 CloseRequested?.Invoke(this, EventArgs.Empty);
             }
             else

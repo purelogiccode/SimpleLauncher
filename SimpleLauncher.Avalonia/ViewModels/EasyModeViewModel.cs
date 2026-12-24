@@ -633,7 +633,7 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
                     if (string.Equals(type, EasyModeManager.DownloadType.Emulator, StringComparison.Ordinal))
                         EnsureEmulatorIsExecutable(emulatorConfig);
 
-                    await _messageBox.DownloadAndExtractionWereSuccessfulMessageBoxAsync();
+                    await _messageBox.ShowAsync(UserDialogRequest.Info("Downloadandextractioncompletedsuccessfully", "Info"));
 
                     SetDownloadState(type, DownloadButtonState.Downloaded);
                 }

@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.RomHistory;
 using MessageBoxResult = SimpleLauncher.Core.Models.MessageBoxResult;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -146,7 +147,7 @@ internal partial class RomHistoryViewModel : ObservableObject
         {
             const string contextMessage = "An error occurred while opening the browser.";
             _logger.Error(ex, contextMessage);
-            await _messageBox.ErrorOpeningBrowserMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("Anerroroccurredwhileopeningthebrowser", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
     }
 

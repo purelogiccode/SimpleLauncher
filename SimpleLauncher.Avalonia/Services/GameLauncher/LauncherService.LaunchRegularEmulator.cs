@@ -467,7 +467,7 @@ internal partial class LauncherService
                     }
                     else if (CheckApplicationControlPolicyService.IsElevationRequired(win32Ex))
                     {
-                        await _messageBox.ElevationRequiredMessageBoxAsync();
+                        await _messageBox.ShowAsync(UserDialogRequest.Error("Therewasanerrorlaunchingthisgame", "Error", additionalMessageKeys: ["ElevationRequired", "CannotRunProgramsRequiringElevation"]));
                         // Expected user-environment condition (the emulator requires admin rights): not a bug.
                         _logger.Information(win32Ex, "Elevation required to launch emulator");
                         return;

@@ -335,7 +335,8 @@ script renames it to `SimpleLauncher.exe`.
   contract: callers pass localization keys, button/icon choices, optional extra paragraphs and
   format arguments, and the Avalonia adapter resolves them from the JSON packs through
   `MessageBoxLibraryService`. Context-menu media/browser errors, extraction/disk-space notices,
-  and ISO execution-policy warnings now use keyed requests; legacy per-message helpers remain on
+  ISO execution-policy warnings, emulator configuration injection results, editor validation
+  prompts, and search/stats errors now use keyed requests; legacy per-message helpers remain on
   `IMessageBoxLibraryService` while call sites migrate. `DetectMissingResourceStringsTests` also
   scans keyed request keys.
   `GamePadController` defers Windows XInput/DirectInput hardware initialization until

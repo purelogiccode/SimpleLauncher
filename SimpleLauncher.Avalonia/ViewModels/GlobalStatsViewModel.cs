@@ -152,7 +152,7 @@ internal class GlobalStatsViewModel : ObservableObject, IDisposable
             }
             catch (OperationCanceledException)
             {
-                if (!_forceClose) await _messageBox.OperationCancelledMessageBoxAsync();
+                if (!_forceClose) await _messageBox.ShowAsync(UserDialogRequest.Info("OperationCancelledMessage", "OperationCancelled"));
 
                 ResetUiAfterProcessing();
             }
@@ -165,7 +165,7 @@ internal class GlobalStatsViewModel : ObservableObject, IDisposable
                 {
                     try
                     {
-                        await _messageBox.ErrorCalculatingStatsMessageBoxAsync();
+                        await _messageBox.ShowAsync(UserDialogRequest.Error("AnerroroccurredwhilecalculatingtheGlobal", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
                     }
                     catch
                     {
@@ -393,7 +393,7 @@ internal class GlobalStatsViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             _logger.Error(ex, "Failed to save report");
-            await _messageBox.FailedSaveReportMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("Failedtosavethereport", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
     }
 

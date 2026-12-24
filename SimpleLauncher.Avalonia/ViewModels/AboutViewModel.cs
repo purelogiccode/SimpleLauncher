@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -133,7 +134,7 @@ internal partial class AboutViewModel : ObservableObject
             _logger.Error(ex, contextMessage);
 
             // Notify user
-            await _messageBox.UnableToOpenLinkMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("Unabletoopenthelink", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
     }
 }

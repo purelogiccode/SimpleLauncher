@@ -6,6 +6,7 @@ using SimpleLauncher.Avalonia.Services.InjectEmulatorConfig;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.InjectEmulatorConfig;
 using SimpleLauncher.Core.Services.SettingsManager;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -189,7 +190,7 @@ internal partial class InjectRpcs3ConfigViewModel : ObservableObject
             return _emulatorPath;
         }
 
-        await _messageBox.Rpcs3EmulatorNotFoundPleaseLocateMessageBoxAsync();
+        await _messageBox.ShowAsync(UserDialogRequest.Error("RPCS3emulatornotfoundPleaselocate", "EmulatorNotFound"));
 
         if (RequestEmulatorPath is not { } request) return null;
 
@@ -256,7 +257,7 @@ internal partial class InjectRpcs3ConfigViewModel : ObservableObject
         {
             if (await InjectConfigAsync())
             {
-                await _messageBox.Rpcs3ConfigurationSavedSuccessfullyMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Info("RPCS3ConfigurationSavedSuccessfully", "Success"));
                 CloseRequested?.Invoke(this, EventArgs.Empty);
             }
             else

@@ -1448,7 +1448,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
                 StatusText = _localization.GetString("Selectasystembeforesearching",
                     "Select a system before searching.");
                 if (_messageBox != null)
-                    await _messageBox.SelectSystemBeforeSearchMessageBoxAsync();
+                    await _messageBox.ShowAsync(UserDialogRequest.Warning("Pleaseselectasystembeforesearching", "Warning"));
             }
             else
             {

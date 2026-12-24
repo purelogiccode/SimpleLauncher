@@ -2,6 +2,7 @@ using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -132,7 +133,7 @@ internal class ImageViewerViewModel : ObservableObject
     {
         try
         {
-            await _messageBox.ImageViewerErrorMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Error("FailedtoloadtheimageintheImage", "Error", additionalMessageKeys: ["Theimagemaybecorruptedorinaccessible", "Theerrorwasreportedtothedeveloper"]));
         }
         catch (Exception ex)
         {

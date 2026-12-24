@@ -1461,7 +1461,7 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             _logger.Error(ex, "Error in the method SearchBox_KeyDown");
             var messageBox = _serviceProvider.GetRequiredService<IMessageBoxLibraryService>();
-            await messageBox.MainWindowSearchEngineErrorMessageBoxAsync();
+            await messageBox.ShowAsync(UserDialogRequest.Error("Therewasanerrorwiththesearchengine", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
     }
 
@@ -1479,7 +1479,7 @@ internal partial class MainWindow : Window, IPaginationHost
         {
             _logger.Error(ex, "Error in the method SearchButton_Click");
             var messageBox = _serviceProvider.GetRequiredService<IMessageBoxLibraryService>();
-            await messageBox.MainWindowSearchEngineErrorMessageBoxAsync();
+            await messageBox.ShowAsync(UserDialogRequest.Error("Therewasanerrorwiththesearchengine", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
         finally
         {
