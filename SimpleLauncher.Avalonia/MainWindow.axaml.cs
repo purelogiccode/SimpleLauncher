@@ -5,7 +5,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,7 +12,6 @@ using SimpleLauncher.Avalonia.Converters;
 using SimpleLauncher.Avalonia.Models;
 using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Avalonia.Services.ContextMenus;
-using SimpleLauncher.Avalonia.Services.Favorites;
 using SimpleLauncher.Avalonia.Services.GamePad;
 using SimpleLauncher.Avalonia.Services.GameScan;
 using SimpleLauncher.Avalonia.Services.LoadingOverlay;
@@ -40,6 +38,7 @@ namespace SimpleLauncher.Avalonia;
 internal partial class MainWindow : Window, IPaginationHost
 {
     private readonly AvaloniaContextMenuService _contextMenuService;
+    private readonly GameContextMenuCoordinator _gameContextMenuCoordinator;
     private readonly AvaloniaGameFileWatcherService _fileWatcher;
     private readonly EventHandler<EventArgs<string>> _gameFilesChangedHandler;
     private readonly GamePadController _gamePadController;
@@ -115,6 +114,8 @@ internal partial class MainWindow : Window, IPaginationHost
         _systemSelectionOrchestrator = systemSelectionOrchestrator;
         _systemSelectionGridBuilder = systemSelectionGridBuilder;
         _contextMenuService = contextMenuService;
+        _gameContextMenuCoordinator = new GameContextMenuCoordinator(contextMenuService, serviceProvider,
+            systemManagerService, viewModel, localization, _logger);
         _loadingOverlay = loadingOverlay;
         _quitSimpleLauncher = quitSimpleLauncher;
         _startupInitializationService = startupInitializationService;
@@ -1027,7 +1028,7 @@ internal partial class MainWindow : Window, IPaginationHost
 
         // Ensure row is selected
         GameDataGrid.SelectedItem = game;
-        ShowGameContextMenu(game, GameDataGrid);
+        _gameContextMenuCoordinator.ShowGameContextMenu(this, game, GameDataGrid, (title, message) => ShowToast(title, message), RefreshAfterSystemConfigurationChangeAsync);
         e.Handled = true;
     }
 
@@ -1042,7 +1043,7 @@ internal partial class MainWindow : Window, IPaginationHost
         if (item?.DataContext is not GameCardViewModel game) return;
 
         GameGridView.SelectedItem = game;
-        ShowGameContextMenu(game, GameGridView);
+        _gameContextMenuCoordinator.ShowGameContextMenu(this, game, GameGridView, (title, message) => ShowToast(title, message), RefreshAfterSystemConfigurationChangeAsync);
         e.Handled = true;
     }
 
@@ -1669,7 +1670,7 @@ internal partial class MainWindow : Window, IPaginationHost
 
             if (properties.IsRightButtonPressed)
             {
-                ShowGameContextMenu(game, card);
+                _gameContextMenuCoordinator.ShowGameContextMenu(this, game, card, (title, message) => ShowToast(title, message), RefreshAfterSystemConfigurationChangeAsync);
                 e.Handled = true; // prevent the popup from closing on the subsequent mouse-up
             }
         }
@@ -1685,13 +1686,7 @@ internal partial class MainWindow : Window, IPaginationHost
         if (sender is not Control { DataContext: GameCardViewModel game } card) return;
 
         _playSound.PlayNotificationSound();
-        ShowGameContextMenu(game, card);
-    }
-
-    private void ShowGameContextMenu(GameCardViewModel game, Control placementTarget)
-    {
-        var context = BuildRightClickContext(game.FilePath, game.SystemName, game);
-        _contextMenuService.ShowContextMenu(context, placementTarget, BuildExtraCallbacks());
+        _gameContextMenuCoordinator.ShowGameContextMenu(this, game, card, (title, message) => ShowToast(title, message), RefreshAfterSystemConfigurationChangeAsync);
     }
 
     /// <summary>Card overlay button: opens the RetroAchievements window (WPF trophy overlay parity).</summary>
@@ -1701,7 +1696,7 @@ internal partial class MainWindow : Window, IPaginationHost
         if (sender is not Control { DataContext: GameCardViewModel game }) return;
 
         _playSound.PlayNotificationSound();
-        var context = BuildRightClickContext(game.FilePath, game.SystemName, game);
+        var context = _gameContextMenuCoordinator.BuildContext(this, game.FilePath, game.SystemName, game);
         _contextMenuService.OpenRetroAchievementsWindow(context);
     }
 
@@ -1712,7 +1707,7 @@ internal partial class MainWindow : Window, IPaginationHost
         if (sender is not Control { DataContext: GameCardViewModel game }) return;
 
         _playSound.PlayNotificationSound();
-        var context = BuildRightClickContext(game.FilePath, game.SystemName, game);
+        var context = _gameContextMenuCoordinator.BuildContext(this, game.FilePath, game.SystemName, game);
         _viewModel.StatusText = _localization.GetString("OpeningVideoLink", "Opening video link...");
         _contextMenuService.OpenVideoLink(context);
     }
@@ -1724,7 +1719,7 @@ internal partial class MainWindow : Window, IPaginationHost
         if (sender is not Control { DataContext: GameCardViewModel game }) return;
 
         _playSound.PlayNotificationSound();
-        var context = BuildRightClickContext(game.FilePath, game.SystemName, game);
+        var context = _gameContextMenuCoordinator.BuildContext(this, game.FilePath, game.SystemName, game);
         _viewModel.StatusText = _localization.GetString("OpeningInfoLink", "Opening info link...");
         _contextMenuService.OpenInfoLink(context);
     }
@@ -1747,7 +1742,7 @@ internal partial class MainWindow : Window, IPaginationHost
             var target = gridView
                 ? GameGridView.ContainerFromItem(game) ?? GameGridView
                 : GameDataGrid;
-            ShowGameContextMenu(game, target);
+            _gameContextMenuCoordinator.ShowGameContextMenu(this, game, target, (title, message) => ShowToast(title, message), RefreshAfterSystemConfigurationChangeAsync);
             return true;
         }
         catch (Exception ex)
@@ -1755,160 +1750,6 @@ internal partial class MainWindow : Window, IPaginationHost
             _logger.Error(ex, "Error in method OpenGamepadContextMenuForSelection");
             return false;
         }
-    }
-
-    /// <summary>Builds the WPF-parity right-click context for a game file.</summary>
-    private AvaloniaRightClickContext BuildRightClickContext(string filePath, string systemName,
-        GameCardViewModel? card = null,
-        string? fileNameWithExtensionOverride = null, Action? onFavoriteRemoved = null)
-    {
-        var sp = _serviceProvider;
-        var fileNameWithExtension = fileNameWithExtensionOverride ?? Path.GetFileName(filePath);
-        var safeFilePath = filePath ?? "";
-        // Group-by-folder cards pass a directory; their FileName already has the folder
-        // name (dots included), while GetFileNameWithoutExtension would truncate it.
-        var fileNameWithoutExtension = card?.FileName ?? Path.GetFileNameWithoutExtension(safeFilePath);
-        return new AvaloniaRightClickContext(
-            safeFilePath,
-            fileNameWithExtension,
-            fileNameWithoutExtension,
-            systemName,
-            _systemManagerService,
-            sp.GetRequiredService<SettingsManagerService>(),
-            sp.GetRequiredService<FavoritesManager>(),
-            this,
-            _viewModel,
-            card,
-            onFavoriteRemoved);
-    }
-
-    /// <summary>Avalonia-only extras appended to the WPF-parity context menu.</summary>
-    private GameContextMenuCallbacks BuildExtraCallbacks()
-    {
-        return new GameContextMenuCallbacks(_logger)
-        {
-            OnShowDetails = OpenGameDetail,
-            OnCopyPath = g =>
-            {
-                _ = CopyToClipboardAsync(g.FilePath);
-                ShowToast(_localization.GetString("Context.Copied"), g.FilePath);
-            },
-            OnCopyName = g =>
-            {
-                var fileName = Path.GetFileName(g.FilePath);
-                _ = CopyToClipboardAsync(fileName);
-                ShowToast(_localization.GetString("Context.Copied"), fileName);
-            },
-            OnShowInFolder = g => _ = ShowGameInFolderAsync(g),
-            OnEditSystem = g => _ = OpenEditSystemForGameAsync(g)
-        };
-    }
-
-    /// <summary>
-    ///     Reveals the game's containing folder in the OS file manager.
-    ///     Windows uses explorer's /select to highlight the file; other platforms open the folder.
-    /// </summary>
-    private async Task ShowGameInFolderAsync(GameCardViewModel game)
-    {
-        var directory = Path.GetDirectoryName(game.FilePath);
-        if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
-        {
-            ShowToast(_localization.GetString("Context.ShowInFolder", "Show in Folder"),
-                _localization.GetString("Foldernotfound", "Folder not found."));
-            return;
-        }
-
-        try
-        {
-            if (OperatingSystem.IsWindows())
-            {
-                // AV-14: FilePath originates from scanned game files and may contain
-                // double quotes. Strip quoting/control characters so a crafted path
-                // cannot break out of the /select:"..." argument and inject extra
-                // explorer.exe arguments.
-                var sanitizedPath = (game.FilePath ?? "")
-                    .Replace("\"", "", StringComparison.Ordinal)
-                    .Replace("\r", "", StringComparison.Ordinal)
-                    .Replace("\n", "", StringComparison.Ordinal);
-                if (string.IsNullOrWhiteSpace(sanitizedPath))
-                {
-                    ShowToast(_localization.GetString("Context.ShowInFolder", "Show in Folder"),
-                        _localization.GetString("Foldernotfound", "Folder not found."));
-                    return;
-                }
-
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "explorer.exe",
-                    Arguments = $"/select,\"{sanitizedPath}\"",
-                    UseShellExecute = true
-                });
-            }
-            else if (GetTopLevel(this)?.Launcher is { } launcher)
-            {
-                await launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(directory));
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.Debug(ex, "Failed to show game in folder: {Path}", game.FilePath);
-            ShowToast(_localization.GetString("Context.ShowInFolder", "Show in Folder"),
-                _localization.GetString("Couldnotopenthefolder", "Could not open the folder."));
-        }
-    }
-
-    /// <summary>
-    ///     Opens the Edit System window (Expert Mode) pre-selected to the game's system.
-    /// </summary>
-    private async Task OpenEditSystemForGameAsync(GameCardViewModel game)
-    {
-        try
-        {
-            if (string.IsNullOrEmpty(game.SystemName)) return;
-
-            var factory = _serviceProvider.GetRequiredService<Func<string?, EditSystemWindow>>();
-            var editWindow = factory(game.SystemName);
-            await editWindow.ShowDialog(this);
-
-            // The edited system may have been renamed/deleted — refresh and return to the
-            // system selection view.
-            await RefreshAfterSystemConfigurationChangeAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.Error(ex, "Error in the method OpenEditSystemForGame");
-        }
-    }
-
-    private async Task CopyToClipboardAsync(string text)
-    {
-        try
-        {
-            if (Clipboard is null) return;
-
-            var dataTransfer = new DataTransfer();
-            dataTransfer.Add(DataTransferItem.CreateText(text));
-            await Clipboard.SetDataAsync(dataTransfer);
-        }
-        catch (Exception ex)
-        {
-            _logger.Debug(ex, "Failed to copy text to clipboard");
-        }
-    }
-
-    /// <summary>
-    ///     Opens the GameDetailWindow for the given game.
-    /// </summary>
-    private void OpenGameDetail(GameCardViewModel game)
-    {
-        // GameDetailWindow takes per-game constructor arguments (game + main VM),
-        // so it is created manually — DI cannot resolve it. Sync signature required by
-        // the Action delegate; faults are observed via continuation (AV-07).
-        var window = new GameDetailWindow(game, _viewModel, _serviceProvider, _logger);
-        window.ShowDialog(this).ContinueWith(t =>
-        {
-            if (t.IsFaulted) _logger.Error(t.Exception, "Error in GameDetail dialog");
-        }, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
     }
 
     private static T? FindParent<T>(Visual child) where T : Visual
@@ -1963,7 +1804,7 @@ internal partial class MainWindow : Window, IPaginationHost
             // resolve it for launch/media actions while keeping the stored name for
             // favorites matching.
             var filePath = FavoritesSection.ResolveFavoritePath(favorite) ?? favorite.FilePath;
-            var context = BuildRightClickContext(
+            var context = _gameContextMenuCoordinator.BuildContext(this,
                 filePath, favorite.SystemName,
                 fileNameWithExtensionOverride: favorite.StoredFileName,
                 onFavoriteRemoved: () => _ = FavoritesSection.LoadFavoritesAsync());
@@ -1990,7 +1831,7 @@ internal partial class MainWindow : Window, IPaginationHost
                 return;
             }
 
-            var context = BuildRightClickContext(item.FileName, item.SystemName);
+            var context = _gameContextMenuCoordinator.BuildContext(this, item.FileName, item.SystemName);
             _contextMenuService.ShowContextMenu(context, PlayHistoryDataGrid);
             e.Handled = true;
         }
@@ -2013,7 +1854,7 @@ internal partial class MainWindow : Window, IPaginationHost
                 return;
             }
 
-            var context = BuildRightClickContext(result.FilePath, result.SystemName);
+            var context = _gameContextMenuCoordinator.BuildContext(this, result.FilePath, result.SystemName);
             _contextMenuService.ShowContextMenu(context, GlobalSearchResultsDataGrid);
             e.Handled = true;
         }

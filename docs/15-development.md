@@ -324,7 +324,10 @@ script renames it to `SimpleLauncher.exe`.
   direct launch types, and shared helpers are separated into partial files. System-selection cards, context menus,
   accessibility attributes, and batched background icon decoding live in
   `Services/SystemSelection/SystemSelectionGridBuilder.cs`; `MainWindow` menu-bar handlers live
-  in the `MainWindow.Menu.cs` partial so the main window file keeps lifecycle/shell wiring. Library view loads own a
+  in the `MainWindow.Menu.cs` partial and game context-menu context building/extra actions
+  (details, clipboard, reveal-in-folder, edit-system) live in
+  `Services/ContextMenus/GameContextMenuCoordinator.cs`, so the main window file keeps
+  lifecycle/shell wiring. Library view loads own a
   cancellation source: a newer navigation cancels the superseded scan, with the token flowing
   through card building into cached folder enumeration (partial scans are never cached).
   `Services/ViewLoad/ViewLoadCoordinator.cs` owns view-load generation, cancellation, and the
