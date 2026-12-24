@@ -130,22 +130,22 @@ public class AvaloniaSystemSelectionOrchestratorServiceTests : IDisposable
     // ── HandleSystemSelectionChanged ──────────────────────────────────────
 
     [Fact]
-    public void HandleSystemSelectionChanged_NavigatesAndPopulatesEmulators()
+    public async Task HandleSystemSelectionChanged_NavigatesAndPopulatesEmulators()
     {
         _host.Setup(h => h.GetSelectedSystem()).Returns("NES");
 
-        _service.HandleSystemSelectionChanged();
+        await _service.HandleSystemSelectionChangedAsync();
 
         _host.Verify(h => h.NavigateToSystemAsync("NES"), Times.Once);
         _host.Verify(h => h.SetEmulatorComboBoxItems(It.IsAny<IReadOnlyList<string>>()), Times.Once);
     }
 
     [Fact]
-    public void HandleSystemSelectionChanged_NullSelection_DoesNothing()
+    public async Task HandleSystemSelectionChanged_NullSelection_DoesNothing()
     {
         _host.Setup(h => h.GetSelectedSystem()).Returns((string?)null);
 
-        _service.HandleSystemSelectionChanged();
+        await _service.HandleSystemSelectionChangedAsync();
 
         _host.Verify(h => h.NavigateToSystemAsync(It.IsAny<string>()), Times.Never);
         _host.Verify(h => h.SetEmulatorComboBoxItems(It.IsAny<IReadOnlyList<string>>()), Times.Never);
@@ -154,25 +154,25 @@ public class AvaloniaSystemSelectionOrchestratorServiceTests : IDisposable
     }
 
     [Fact]
-    public void HandleSystemSelectionChanged_SingleEmulator_SelectsCorrectly()
+    public async Task HandleSystemSelectionChanged_SingleEmulator_SelectsCorrectly()
     {
         _host.Setup(h => h.GetSelectedSystem()).Returns("Atari 2600");
 
-        _service.HandleSystemSelectionChanged();
+        await _service.HandleSystemSelectionChangedAsync();
 
         _host.Verify(h => h.NavigateToSystemAsync("Atari 2600"), Times.Once);
         _host.Verify(h => h.SetEmulatorComboBoxItems(It.IsAny<IReadOnlyList<string>>()), Times.Once);
     }
 
     [Fact]
-    public void HandleSystemSelectionChanged_LoadsGamesWithoutCoveringThemWithSummary()
+    public async Task HandleSystemSelectionChanged_LoadsGamesWithoutCoveringThemWithSummary()
     {
         var service = new AvaloniaSystemSelectionOrchestratorService(
             _systemManager, _loadingOrchestrator, _logger.Object, new AvaloniaDisplaySystemInformation());
         service.Initialize(_host.Object);
         _host.Setup(h => h.GetSelectedSystem()).Returns("NES");
 
-        service.HandleSystemSelectionChanged();
+        await service.HandleSystemSelectionChangedAsync();
 
         // Selecting a system must load its complete game list (the navigation call
         // renders the games) and only store the configuration summary for the

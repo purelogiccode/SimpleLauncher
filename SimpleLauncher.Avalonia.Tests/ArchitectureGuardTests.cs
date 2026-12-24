@@ -387,6 +387,23 @@ public class ArchitectureGuardTests
     }
 
     [Fact]
+    public void SystemSelectionOrchestratorUsesAsyncSelectionHandling()
+    {
+        var orchestratorPath = GetRepositoryFilePath(
+            Path.Combine("SimpleLauncher.Avalonia", "Services", "SystemSelectionOrchestrator",
+                "AvaloniaSystemSelectionOrchestratorService.cs"));
+        var blockingWait = new Regex(@"\.GetAwaiter\(\)\.GetResult\(\)|\.Wait\(\)|\.Result\b",
+            RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+
+        var violations = File.ReadLines(orchestratorPath)
+            .Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal) &&
+                           blockingWait.IsMatch(line))
+            .ToList();
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
     public void SystemXmlWritersUseAtomicFileWriter()
     {
         var repositoryRoot = GetRepositoryFilePath(".");

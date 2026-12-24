@@ -70,15 +70,6 @@ internal class AvaloniaSystemSelectionOrchestratorService
     }
 
     /// <summary>
-    ///     Backward-compatible synchronous entry point (kept for tests/callers that were
-    ///     written against the pre-validation orchestrator). Blocks until done.
-    /// </summary>
-    public void HandleSystemSelectionChanged()
-    {
-        HandleSystemSelectionChangedAsync().GetAwaiter().GetResult();
-    }
-
-    /// <summary>
     ///     Handles a top System ComboBox selection change: validates the selected system,
     ///     navigates the game browser to it, refreshes the Emulator ComboBox, and updates
     ///     the play-time display (WPF SystemComboBoxSelectionChangedAsync parity).

@@ -336,7 +336,9 @@ script renames it to `SimpleLauncher.exe`.
   classes stay isolated without serialized test collections. `LauncherService` delegates command
   argument/ROM-placeholder resolution to `EmulatorArgumentBuilder` and emulator format/flag
   pre-flight checks to `EmulatorPreflightValidator`; its launch pipeline, regular-emulator launch,
-  direct launch types, and shared helpers are separated into partial files. System-selection cards, context menus,
+  direct launch types, and shared helpers are separated into partial files. System-selection
+  orchestration uses the awaited `HandleSystemSelectionChangedAsync` path (no blocking sync
+  wrapper; guarded by `SystemSelectionOrchestratorUsesAsyncSelectionHandling`); cards, context menus,
   accessibility attributes, and batched background icon decoding live in
   `Services/SystemSelection/SystemSelectionGridBuilder.cs`; `MainWindow` menu-bar handlers live
   in the `MainWindow.Menu.cs` partial, quick actions/letter bar in `MainWindow.QuickActions.cs`,
