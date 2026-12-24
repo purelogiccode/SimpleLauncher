@@ -137,8 +137,8 @@ public class DosBoxPureLaunchTests
             .Setup(l => l.LaunchRegularEmulatorAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ISystemManager>(), It.IsAny<Emulator>(),
                 It.IsAny<string>(), It.IsAny<IWindowContext>(), It.IsAny<ILoadingState?>(), It.IsAny<string?>()))
-            .Callback<string, string, ISystemManager, Emulator, string, IWindowContext, ILoadingState?, string?>(
-                (path, _, _, _, parameters, _, _, _) =>
+            .Callback<string, string, ISystemManager, Emulator, string, IWindowContext, ILoadingState?, string?, CancellationToken>(
+                (path, _, _, _, parameters, _, _, _, _) =>
                 {
                     capture.Path = path;
                     capture.Parameters = parameters;

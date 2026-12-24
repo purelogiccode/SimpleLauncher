@@ -120,6 +120,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
     /// <inheritdoc />
     public async Task ExecuteAsync(LaunchContext context, ILauncherService launcher)
     {
+        context.CancellationToken.ThrowIfCancellationRequested();
         var ext = Path.GetExtension(context.ResolvedFilePath).ToUpperInvariant();
 
         // DOSBox Pure loads ZIP/DOSZ content itself. Extracting the archive would replace
@@ -136,7 +137,8 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                 context.EmulatorManager!,
                 context.Parameters,
                 context.WindowContext!,
-                context.LoadingState);
+                context.LoadingState,
+                cancellationToken: context.CancellationToken);
             return;
         }
 
@@ -236,7 +238,13 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                         launchParameters,
                         context.WindowContext!,
                         context.LoadingState,
-                        context.ResolvedFilePath);
+                        context.ResolvedFilePath,
+                        context.CancellationToken);
+                }
+                catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+                {
+                    _logger.Information("DOS game launch preparation cancelled for {File}", context.ResolvedFilePath);
+                    throw;
                 }
                 catch (Exception ex)
                 {
@@ -392,7 +400,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                 // 1. Mount ISO via PowerShell to scan for executables
                 var driveLetter =
                     await _mountIsoFiles.ExecutePowerShellMountCommandAsync(context.ResolvedFilePath, _logger,
-                        _messageBox);
+                        _messageBox, context.CancellationToken);
                 if (string.IsNullOrEmpty(driveLetter))
                 {
                     _logger.Debug("[DosBoxLaunchStrategy] Failed to mount ISO via PowerShell");
@@ -411,7 +419,8 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                 mountPath = $"{driveLetter}:\\";
                 _logger.Debug($"[DosBoxLaunchStrategy] ISO mounted to {mountPath} for scanning");
 
-                if (!await _mountIsoFiles.WaitForDirectoryToExistAsync(mountPath, 10000, 200, _logger))
+                if (!await _mountIsoFiles.WaitForDirectoryToExistAsync(mountPath, 10000, 200, _logger,
+                        context.CancellationToken))
                 {
                     _logger.Debug($"[DosBoxLaunchStrategy] Mount path {mountPath} did not become available.");
                     await _messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
@@ -461,6 +470,11 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                     }
                 }
             }
+            catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+            {
+                _logger.Information("DOS ISO mount preparation cancelled for {File}", context.ResolvedFilePath);
+                throw;
+            }
             catch (Exception ex)
             {
                 _logger.Error(ex, $"[DosBoxLaunchStrategy] Error scanning ISO: {context.ResolvedFilePath}");
@@ -487,7 +501,8 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
             launchParameters,
             context.WindowContext!,
             context.LoadingState,
-            context.ResolvedFilePath);
+            context.ResolvedFilePath,
+            context.CancellationToken);
     }
 
     private string GenerateIsoConf(string mountPath, string executablePath, string isoFilePath)
@@ -574,7 +589,13 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                 launchParameters,
                 context.WindowContext!,
                 context.LoadingState,
-                isoPath);
+                isoPath,
+                context.CancellationToken);
+        }
+        catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+        {
+            _logger.Information("DOS ISO imgmount launch preparation cancelled for {File}", isoPath);
+            throw;
         }
         catch (Exception ex)
         {
@@ -612,7 +633,8 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
         try
         {
             await using var mountedDrive =
-                await _mountChdFiles.MountAsync(context.ResolvedFilePath, "iso9660", _logger, _messageBox);
+                await _mountChdFiles.MountAsync(context.ResolvedFilePath, "iso9660", _logger, _messageBox,
+                    context.CancellationToken);
 
             if (!mountedDrive.IsMounted)
             {
@@ -677,7 +699,13 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                 launchParameters,
                 context.WindowContext!,
                 context.LoadingState,
-                context.ResolvedFilePath);
+                context.ResolvedFilePath,
+                context.CancellationToken);
+        }
+        catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+        {
+            _logger.Information("DOS CHD launch preparation cancelled for {File}", context.ResolvedFilePath);
+            throw;
         }
         catch (Exception ex)
         {
@@ -759,7 +787,13 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                 launchParameters,
                 context.WindowContext!,
                 context.LoadingState,
-                chdPath);
+                chdPath,
+                context.CancellationToken);
+        }
+        catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+        {
+            _logger.Information("DOS CHD conversion launch preparation cancelled for {File}", chdPath);
+            throw;
         }
         catch (Exception ex)
         {

@@ -59,6 +59,7 @@ internal class PbpToCueStrategy : ILaunchStrategy
     /// <inheritdoc />
     public async Task ExecuteAsync(LaunchContext context, ILauncherService launcher)
     {
+        context.CancellationToken.ThrowIfCancellationRequested();
         const string convertingMsg = "Converting PBP to CUE/BIN...";
 
         context.LoadingState?.SetLoadingState(true, convertingMsg);
@@ -85,7 +86,8 @@ internal class PbpToCueStrategy : ILaunchStrategy
         session.AddResource("PBP conversion output", () => CleanupConvertedFiles(cuePath));
 
         await launcher.LaunchRegularEmulatorAsync(cuePath, context.EmulatorName, context.SystemManagerService!,
-            context.EmulatorManager!, context.Parameters, context.WindowContext!, context.LoadingState);
+            context.EmulatorManager!, context.Parameters, context.WindowContext!, context.LoadingState,
+            cancellationToken: context.CancellationToken);
     }
 
     internal void CleanupConvertedFiles(string cuePath)

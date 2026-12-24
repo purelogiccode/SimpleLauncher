@@ -15,12 +15,13 @@ public interface IMountChdFiles
     /// <param name="consoleAlias">The console alias (e.g. "ps2", "xbox") to use for mounting, or null to auto-select.</param>
     /// <param name="logErrors">The error logger.</param>
     /// <param name="messageBox">The message box service for user notifications.</param>
+    /// <param name="cancellationToken">Token to cancel mount preparation.</param>
     /// <returns>
     ///     A task representing the asynchronous operation, resulting in a <see cref="MountChdDrive" /> with the mounted
     ///     path and drive letter.
     /// </returns>
     Task<MountChdDrive> MountAsync(string resolvedChdFilePath, string? consoleAlias, ILogger logErrors,
-        IUserDialogService messageBox);
+        IUserDialogService messageBox, CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Mounts a CHD file, locates a game file within the mounted drive, launches the emulator, and unmounts on exit.
@@ -35,11 +36,12 @@ public interface IMountChdFiles
     /// <param name="gameLauncher">The game launcher service.</param>
     /// <param name="logErrors">The error logger.</param>
     /// <param name="messageBox">The message box service for user notifications.</param>
+    /// <param name="cancellationToken">Token to cancel mount/launch preparation.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task MountChdFileAndLoadAsync(string resolvedChdFilePath, string selectedSystemName, string selectedEmulatorName,
         ISystemManager selectedSystemManager, Emulator selectedEmulatorManager, string rawEmulatorParameters,
         IWindowContext windowContext, ILauncherService gameLauncher, ILogger logErrors,
-        IUserDialogService messageBox);
+        IUserDialogService messageBox, CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Mounts a CHD file with an explicit console alias, locates a game file, launches the emulator, and unmounts on exit.
@@ -55,11 +57,12 @@ public interface IMountChdFiles
     /// <param name="consoleAlias">The console alias (e.g. "ps2", "xbox") to use for mounting.</param>
     /// <param name="logErrors">The error logger.</param>
     /// <param name="messageBox">The message box service for user notifications.</param>
+    /// <param name="cancellationToken">Token to cancel mount/launch preparation.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task MountChdFileAndLoadWithConsoleAliasAsync(string resolvedChdFilePath, string selectedSystemName,
         string selectedEmulatorName, ISystemManager selectedSystemManager, Emulator selectedEmulatorManager,
         string rawEmulatorParameters, IWindowContext windowContext, ILauncherService gameLauncher, string? consoleAlias,
-        ILogger logErrors, IUserDialogService messageBox);
+        ILogger logErrors, IUserDialogService messageBox, CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Determines the CHDMounter console alias for a given system name and emulator name.

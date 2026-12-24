@@ -143,8 +143,10 @@ public class MountZipFiles : IMountZipFiles
         string? logPath,
         ILauncherService gameLauncher,
         ILogger logErrors,
-        IUserDialogService messageBox)
+        IUserDialogService messageBox,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         _logger.Debug($"[MountZipFiles] Starting to mount ZIP for EBOOT.BIN: {resolvedZipFilePath}");
         _logger.Debug($"[MountZipFiles] System: {selectedSystemName}, Emulator: {selectedEmulatorName}");
 
@@ -170,11 +172,12 @@ public class MountZipFiles : IMountZipFiles
         {
             if (await TryMountZipWithFuseAndLaunchAsync(resolvedZipFilePath, ZipMountMode.EbootBin,
                     selectedEmulatorName, selectedSystemManager, selectedEmulatorManager,
-                    rawEmulatorParameters, windowContext, gameLauncher, logErrors, messageBox))
+                    rawEmulatorParameters, windowContext, gameLauncher, logErrors, messageBox, cancellationToken))
             {
                 return;
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             await _extractedArchiveLauncher.LaunchEbootFromExtractedArchiveAsync(resolvedZipFilePath, selectedEmulatorName,
                 selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters, windowContext, logPath,
                 gameLauncher, logErrors, messageBox);
@@ -264,14 +267,15 @@ public class MountZipFiles : IMountZipFiles
             mountState.ProcessId = mountProcessId;
             _logger.Debug($"[MountZipFiles] {_zipMountExecutableName} process started (ID: {mountProcessId}).");
 
-            await WaitForMountedDriveAsync(mountProcess, mountProcessId, mountDriveRootForChecks);
+            await WaitForMountedDriveAsync(mountProcess, mountProcessId, mountDriveRootForChecks, cancellationToken);
 
             _logger.Debug($"[MountZipFiles] Drive {mountDriveRootForChecks} detected. Searching for EBOOT.BIN...");
 
             // The drive letter can appear before SimpleZipDrive has populated the virtual
             // directory (and PS3 archives often wrap PS3_GAME in a title folder). Poll the
             // bounded breadth-first search instead of failing on the first empty listing.
-            var ebootBinPath = await WaitForEbootBinAsync(mountDriveRootForChecks, mountProcess, logErrors);
+            var ebootBinPath = await WaitForEbootBinAsync(mountDriveRootForChecks, mountProcess, logErrors,
+                cancellationToken);
 
             if (string.IsNullOrEmpty(ebootBinPath))
             {
@@ -284,7 +288,7 @@ public class MountZipFiles : IMountZipFiles
                         $"[MountZipFiles] No EBOOT.BIN found; launching nested PS3 ISO {isoPath} instead.");
                     await gameLauncher.LaunchRegularEmulatorAsync(isoPath, selectedEmulatorName,
                         selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters, windowContext,
-                        null, resolvedZipFilePath);
+                        null, resolvedZipFilePath, cancellationToken);
                     return;
                 }
 
@@ -298,9 +302,15 @@ public class MountZipFiles : IMountZipFiles
 
             // Pass the original ZIP file path for display in notifications
             await gameLauncher.LaunchRegularEmulatorAsync(ebootBinPath, selectedEmulatorName, selectedSystemManager,
-                selectedEmulatorManager, rawEmulatorParameters, windowContext, null, resolvedZipFilePath);
+                selectedEmulatorManager, rawEmulatorParameters, windowContext, null, resolvedZipFilePath,
+                cancellationToken);
 
             _logger.Debug($"[MountZipFiles] Emulator for {ebootBinPath} has exited.");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.Debug($"[MountZipFiles] ZIP EBOOT mount/launch preparation cancelled for {resolvedZipFilePath}.");
+            throw;
         }
         catch (Exception ex)
         {
@@ -338,8 +348,10 @@ public class MountZipFiles : IMountZipFiles
         string? logPath,
         ILauncherService gameLauncher,
         ILogger logErrors,
-        IUserDialogService messageBox)
+        IUserDialogService messageBox,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         _logger.Debug($"[MountZipFiles] Starting to mount ZIP for nested file search: {resolvedZipFilePath}");
         _logger.Debug($"[MountZipFiles] System: {selectedSystemName}, Emulator: {selectedEmulatorName}");
 
@@ -365,11 +377,12 @@ public class MountZipFiles : IMountZipFiles
         {
             if (await TryMountZipWithFuseAndLaunchAsync(resolvedZipFilePath, ZipMountMode.NestedFile,
                     selectedEmulatorName, selectedSystemManager, selectedEmulatorManager,
-                    rawEmulatorParameters, windowContext, gameLauncher, logErrors, messageBox))
+                    rawEmulatorParameters, windowContext, gameLauncher, logErrors, messageBox, cancellationToken))
             {
                 return;
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             await _extractedArchiveLauncher.LaunchNestedFileFromExtractedArchiveAsync(resolvedZipFilePath, selectedEmulatorName,
                 selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters, windowContext, logPath,
                 gameLauncher, logErrors, messageBox);
@@ -454,7 +467,7 @@ public class MountZipFiles : IMountZipFiles
             mountState.ProcessId = mountProcessId;
             _logger.Debug($"[MountZipFiles] {_zipMountExecutableName} process started (ID: {mountProcessId}).");
 
-            await WaitForMountedDriveAsync(mountProcess, mountProcessId, mountDriveRootForChecks);
+            await WaitForMountedDriveAsync(mountProcess, mountProcessId, mountDriveRootForChecks, cancellationToken);
 
             _logger.Debug($"[MountZipFiles] Drive {mountDriveRootForChecks} detected. Searching for nested file...");
             var fileToLoad = _archiveInspector.FindNestedFile(mountDriveRootForChecks, logErrors);
@@ -472,9 +485,15 @@ public class MountZipFiles : IMountZipFiles
 
             // Pass the original ZIP file path for display in notifications
             await gameLauncher.LaunchRegularEmulatorAsync(fileToLoad, selectedEmulatorName, selectedSystemManager,
-                selectedEmulatorManager, rawEmulatorParameters, windowContext, null, resolvedZipFilePath);
+                selectedEmulatorManager, rawEmulatorParameters, windowContext, null, resolvedZipFilePath,
+                cancellationToken);
 
             _logger.Debug($"[MountZipFiles] Emulator for {fileToLoad} has exited.");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.Debug($"[MountZipFiles] ZIP nested-file mount/launch preparation cancelled for {resolvedZipFilePath}.");
+            throw;
         }
         catch (Exception ex)
         {
@@ -512,8 +531,10 @@ public class MountZipFiles : IMountZipFiles
         string? logPath,
         ILogger logErrors,
         IUserDialogService messageBox,
-        ILauncherService? gameLauncher = null)
+        ILauncherService? gameLauncher = null,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         _logger.Debug($"[MountZipFiles] Starting to mount ZIP for ScummVM: {resolvedZipFilePath}");
         _logger.Debug($"[MountZipFiles] System: {selectedSystemName}, Emulator: {selectedEmulatorName}");
 
@@ -539,11 +560,12 @@ public class MountZipFiles : IMountZipFiles
         {
             if (await TryMountZipWithFuseAndLaunchAsync(resolvedZipFilePath, ZipMountMode.ScummVm,
                     selectedEmulatorName, selectedSystemManager, selectedEmulatorManager,
-                    selectedEmulatorParameters, null, gameLauncher, logErrors, messageBox))
+                    selectedEmulatorParameters, null, gameLauncher, logErrors, messageBox, cancellationToken))
             {
                 return;
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             await _extractedArchiveLauncher.LaunchScummVmFromExtractedArchiveAsync(resolvedZipFilePath, selectedEmulatorName,
                 selectedSystemManager, selectedEmulatorManager, selectedEmulatorParameters, logPath, logErrors,
                 messageBox, gameLauncher);
@@ -628,7 +650,7 @@ public class MountZipFiles : IMountZipFiles
             mountState.ProcessId = mountProcessId;
             _logger.Debug($"[MountZipFiles] {_zipMountExecutableName} process started (ID: {mountProcessId}).");
 
-            await WaitForMountedDriveAsync(mountProcess, mountProcessId, mountDriveRootForChecks);
+            await WaitForMountedDriveAsync(mountProcess, mountProcessId, mountDriveRootForChecks, cancellationToken);
 
             _logger.Debug(
                 $"[MountZipFiles] Drive {mountDriveRootForChecks} detected. Proceeding to launch with {selectedEmulatorName}.");
@@ -644,6 +666,11 @@ public class MountZipFiles : IMountZipFiles
                 selectedSystemManager, selectedEmulatorManager, selectedEmulatorParameters, logErrors, gameLauncher);
 
             _logger.Debug($"[MountZipFiles] Emulator for {mountDriveRootForChecks} has exited.");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.Debug($"[MountZipFiles] ZIP ScummVM mount/launch preparation cancelled for {resolvedZipFilePath}.");
+            throw;
         }
         catch (Exception ex)
         {
@@ -762,8 +789,10 @@ public class MountZipFiles : IMountZipFiles
     private async Task<bool> TryMountZipWithFuseAndLaunchAsync(string resolvedZipFilePath, ZipMountMode mode,
         string selectedEmulatorName, ISystemManager selectedSystemManager,
         Emulator selectedEmulatorManager, string rawEmulatorParameters, IWindowContext? windowContext,
-        ILauncherService? gameLauncher, ILogger logErrors, IUserDialogService messageBox)
+        ILauncherService? gameLauncher, ILogger logErrors, IUserDialogService messageBox,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!_platformCapabilities.SupportsFuseMounts) return false;
 
         var relativePath = _zipMountExecutableRelativePath;
@@ -804,7 +833,7 @@ public class MountZipFiles : IMountZipFiles
 
             if (!await FuseMountHelper.WaitForFuseMountReadyAsync(mountPoint, null, mountProcess,
                     _zipMountExecutableName ?? "SimpleZipDrive", Path.GetFileName(resolvedZipFilePath), logErrors,
-                    errorOutput))
+                    errorOutput, cancellationToken: cancellationToken))
             {
                 return false;
             }
@@ -815,7 +844,8 @@ public class MountZipFiles : IMountZipFiles
             {
                 case ZipMountMode.EbootBin:
                 {
-                    var ebootBinPath = await WaitForEbootBinAsync(mountPoint, mountProcess, logErrors);
+                    var ebootBinPath = await WaitForEbootBinAsync(mountPoint, mountProcess, logErrors,
+                        cancellationToken);
                     if (string.IsNullOrEmpty(ebootBinPath))
                     {
                         var isoPath = _archiveInspector.FindIsoInMountedTree(mountPoint);
@@ -825,7 +855,7 @@ public class MountZipFiles : IMountZipFiles
                                 $"[MountZipFiles] No EBOOT.BIN found; launching nested PS3 ISO {isoPath} instead.");
                             await gameLauncher!.LaunchRegularEmulatorAsync(isoPath, selectedEmulatorName,
                                 selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters, windowContext!,
-                                null, resolvedZipFilePath);
+                                null, resolvedZipFilePath, cancellationToken);
                             break;
                         }
 
@@ -835,7 +865,7 @@ public class MountZipFiles : IMountZipFiles
 
                     await gameLauncher!.LaunchRegularEmulatorAsync(ebootBinPath, selectedEmulatorName,
                         selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters, windowContext!, null,
-                        resolvedZipFilePath);
+                        resolvedZipFilePath, cancellationToken);
                     break;
                 }
                 case ZipMountMode.NestedFile:
@@ -849,7 +879,7 @@ public class MountZipFiles : IMountZipFiles
 
                     await gameLauncher!.LaunchRegularEmulatorAsync(fileToLoad, selectedEmulatorName,
                         selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters, windowContext!, null,
-                        resolvedZipFilePath);
+                        resolvedZipFilePath, cancellationToken);
                     break;
                 }
                 case ZipMountMode.ScummVm:
@@ -867,6 +897,11 @@ public class MountZipFiles : IMountZipFiles
             }
 
             return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.Debug($"[MountZipFiles] FUSE ZIP mount/launch preparation cancelled for {resolvedZipFilePath}.");
+            throw;
         }
         catch (Exception ex)
         {
@@ -988,7 +1023,7 @@ public class MountZipFiles : IMountZipFiles
     ///     process exits and throwing a timeout when the drive never shows up.
     /// </summary>
     private async Task WaitForMountedDriveAsync(Process mountProcess, int mountProcessId,
-        string mountDriveRootForChecks)
+        string mountDriveRootForChecks, CancellationToken cancellationToken = default)
     {
         var timeout = TimeSpan.FromMinutes(1);
         var pollInterval = TimeSpan.FromMilliseconds(500);
@@ -1000,7 +1035,8 @@ public class MountZipFiles : IMountZipFiles
             () => Directory.Exists(mountDriveRootForChecks),
             timeout,
             pollInterval,
-            abortCondition: () => mountProcess.HasExited);
+            abortCondition: () => mountProcess.HasExited,
+            cancellationToken: cancellationToken);
 
         if (result.Succeeded)
         {
@@ -1038,7 +1074,8 @@ public class MountZipFiles : IMountZipFiles
     ///     <c>PS3_GAME</c> in a title folder; retry the bounded walk instead of failing on
     ///     the first empty listing.
     /// </summary>
-    private async Task<string?> WaitForEbootBinAsync(string mountRoot, Process? mountProcess, ILogger logErrors)
+    private async Task<string?> WaitForEbootBinAsync(string mountRoot, Process? mountProcess, ILogger logErrors,
+        CancellationToken cancellationToken = default)
     {
         string? ebootBinPath = null;
         var result = await PollingHelper.WaitUntilAsync(
@@ -1049,7 +1086,8 @@ public class MountZipFiles : IMountZipFiles
             },
             TimeSpan.FromSeconds(20),
             TimeSpan.FromMilliseconds(500),
-            abortCondition: () => mountProcess is { HasExited: true });
+            abortCondition: () => mountProcess is { HasExited: true },
+            cancellationToken: cancellationToken);
 
         return result.Succeeded ? ebootBinPath : null;
     }

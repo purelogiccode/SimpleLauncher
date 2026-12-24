@@ -129,8 +129,11 @@ internal partial class LauncherService : ILauncherService
         Emulator selectedEmulatorManager,
         string rawEmulatorParameters,
         IWindowContext windowContext,
-        ILoadingState? loadingStateProvider)
+        ILoadingState? loadingStateProvider,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         // 1. Create Context
         await using var launchSession = new LaunchSession(_logger);
         _currentLaunch.Value = launchSession;
@@ -146,7 +149,8 @@ internal partial class LauncherService : ILauncherService
             Parameters = rawEmulatorParameters,
             Settings = _settings,
             WindowContext = windowContext,
-            LoadingState = loadingStateProvider
+            LoadingState = loadingStateProvider,
+            CancellationToken = cancellationToken
         };
 
         // Pause gamepad input while the emulator is running to prevent
@@ -233,6 +237,11 @@ internal partial class LauncherService : ILauncherService
                     context.EmulatorName, loadingStateProvider);
                 GamePlayed?.Invoke(this, new GamePlayedEventArgs(context.FilePath, context.SystemName));
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.Information("Game launch preparation cancelled for {File}", context.FilePath);
+            throw;
         }
         catch (Exception ex)
         {

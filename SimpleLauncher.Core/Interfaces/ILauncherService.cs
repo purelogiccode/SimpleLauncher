@@ -19,6 +19,7 @@ public interface ILauncherService
     /// <param name="windowContext">The window context providing UI integration.</param>
     /// <param name="loadingStateProvider">An optional loading state provider to show launch progress.</param>
     /// <param name="originalFilePathForDisplay">An optional original file path to display instead of the resolved path.</param>
+    /// <param name="cancellationToken">Token used to cancel launch preparation (extraction/mounting); a launched process is not terminated.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task LaunchRegularEmulatorAsync(
         string resolvedFilePath,
@@ -28,7 +29,8 @@ public interface ILauncherService
         string rawEmulatorParameters,
         IWindowContext windowContext,
         ILoadingState? loadingStateProvider,
-        string? originalFilePathForDisplay = null);
+        string? originalFilePathForDisplay = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Validates and executes a batch file, handling working directory resolution, exit code checks, and error reporting.

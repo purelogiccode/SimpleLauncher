@@ -47,9 +47,10 @@ public class MountXisoFiles : IMountXisoFiles
     ///     Mounts an XISO file and returns a disposable drive handle with the mounted default.xbe path.
     /// </summary>
     public Task<MountXisoDrive> MountAsync(string resolvedIsoFilePath, ILogger logErrors,
-        IUserDialogService messageBox)
+        IUserDialogService messageBox, CancellationToken cancellationToken = default)
     {
-        return MountXisoFileAsync(resolvedIsoFilePath, "default.xbe", string.Empty, logErrors, messageBox);
+        return MountXisoFileAsync(resolvedIsoFilePath, "default.xbe", string.Empty, logErrors, messageBox,
+            cancellationToken);
     }
 
     /// <summary>
@@ -57,14 +58,17 @@ public class MountXisoFiles : IMountXisoFiles
     ///     returns a disposable drive handle with the mounted image.iso path.
     /// </summary>
     public Task<MountXisoDrive> MountImageIsoAsync(string resolvedFilePath, ILogger logErrors,
-        IUserDialogService messageBox)
+        IUserDialogService messageBox, CancellationToken cancellationToken = default)
     {
-        return MountXisoFileAsync(resolvedFilePath, "image.iso", " --image-iso", logErrors, messageBox);
+        return MountXisoFileAsync(resolvedFilePath, "image.iso", " --image-iso", logErrors, messageBox,
+            cancellationToken);
     }
 
     private async Task<MountXisoDrive> MountXisoFileAsync(string resolvedIsoFilePath, string expectedFileName,
-        string extraArguments, ILogger logErrors, IUserDialogService messageBox)
+        string extraArguments, ILogger logErrors, IUserDialogService messageBox,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         _logger.Debug($"[MountXisoFiles.MountAsync] Starting to mount ISO: {resolvedIsoFilePath}");
 
         // Windows mounts through Dokan; Linux through FUSE 3 with the bundled SimpleXisoDrive
@@ -74,7 +78,7 @@ public class MountXisoFiles : IMountXisoFiles
             if (_platformCapabilities.SupportsFuseMounts)
             {
                 return await MountXisoFileWithFuseAsync(resolvedIsoFilePath, expectedFileName, extraArguments,
-                    logErrors);
+                    logErrors, cancellationToken);
             }
 
             const string unsupportedMessage = "Mounting XISO is not supported on this platform.";
@@ -175,7 +179,8 @@ public class MountXisoFiles : IMountXisoFiles
             _logger.Debug($"[MountXisoFiles.MountAsync] {toolName} process started (ID: {processId}).");
 
             var mountResult = await WaitForDriveMountAsync(expectedPath, driveRoot, mountProcess, toolName,
-                processId, logErrors, mountStdout, mountStderr, mountOutputLock);
+                processId, logErrors, mountStdout, mountStderr, mountOutputLock,
+                cancellationToken: cancellationToken);
 
             if (!mountResult.MountSuccessful)
             {
@@ -192,6 +197,13 @@ public class MountXisoFiles : IMountXisoFiles
 
             _logger.Debug($"[MountXisoFiles.MountAsync] ISO mounted successfully. Path: {expectedPath}");
             return new MountXisoDrive(mountProcess, expectedPath, logErrors, _logger);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.Debug($"[MountXisoFiles.MountAsync] ISO mount cancelled for {resolvedIsoFilePath}.");
+            TryKillProcessQuietly(mountProcess);
+            mountProcess.Dispose();
+            throw;
         }
         catch (Exception ex)
         {
@@ -231,6 +243,18 @@ public class MountXisoFiles : IMountXisoFiles
         }
     }
 
+    private static void TryKillProcessQuietly(Process process)
+    {
+        try
+        {
+            if (!process.HasExited) process.Kill(true);
+        }
+        catch
+        {
+            // Cleanup is best-effort; the cancellation exception is the meaningful outcome.
+        }
+    }
+
     private static string? GetToolPath()
     {
         var runtimeIdentifier = BundledToolPathResolver.GetPlatformRuntimeIdentifier();
@@ -250,8 +274,10 @@ public class MountXisoFiles : IMountXisoFiles
     ///     emulator exits.
     /// </summary>
     private async Task<MountXisoDrive> MountXisoFileWithFuseAsync(string resolvedIsoFilePath,
-        string expectedFileName, string extraArguments, ILogger logErrors)
+        string expectedFileName, string extraArguments, ILogger logErrors,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var toolRelativePath = GetToolPath();
         if (toolRelativePath == null)
         {
@@ -281,7 +307,8 @@ public class MountXisoFiles : IMountXisoFiles
         try
         {
             if (!await FuseMountHelper.WaitForFuseMountReadyAsync(mountPoint, expectedFileName, mountProcess,
-                    "SimpleXisoDrive", Path.GetFileName(resolvedIsoFilePath), logErrors, errorOutput))
+                    "SimpleXisoDrive", Path.GetFileName(resolvedIsoFilePath), logErrors, errorOutput,
+                    cancellationToken: cancellationToken))
             {
                 await FuseMountHelper.ReleaseAsync(mountProcess, mountPoint, _logger);
                 return new MountXisoDrive(logErrors, _logger);
@@ -290,6 +317,12 @@ public class MountXisoFiles : IMountXisoFiles
             var mountedPath = Path.Combine(mountPoint, expectedFileName);
             _logger.Debug($"[MountXisoFiles.MountXisoFileWithFuseAsync] ISO mounted successfully. Path: {mountedPath}");
             return new MountXisoDrive(mountProcess, mountedPath, logErrors, _logger, isUnixFuseMount: true);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.Debug($"[MountXisoFiles.MountXisoFileWithFuseAsync] FUSE mount cancelled for {resolvedIsoFilePath}.");
+            await FuseMountHelper.ReleaseAsync(mountProcess, mountPoint, _logger);
+            throw;
         }
         catch (Exception ex)
         {

@@ -388,7 +388,12 @@ script renames it to `SimpleLauncher.exe`.
   7za waits, and clean up only files written by the cancelled run plus tracking markers/temp
   staging (`ExtractionServiceTests` covers pre-cancel, lock-retry cancellation, and mid-extraction
   cancellation preserving pre-existing files). The RetroAchievements hash scanner forwards its
-  scan token to archive extraction.
+  scan token to archive extraction. `LaunchContext.CancellationToken` flows from
+  `LauncherService.HandleButtonClickAsync`/`LaunchRegularEmulatorAsync` into extraction and the
+  CHD/ZIP/ISO/XISO mount service interfaces and strategies; pre-cancelled mounts throw without
+  dialogs and clean up processes/mount points (`MountCancellationTests`, `MountRaceTests`), and
+  cancellation skips emulator launch error reporting. Direct process launches and store scans still
+  need token plumbing.
   Remote-service credentials come from
   the immutable `IApiKeyProvider` (`ApiKeyProvider`, registered in DI) decoded from configuration;
   there is no process-wide mutable API-key state. Windows receive their dependencies (including an

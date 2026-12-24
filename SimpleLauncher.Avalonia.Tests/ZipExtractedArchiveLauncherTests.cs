@@ -46,8 +46,8 @@ public class ZipExtractedArchiveLauncherTests : IDisposable
         launcher.Setup(l => l.LaunchRegularEmulatorAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ISystemManager>(), It.IsAny<Emulator>(),
                 It.IsAny<string>(), It.IsAny<IWindowContext>(), It.IsAny<ILoadingState?>(), It.IsAny<string?>()))
-            .Callback<string, string, ISystemManager, Emulator, string, IWindowContext, ILoadingState?, string?>(
-                (path, _, _, _, _, _, _, originalPath) =>
+            .Callback<string, string, ISystemManager, Emulator, string, IWindowContext, ILoadingState?, string?, CancellationToken>(
+                (path, _, _, _, _, _, _, originalPath, _) =>
                 {
                     launchedPath = path;
                     displayOriginalPath = originalPath;

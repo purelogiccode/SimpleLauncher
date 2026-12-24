@@ -13,12 +13,13 @@ public interface IMountXisoFiles
     /// <param name="resolvedIsoFilePath">The full path to the XISO file to mount.</param>
     /// <param name="logErrors">The error logger.</param>
     /// <param name="messageBox">The message box service for user notifications.</param>
+    /// <param name="cancellationToken">Token to cancel mount preparation.</param>
     /// <returns>
     ///     A task representing the asynchronous operation, resulting in a <see cref="MountXisoDrive" /> with the mounted
     ///     default.xbe path.
     /// </returns>
     Task<MountXisoDrive> MountAsync(string resolvedIsoFilePath, ILogger logErrors,
-        IUserDialogService messageBox);
+        IUserDialogService messageBox, CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Whether the platform driver stack the mount needs is available (Dokan on Windows,
@@ -35,10 +36,11 @@ public interface IMountXisoFiles
     /// <param name="resolvedFilePath">The full path to the .cso/.zar file to mount.</param>
     /// <param name="logErrors">The error logger.</param>
     /// <param name="messageBox">The message box service for user notifications.</param>
+    /// <param name="cancellationToken">Token to cancel mount preparation.</param>
     /// <returns>
     ///     A task representing the asynchronous operation, resulting in a <see cref="MountXisoDrive" /> with the mounted
     ///     image.iso path.
     /// </returns>
     Task<MountXisoDrive> MountImageIsoAsync(string resolvedFilePath, ILogger logErrors,
-        IUserDialogService messageBox);
+        IUserDialogService messageBox, CancellationToken cancellationToken = default);
 }

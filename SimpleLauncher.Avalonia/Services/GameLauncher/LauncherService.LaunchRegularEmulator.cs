@@ -20,8 +20,10 @@ internal partial class LauncherService
         string rawEmulatorParameters,
         IWindowContext windowContext,
         ILoadingState? loadingStateProvider,
-        string? originalFilePathForDisplay = null)
+        string? originalFilePathForDisplay = null,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         LastPlayTime = TimeSpan.Zero;
 
         // Use the original file path for display when provided (e.g., mounted/extracted
@@ -104,21 +106,21 @@ internal partial class LauncherService
                                 await _mountZipFiles.MountZipFileAndLoadEbootBinAsync(
                                     resolvedFilePath, selectedSystemManager.SystemName, emulatorName,
                                     selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters,
-                                    windowContext, logPath, this, _logger, _messageBox);
+                                    windowContext, logPath, this, _logger, _messageBox, cancellationToken);
                             }
                             else if (isScummVm)
                             {
                                 await _mountZipFiles.MountZipFileAndLoadWithScummVmAsync(
                                     resolvedFilePath, selectedSystemManager.SystemName, emulatorName,
                                     selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters,
-                                    logPath, _logger, _messageBox, this);
+                                    logPath, _logger, _messageBox, this, cancellationToken);
                             }
                             else
                             {
                                 await _mountZipFiles.MountZipFileAndSearchForFileToLoadAsync(
                                     resolvedFilePath, selectedSystemManager.SystemName, emulatorName,
                                     selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters,
-                                    windowContext, logPath, this, _logger, _messageBox);
+                                    windowContext, logPath, this, _logger, _messageBox, cancellationToken);
                             }
                         }
                         finally
@@ -144,7 +146,7 @@ internal partial class LauncherService
                         {
                             var (gameFilePath, tempDirectoryPath) =
                                 await _extractionService.ExtractToTempAndGetLaunchFileAsync(
-                                    resolvedFilePath, selectedSystemManager.FileFormatsToLaunch);
+                                    resolvedFilePath, selectedSystemManager.FileFormatsToLaunch, cancellationToken);
                             // Always track the temp directory so the launch resource scope removes it
                             // even when extraction yields no launchable file (early return).
                             if (!string.IsNullOrEmpty(tempDirectoryPath))
@@ -191,7 +193,7 @@ internal partial class LauncherService
                         try
                         {
                             var mountedXiso = await _mountXisoFiles.MountAsync(
-                                resolvedFilePath, _logger, _messageBox);
+                                resolvedFilePath, _logger, _messageBox, cancellationToken);
                             launchSession.AddResource("XISO mount", mountedXiso);
                             if (mountedXiso.IsMounted)
                             {
@@ -229,7 +231,7 @@ internal partial class LauncherService
                             var consoleAlias = _mountChdFiles.GetConsoleAliasFromSystemName(
                                 selectedSystemManager.SystemName, emulatorName, emulatorLocation, _logger);
                             var mountedChd = await _mountChdFiles.MountAsync(
-                                resolvedFilePath, consoleAlias, _logger, _messageBox);
+                                resolvedFilePath, consoleAlias, _logger, _messageBox, cancellationToken);
                             launchSession.AddResource("CHD mount", mountedChd);
 
                             if (!mountedChd.IsMounted)
@@ -379,6 +381,7 @@ internal partial class LauncherService
                 launchFeedback.SetStatusText($"{originalFileName} {launchedWith} {emulatorName}");
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             await Task.Run(async () =>
             {
                 try

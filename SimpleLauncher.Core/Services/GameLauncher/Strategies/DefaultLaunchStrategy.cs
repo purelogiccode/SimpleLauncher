@@ -23,6 +23,7 @@ public class DefaultLaunchStrategy : ILaunchStrategy
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(launcher);
+        context.CancellationToken.ThrowIfCancellationRequested();
 
         // Fail with explicit errors instead of NullReferenceExceptions when the
         // launch context is missing required members (CORE-30).
@@ -59,7 +60,8 @@ public class DefaultLaunchStrategy : ILaunchStrategy
                     emulatorManager,
                     context.Parameters,
                     windowContext,
-                    context.LoadingState);
+                    context.LoadingState,
+                    cancellationToken: context.CancellationToken);
         }
     }
 }

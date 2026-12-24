@@ -71,6 +71,7 @@ internal class ChdMountStrategy : ILaunchStrategy
     /// <inheritdoc />
     public async Task ExecuteAsync(LaunchContext context, ILauncherService launcher)
     {
+        context.CancellationToken.ThrowIfCancellationRequested();
         var flags = ResolveEmulatorFlags(context);
 
         var logPath = PathHelper.ResolveLogFilePath(_configuration);
@@ -83,14 +84,17 @@ internal class ChdMountStrategy : ILaunchStrategy
         if ((flags.IsXemu || flags.IsCxbxReloaded) && _mountXisoFiles.IsMountBackendAvailable)
         {
             await using var mountedXiso = flags.IsXemu
-                ? await _mountXisoFiles.MountImageIsoAsync(context.ResolvedFilePath, _logger, _messageBox)
-                : await _mountXisoFiles.MountAsync(context.ResolvedFilePath, _logger, _messageBox);
+                ? await _mountXisoFiles.MountImageIsoAsync(context.ResolvedFilePath, _logger, _messageBox,
+                    context.CancellationToken)
+                : await _mountXisoFiles.MountAsync(context.ResolvedFilePath, _logger, _messageBox,
+                    context.CancellationToken);
 
             if (mountedXiso.IsMounted)
             {
                 await launcher.LaunchRegularEmulatorAsync(mountedXiso.MountedPath, context.EmulatorName,
                     context.SystemManagerService!, context.EmulatorManager!, context.Parameters,
-                    context.WindowContext!, context.LoadingState, context.ResolvedFilePath);
+                    context.WindowContext!, context.LoadingState, context.ResolvedFilePath,
+                    context.CancellationToken);
                 return;
             }
 
@@ -105,7 +109,8 @@ internal class ChdMountStrategy : ILaunchStrategy
         // Windows mounts through Dokan/WinFsp, Linux through FUSE 3. On Linux the managed CHDSharp
         // conversion is the fallback when FUSE or the CHDMounter runtime is unavailable.
         await using var mountedDrive =
-            await _mountChdFiles.MountAsync(context.ResolvedFilePath, consoleAlias, _logger, _messageBox);
+            await _mountChdFiles.MountAsync(context.ResolvedFilePath, consoleAlias, _logger, _messageBox,
+                context.CancellationToken);
 
         if (mountedDrive.IsMounted)
         {
@@ -132,7 +137,8 @@ internal class ChdMountStrategy : ILaunchStrategy
                 context.Parameters,
                 context.WindowContext!,
                 context.LoadingState,
-                context.ResolvedFilePath);
+                context.ResolvedFilePath,
+                context.CancellationToken);
             return;
         }
 
@@ -234,7 +240,7 @@ internal class ChdMountStrategy : ILaunchStrategy
         // Pass the original CHD path for display in notifications (WPF mount parity).
         await launcher.LaunchRegularEmulatorAsync(convertedPath, context.EmulatorName,
             context.SystemManagerService!, context.EmulatorManager!, context.Parameters,
-            context.WindowContext!, context.LoadingState, context.ResolvedFilePath);
+            context.WindowContext!, context.LoadingState, context.ResolvedFilePath, context.CancellationToken);
     }
 
     /// <summary>

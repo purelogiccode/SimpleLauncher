@@ -56,6 +56,7 @@ public class ZipMountStrategy : ILaunchStrategy
     /// <inheritdoc />
     public Task ExecuteAsync(LaunchContext context, ILauncherService launcher)
     {
+        context.CancellationToken.ThrowIfCancellationRequested();
         var log = PathHelper.ResolveLogFilePath(_configuration);
 
         // Match the case-insensitive tests in IsMatch: "rpcs3" must take the RPCS3 branch.
@@ -63,18 +64,18 @@ public class ZipMountStrategy : ILaunchStrategy
         {
             return _mountZipFiles.MountZipFileAndLoadEbootBinAsync(context.ResolvedFilePath, context.SystemName,
                 context.EmulatorName, context.SystemManagerService!, context.EmulatorManager!, context.Parameters,
-                context.WindowContext!, log, launcher, _logger, _messageBox);
+                context.WindowContext!, log, launcher, _logger, _messageBox, context.CancellationToken);
         }
 
         if (context.SystemName.Contains("Scumm", StringComparison.OrdinalIgnoreCase))
         {
             return _mountZipFiles.MountZipFileAndLoadWithScummVmAsync(context.ResolvedFilePath, context.SystemName,
                 context.EmulatorName, context.SystemManagerService!, context.EmulatorManager!, context.Parameters, log,
-                _logger, _messageBox);
+                _logger, _messageBox, cancellationToken: context.CancellationToken);
         }
 
         return _mountZipFiles.MountZipFileAndSearchForFileToLoadAsync(context.ResolvedFilePath, context.SystemName,
             context.EmulatorName, context.SystemManagerService!, context.EmulatorManager!, context.Parameters,
-            context.WindowContext!, log, launcher, _logger, _messageBox);
+            context.WindowContext!, log, launcher, _logger, _messageBox, context.CancellationToken);
     }
 }

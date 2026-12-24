@@ -71,6 +71,7 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
     /// <inheritdoc />
     public async Task ExecuteAsync(LaunchContext context, ILauncherService launcher)
     {
+        context.CancellationToken.ThrowIfCancellationRequested();
         await using var session = new LaunchSession(_logger);
 
         try
@@ -224,7 +225,7 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
         }
         catch (Exception ex)
         {
-            _logger.Warning(ex, "[CommanderGeniusLaunchStrategy] Unexpected error. File: {FilePath}", context?.FilePath);
+            _logger.Warning(ex, "[CommanderGeniusLaunchStrategy] Unexpected error. File: {FilePath}", context.FilePath);
         }
     }
 

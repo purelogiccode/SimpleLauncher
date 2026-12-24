@@ -54,8 +54,10 @@ public class MountIsoFiles : IMountIsoFiles
         string logPath,
         ILauncherService gameLauncher,
         ILogger logErrors,
-        IUserDialogService messageBox)
+        IUserDialogService messageBox,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         _logger.Debug($"[MountIsoFiles] Starting to mount ISO using PowerShell: {resolvedIsoFilePath}");
         _logger.Debug($"[MountIsoFiles] System: {selectedSystemName}, Emulator: {selectedEmulatorName}");
 
@@ -79,7 +81,8 @@ public class MountIsoFiles : IMountIsoFiles
         {
             // 1. Mount ISO and get drive letter
             var mountedDriveLetter =
-                await ExecutePowerShellMountCommandAsync(resolvedIsoFilePath, logErrors, messageBox);
+                await ExecutePowerShellMountCommandAsync(resolvedIsoFilePath, logErrors, messageBox,
+                    cancellationToken);
 
             if (string.IsNullOrEmpty(mountedDriveLetter))
             {
@@ -97,7 +100,7 @@ public class MountIsoFiles : IMountIsoFiles
                 $"[MountIsoFiles] ISO reportedly mounted to drive: {mountedDriveLetter}. Mount path: {mountPath}");
 
             // Poll for the drive to become available with a timeout
-            if (!await WaitForDirectoryToExistAsync(mountPath, 10000, 200, logErrors))
+            if (!await WaitForDirectoryToExistAsync(mountPath, 10000, 200, logErrors, cancellationToken))
             {
                 var errorMessage =
                     $"Mount path {mountPath} does not exist after mounting ISO {resolvedIsoFilePath}. PowerShell might have failed silently or the drive is not accessible.";
@@ -141,9 +144,15 @@ public class MountIsoFiles : IMountIsoFiles
             // 3. Launch the game/emulator with EBOOT.BIN
             // Pass the original ISO file path for display in notifications
             await gameLauncher.LaunchRegularEmulatorAsync(ebootBinPath, selectedEmulatorName, selectedSystemManager,
-                selectedEmulatorManager, rawEmulatorParameters, windowContext, null, resolvedIsoFilePath);
+                selectedEmulatorManager, rawEmulatorParameters, windowContext, null, resolvedIsoFilePath,
+                cancellationToken);
 
             _logger.Debug($"[MountIsoFiles] Emulator for {ebootBinPath} has exited.");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.Debug($"[MountIsoFiles] ISO mount cancelled for {resolvedIsoFilePath}.");
+            throw;
         }
         catch (Exception ex)
         {
@@ -190,9 +199,10 @@ public class MountIsoFiles : IMountIsoFiles
     /// <param name="maxWaitTimeMs">Maximum wait time in milliseconds.</param>
     /// <param name="pollIntervalMs">Polling interval in milliseconds.</param>
     /// <param name="logErrors">The error logger.</param>
+    /// <param name="cancellationToken">Token to cancel the wait.</param>
     /// <returns>True if the directory appeared within the timeout; otherwise, false.</returns>
     public async Task<bool> WaitForDirectoryToExistAsync(string directoryPath, int maxWaitTimeMs, int pollIntervalMs,
-        ILogger logErrors)
+        ILogger logErrors, CancellationToken cancellationToken = default)
     {
         _logger.Debug(
             $"[MountIsoFiles] Waiting for directory to exist: {directoryPath} (max wait: {maxWaitTimeMs}ms, poll interval: {pollIntervalMs}ms)");
@@ -207,7 +217,8 @@ public class MountIsoFiles : IMountIsoFiles
         var result = await PollingHelper.WaitUntilAsync(
             () => Directory.Exists(directoryPath),
             TimeSpan.FromMilliseconds(maxWaitTimeMs),
-            TimeSpan.FromMilliseconds(pollIntervalMs));
+            TimeSpan.FromMilliseconds(pollIntervalMs),
+            cancellationToken: cancellationToken);
 
         if (result.Succeeded)
         {
@@ -227,10 +238,12 @@ public class MountIsoFiles : IMountIsoFiles
     /// <param name="isoPath">The path to the ISO file to mount.</param>
     /// <param name="logErrors">The error logger.</param>
     /// <param name="messageBox">The message box service for user notifications.</param>
+    /// <param name="cancellationToken">Token to cancel the wait for the mount command.</param>
     /// <returns>The drive letter assigned to the mounted ISO, or null if mounting failed.</returns>
     public async Task<string?> ExecutePowerShellMountCommandAsync(string isoPath, ILogger logErrors,
-        IUserDialogService messageBox)
+        IUserDialogService messageBox, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var escapedIsoPath = isoPath.Replace("'", "''"); // Escape single quotes for PowerShell
         var command = $"$isoPath = '{escapedIsoPath}'; " +
                       "$diskImage = Mount-DiskImage -ImagePath $isoPath -PassThru -ErrorAction Stop; " +
@@ -265,13 +278,14 @@ public class MountIsoFiles : IMountIsoFiles
         };
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30)); // 30-second timeout
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cts.Token, cancellationToken);
 
         try
         {
             process.Start();
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
-            await process.WaitForExitAsync(cts.Token);
+            await process.WaitForExitAsync(linkedCts.Token);
 
             var errors = errorBuilder.ToString().Trim();
             if (process.ExitCode != 0 || !string.IsNullOrEmpty(errors))
@@ -308,6 +322,11 @@ public class MountIsoFiles : IMountIsoFiles
             logErrors.Warning(failureMessage);
 
             return null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            TryKillProcess(process);
+            throw;
         }
         catch (OperationCanceledException) // Catches TaskCanceledException from WaitForExitAsync with timeout
         {
@@ -356,9 +375,11 @@ public class MountIsoFiles : IMountIsoFiles
     /// <param name="isoPath">The path to the ISO file to dismount.</param>
     /// <param name="logErrors">The error logger.</param>
     /// <param name="messageBox">The message box service for user notifications.</param>
+    /// <param name="cancellationToken">Token to cancel the wait for the dismount command.</param>
     public async Task ExecutePowerShellDismountCommandAsync(string isoPath, ILogger logErrors,
-        IUserDialogService messageBox)
+        IUserDialogService messageBox, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var escapedIsoPath = isoPath.Replace("'", "''");
         var command = $"Dismount-DiskImage -ImagePath '{escapedIsoPath}' -ErrorAction SilentlyContinue";
 
@@ -384,13 +405,14 @@ public class MountIsoFiles : IMountIsoFiles
         };
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30)); // 30-second timeout
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cts.Token, cancellationToken);
 
         try
         {
             process.Start();
             process.BeginErrorReadLine(); // Capture errors
             // Standard output is usually not relevant for dismount with SilentlyContinue
-            await process.WaitForExitAsync(cts.Token);
+            await process.WaitForExitAsync(linkedCts.Token);
 
             var errors = errorBuilder.ToString().Trim();
             if (process.ExitCode != 0 || !string.IsNullOrEmpty(errors))
@@ -406,6 +428,11 @@ public class MountIsoFiles : IMountIsoFiles
             {
                 _logger.Debug($"[MountIsoFiles] PowerShell dismount command executed successfully for ISO: {isoPath}.");
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            TryKillProcess(process);
+            throw;
         }
         catch (OperationCanceledException)
         {
@@ -440,6 +467,18 @@ public class MountIsoFiles : IMountIsoFiles
             var errorMessage = $"Exception while executing PowerShell dismount command for ISO {isoPath}: {ex.Message}";
             _logger.Debug($"[MountIsoFiles] Exception: {errorMessage}");
             logErrors.Error(ex, errorMessage);
+        }
+    }
+
+    private static void TryKillProcess(Process process)
+    {
+        try
+        {
+            if (!process.HasExited) process.Kill(true);
+        }
+        catch
+        {
+            // Cleanup is best-effort; the cancellation exception is the meaningful outcome.
         }
     }
 

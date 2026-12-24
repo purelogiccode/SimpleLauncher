@@ -48,8 +48,9 @@ public class MountChdFiles : IMountChdFiles
     ///     Mounts a CHD file and returns a disposable drive handle with the mounted path and drive letter.
     /// </summary>
     public async Task<MountChdDrive> MountAsync(string resolvedChdFilePath, string? consoleAlias, ILogger logErrors,
-        IUserDialogService messageBox)
+        IUserDialogService messageBox, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         _logger.Debug(
             $"[MountChdFiles.MountAsync] Starting to mount CHD: {resolvedChdFilePath} (ConsoleAlias: {consoleAlias ?? "default"})");
 
@@ -57,7 +58,7 @@ public class MountChdFiles : IMountChdFiles
         // (ChdMountStrategy) falls back to the managed CHDSharp conversion when this returns an
         // unmounted drive, so the Unix path logs at Information level and shows no message box.
         if (!_platformCapabilities.IsWindows)
-            return await MountWithFuseAsync(resolvedChdFilePath, consoleAlias, logErrors);
+            return await MountWithFuseAsync(resolvedChdFilePath, consoleAlias, logErrors, cancellationToken);
 
         if (!_platformCapabilities.SupportsDokanMounts)
         {
@@ -120,7 +121,8 @@ public class MountChdFiles : IMountChdFiles
 
             var chdFileName = Path.GetFileName(resolvedChdFilePath);
             var (mountSuccessful, detectedDrive, exitCode) = await WaitForDriveMountAndDetectAsync(existingDrives,
-                mountProcess, mountProcess.Id, logErrors, errorOutput, chdFileName);
+                mountProcess, mountProcess.Id, logErrors, errorOutput, chdFileName,
+                cancellationToken: cancellationToken);
 
             if (!mountSuccessful || detectedDrive == null)
             {
@@ -138,6 +140,13 @@ public class MountChdFiles : IMountChdFiles
             var driveRoot = $"{detectedDrive.Value}:\\";
             _logger.Debug($"[MountChdFiles.MountAsync] CHD mounted successfully. Drive: {driveRoot}");
             return new MountChdDrive(mountProcess, driveRoot, detectedDrive.Value.ToString(), logErrors, _logger);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.Debug($"[MountChdFiles.MountAsync] CHD mount cancelled for {resolvedChdFilePath}.");
+            TryKillProcessQuietly(mountProcess);
+            mountProcess.Dispose();
+            throw;
         }
         catch (Exception ex)
         {
@@ -190,8 +199,10 @@ public class MountChdFiles : IMountChdFiles
         IWindowContext windowContext,
         ILauncherService gameLauncher,
         ILogger logErrors,
-        IUserDialogService messageBox)
+        IUserDialogService messageBox,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         _logger.Debug($"[MountChdFiles] Starting to mount CHD for game loading: {resolvedChdFilePath}");
         _logger.Debug($"[MountChdFiles] System: {selectedSystemName}, Emulator: {selectedEmulatorName}");
 
@@ -274,7 +285,7 @@ public class MountChdFiles : IMountChdFiles
 
             var chdFileName = Path.GetFileName(resolvedChdFilePath);
             var (mountSuccessful, drive, exitCode) = await WaitForDriveMountAndDetectAsync(existingDrives, mountProcess,
-                mountProcessId, logErrors, errorOutput, chdFileName);
+                mountProcessId, logErrors, errorOutput, chdFileName, cancellationToken: cancellationToken);
 
             if (!mountSuccessful || drive == null)
             {
@@ -306,9 +317,15 @@ public class MountChdFiles : IMountChdFiles
                 $"[MountChdFiles] Game file found at: {gameFilePath}. Proceeding to launch with {selectedEmulatorName}.");
 
             await gameLauncher.LaunchRegularEmulatorAsync(gameFilePath, selectedEmulatorName, selectedSystemManager,
-                selectedEmulatorManager, rawEmulatorParameters, windowContext, null, resolvedChdFilePath);
+                selectedEmulatorManager, rawEmulatorParameters, windowContext, null, resolvedChdFilePath,
+                cancellationToken);
 
             _logger.Debug($"[MountChdFiles] Emulator for {gameFilePath} has exited.");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.Debug($"[MountChdFiles] CHD mount/launch preparation cancelled for {resolvedChdFilePath}.");
+            throw;
         }
         catch (Exception ex)
         {
@@ -339,8 +356,10 @@ public class MountChdFiles : IMountChdFiles
         ILauncherService gameLauncher,
         string? consoleAlias,
         ILogger logErrors,
-        IUserDialogService messageBox)
+        IUserDialogService messageBox,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         _logger.Debug(
             $"[MountChdFiles] Starting to mount CHD with console alias for game loading: {resolvedChdFilePath}");
         _logger.Debug(
@@ -429,7 +448,7 @@ public class MountChdFiles : IMountChdFiles
 
             var chdFileName = Path.GetFileName(resolvedChdFilePath);
             var (mountSuccessful, drive, exitCode) = await WaitForDriveMountAndDetectAsync(existingDrives, mountProcess,
-                mountProcessId, logErrors, errorOutput, chdFileName);
+                mountProcessId, logErrors, errorOutput, chdFileName, cancellationToken: cancellationToken);
 
             if (!mountSuccessful || drive == null)
             {
@@ -461,9 +480,15 @@ public class MountChdFiles : IMountChdFiles
                 $"[MountChdFiles] Game file found at: {gameFilePath}. Proceeding to launch with {selectedEmulatorName}.");
 
             await gameLauncher.LaunchRegularEmulatorAsync(gameFilePath, selectedEmulatorName, selectedSystemManager,
-                selectedEmulatorManager, rawEmulatorParameters, windowContext, null, resolvedChdFilePath);
+                selectedEmulatorManager, rawEmulatorParameters, windowContext, null, resolvedChdFilePath,
+                cancellationToken);
 
             _logger.Debug($"[MountChdFiles] Emulator for {gameFilePath} has exited.");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.Debug($"[MountChdFiles] CHD mount/launch preparation cancelled for {resolvedChdFilePath}.");
+            throw;
         }
         catch (Exception ex)
         {
@@ -826,8 +851,9 @@ public class MountChdFiles : IMountChdFiles
     ///     back to the managed CHDSharp conversion.
     /// </summary>
     private async Task<MountChdDrive> MountWithFuseAsync(string resolvedChdFilePath, string? consoleAlias,
-        ILogger logErrors)
+        ILogger logErrors, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!_platformCapabilities.SupportsFuseMounts)
         {
             const string message = "FUSE is not available on this system; skipping the CHDMounter mount.";
@@ -885,7 +911,8 @@ public class MountChdFiles : IMountChdFiles
 
             var chdFileName = Path.GetFileName(resolvedChdFilePath);
             var (mountSuccessful, _) = await WaitForFuseMountAndDetectAsync(mountPoint, mountProcess,
-                mountProcess.Id, logErrors, errorOutput, chdFileName);
+                mountProcess.Id, logErrors, errorOutput, chdFileName,
+                cancellationToken: cancellationToken);
 
             if (!mountSuccessful)
             {
@@ -902,6 +929,15 @@ public class MountChdFiles : IMountChdFiles
 
             _logger.Debug($"[MountChdFiles.MountWithFuseAsync] CHD mounted successfully at {mountPoint}.");
             return new MountChdDrive(mountProcess, mountPoint, "", logErrors, _logger);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.Debug($"[MountChdFiles.MountWithFuseAsync] FUSE mount cancelled for {resolvedChdFilePath}.");
+            TryKillProcessQuietly(mountProcess);
+            mountProcess.Dispose();
+            FuseValidation.TryUnmount(mountPoint, _logger);
+            await TryDeleteMountPointDirectoryAsync(mountPoint);
+            throw;
         }
         catch (Exception ex)
         {
@@ -1002,6 +1038,18 @@ public class MountChdFiles : IMountChdFiles
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return false;
+        }
+    }
+
+    private static void TryKillProcessQuietly(Process process)
+    {
+        try
+        {
+            if (!process.HasExited) process.Kill(true);
+        }
+        catch
+        {
+            // Cleanup is best-effort; the cancellation exception is the meaningful outcome.
         }
     }
 

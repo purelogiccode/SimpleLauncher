@@ -70,13 +70,14 @@ public class XemuMountStrategy : ILaunchStrategy
     /// <inheritdoc />
     public async Task ExecuteAsync(LaunchContext context, ILauncherService launcher)
     {
+        context.CancellationToken.ThrowIfCancellationRequested();
         await using var mountedDrive = await _mountXisoFiles.MountImageIsoAsync(context.ResolvedFilePath,
-            _logger, _messageBox);
+            _logger, _messageBox, context.CancellationToken);
         if (mountedDrive.IsMounted)
         {
             await launcher.LaunchRegularEmulatorAsync(mountedDrive.MountedPath, context.EmulatorName,
                 context.SystemManagerService!, context.EmulatorManager!, context.Parameters, context.WindowContext!,
-                context.LoadingState, context.ResolvedFilePath);
+                context.LoadingState, context.ResolvedFilePath, context.CancellationToken);
             return;
         }
 

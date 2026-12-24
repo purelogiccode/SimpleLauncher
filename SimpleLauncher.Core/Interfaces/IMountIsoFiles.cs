@@ -21,11 +21,12 @@ public interface IMountIsoFiles
     /// <param name="gameLauncher">The game launcher service.</param>
     /// <param name="logErrors">The error logger.</param>
     /// <param name="messageBox">The message box service for user notifications.</param>
+    /// <param name="cancellationToken">Token to cancel mount/launch preparation.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task MountIsoFileAsync(string resolvedIsoFilePath, string selectedSystemName, string selectedEmulatorName,
         ISystemManager selectedSystemManager, Emulator selectedEmulatorManager, string rawEmulatorParameters,
         IWindowContext windowContext, string logPath, ILauncherService gameLauncher, ILogger logErrors,
-        IUserDialogService messageBox);
+        IUserDialogService messageBox, CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Waits for a directory to exist by polling at regular intervals until a timeout is reached.
@@ -34,9 +35,10 @@ public interface IMountIsoFiles
     /// <param name="maxWaitTimeMs">Maximum wait time in milliseconds.</param>
     /// <param name="pollIntervalMs">Polling interval in milliseconds.</param>
     /// <param name="logErrors">The error logger.</param>
+    /// <param name="cancellationToken">Token to cancel the wait.</param>
     /// <returns>True if the directory appeared within the timeout; otherwise, false.</returns>
     Task<bool> WaitForDirectoryToExistAsync(string directoryPath, int maxWaitTimeMs, int pollIntervalMs,
-        ILogger logErrors);
+        ILogger logErrors, CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Mounts an ISO file using a PowerShell command and returns the assigned drive letter.
@@ -44,9 +46,10 @@ public interface IMountIsoFiles
     /// <param name="isoPath">The path to the ISO file to mount.</param>
     /// <param name="logErrors">The error logger.</param>
     /// <param name="messageBox">The message box service for user notifications.</param>
+    /// <param name="cancellationToken">Token to cancel the wait for the mount command.</param>
     /// <returns>The drive letter assigned to the mounted ISO, or null if mounting failed.</returns>
     Task<string?> ExecutePowerShellMountCommandAsync(string isoPath, ILogger logErrors,
-        IUserDialogService messageBox);
+        IUserDialogService messageBox, CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Dismounts an ISO file using a PowerShell command.
@@ -54,6 +57,8 @@ public interface IMountIsoFiles
     /// <param name="isoPath">The path to the ISO file to dismount.</param>
     /// <param name="logErrors">The error logger.</param>
     /// <param name="messageBox">The message box service for user notifications.</param>
+    /// <param name="cancellationToken">Token to cancel the wait for the dismount command.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
-    Task ExecutePowerShellDismountCommandAsync(string isoPath, ILogger logErrors, IUserDialogService messageBox);
+    Task ExecutePowerShellDismountCommandAsync(string isoPath, ILogger logErrors, IUserDialogService messageBox,
+        CancellationToken cancellationToken = default);
 }

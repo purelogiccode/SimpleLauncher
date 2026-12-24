@@ -57,4 +57,10 @@ public class LaunchContext
     ///     Gets or sets the loading state provider used to show loading UI during launch.
     /// </summary>
     public ILoadingState? LoadingState { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the token used to cancel launch preparation such as archive extraction and
+    ///     image mounting. A launched emulator process is not terminated by this token.
+    /// </summary>
+    public CancellationToken CancellationToken { get; set; }
 }

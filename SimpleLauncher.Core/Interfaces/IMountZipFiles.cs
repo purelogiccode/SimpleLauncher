@@ -26,11 +26,12 @@ public interface IMountZipFiles
     /// <param name="gameLauncher">The game launcher service.</param>
     /// <param name="logErrors">The error logger.</param>
     /// <param name="messageBox">The message box service for user notifications.</param>
+    /// <param name="cancellationToken">Token to cancel mount/launch preparation.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task MountZipFileAndLoadEbootBinAsync(string resolvedZipFilePath, string selectedSystemName,
         string selectedEmulatorName, ISystemManager selectedSystemManager, Emulator selectedEmulatorManager,
         string rawEmulatorParameters, IWindowContext windowContext, string? logPath, ILauncherService gameLauncher,
-        ILogger logErrors, IUserDialogService messageBox);
+        ILogger logErrors, IUserDialogService messageBox, CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Mounts a ZIP archive and searches for a nested file to launch using the specified emulator.
@@ -46,11 +47,12 @@ public interface IMountZipFiles
     /// <param name="gameLauncher">The game launcher service.</param>
     /// <param name="logErrors">The error logger.</param>
     /// <param name="messageBox">The message box service for user notifications.</param>
+    /// <param name="cancellationToken">Token to cancel mount/launch preparation.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task MountZipFileAndSearchForFileToLoadAsync(string resolvedZipFilePath, string selectedSystemName,
         string selectedEmulatorName, ISystemManager selectedSystemManager, Emulator selectedEmulatorManager,
         string rawEmulatorParameters, IWindowContext windowContext, string? logPath, ILauncherService gameLauncher,
-        ILogger logErrors, IUserDialogService messageBox);
+        ILogger logErrors, IUserDialogService messageBox, CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Mounts a ZIP archive and launches ScummVM with the mounted game path.
@@ -65,11 +67,12 @@ public interface IMountZipFiles
     /// <param name="logErrors">The error logger.</param>
     /// <param name="messageBox">The message box service for user notifications.</param>
     /// <param name="gameLauncher">Optional launcher notified when the ScummVM process starts.</param>
+    /// <param name="cancellationToken">Token to cancel mount/launch preparation.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task MountZipFileAndLoadWithScummVmAsync(string resolvedZipFilePath, string selectedSystemName,
         string selectedEmulatorName, ISystemManager selectedSystemManager, Emulator selectedEmulatorManager,
         string selectedEmulatorParameters, string? logPath, ILogger logErrors, IUserDialogService messageBox,
-        ILauncherService? gameLauncher = null);
+        ILauncherService? gameLauncher = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Terminates all running SimpleZipDrive processes to ensure clean unmounting.
