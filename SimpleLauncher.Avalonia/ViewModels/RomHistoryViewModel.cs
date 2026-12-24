@@ -127,7 +127,7 @@ internal partial class RomHistoryViewModel : ObservableObject
         HistoryText = noRoMhistoryfoundinthelocal2;
         HistoryMarkdown = noRoMhistoryfoundinthelocal2;
 
-        var result = await _messageBox.SearchOnlineForRomHistoryMessageBoxAsync();
+        var result = await _messageBox.ShowDialogAsync(UserDialogRequest.Question("ThereisnoROMhistoryinthelocaldatabase", "ROMHistorynotfound", additionalMessageKeys: ["Doyouwanttosearchonline"]));
         if (result == MessageBoxResult.Yes) await OpenGoogleSearchAsync();
     }
 

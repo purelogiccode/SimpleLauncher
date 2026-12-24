@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using SimpleLauncher.Core.Interfaces;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Services.InjectEmulatorConfig;
 
@@ -54,7 +55,7 @@ internal static class InjectionErrorHandler
 
     private static void ShowGenericInjectionError(IMessageBoxLibraryService messageBox)
     {
-        _ = messageBox.InjectionFailedGenericMessageBoxAsync();
+        _ = messageBox.ShowAsync(UserDialogRequest.Error("Failedtoinjectconfiguration", "Error"));
     }
 
     /// <summary>

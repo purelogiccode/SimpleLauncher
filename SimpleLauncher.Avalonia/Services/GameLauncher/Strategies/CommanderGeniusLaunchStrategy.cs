@@ -11,6 +11,7 @@ using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.CleanAndDeleteFiles;
 using SimpleLauncher.Core.Services.Lifecycle;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Avalonia.Services.GameLauncher.Strategies;
 
@@ -120,8 +121,8 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
                 {
                     _logger.Debug("[CommanderGeniusLaunchStrategy] Emulator executable not found");
                     LogInfo($"Emulator executable not found: {emulatorLocation}");
-                    await _messageBox.CouldNotLaunchThisGameMessageBoxAsync(
-                        PathHelper.ResolveLogFilePath(_configuration));
+                    await _messageBox.CouldNotLaunchThisGameAsync(
+                        PathHelper.ResolveLogFilePath(_configuration), _logger);
                     return;
                 }
 
@@ -197,8 +198,8 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
 
                     if (context.EmulatorManager?.ReceiveANotificationOnEmulatorError == true)
                     {
-                        await _messageBox.CouldNotLaunchGameMessageBoxAsync(
-                            PathHelper.ResolveLogFilePath(_configuration));
+                        await _messageBox.CouldNotLaunchGameAsync(
+                            PathHelper.ResolveLogFilePath(_configuration), _logger);
                     }
                 }
                 catch (Exception ex)
@@ -215,8 +216,8 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
 
                     if (context.EmulatorManager?.ReceiveANotificationOnEmulatorError == true)
                     {
-                        await _messageBox.CouldNotLaunchGameMessageBoxAsync(
-                            PathHelper.ResolveLogFilePath(_configuration));
+                        await _messageBox.CouldNotLaunchGameAsync(
+                            PathHelper.ResolveLogFilePath(_configuration), _logger);
                     }
                 }
             }

@@ -446,7 +446,7 @@ internal partial class EditSystemWindow : Window
 
             var selectedSystemName = SystemNameDropdown.SelectedItem.ToString()!;
 
-            var result = await _messageBox.AreYouSureDoYouWantToDeleteThisSystemMessageBoxAsync();
+            var result = await _messageBox.ShowDialogAsync(UserDialogRequest.Question("Areyousureyouwanttodeletethis", "Confirmation"));
             if (result != CoreMessageBoxResult.Yes) return;
 
             await _writer.DeleteSystemAsync(selectedSystemName);
@@ -459,7 +459,11 @@ internal partial class EditSystemWindow : Window
 
             StatusTextBlock.Text =
                 $"{_localization.GetString("Systemdeleted", "System deleted: ")}{selectedSystemName}";
-            await _messageBox.SystemHasBeenDeletedMessageBoxAsync(selectedSystemName);
+            await _messageBox.ShowAsync(UserDialogRequest.Info(
+                UserDialogText.Concat(UserDialogText.Localized("System"),
+                    UserDialogText.Literal(" '" + selectedSystemName + "' "),
+                    UserDialogText.Localized("hasbeendeleted")),
+                UserDialogText.Localized("Info")));
         }
         catch (Exception ex)
         {
@@ -782,7 +786,7 @@ internal partial class EditSystemWindow : Window
                     _logger.Error(
                         "Refusing to copy system image outside the images directory for system name: {SystemName}",
                         systemName);
-                    await _messageBox.FailedToCopySystemImageMessageBoxAsync(systemName);
+                    await _messageBox.ShowAsync(UserDialogRequest.Error(UserDialogText.Concat(UserDialogText.Localized("FailedToCopySystemImage"), UserDialogText.Literal(" " + systemName)), UserDialogText.Localized("Error")));
                     return;
                 }
 
@@ -812,7 +816,7 @@ internal partial class EditSystemWindow : Window
                         _logger.Information(ex,
                             "Could not copy the system image to '{DestFilePath}': the file is in use by another program. Ask the user to close the other program and retry",
                             destFilePath);
-                        await _messageBox.FailedToCopySystemImageMessageBoxAsync(ex.Message);
+                        await _messageBox.ShowAsync(UserDialogRequest.Error(UserDialogText.Concat(UserDialogText.Localized("FailedToCopySystemImage"), UserDialogText.Literal(" " + ex.Message)), UserDialogText.Localized("Error")));
                         return;
                     }
                     catch (UnauthorizedAccessException ex)
@@ -823,7 +827,7 @@ internal partial class EditSystemWindow : Window
                         _logger.Information(ex,
                             "Could not copy the system image to '{DestFilePath}': access denied. The file is in use by another program or is not writable. Ask the user to close the other program and retry",
                             destFilePath);
-                        await _messageBox.FailedToCopySystemImageMessageBoxAsync(ex.Message);
+                        await _messageBox.ShowAsync(UserDialogRequest.Error(UserDialogText.Concat(UserDialogText.Localized("FailedToCopySystemImage"), UserDialogText.Literal(" " + ex.Message)), UserDialogText.Localized("Error")));
                         return;
                     }
                 }
@@ -833,7 +837,7 @@ internal partial class EditSystemWindow : Window
             catch (Exception ex)
             {
                 _logger.Error(ex, "Error copying system image");
-                await _messageBox.FailedToCopySystemImageMessageBoxAsync(ex.Message);
+                await _messageBox.ShowAsync(UserDialogRequest.Error(UserDialogText.Concat(UserDialogText.Localized("FailedToCopySystemImage"), UserDialogText.Literal(" " + ex.Message)), UserDialogText.Localized("Error")));
             }
         }
         catch (Exception ex)
@@ -997,15 +1001,19 @@ internal partial class EditSystemWindow : Window
 
         if (string.IsNullOrWhiteSpace(emulatorName))
         {
-            await _messageBox.WarningMessageBoxAsync(
-                _localization.GetString("ParameterResolverEnterEmulatorName", "Please enter an emulator name first."));
+            await _messageBox.ShowAsync(UserDialogRequest.Warning(
+                UserDialogText.Literal(_localization.GetString("ParameterResolverEnterEmulatorName",
+                    "Please enter an emulator name first.")),
+                UserDialogText.Localized("Warning")));
             return;
         }
 
         if (string.IsNullOrWhiteSpace(SystemNameTextBox.Text))
         {
-            await _messageBox.WarningMessageBoxAsync(
-                _localization.GetString("ParameterResolverEnterSystemName", "Please enter a system name first."));
+            await _messageBox.ShowAsync(UserDialogRequest.Warning(
+                UserDialogText.Literal(_localization.GetString("ParameterResolverEnterSystemName",
+                    "Please enter a system name first.")),
+                UserDialogText.Localized("Warning")));
             return;
         }
 
@@ -1057,7 +1065,7 @@ internal partial class EditSystemWindow : Window
                 var dialogMessage = $"{confirmMessage}\n\n{suggestedParam}";
                 if (!string.IsNullOrEmpty(explanation)) dialogMessage += $"\n\nExplanation: {explanation}";
 
-                var applyResult = await _messageBox.CustomQuestionMessageBoxAsync(successTitle, dialogMessage);
+                var applyResult = await _messageBox.ShowDialogAsync(UserDialogRequest.Compose(UserDialogText.Literal(dialogMessage), UserDialogText.Literal(successTitle), MessageBoxButton.YesNo, MessageBoxImage.Question)) == CoreMessageBoxResult.Yes;
 
                 if (applyResult)
                 {
@@ -1068,13 +1076,13 @@ internal partial class EditSystemWindow : Window
             }
             else
             {
-                await _messageBox.CustomErrorMessageBoxAsync(errorMessage, errorTitle);
+                await _messageBox.ShowAsync(UserDialogRequest.Compose(errorMessage, errorTitle, MessageBoxButton.Ok, MessageBoxImage.Error));
             }
         }
         catch (Exception ex)
         {
             _logger.Error(ex, "Error calling ParameterResolver API");
-            await _messageBox.CustomErrorMessageBoxAsync(errorMessage, errorTitle);
+            await _messageBox.ShowAsync(UserDialogRequest.Compose(errorMessage, errorTitle, MessageBoxButton.Ok, MessageBoxImage.Error));
         }
         finally
         {
@@ -1117,7 +1125,7 @@ internal partial class EditSystemWindow : Window
             if (SanitizeInputSystemName.ContainsInvalidCharacters(systemNameText, out var invalidChars))
             {
                 var invalidCharsStr = string.Join(", ", invalidChars.Select(static c => $"'{c}'"));
-                await _messageBox.InvalidSystemNameCharactersMessageBoxAsync(invalidCharsStr);
+                await _messageBox.ShowAsync(UserDialogRequest.Compose([UserDialogText.Localized("SystemNamecontainsinvalid"), UserDialogText.Literal(invalidCharsStr), UserDialogText.Localized("PleaseRemoveTheseCharacters")], UserDialogText.Localized("Error"), MessageBoxButton.Ok, MessageBoxImage.Error));
                 SystemNameTextBox.Foreground = Brushes.Red;
                 return;
             }
@@ -1172,8 +1180,8 @@ internal partial class EditSystemWindow : Window
                 var messageTemplate = _localization.GetString("SystemNameAlreadyExists",
                     "A system named '{0}' already exists. Please choose a different name.");
                 var title = _localization.GetString("SystemNameAlreadyInUse", "System Name Already In Use");
-                await _messageBox.CustomErrorMessageBoxAsync(
-                    string.Format(CultureInfo.CurrentCulture, messageTemplate, systemNameText), title);
+                await _messageBox.ShowAsync(UserDialogRequest.Compose(
+                    string.Format(CultureInfo.CurrentCulture, messageTemplate, systemNameText), title, MessageBoxButton.Ok, MessageBoxImage.Error));
                 return;
             }
 
@@ -1288,20 +1296,20 @@ internal partial class EditSystemWindow : Window
             // Warn user if GroupByFolder is true with neither MAME nor DOSBox configured
             if (groupByFolder && !SystemEditorInput.HasMameOrDosBoxEmulator(emulatorInputs))
             {
-                var result = await _messageBox.GroupByFolderWarningMessageBoxAsync();
+                var result = await _messageBox.ShowDialogAsync(new UserDialogRequest("YouhaveenabledGroupFilesbyFolderbuthave", "ConfigurationWarning", MessageBoxButton.YesNo, MessageBoxImage.Warning));
                 if (result == CoreMessageBoxResult.No) return;
             }
 
             var emulatorBuild = SystemEditorInput.BuildEmulators(emulatorInputs);
             if (emulatorBuild.Failure == EmulatorBuildFailure.NameRequired)
             {
-                await _messageBox.EmulatorNameRequiredMessageBoxAsync(emulatorBuild.FailureEmulatorNumber);
+                await _messageBox.ShowAsync(UserDialogRequest.Info(UserDialogText.Concat(UserDialogText.Localized("Emulator"), UserDialogText.Literal(" " + emulatorBuild.FailureEmulatorNumber + " "), UserDialogText.Localized("nameisrequiredbecauserelateddata")), UserDialogText.Localized("Info"), additionalMessageParts: [UserDialogText.Localized("Pleasefixthisfield")]));
                 return;
             }
 
             if (emulatorBuild.Failure == EmulatorBuildFailure.DuplicateName)
             {
-                await _messageBox.EmulatorNameMustBeUniqueMessageBoxAsync(emulatorBuild.FailureEmulatorName!);
+                await _messageBox.ShowAsync(UserDialogRequest.Info(UserDialogText.Concat(UserDialogText.Localized("Thename"), UserDialogText.Literal(" '" + emulatorBuild.FailureEmulatorName! + "' "), UserDialogText.Localized("isusedmultipletimes")), UserDialogText.Localized("Info")));
                 return;
             }
 
@@ -1385,12 +1393,12 @@ internal partial class EditSystemWindow : Window
             }
             catch (InvalidOperationException ex)
             {
-                await _messageBox.SaveSystemFailedMessageBoxAsync(ex.InnerException?.Message ?? "Unknown error");
+                await _messageBox.ShowAsync(UserDialogRequest.Error(UserDialogText.Localized("FailedToSaveSystem"), UserDialogText.Localized("Error"), additionalMessageParts: [UserDialogText.Localized("CheckFilePermissions"), UserDialogText.Concat(UserDialogText.Localized("ErrorDetails"), UserDialogText.Literal(" " + (ex.InnerException?.Message ?? "Unknown error")))]));
             }
             catch (Exception ex)
             {
                 _logger.Error(ex, "Unexpected error during system save process");
-                await _messageBox.SaveSystemFailedMessageBoxAsync("An unexpected error occurred.");
+                await _messageBox.ShowAsync(UserDialogRequest.Error(UserDialogText.Localized("FailedToSaveSystem"), UserDialogText.Localized("Error"), additionalMessageParts: [UserDialogText.Localized("CheckFilePermissions"), UserDialogText.Concat(UserDialogText.Localized("ErrorDetails"), UserDialogText.Literal(" An unexpected error occurred."))]));
             }
             finally
             {
@@ -1473,7 +1481,7 @@ internal partial class EditSystemWindow : Window
         if (SystemEditorInput.RequiresEmulatorPath(formatsToSearch) &&
             string.IsNullOrWhiteSpace(emulatorLocationText))
         {
-            await _messageBox.EmulatorLocationRequiredMessageBoxAsync(emulatorNumber);
+            await _messageBox.ShowAsync(UserDialogRequest.Warning(UserDialogText.Localized($"Emulator{emulatorNumber}pathisrequired"), UserDialogText.Localized("Warning")));
             return true;
         }
 
@@ -1547,7 +1555,7 @@ internal partial class EditSystemWindow : Window
             if (SanitizeInputSystemName.ContainsInvalidPathCharacters(resolvedImageFolder, out var invalidChars))
             {
                 var invalidCharsStr = string.Join(", ", invalidChars.Select(static c => $"'{c}'"));
-                await _messageBox.InvalidFolderCharactersMessageBoxAsync(invalidCharsStr);
+                await _messageBox.ShowAsync(UserDialogRequest.Compose([UserDialogText.Localized("SystemFoldercontainsinvalid"), UserDialogText.Literal(invalidCharsStr), UserDialogText.Localized("PleaseRemoveTheseCharacters")], UserDialogText.Localized("Error"), MessageBoxButton.Ok, MessageBoxImage.Error));
                 return (true, systemImageFolderText);
             }
 
@@ -1558,7 +1566,7 @@ internal partial class EditSystemWindow : Window
             catch (Exception ex)
             {
                 _logger.Error(ex, "Error creating the system image folder: {Path}", resolvedImageFolder);
-                await _messageBox.FolderCreationFailedMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Compose([UserDialogText.Localized("SimpleLauncherfailedtocreatethe"), UserDialogText.Localized("GrantSimpleLauncheradministrative"), UserDialogText.Localized("Youcanalsotemporarilydisableyourantivirussoftware"), UserDialogText.Localized("EnsurethattheSimpleLauncherfolderislocatedinawritable")], UserDialogText.Localized("Info")));
                 return (true, systemImageFolderText);
             }
         }
@@ -1600,7 +1608,7 @@ internal partial class EditSystemWindow : Window
             if (SanitizeInputSystemName.ContainsInvalidPathCharacters(resolvedSystemFolder, out var invalidChars))
             {
                 var invalidCharsStr = string.Join(", ", invalidChars.Select(static c => $"'{c}'"));
-                await _messageBox.InvalidFolderCharactersMessageBoxAsync(invalidCharsStr);
+                await _messageBox.ShowAsync(UserDialogRequest.Compose([UserDialogText.Localized("SystemFoldercontainsinvalid"), UserDialogText.Literal(invalidCharsStr), UserDialogText.Localized("PleaseRemoveTheseCharacters")], UserDialogText.Localized("Error"), MessageBoxButton.Ok, MessageBoxImage.Error));
                 return (true, systemFolderText);
             }
 
@@ -1611,7 +1619,7 @@ internal partial class EditSystemWindow : Window
             catch (Exception ex)
             {
                 _logger.Error(ex, "Error creating the system folder: {Path}", resolvedSystemFolder);
-                await _messageBox.FolderCreationFailedMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Compose([UserDialogText.Localized("SimpleLauncherfailedtocreatethe"), UserDialogText.Localized("GrantSimpleLauncheradministrative"), UserDialogText.Localized("Youcanalsotemporarilydisableyourantivirussoftware"), UserDialogText.Localized("EnsurethattheSimpleLauncherfolderislocatedinawritable")], UserDialogText.Localized("Info")));
                 return (true, systemFolderText);
             }
         }
@@ -1623,7 +1631,7 @@ internal partial class EditSystemWindow : Window
     {
         var messageTemplate = _localization.GetString(resourceKey, fallbackMessage);
         var title = _localization.GetString("Error", "Error");
-        await _messageBox.CustomErrorMessageBoxAsync($"{messageTemplate}\n\n{folderPath}", title);
+        await _messageBox.ShowAsync(UserDialogRequest.Compose($"{messageTemplate}\n\n{folderPath}", title, MessageBoxButton.Ok, MessageBoxImage.Error));
     }
 
     private async Task<bool> ValidateSystemNameAsync(string systemNameText)

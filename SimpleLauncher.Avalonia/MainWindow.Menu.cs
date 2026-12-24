@@ -249,7 +249,7 @@ internal partial class MainWindow
             if (page is 1000 or 10000 or 1000000)
             {
                 var messageBox = _serviceProvider.GetRequiredService<IMessageBoxLibraryService>();
-                var confirmation = await messageBox.WarnUserAboutMemoryConsumptionMessageBoxAsync();
+                var confirmation = await messageBox.ShowDialogAsync(new UserDialogRequest("WarningSettingupaveryhighnumberofgamesperpage", "Warning", MessageBoxButton.YesNo, MessageBoxImage.Warning, ["AreYouSureYouWantToProceed"]));
                 if (confirmation != MessageBoxResult.Yes)
                 {
                     UpdateGamesPerPageCheckMarks(_settings.GamesPerPage);
@@ -1085,7 +1085,7 @@ internal partial class MainWindow
         try
         {
             var messageBox = _serviceProvider.GetRequiredService<IMessageBoxLibraryService>();
-            var result = await messageBox.AreYouSureDoYouWantToDeleteThisSystemMessageBoxAsync();
+            var result = await messageBox.ShowDialogAsync(UserDialogRequest.Question("Areyousureyouwanttodeletethis", "Confirmation"));
             if (result != MessageBoxResult.Yes) return;
 
             _logger.Information("Deleting system {System}", systemName);
@@ -1108,7 +1108,11 @@ internal partial class MainWindow
                     await ShowSystemSelectionScreenAsync();
                 });
 
-            await messageBox.SystemHasBeenDeletedMessageBoxAsync(systemName);
+            await messageBox.ShowAsync(UserDialogRequest.Info(
+                UserDialogText.Concat(UserDialogText.Localized("System"),
+                    UserDialogText.Literal(" '" + systemName + "' "),
+                    UserDialogText.Localized("hasbeendeleted")),
+                UserDialogText.Localized("Info")));
         }
         catch (Exception ex)
         {

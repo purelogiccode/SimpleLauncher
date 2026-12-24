@@ -3,6 +3,7 @@ using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.Lifecycle;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Avalonia.Services.GameLauncher.Strategies;
 
@@ -75,8 +76,8 @@ internal class PbpToCueStrategy : ILaunchStrategy
 
         if (cuePath == null)
         {
-            await _messageBox.ThereWasAnErrorLaunchingThisGameMessageBoxAsync(
-                PathHelper.ResolveLogFilePath(_configuration));
+            await _messageBox.ThereWasAnErrorLaunchingThisGameAsync(
+                PathHelper.ResolveLogFilePath(_configuration), _logger);
             return;
         }
 

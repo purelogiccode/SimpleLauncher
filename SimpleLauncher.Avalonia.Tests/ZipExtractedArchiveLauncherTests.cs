@@ -53,9 +53,7 @@ public class ZipExtractedArchiveLauncherTests : IDisposable
                 })
             .Returns(Task.CompletedTask);
         var messageBox = TestDependencies.MessageBox();
-        messageBox.Setup(m => m.CouldNotLaunchGameMessageBoxAsync(It.IsAny<string?>())).Returns(Task.CompletedTask);
-        messageBox.Setup(m => m.ThereWasAnErrorLaunchingThisGameMessageBoxAsync(It.IsAny<string?>()))
-            .Returns(Task.CompletedTask);
+        messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(MessageBoxResult.No);
 
         var extractedLauncher = new ZipExtractedArchiveLauncher(new ZipArchiveInspector(logger), logger);
         await extractedLauncher.LaunchEbootFromExtractedArchiveAsync(
@@ -68,8 +66,8 @@ public class ZipExtractedArchiveLauncherTests : IDisposable
         var extractedDir = Path.GetDirectoryName(launchedPath!);
         Assert.NotNull(extractedDir);
         Assert.False(Directory.Exists(extractedDir), "The temporary extraction directory must be cleaned up.");
-        messageBox.Verify(m => m.CouldNotLaunchGameMessageBoxAsync(It.IsAny<string?>()), Times.Never);
-        messageBox.Verify(m => m.ThereWasAnErrorLaunchingThisGameMessageBoxAsync(It.IsAny<string?>()), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("SimpleLaunchercouldnotlaunch\n\n", StringComparison.Ordinal))), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("Therewasanerrorlaunchingthisgame", StringComparison.Ordinal))), Times.Never);
     }
 
     [Fact]
@@ -79,14 +77,14 @@ public class ZipExtractedArchiveLauncherTests : IDisposable
         var logger = TestDependencies.Logger().Object;
         var gameLauncher = new Mock<ILauncherService>();
         var messageBox = TestDependencies.MessageBox();
-        messageBox.Setup(m => m.CouldNotLaunchGameMessageBoxAsync(It.IsAny<string?>())).Returns(Task.CompletedTask);
+        messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(MessageBoxResult.No);
 
         var extractedLauncher = new ZipExtractedArchiveLauncher(new ZipArchiveInspector(logger), logger);
         await extractedLauncher.LaunchEbootFromExtractedArchiveAsync(
             missingZip, "RPCS3", new Mock<ISystemManager>().Object, new Emulator(), "-g",
             new Mock<IWindowContext>().Object, "log.txt", gameLauncher.Object, logger, messageBox.Object);
 
-        messageBox.Verify(m => m.CouldNotLaunchGameMessageBoxAsync("log.txt"), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("SimpleLaunchercouldnotlaunch\n\n", StringComparison.Ordinal))), Times.Once);
         gameLauncher.VerifyNoOtherCalls();
     }
 

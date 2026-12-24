@@ -63,7 +63,7 @@ internal class AskAiToFixParameters
             if (systemManager is null || emulatorManager is null)
                 return;
 
-            var wantAiHelp = await _messageBox.AskAiToFixParametersMessageBoxAsync();
+            var wantAiHelp = await _messageBox.ShowDialogAsync(UserDialogRequest.Question("DoyouwantSimpleLauncherAItosuggestcorrectparametersforthisemulator", "AIParameterSuggestion")) == MessageBoxResult.Yes;
             if (!wantAiHelp)
                 return;
 
@@ -121,7 +121,7 @@ internal class AskAiToFixParameters
                 var dialogMessage = $"{confirmMessage}\n\n{suggestedParam}";
                 if (!string.IsNullOrEmpty(explanation)) dialogMessage += $"\n\nExplanation: {explanation}";
 
-                var applyResult = await _messageBox.CustomQuestionMessageBoxAsync(aiSuggestionTitle, dialogMessage);
+                var applyResult = await _messageBox.ShowDialogAsync(UserDialogRequest.Compose(UserDialogText.Literal(dialogMessage), UserDialogText.Literal(aiSuggestionTitle), MessageBoxButton.YesNo, MessageBoxImage.Question)) == MessageBoxResult.Yes;
                 if (!applyResult)
                 {
                     _logger.Debug("[AskAiToFixParameters] User declined to apply AI suggestion");
@@ -178,10 +178,10 @@ internal class AskAiToFixParameters
                     "[AskAiToFixParameters] Parameter updated for emulator '{Emulator}' in system '{System}'",
                     emulatorManager.EmulatorName, systemManager.SystemName);
 
-                await _messageBox.CustomInfoMessageBoxAsync(
-                    aiSuggestionTitle,
-                    _localization.GetString("AiSuggestedParameterApplied",
-                        "The parameter has been updated. Please try launching the game again."));
+                await _messageBox.ShowAsync(UserDialogRequest.Compose(
+                    UserDialogText.Literal(_localization.GetString("AiSuggestedParameterApplied",
+                        "The parameter has been updated. Please try launching the game again.")),
+                    UserDialogText.Literal(aiSuggestionTitle)));
             }
             finally
             {

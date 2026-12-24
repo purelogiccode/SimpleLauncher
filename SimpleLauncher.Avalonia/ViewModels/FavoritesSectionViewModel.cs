@@ -10,6 +10,7 @@ using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.PlaySound;
 using ILogger = Serilog.ILogger;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -352,7 +353,7 @@ internal partial class FavoritesSectionViewModel : ObservableObject
             {
                 // Expected condition (favorite references a removed system).
                 _logErrors.Information("[Favorites] systemManager is null for '{System}'", favorite.SystemName);
-                await _messageBox.CouldNotLaunchThisGameMessageBoxAsync(GetLogFilePath());
+                await _messageBox.CouldNotLaunchThisGameAsync(GetLogFilePath(), _logErrors);
                 return;
             }
 
@@ -360,9 +361,16 @@ internal partial class FavoritesSectionViewModel : ObservableObject
             // Group-by-folder favorites resolve to a directory.
             if (string.IsNullOrEmpty(filePath) || (!File.Exists(filePath) && !Directory.Exists(filePath)))
             {
-                var result =
-                    await _messageBox.FavoriteFileDoesNotExistAskToDeleteMessageBoxAsync(filePath ??
-                        favorite.DisplayName);
+                var result = await _messageBox.ShowDialogAsync(UserDialogRequest.Compose(
+                    [
+                        UserDialogText.Localized("Thegamefiledoesnotexist"),
+                        UserDialogText.Concat(UserDialogText.Localized("FilePathIs"),
+                            UserDialogText.Literal("\n" + (filePath ?? favorite.DisplayName))),
+                        UserDialogText.Concat(UserDialogText.Localized("DoYouWantToDeleteThisFavorite"),
+                            UserDialogText.Literal("\n"),
+                            UserDialogText.Localized("ClickNoToKeepTheFavorite"))
+                    ],
+                    UserDialogText.Localized("GameNotAvailable"), MessageBoxButton.YesNo, MessageBoxImage.Question));
                 if (result == MessageBoxResult.Yes) await RemoveFavoritesAsync([favorite]);
 
                 _logErrors.Information(
@@ -377,7 +385,7 @@ internal partial class FavoritesSectionViewModel : ObservableObject
             {
                 // Expected condition (system has no emulators configured).
                 _logErrors.Information("[Favorites] emulatorManager is null for '{System}'", favorite.SystemName);
-                await _messageBox.CouldNotLaunchThisGameMessageBoxAsync(GetLogFilePath());
+                await _messageBox.CouldNotLaunchThisGameAsync(GetLogFilePath(), _logErrors);
                 return;
             }
 
@@ -386,7 +394,7 @@ internal partial class FavoritesSectionViewModel : ObservableObject
         catch (Exception ex)
         {
             _logErrors.Error(ex, "Error launching favorite from the Favorites section");
-            await _messageBox.CouldNotLaunchThisGameMessageBoxAsync(GetLogFilePath());
+            await _messageBox.CouldNotLaunchThisGameAsync(GetLogFilePath(), _logErrors);
         }
     }
 }

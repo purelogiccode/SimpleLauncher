@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Moq;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -52,7 +53,7 @@ public class CreateDefaultSystemFoldersServiceTests : IDisposable
 
         Assert.True(Directory.Exists(systemFolder));
         Assert.True(Directory.Exists(imageFolder));
-        _messageBoxMock.Verify(x => x.FolderCreationFailedMessageBoxAsync(), Times.Never);
+        _messageBoxMock.Verify(x => x.ShowAsync(It.IsAny<UserDialogRequest>()), Times.Never);
     }
 
     [Fact]
@@ -66,7 +67,7 @@ public class CreateDefaultSystemFoldersServiceTests : IDisposable
         await CreateDefaultSystemFoldersService.CreateFoldersAsync(
             "Test System", systemFolder, imageFolder, ConfigWithAdditionalFolders(), _logger, _messageBoxMock.Object);
 
-        _messageBoxMock.Verify(x => x.FolderCreationFailedMessageBoxAsync(), Times.Never);
+        _messageBoxMock.Verify(x => x.ShowAsync(It.IsAny<UserDialogRequest>()), Times.Never);
     }
 
     [Fact]
@@ -78,7 +79,7 @@ public class CreateDefaultSystemFoldersServiceTests : IDisposable
             "Test System", "", imageFolder, ConfigWithAdditionalFolders(), _logger, _messageBoxMock.Object);
 
         Assert.True(Directory.Exists(imageFolder));
-        _messageBoxMock.Verify(x => x.FolderCreationFailedMessageBoxAsync(), Times.Never);
+        _messageBoxMock.Verify(x => x.ShowAsync(It.IsAny<UserDialogRequest>()), Times.Never);
     }
 
     [Fact]
@@ -118,7 +119,7 @@ public class CreateDefaultSystemFoldersServiceTests : IDisposable
             "Test System", blockedPath, Path.Combine(_testRoot, "images"), ConfigWithAdditionalFolders(), _logger,
             _messageBoxMock.Object);
 
-        _messageBoxMock.Verify(x => x.FolderCreationFailedMessageBoxAsync(), Times.Once);
+        _messageBoxMock.Verify(x => x.ShowAsync(It.IsAny<UserDialogRequest>()), Times.Once);
     }
 
     [Fact]
@@ -131,6 +132,6 @@ public class CreateDefaultSystemFoldersServiceTests : IDisposable
             "Test System", Path.Combine(_testRoot, "system"), blockedPath, ConfigWithAdditionalFolders(), _logger,
             _messageBoxMock.Object);
 
-        _messageBoxMock.Verify(x => x.FolderCreationFailedMessageBoxAsync(), Times.Once);
+        _messageBoxMock.Verify(x => x.ShowAsync(It.IsAny<UserDialogRequest>()), Times.Once);
     }
 }

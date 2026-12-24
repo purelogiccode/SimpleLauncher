@@ -203,12 +203,12 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
 
-        messageBox.Setup(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), "9.9.9.0"))
+        messageBox.Setup(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))))
             .ReturnsAsync(CoreMessageBoxResult.Yes);
 
         await service.ManualCheckForUpdatesAsync(null);
 
-        messageBox.Verify(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), "9.9.9.0"), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))), Times.Once);
         messageBox.Verify(m => m.InstallUpdateManuallyMessageBoxAsync(), Times.Once);
         messageBox.Verify(m => m.UpdaterLaunchFailedMessageBoxAsync(), Times.Never);
         lifetime.Verify(m => m.Shutdown(), Times.Never);
@@ -225,7 +225,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
             return Zip(CreateZip(("dir/", [])));
         });
 
-        messageBox.Setup(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), "9.9.9.0"))
+        messageBox.Setup(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))))
             .ReturnsAsync(CoreMessageBoxResult.Yes);
 
         await service.ManualCheckForUpdatesAsync(null);
@@ -249,7 +249,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
                 ("some-other-file.txt", "x"u8.ToArray())));
         });
 
-        messageBox.Setup(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), "9.9.9.0"))
+        messageBox.Setup(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))))
             .ReturnsAsync(CoreMessageBoxResult.Yes);
 
         await service.ManualCheckForUpdatesAsync(null);
@@ -272,7 +272,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
         File.WriteAllText(Path.Combine(_updaterDir, AvaloniaCheckForUpdatesService.UpdaterExecutableName),
             "not an executable");
 
-        messageBox.Setup(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), "9.9.9.0"))
+        messageBox.Setup(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))))
             .ReturnsAsync(CoreMessageBoxResult.Yes);
 
         await service.ManualCheckForUpdatesAsync(null);
@@ -293,7 +293,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
             return Zip(CreateZip(("../evil.txt", "pwned"u8.ToArray())));
         });
 
-        messageBox.Setup(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), "9.9.9.0"))
+        messageBox.Setup(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))))
             .ReturnsAsync(CoreMessageBoxResult.Yes);
 
         await service.ManualCheckForUpdatesAsync(null);
@@ -322,7 +322,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
             return Zip(CreateZip((caseVariantEntry, "pwned"u8.ToArray())));
         });
 
-        messageBox.Setup(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), "9.9.9.0"))
+        messageBox.Setup(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))))
             .ReturnsAsync(CoreMessageBoxResult.Yes);
 
         await service.ManualCheckForUpdatesAsync(null);
@@ -339,7 +339,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
         var (service, messageBox, lifetime) = CreateService(_ =>
             Json(GitHubReleaseJson("v9.9.9", AvaloniaCheckForUpdatesService.ReleaseAssetName("9.9.9", Rid))));
 
-        messageBox.Setup(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), "9.9.9.0"))
+        messageBox.Setup(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))))
             .ReturnsAsync(CoreMessageBoxResult.Yes);
 
         await service.ManualCheckForUpdatesAsync(null);
@@ -354,12 +354,12 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
         var (service, messageBox, lifetime) = CreateService(_ =>
             Json(LatestReleaseAssetsJson("v9.9.9")));
 
-        messageBox.Setup(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), "9.9.9.0"))
+        messageBox.Setup(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))))
             .ReturnsAsync(CoreMessageBoxResult.No);
 
         await service.ManualCheckForUpdatesAsync(null);
 
-        messageBox.Verify(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), "9.9.9.0"), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))), Times.Once);
         messageBox.Verify(m => m.InstallUpdateManuallyMessageBoxAsync(), Times.Never);
         messageBox.Verify(m => m.UpdaterLaunchFailedMessageBoxAsync(), Times.Never);
         lifetime.Verify(m => m.Shutdown(), Times.Never);
@@ -373,8 +373,8 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
 
         await service.ManualCheckForUpdatesAsync(null);
 
-        messageBox.Verify(m => m.ThereIsNoUpdateAvailableMessageBoxAsync(It.IsAny<string>()), Times.Once);
-        messageBox.Verify(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        messageBox.Verify(m => m.ShowAsync(It.IsAny<UserDialogRequest>()), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>()), Times.Never);
     }
 
     [Fact]
@@ -391,12 +391,12 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
             throw new InvalidOperationException("Unexpected request: " + uri);
         });
 
-        messageBox.Setup(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), "9.9.9.0"))
+        messageBox.Setup(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))))
             .ReturnsAsync(CoreMessageBoxResult.Yes);
 
         await service.ManualCheckForUpdatesAsync(null);
 
-        messageBox.Verify(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), "9.9.9.0"), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))), Times.Once);
         messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Anerroroccurredwhilecheckingforupdates", "Error", additionalMessageKeys: new[] { "Theerrorwasreportedtothedeveloper" })), Times.Never);
         messageBox.Verify(m => m.InstallUpdateManuallyMessageBoxAsync(), Times.Once); // updater zip is not a valid zip
     }
@@ -415,12 +415,12 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
             throw new InvalidOperationException("Unexpected request: " + uri);
         });
 
-        messageBox.Setup(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), "9.9.9.0"))
+        messageBox.Setup(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))))
             .ReturnsAsync(CoreMessageBoxResult.Yes);
 
         await service.ManualCheckForUpdatesAsync(null);
 
-        messageBox.Verify(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), "9.9.9.0"), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))), Times.Once);
     }
 
     [Fact]
@@ -449,7 +449,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
         logger.Verify(l => l.Error(It.IsAny<string>()), Times.Never);
         logger.Verify(l => l.Warning(It.IsAny<Exception>(), It.IsAny<string>()), Times.Never);
         logger.Verify(l => l.Warning(It.IsAny<string>()), Times.Never);
-        messageBox.Verify(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), It.IsAny<string>()),
+        messageBox.Verify(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>()),
             Times.Never);
         messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Anerroroccurredwhilecheckingforupdates", "Error", additionalMessageKeys: new[] { "Theerrorwasreportedtothedeveloper" })), Times.Never);
         lifetime.Verify(m => m.Shutdown(), Times.Never);
@@ -464,7 +464,7 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
         await service.ManualCheckForUpdatesAsync(null);
 
         messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Anerroroccurredwhilecheckingforupdates", "Error", additionalMessageKeys: new[] { "Theerrorwasreportedtothedeveloper" })), Times.Once);
-        messageBox.Verify(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>()), Times.Never);
     }
 
     [Fact]

@@ -186,7 +186,17 @@ internal partial class AvaloniaCheckForUpdatesService
                 latestVersion, CurrentVersion);
 
             // WPF parity: prompt the user directly instead of just raising an event
-            var result = await _messageBoxLibrary.DoYouWantToUpdateMessageBoxAsync(CurrentVersion, latestVersion);
+            var result = await _messageBoxLibrary.ShowDialogAsync(UserDialogRequest.Compose(
+                    UserDialogText.Concat(
+                        UserDialogText.Localized("Thereisasoftwareupdateavailable"),
+                        UserDialogText.Literal("\n"),
+                        UserDialogText.Localized("Thecurrentversionis"),
+                        UserDialogText.Literal(" " + CurrentVersion + "\n"),
+                        UserDialogText.Localized("Theupdateversionis"),
+                        UserDialogText.Literal(" " + latestVersion + "\n\n"),
+                        UserDialogText.Localized("Doyouwanttodownloadandinstall")),
+                    UserDialogText.Localized("UpdateAvailable"),
+                    MessageBoxButton.YesNo));
             if (result == CoreMessageBoxResult.Yes)
             {
                 if (PackagingEnvironment.IsAppImage)
@@ -260,7 +270,17 @@ internal partial class AvaloniaCheckForUpdatesService
 
             if (IsNewVersionAvailable(CurrentVersion, latestVersion))
             {
-                var result = await _messageBoxLibrary.DoYouWantToUpdateMessageBoxAsync(CurrentVersion, latestVersion);
+                var result = await _messageBoxLibrary.ShowDialogAsync(UserDialogRequest.Compose(
+                    UserDialogText.Concat(
+                        UserDialogText.Localized("Thereisasoftwareupdateavailable"),
+                        UserDialogText.Literal("\n"),
+                        UserDialogText.Localized("Thecurrentversionis"),
+                        UserDialogText.Literal(" " + CurrentVersion + "\n"),
+                        UserDialogText.Localized("Theupdateversionis"),
+                        UserDialogText.Literal(" " + latestVersion + "\n\n"),
+                        UserDialogText.Localized("Doyouwanttodownloadandinstall")),
+                    UserDialogText.Localized("UpdateAvailable"),
+                    MessageBoxButton.YesNo));
                 if (result == CoreMessageBoxResult.Yes)
                 {
                     if (PackagingEnvironment.IsAppImage)
@@ -277,7 +297,7 @@ internal partial class AvaloniaCheckForUpdatesService
             }
             else
             {
-                await _messageBoxLibrary.ThereIsNoUpdateAvailableMessageBoxAsync(CurrentVersion);
+                await _messageBoxLibrary.ShowAsync(UserDialogRequest.Info(UserDialogText.Concat(UserDialogText.Localized("thereisnoupdateavailable"), UserDialogText.Literal("\n\n"), UserDialogText.Localized("Thecurrentversionis"), UserDialogText.Literal(" " + CurrentVersion)), UserDialogText.Localized("Noupdateavailable")));
             }
         }
         catch (Exception ex)

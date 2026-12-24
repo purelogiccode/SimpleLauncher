@@ -6,9 +6,7 @@ using SimpleLauncher.Avalonia.ViewModels;
 using SimpleLauncher.Core.Interfaces;
 using CoreMessageBoxResult = SimpleLauncher.Core.Models.MessageBoxResult;
 using ILogger = Serilog.ILogger;
-#if WINDOWS
 using SimpleLauncher.Core.Models;
-#endif
 
 namespace SimpleLauncher.Avalonia.Services.ContextMenus;
 
@@ -211,8 +209,13 @@ internal class AvaloniaContextMenuService
             _logger.Debug("[AvaloniaContextMenuService] Context menu action '{Action}' invoked for '{File}'",
                 "DeleteGame", context.FileNameWithExtension);
             context.MainViewModel.StatusText = GetStatusOrFallback("DeletingGame", "Deleting game...");
-            var result =
-                await _messageBox.AreYouSureYouWantToDeleteTheGameMessageBoxAsync(context.FileNameWithExtension);
+            var result = await _messageBox.ShowDialogAsync(UserDialogRequest.Compose(
+                [
+                    UserDialogText.Concat(UserDialogText.Localized("Areyousureyouwanttodeletethefile"),
+                        UserDialogText.Literal(" '" + context.FileNameWithExtension + "'?")),
+                    UserDialogText.Localized("Thisactionwilldelete")
+                ],
+                UserDialogText.Localized("ConfirmDeletion"), MessageBoxButton.YesNo, MessageBoxImage.Question));
             if (result == CoreMessageBoxResult.Yes)
             {
                 await _functions.RemoveFromFavoritesAsync(context);
@@ -227,9 +230,13 @@ internal class AvaloniaContextMenuService
             _logger.Debug("[AvaloniaContextMenuService] Context menu action '{Action}' invoked for '{File}'",
                 "DeleteCoverImage", context.FileNameWithExtension);
             context.MainViewModel.StatusText = GetStatusOrFallback("DeletingCoverImage", "Deleting cover image...");
-            var result =
-                await _messageBox.AreYouSureYouWantToDeleteTheCoverImageMessageBoxAsync(
-                    context.FileNameWithoutExtension);
+            var result = await _messageBox.ShowDialogAsync(UserDialogRequest.Compose(
+                [
+                    UserDialogText.Concat(UserDialogText.Localized("Areyousureyouwanttodeletethecoverimageof"),
+                        UserDialogText.Literal(" '" + context.FileNameWithoutExtension + "'?")),
+                    UserDialogText.Localized("Thisactionwilldelete")
+                ],
+                UserDialogText.Localized("ConfirmDeletion"), MessageBoxButton.YesNo, MessageBoxImage.Question));
             if (result == CoreMessageBoxResult.Yes) await _functions.DeleteCoverImageAsync(context);
         });
 

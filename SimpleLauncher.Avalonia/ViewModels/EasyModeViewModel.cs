@@ -182,7 +182,26 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
                 _logger.Information("EasyMode configuration is unavailable or empty; disabling the Add System window");
                 ErrorMessage = _localization.GetString("FirstRunWizardUnavailable",
                     "Easy Mode is unavailable right now. Skip this step and try again later.");
-                await _messageBox.EasyModeUnavailableMessageBoxAsync();
+                                await _messageBox.ShowAsync(UserDialogRequest.Warning(
+                    UserDialogText.Concat(
+                        UserDialogText.Localized("SimpleLaunchercouldnotaccesstheWebAPIToDownloadTheUpdatedConfiguration"),
+                        UserDialogText.Literal("\n\n"),
+                        UserDialogText.Localized("SimpleLaunchercouldnotaccesstheWebAPIToDownloadTheUpdatedConfiguration2"),
+                        UserDialogText.Literal("\n"),
+                        UserDialogText.Localized("SimpleLaunchercouldnotaccesstheWebAPIToDownloadTheUpdatedConfiguration3"),
+                        UserDialogText.Literal("\n"),
+                        UserDialogText.Localized("SimpleLaunchercouldnotaccesstheWebAPIToDownloadTheUpdatedConfiguration4"),
+                        UserDialogText.Literal("\n\n"),
+                        UserDialogText.Localized("SimpleLaunchercouldnotaccesstheWebAPIToDownloadTheUpdatedConfiguration5"),
+                        UserDialogText.Literal("\n"),
+                        UserDialogText.Localized("SimpleLaunchercouldnotaccesstheWebAPIToDownloadTheUpdatedConfiguration6"),
+                        UserDialogText.Literal("\n"),
+                        UserDialogText.Localized("SimpleLaunchercouldnotaccesstheWebAPIToDownloadTheUpdatedConfiguration7"),
+                        UserDialogText.Literal("\n"),
+                        UserDialogText.Localized("SimpleLaunchercouldnotaccesstheWebAPIToDownloadTheUpdatedConfiguration8"),
+                        UserDialogText.Literal("\n\n"),
+                        UserDialogText.Localized("SimpleLaunchercouldnotaccesstheWebAPIToDownloadTheUpdatedConfiguration9")),
+                    UserDialogText.Localized("EasyModeUnavailable")));
                 // WPF parity: disable all controls when no systems are configured
                 IsContentEnabled = false;
                 return;
@@ -431,7 +450,7 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
                     DownloadStatus =
                         _localization.GetString("ErrorFailedtoaddsystem", "Error: Failed to add system.");
                     ErrorMessage = DownloadStatus;
-                    await _messageBox.AddSystemFailedMessageBoxAsync();
+                    await _messageBox.ShowAsync(BuildAddSystemFailedRequest(null));
                     return;
                 }
 
@@ -454,10 +473,17 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
 
                     DownloadStatus = _localization.GetString("Systemhasbeensuccessfullyadded",
                         "System has been successfully added!");
-                    await _messageBox.SystemAddedMessageBoxAsync(
-                        selectedSystem.SystemName,
-                        resolvedSystemFolder,
-                        resolvedSystemImageFolder);
+                    await _messageBox.ShowAsync(UserDialogRequest.Compose(
+                        [
+                            UserDialogText.Concat(UserDialogText.Localized("Thesystem"),
+                                UserDialogText.Literal(" '" + selectedSystem.SystemName + "' "),
+                                UserDialogText.Localized("hasbeenaddedsuccessfully")),
+                            UserDialogText.Concat(UserDialogText.Localized("PutROMsorISOsforthissysteminside"),
+                                UserDialogText.Literal(" '" + resolvedSystemFolder + "'")),
+                            UserDialogText.Concat(UserDialogText.Localized("Putcoverimagesforthissysteminside"),
+                                UserDialogText.Literal(" '" + resolvedSystemImageFolder + "'."))
+                        ],
+                        UserDialogText.Localized("Info")));
                 }
 
                 // Signal success so the window can close
@@ -473,14 +499,14 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
                 DownloadStatus =
                     $"{_localization.GetString("ErrorFailedtoaddsystem", "Error: Failed to add system.")} {ex.Message}";
                 ErrorMessage = DownloadStatus;
-                await _messageBox.AddSystemFailedMessageBoxAsync(ex.Message);
+                await _messageBox.ShowAsync(BuildAddSystemFailedRequest(ex.Message));
             }
             catch (Exception ex)
             {
                 DownloadStatus = _localization.GetString("ErrorFailedtoaddsystem", "Error: Failed to add system.");
                 ErrorMessage = DownloadStatus;
                 _logger.Error(ex, "Unexpected error adding system");
-                await _messageBox.AddSystemFailedMessageBoxAsync();
+                await _messageBox.ShowAsync(BuildAddSystemFailedRequest(null));
             }
             finally
             {
@@ -781,6 +807,23 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
         }
     }
 
+    private static UserDialogRequest BuildAddSystemFailedRequest(string? details)
+    {
+        var parts = new List<UserDialogText>
+        {
+            UserDialogText.Localized("Therewasanerroradding"),
+            UserDialogText.Localized("Theerrorwasreportedtothedeveloper")
+        };
+        if (!string.IsNullOrEmpty(details))
+        {
+            parts.Add(UserDialogText.Concat(UserDialogText.Localized("ErrorDetails"),
+                UserDialogText.Literal(" " + details)));
+        }
+
+        return UserDialogRequest.Compose(parts, UserDialogText.Localized("Error"),
+            MessageBoxButton.Ok, MessageBoxImage.Error);
+    }
+
     private Task ShowDownloadErrorDialogAsync(string type, EasyModeSystemConfig selectedSystem)
     {
         return type switch
@@ -792,7 +835,7 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
                 or EasyModeManager.DownloadType.ImagePack3 or EasyModeManager.DownloadType.ImagePack4
                 or EasyModeManager.DownloadType.ImagePack5 => _messageBox.ShowImagePackDownloadErrorMessageBoxAsync(
                     selectedSystem),
-            _ => _messageBox.DownloadExtractionFailedMessageBoxAsync()
+            _ => _messageBox.ShowAsync(UserDialogRequest.Compose([UserDialogText.Localized("DownloadorExtractionFailed"), UserDialogText.Localized("GrantSimpleLauncheradministrativeaccess"), UserDialogText.Localized("EnsuretheSimpleLauncherfolder"), UserDialogText.Localized("Youcanalsotemporarilydisableyourantivirussoftware")], UserDialogText.Localized("Error"), MessageBoxButton.Ok, MessageBoxImage.Error))
         };
     }
 

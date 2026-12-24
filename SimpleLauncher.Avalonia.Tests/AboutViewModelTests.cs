@@ -5,6 +5,7 @@ using SimpleLauncher.Avalonia.Services;
 using SimpleLauncher.Avalonia.ViewModels;
 using SimpleLauncher.Core.Interfaces;
 using CoreMessageBoxResult = SimpleLauncher.Core.Models.MessageBoxResult;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -95,12 +96,12 @@ public class AboutViewModelTests : IDisposable
             {
                 Content = new StringContent(AssetsJson("v9.9.9"), Encoding.UTF8, "application/json")
             });
-        messageBox.Setup(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), "9.9.9.0"))
+        messageBox.Setup(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))))
             .ReturnsAsync(CoreMessageBoxResult.Yes);
 
         await vm.CheckForUpdatesCommand.ExecuteAsync(null);
 
-        messageBox.Verify(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), "9.9.9.0"), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("9.9.9.0", StringComparison.Ordinal))), Times.Once);
         messageBox.Verify(m => m.InstallUpdateManuallyMessageBoxAsync(), Times.Once);
         Assert.False(vm.IsCheckingForUpdates);
     }
@@ -123,7 +124,7 @@ public class AboutViewModelTests : IDisposable
         var updateChecker = new AvaloniaCheckForUpdatesService(factory.Object, messageBox.Object, logger.Object,
             new Mock<IApplicationLifetime>().Object, _updaterDir);
         var vm = new AboutViewModel(logger.Object, messageBox.Object, updateChecker);
-        messageBox.Setup(m => m.DoYouWantToUpdateMessageBoxAsync(It.IsAny<string>(), It.IsAny<string>()))
+        messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>()))
             .ReturnsAsync(CoreMessageBoxResult.No);
 
         Assert.True(vm.CheckForUpdatesCommand.CanExecute(null));

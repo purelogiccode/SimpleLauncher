@@ -280,7 +280,7 @@ internal partial class InjectXeniaConfigViewModel : ObservableObject
             }
             else
             {
-                await _messageBox.InjectionFailedGenericMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("Failedtoinjectconfiguration", "Error"));
                 CloseRequested?.Invoke(this, EventArgs.Empty);
             }
         }
@@ -310,7 +310,7 @@ internal partial class InjectXeniaConfigViewModel : ObservableObject
             }
             else
             {
-                await _messageBox.InjectionFailedGenericMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("Failedtoinjectconfiguration", "Error"));
                 CloseRequested?.Invoke(this, EventArgs.Empty);
             }
         }

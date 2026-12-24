@@ -6,6 +6,7 @@ using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.Lifecycle;
 using CheckApplicationControlPolicyService = SimpleLauncher.Core.Services.CheckApplicationControlPolicyService;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Avalonia.Services.GameLauncher;
 
@@ -159,10 +160,10 @@ internal partial class LauncherService
                             else
                             {
                                 // No launchable file found inside the archive
-                                await _messageBox.CustomErrorMessageBoxAsync(
+                                await _messageBox.ShowAsync(UserDialogRequest.Compose(
                                     $"No launchable file was found inside the archive:\n{resolvedFilePath}\n\n" +
                                     "Expected formats: " + string.Join(", ", selectedSystemManager.FileFormatsToLaunch),
-                                    "No Launchable File Found");
+                                    "No Launchable File Found", MessageBoxButton.Ok, MessageBoxImage.Error));
                                 return;
                             }
                         }
@@ -244,9 +245,9 @@ internal partial class LauncherService
                                 // not a bug, keep it out of the bug report service.
                                 _logger.Information("No game file found in mounted CHD for emulator '{Emulator}'",
                                     emulatorName);
-                                await _messageBox.CustomErrorMessageBoxAsync(
+                                await _messageBox.ShowAsync(UserDialogRequest.Compose(
                                     "No suitable game file was found inside the mounted CHD image.",
-                                    "No Game File Found");
+                                    "No Game File Found", MessageBoxButton.Ok, MessageBoxImage.Error));
                                 return;
                             }
 
@@ -288,9 +289,9 @@ internal partial class LauncherService
             {
                 _logger.Debug("EmulatorLocation is null or empty for emulator '{Emulator}'.", emulatorName);
                 _logger.Information("EmulatorLocation is null or empty for emulator '{Emulator}'.", emulatorName);
-                await _messageBox.CustomErrorMessageBoxAsync(
+                await _messageBox.ShowAsync(UserDialogRequest.Compose(
                     _localization.GetString("Noemulatorpathconfigured", "No emulator path configured."),
-                    _localization.GetString("LaunchErrorTitle", "Launch Error"));
+                    _localization.GetString("LaunchErrorTitle", "Launch Error"), MessageBoxButton.Ok, MessageBoxImage.Error));
                 return;
             }
 
@@ -333,7 +334,7 @@ internal partial class LauncherService
                 _logger.Information(msg);
 
                 // Direct, actionable message with the configured path (WPF parity)
-                await _messageBox.EmulatorExecutableNotFoundMessageBoxAsync(emulatorPath);
+                await _messageBox.ShowAsync(UserDialogRequest.Error(UserDialogText.Concat(UserDialogText.Localized("EmulatorExecutableNotFoundDetails1"), UserDialogText.Literal("\n" + emulatorPath + "\n\n"), UserDialogText.Localized("EmulatorExecutableNotFoundDetails2"), UserDialogText.Literal("\n"), UserDialogText.Localized("EmulatorExecutableNotFoundDetails3")), UserDialogText.Localized("EmulatorNotFound")));
                 return;
             }
 
@@ -450,7 +451,7 @@ internal partial class LauncherService
                 {
                     if (CheckApplicationControlPolicyService.IsApplicationControlPolicyBlocked(win32Ex))
                     {
-                        await _messageBox.ApplicationControlPolicyBlockedMessageBoxAsync();
+                        await _messageBox.ShowAsync(UserDialogRequest.Warning(UserDialogText.Concat(UserDialogText.Localized("ApplicationControlPolicyBlockedFile"), UserDialogText.Literal("\n\n"), UserDialogText.Localized("SimpleLaunchercannotperform")), UserDialogText.Localized("SecurityPolicyBlocked")));
                         // Expected user-environment condition (OS policy blocks the emulator): not a bug.
                         _logger.Information(win32Ex, "Application control policy blocked launching emulator");
                         return;
@@ -461,7 +462,7 @@ internal partial class LauncherService
                         // software protection blocks the emulator, bug 71047): not a bug. The
                         // security dialog explains that the OS blocked the file, and the AI
                         // parameter fix cannot help with an OS-level block.
-                        await _messageBox.ApplicationControlPolicyBlockedMessageBoxAsync();
+                        await _messageBox.ShowAsync(UserDialogRequest.Warning(UserDialogText.Concat(UserDialogText.Localized("ApplicationControlPolicyBlockedFile"), UserDialogText.Literal("\n\n"), UserDialogText.Localized("SimpleLaunchercannotperform")), UserDialogText.Localized("SecurityPolicyBlocked")));
                         _logger.Information(win32Ex, "Antivirus software blocked launching emulator");
                         return;
                     }
@@ -484,7 +485,7 @@ internal partial class LauncherService
                         // Expected user-error condition (the file is not a valid executable for
                         // this OS platform): not a bug, don't log as error or offer the AI fix.
                         _logger.Information(win32Ex, "Invalid executable format launching emulator");
-                        await _messageBox.InvalidExecutableFileMessageBoxAsync();
+                        await _messageBox.ShowAsync(UserDialogRequest.Error(UserDialogText.Concat(UserDialogText.Localized("InvalidExecutableFileDetails1"), UserDialogText.Literal("\n\n"), UserDialogText.Localized("InvalidExecutableFileDetails2"), UserDialogText.Literal("\n"), UserDialogText.Localized("InvalidExecutableFileDetails3")), UserDialogText.Localized("InvalidExecutableFile")));
                         return;
                     }
                 }
@@ -492,7 +493,7 @@ internal partial class LauncherService
                 // Genuinely unexpected launch failure: report it (and offer the AI fix).
                 _logger.Error(launchException, "Failed to launch emulator process {EmulatorPath}",
                     resolvedEmulatorPath);
-                await _messageBox.CouldNotLaunchGameMessageBoxAsync(LogFilePath());
+                await _messageBox.CouldNotLaunchGameAsync(LogFilePath(), _logger);
 
                 // Offer the AI parameter fix (ported from the original launcher)
                 await _askAiToFixParameters.ExecuteAsync(

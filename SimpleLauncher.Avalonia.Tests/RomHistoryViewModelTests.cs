@@ -73,7 +73,7 @@ public class RomHistoryViewModelTests
             Assert.Contains("The classic platformer released in 1985.", vm.HistoryText,
                 StringComparison.OrdinalIgnoreCase);
             messageBox.Verify(m => m.NoHistoryXmlOrDatFoundMessageBoxAsync(), Times.Never);
-            messageBox.Verify(m => m.SearchOnlineForRomHistoryMessageBoxAsync(), Times.Never);
+            messageBox.Verify(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>()), Times.Never);
         }
         finally
         {
@@ -91,12 +91,12 @@ public class RomHistoryViewModelTests
         try
         {
             var vm = CreateVm(out var messageBox);
-            messageBox.Setup(m => m.SearchOnlineForRomHistoryMessageBoxAsync()).ReturnsAsync(CoreMessageBoxResult.No);
+            messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(CoreMessageBoxResult.No);
             vm.Initialize("Unknown Game (World).nes", "NES", "Unknown Game");
 
             await vm.LoadRomHistoryAsync();
 
-            messageBox.Verify(m => m.SearchOnlineForRomHistoryMessageBoxAsync(), Times.Once);
+            messageBox.Verify(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>()), Times.Once);
             Assert.Contains("local database", vm.HistoryText, StringComparison.OrdinalIgnoreCase);
         }
         finally
@@ -115,7 +115,7 @@ public class RomHistoryViewModelTests
         try
         {
             var vm = CreateVm(out var messageBox);
-            messageBox.Setup(m => m.SearchOnlineForRomHistoryMessageBoxAsync()).ReturnsAsync(CoreMessageBoxResult.No);
+            messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(CoreMessageBoxResult.No);
             vm.Initialize("game.nes", "NES", "game");
 
             await vm.LoadRomHistoryAsync();
@@ -123,7 +123,7 @@ public class RomHistoryViewModelTests
             // A corrupt database is treated as "no entry" and falls back gracefully
             // instead of throwing to the UI (CORE-29).
             messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("AnerroroccurredwhileloadingROMhistory", "Error", additionalMessageKeys: new[] { "Theerrorwasreportedtothedeveloper" })), Times.Never);
-            messageBox.Verify(m => m.SearchOnlineForRomHistoryMessageBoxAsync(), Times.Once);
+            messageBox.Verify(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>()), Times.Once);
         }
         finally
         {

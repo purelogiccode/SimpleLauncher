@@ -113,7 +113,7 @@ internal class AvaloniaSystemSelectionOrchestratorService
             }
 
             // Validate the selected system's folders/image folder/emulator paths
-            // (WPF DisplaySystemInfoAsync → ListOfErrorsMessageBoxAsync parity).
+            // (WPF DisplaySystemInfoAsync → error-list dialog parity).
             if (_displaySystemInformation is { } displaySystemInformation)
             {
                 var validationResult = displaySystemInformation.ValidateSystemConfiguration(selectedManager);
@@ -127,7 +127,7 @@ internal class AvaloniaSystemSelectionOrchestratorService
                         validationResult.ErrorMessages.Count, systemName);
 
                     if (_messageBox is { } errorListMessageBox)
-                        await errorListMessageBox.ListOfErrorsMessageBoxAsync(errorMessages);
+                        await errorListMessageBox.ShowAsync(UserDialogRequest.Error(UserDialogText.Literal(errorMessages.ToString()), UserDialogText.Localized("Errors")));
                 }
             }
 

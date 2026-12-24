@@ -143,7 +143,7 @@ public sealed class ConversionStrategyCleanupTests : IDisposable
 
         Assert.NotNull(confPath);
         Assert.False(File.Exists(confPath));
-        messageBox.Verify(m => m.CouldNotLaunchThisGameMessageBoxAsync(It.IsAny<string>()), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("SimpleLaunchercouldnotlaunchthisgame", StringComparison.Ordinal))), Times.Once);
     }
 
     [Fact]
@@ -188,6 +188,6 @@ public sealed class ConversionStrategyCleanupTests : IDisposable
         Assert.False(Directory.Exists(extractedDirectory));
         Assert.NotNull(confPath);
         Assert.False(File.Exists(confPath));
-        messageBox.Verify(m => m.CouldNotLaunchThisGameMessageBoxAsync(It.IsAny<string>()), Times.Once);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("SimpleLaunchercouldnotlaunchthisgame", StringComparison.Ordinal))), Times.Once);
     }
 }

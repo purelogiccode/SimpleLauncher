@@ -6,6 +6,7 @@ using SimpleLauncher.Core.Interfaces;
 using WindowsInput;
 using DeviceType = SharpDX.DirectInput.DeviceType;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Core.Services.GamePad;
 
@@ -172,8 +173,8 @@ public class GamePadController : IDisposable
         // Notify user (outside lock to allow async/await)
         if (startException != null)
         {
-            return _messageBoxLibrary.GamePadErrorMessageBoxAsync(
-                PathHelper.ResolveLogFilePath(_configuration));
+            return _messageBoxLibrary.GamePadErrorAsync(
+                PathHelper.ResolveLogFilePath(_configuration), _logger);
         }
 
         return Task.CompletedTask;
@@ -262,8 +263,8 @@ public class GamePadController : IDisposable
         // Notify user (outside lock to allow async/await)
         if (stopException != null)
         {
-            return _messageBoxLibrary.GamePadErrorMessageBoxAsync(
-                PathHelper.ResolveLogFilePath(_configuration));
+            return _messageBoxLibrary.GamePadErrorAsync(
+                PathHelper.ResolveLogFilePath(_configuration), _logger);
         }
 
         return Task.CompletedTask;
@@ -302,8 +303,8 @@ public class GamePadController : IDisposable
         // Notify user (outside lock to allow async/await)
         if (startException != null)
         {
-            return _messageBoxLibrary.GamePadErrorMessageBoxAsync(
-                PathHelper.ResolveLogFilePath(_configuration));
+            return _messageBoxLibrary.GamePadErrorAsync(
+                PathHelper.ResolveLogFilePath(_configuration), _logger);
         }
 
         return Task.CompletedTask;
@@ -335,8 +336,8 @@ public class GamePadController : IDisposable
         // Notify user (outside lock to allow async/await)
         if (stopException != null)
         {
-            return _messageBoxLibrary.GamePadErrorMessageBoxAsync(
-                PathHelper.ResolveLogFilePath(_configuration));
+            return _messageBoxLibrary.GamePadErrorAsync(
+                PathHelper.ResolveLogFilePath(_configuration), _logger);
         }
 
         return Task.CompletedTask;
@@ -599,14 +600,14 @@ public class GamePadController : IDisposable
                                                     $"Exception details: {ex.Message}");
 
                             // Notify user (fire-and-forget inside lock; exception observed via continuation)
-                            _ = _messageBoxLibrary.GamePadErrorMessageBoxAsync(
-                                    PathHelper.ResolveLogFilePath(_configuration))
+                            _ = _messageBoxLibrary.GamePadErrorAsync(
+                                    PathHelper.ResolveLogFilePath(_configuration), _logger)
                                 .ContinueWith(static (t, state) =>
                                 {
                                     if (t.IsFaulted)
                                     {
                                         (state as ILogger)?.Error(t.Exception,
-                                            "Error showing GamePadErrorMessageBoxAsync");
+                                            "Error showing GamePadErrorAsync");
                                     }
                                 }, _logger, TaskContinuationOptions.OnlyOnFaulted);
                         }

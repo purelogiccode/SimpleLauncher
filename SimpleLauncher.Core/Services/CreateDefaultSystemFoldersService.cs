@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.CheckPaths;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Core.Services;
 
@@ -48,7 +49,7 @@ public static class CreateDefaultSystemFoldersService
                     logErrors.Error(ex, "Error creating the primary system folder");
 
                     // Notify user
-                    await messageBox.FolderCreationFailedMessageBoxAsync();
+                    await messageBox.ShowAsync(UserDialogRequest.Compose([UserDialogText.Localized("SimpleLauncherfailedtocreatethe"), UserDialogText.Localized("GrantSimpleLauncheradministrative"), UserDialogText.Localized("Youcanalsotemporarilydisableyourantivirussoftware"), UserDialogText.Localized("EnsurethattheSimpleLauncherfolderislocatedinawritable")], UserDialogText.Localized("Info")));
                 }
             }
 
@@ -64,7 +65,7 @@ public static class CreateDefaultSystemFoldersService
                     logErrors.Error(ex, "Error creating the primary image folder");
 
                     // Notify user
-                    await messageBox.FolderCreationFailedMessageBoxAsync();
+                    await messageBox.ShowAsync(UserDialogRequest.Compose([UserDialogText.Localized("SimpleLauncherfailedtocreatethe"), UserDialogText.Localized("GrantSimpleLauncheradministrative"), UserDialogText.Localized("Youcanalsotemporarilydisableyourantivirussoftware"), UserDialogText.Localized("EnsurethattheSimpleLauncherfolderislocatedinawritable")], UserDialogText.Localized("Info")));
                 }
             }
 
@@ -83,7 +84,7 @@ public static class CreateDefaultSystemFoldersService
                     logErrors.Error(ex, $"Error creating the {folder} folder.");
 
                     // Notify user
-                    await messageBox.FolderCreationFailedMessageBoxAsync();
+                    await messageBox.ShowAsync(UserDialogRequest.Compose([UserDialogText.Localized("SimpleLauncherfailedtocreatethe"), UserDialogText.Localized("GrantSimpleLauncheradministrative"), UserDialogText.Localized("Youcanalsotemporarilydisableyourantivirussoftware"), UserDialogText.Localized("EnsurethattheSimpleLauncherfolderislocatedinawritable")], UserDialogText.Localized("Info")));
                 }
             }
         }
@@ -95,7 +96,7 @@ public static class CreateDefaultSystemFoldersService
             logErrors.Error(ex, contextMessage);
 
             // Notify user
-            await messageBox.FolderCreationFailedMessageBoxAsync();
+            await messageBox.ShowAsync(UserDialogRequest.Compose([UserDialogText.Localized("SimpleLauncherfailedtocreatethe"), UserDialogText.Localized("GrantSimpleLauncheradministrative"), UserDialogText.Localized("Youcanalsotemporarilydisableyourantivirussoftware"), UserDialogText.Localized("EnsurethattheSimpleLauncherfolderislocatedinawritable")], UserDialogText.Localized("Info")));
 
             throw;
         }

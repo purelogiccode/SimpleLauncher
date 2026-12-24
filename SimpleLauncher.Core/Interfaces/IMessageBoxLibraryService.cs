@@ -1,4 +1,3 @@
-using System.Text;
 using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Core.Interfaces;
@@ -10,82 +9,6 @@ namespace SimpleLauncher.Core.Interfaces;
 /// </summary>
 public interface IMessageBoxLibraryService : IUserDialogService
 {
-    /// <summary>
-    ///     Displays an informational message that the specified game is already in favorites.
-    /// </summary>
-    /// <param name="fileNameWithExtension">The file name with extension of the game file.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task GameIsAlreadyInFavoritesMessageBoxAsync(string fileNameWithExtension);
-
-    /// <summary>
-    ///     Displays a success message confirming a file was deleted.
-    /// </summary>
-    /// <param name="fileNameWithExtension">The file name with extension of the game file.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FileSuccessfullyDeletedMessageBoxAsync(string fileNameWithExtension);
-
-    /// <summary>
-    ///     Displays an error message when a file could not be deleted.
-    /// </summary>
-    /// <param name="fileNameWithExtension">The file name with extension of the game file.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FileCouldNotBeDeletedMessageBoxAsync(string fileNameWithExtension);
-
-    /// <summary>
-    ///     Displays an info message when a file no longer exists on disk and the game list will be refreshed.
-    /// </summary>
-    /// <param name="fileNameWithExtension">The file name with extension of the game file.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FileNoLongerExistsMessageBoxAsync(string fileNameWithExtension);
-
-    /// <summary>
-    ///     Displays an error message when a game fails to launch, with an option to open the error log.
-    /// </summary>
-    /// <param name="logPath">The full path to the log file, if available.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ErrorLaunchingGameMessageBoxAsync(string? logPath);
-
-    /// <summary>
-    ///     Displays a success message confirming a file was added to favorites.
-    /// </summary>
-    /// <param name="fileNameWithoutExtension">The file name without extension of the game file.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FileAddedToFavoritesMessageBoxAsync(string fileNameWithoutExtension);
-
-    /// <summary>
-    ///     Displays a success message confirming a file was removed from favorites.
-    /// </summary>
-    /// <param name="fileNameWithoutExtension">The file name without extension of the game file.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FileRemovedFromFavoritesMessageBoxAsync(string fileNameWithoutExtension);
-
-    /// <summary>
-    ///     Displays an error when a specific game could not be launched, with an option to open the error log.
-    /// </summary>
-    /// <param name="logPath">The full path to the log file, if available.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task CouldNotLaunchThisGameMessageBoxAsync(string? logPath);
-
-    /// <summary>
-    ///     Displays a warning that a protocol handler for the specified protocol is not registered.
-    /// </summary>
-    /// <param name="protocol">The protocol name that is not registered.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ProtocolHandlerNotRegisteredMessageBoxAsync(string protocol);
-
-    /// <summary>
-    ///     Displays an error stating that the configured emulator executable was not found on disk.
-    /// </summary>
-    /// <param name="configuredPath">The emulator path as configured in the system settings.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task EmulatorExecutableNotFoundMessageBoxAsync(string configuredPath);
-
-    /// <summary>
-    ///     Displays an error stating that the file is not a valid executable for the current OS platform.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task InvalidExecutableFileMessageBoxAsync();
-
     /// <summary>
     ///     Displays an error when loading parameters.md fails, with an option to reinstall the application.
     /// </summary>
@@ -142,13 +65,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task SystemXmlIsCorruptedMessageBoxAsync(string? logPath);
 
     /// <summary>
-    ///     Displays an error when a game could not be launched, with an option to open the error log.
-    /// </summary>
-    /// <param name="logPath">The full path to the log file, if available.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task WouldYouLikeToOpenTheLogMessageBoxAsync(string? logPath);
-
-    /// <summary>
     ///     Displays an error during update installation, with an option to open the GitHub releases page.
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
@@ -167,23 +83,11 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task ExtractionFailedMessageBoxAsync();
 
     /// <summary>
-    ///     Displays a warning that the selected file must be a compressed archive (7z, zip, or rar) for extraction.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FileNeedToBeCompressedMessageBoxAsync();
-
-    /// <summary>
     ///     Displays an error when a downloaded file is locked, with an option to open the temp folder.
     /// </summary>
     /// <param name="tempFolderPath">The path of the temporary folder involved in the operation.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task FileIsLockedMessageBoxAsync(string? tempFolderPath);
-
-    /// <summary>
-    ///     Displays an error message when download or extraction of a file fails.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task DownloadExtractionFailedMessageBoxAsync();
 
     /// <summary>
     ///     Displays an emulator download error with an option to open the emulator download page.
@@ -207,182 +111,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task ShowImagePackDownloadErrorMessageBoxAsync(EasyModeSystemConfig selectedSystem);
 
     /// <summary>
-    ///     Displays a confirmation prompt asking whether to remove all play history.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation, resulting in the user's selection.</returns>
-    Task<MessageBoxResult> ReallyWantToRemoveAllPlayHistoryMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message confirming a system was added, with folder paths for ROMs and cover images.
-    /// </summary>
-    /// <param name="systemName">The name of the system that was added.</param>
-    /// <param name="resolvedSystemFolder">The resolved path of the system folder.</param>
-    /// <param name="resolvedSystemImageFolder">The resolved path of the system image folder.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task SystemAddedMessageBoxAsync(string systemName, string resolvedSystemFolder, string resolvedSystemImageFolder);
-
-    /// <summary>
-    ///     Displays an error message when adding a system fails, with optional error details.
-    /// </summary>
-    /// <param name="details">Optional additional details about the failure.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task AddSystemFailedMessageBoxAsync(string? details = null);
-
-    /// <summary>
-    ///     Displays a prompt asking whether to delete a favorite entry when the game file no longer exists.
-    /// </summary>
-    /// <param name="filePath">The full path to the game file.</param>
-    /// <returns>A task representing the asynchronous operation, resulting in the user's selection.</returns>
-    Task<MessageBoxResult> FavoriteFileDoesNotExistAskToDeleteMessageBoxAsync(string filePath);
-
-    /// <summary>
-    ///     Displays an informational message that a specific emulator name is required because related data was provided.
-    /// </summary>
-    /// <param name="i">The 1-based index of the emulator.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task EmulatorNameRequiredMessageBoxAsync(int i);
-
-    /// <summary>
-    ///     Displays an informational message that the emulator name must be unique.
-    /// </summary>
-    /// <param name="emulatorName">The name of the emulator.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task EmulatorNameMustBeUniqueMessageBoxAsync(string emulatorName);
-
-    /// <summary>
-    ///     Displays an error message listing invalid characters found in the system name.
-    /// </summary>
-    /// <param name="invalidChars">The characters that are not allowed.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task InvalidSystemNameCharactersMessageBoxAsync(string invalidChars);
-
-    /// <summary>
-    ///     Displays an error message listing invalid characters found in the system folder name.
-    /// </summary>
-    /// <param name="invalidChars">The characters that are not allowed.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task InvalidFolderCharactersMessageBoxAsync(string invalidChars);
-
-    /// <summary>
-    ///     Displays an error message when creating system folders fails, with troubleshooting suggestions.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FolderCreationFailedMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error when the gamepad controller encounters an error, with an option to open the error log.
-    /// </summary>
-    /// <param name="logPath">The full path to the log file, if available.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task GamePadErrorMessageBoxAsync(string? logPath);
-
-    /// <summary>
-    ///     Displays an error when a game could not be launched, with troubleshooting tips and an option to open the error log.
-    /// </summary>
-    /// <param name="logPath">The full path to the log file, if available.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task CouldNotLaunchGameMessageBoxAsync(string? logPath);
-
-    /// <summary>
-    ///     Displays an error when a game fails to launch, with an option to open the error log.
-    /// </summary>
-    /// <param name="logPath">The full path to the log file, if available.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ThereWasAnErrorLaunchingThisGameMessageBoxAsync(string? logPath);
-
-    /// <summary>
-    ///     Displays an error when a batch file fails to execute, with error details and an option to open the error log.
-    /// </summary>
-    /// <param name="batchFilePath">The full path to the batch file that failed to execute.</param>
-    /// <param name="errorDetail">The error details or message produced by the failing batch file.</param>
-    /// <param name="logPath">The full path to the log file, if available.</param>
-    /// <param name="exitCode">The exit code returned by the process, if available.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task BatchFileFailedMessageBoxAsync(string batchFilePath, string errorDetail, string? logPath,
-        int? exitCode = null);
-
-    /// <summary>
-    ///     Displays a warning listing missing paths referenced by a batch file, with an option to continue.
-    /// </summary>
-    /// <param name="missingPaths">The list of file paths that are missing.</param>
-    /// <returns>A task representing the asynchronous operation, resulting in a value indicating the user's response.</returns>
-    Task<bool> BatchFilePathsMissingMessageBoxAsync(IList<string> missingPaths);
-
-    /// <summary>
-    ///     Displays a prompt asking whether to search online for ROM history when none is found locally.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation, resulting in the user's selection.</returns>
-    Task<MessageBoxResult> SearchOnlineForRomHistoryMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a success message confirming a system was deleted.
-    /// </summary>
-    /// <param name="selectedSystemName">The name of the system that was deleted.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task SystemHasBeenDeletedMessageBoxAsync(string selectedSystemName);
-
-    /// <summary>
-    ///     Displays a confirmation prompt asking whether to delete the selected system.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation, resulting in the user's selection.</returns>
-    Task<MessageBoxResult> AreYouSureDoYouWantToDeleteThisSystemMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a confirmation prompt asking whether to permanently delete a game file.
-    /// </summary>
-    /// <param name="fileNameWithExtension">The file name with extension of the game file.</param>
-    /// <returns>A task representing the asynchronous operation, resulting in the user's selection.</returns>
-    Task<MessageBoxResult> AreYouSureYouWantToDeleteTheGameMessageBoxAsync(string fileNameWithExtension);
-
-    /// <summary>
-    ///     Displays a confirmation prompt asking whether to permanently delete a game's cover image.
-    /// </summary>
-    /// <param name="fileNameWithoutExtension">The file name without extension of the game file.</param>
-    /// <returns>A task representing the asynchronous operation, resulting in the user's selection.</returns>
-    Task<MessageBoxResult> AreYouSureYouWantToDeleteTheCoverImageMessageBoxAsync(string fileNameWithoutExtension);
-
-    /// <summary>
-    ///     Displays a prompt asking whether to save a report with the current results.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation, resulting in the user's selection.</returns>
-    Task<MessageBoxResult> WouldYouLikeToSaveAReportMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a prompt asking whether to restore a backup when system.xml is missing.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation, resulting in the user's selection.</returns>
-    Task<MessageBoxResult> WouldYouLikeToRestoreTheLastBackupMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a warning message about an invalid system configuration.
-    /// </summary>
-    /// <param name="errorMessage">The error message to display.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task InvalidSystemConfigurationMessageBoxAsync(string errorMessage);
-
-    /// <summary>
-    ///     Displays a list of validation errors for a system configuration.
-    /// </summary>
-    /// <param name="errorMessages">The accumulated error messages to display.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ListOfErrorsMessageBoxAsync(StringBuilder errorMessages);
-
-    /// <summary>
-    ///     Displays an informational message that no update is available, showing the current version.
-    /// </summary>
-    /// <param name="currentVersion">The currently installed version of the application.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ThereIsNoUpdateAvailableMessageBoxAsync(string currentVersion);
-
-    /// <summary>
-    ///     Displays a prompt asking whether to download and install an available update.
-    /// </summary>
-    /// <param name="currentVersion">The currently installed version of the application.</param>
-    /// <param name="latestVersion">The latest available version of the application.</param>
-    /// <returns>A task representing the asynchronous operation, resulting in the user's selection.</returns>
-    Task<MessageBoxResult> DoYouWantToUpdateMessageBoxAsync(string currentVersion, string latestVersion);
-
-    /// <summary>
     ///     Displays an error when required files are missing, with an option to reinstall the application.
     /// </summary>
     /// <param name="fileList">The list of missing required files.</param>
@@ -390,38 +118,10 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task HandleMissingRequiredFilesMessageBoxAsync(string fileList);
 
     /// <summary>
-    ///     Displays an error message when saving the system configuration fails.
-    /// </summary>
-    /// <param name="details">Optional additional details about the failure.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task SaveSystemFailedMessageBoxAsync(string? details = null);
-
-    /// <summary>
-    ///     Displays a security warning when a potential path manipulation (Zip Slip) is detected in an archive.
-    /// </summary>
-    /// <param name="archivePath">The path of the archive file involved in the operation.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task PotentialPathManipulationDetectedMessageBoxAsync(string archivePath);
-
-    /// <summary>
-    ///     Displays a warning when choosing or copying a sound file fails.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ErrorSettingSoundFileMessageBoxAsync();
-
-    /// <summary>
     ///     Displays an error message when saving settings fails.
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task FailedToSaveSettingsMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error when a game file path is invalid, with troubleshooting suggestions and an option to open the
-    ///     error log.
-    /// </summary>
-    /// <param name="logPath">The full path to the log file, if available.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FilePathIsInvalidMessageBoxAsync(string? logPath);
 
     /// <summary>
     ///     Displays an error when mounting a file fails, with an option to download Dokan if needed.
@@ -437,44 +137,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task DokanDriverNotInstalledMessageBoxAsync();
 
     /// <summary>
-    ///     Displays a prompt when a game is not supported by RetroAchievements, with an option to open the global window.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation, resulting in the user's selection.</returns>
-    Task<MessageBoxResult> GameNotSupportedByRetroAchievementsMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a warning about high memory usage when setting a very high number of games per page in Grid mode.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation, resulting in the user's selection.</returns>
-    Task<MessageBoxResult> WarnUserAboutMemoryConsumptionMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a configuration warning when Group Files by Folder is enabled without a compatible emulator.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation, resulting in the user's selection.</returns>
-    Task<MessageBoxResult> GroupByFolderWarningMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a warning that the specified emulator's path is required.
-    /// </summary>
-    /// <param name="emulatorNumber">The 1-based emulator number whose path is required.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task EmulatorLocationRequiredMessageBoxAsync(int emulatorNumber);
-
-    /// <summary>
-    ///     Displays a warning when Easy Mode is unavailable due to Web API access issues, with troubleshooting suggestions.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task EasyModeUnavailableMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a prompt asking whether to scan the game path for RetroAchievements
-    ///     compatibility when no hash scan result exists for the selected system.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation, resulting in the user's selection.</returns>
-    Task<MessageBoxResult> ScanGamePathForRetroAchievementsMessageBoxAsync();
-
-    /// <summary>
     ///     Displays an error when file extraction fails after download, with an option to open the temp folder.
     /// </summary>
     /// <param name="tempFolderPath">The path of the temporary folder involved in the operation.</param>
@@ -487,24 +149,6 @@ public interface IMessageBoxLibraryService : IUserDialogService
     /// <param name="tempFolderPath">The path of the temporary folder involved in the operation.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task ShowDownloadFileLockedMessageBoxAsync(string tempFolderPath);
-
-    /// <summary>
-    ///     Displays a confirmation dialog asking whether to cancel processing and close.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation, resulting in the user's selection.</returns>
-    Task<MessageBoxResult> DoYouWantToCancelAndCloseMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays a warning when an application control policy blocks a file or link.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task ApplicationControlPolicyBlockedMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when system.xml is locked or inaccessible by another process.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FileSystemXmlIsLockedMessageBoxAsync();
 
     /// <summary>
     ///     Displays a warning when PCSX2 configuration injection fails due to permission issues.
@@ -538,65 +182,9 @@ public interface IMessageBoxLibraryService : IUserDialogService
     Task GeolithDoesNotSupportCompressedFilesMessageBoxAsync();
 
     /// <summary>
-    ///     Displays a RetroArch parameter issue with troubleshooting tips and an option to open the error log.
-    /// </summary>
-    /// <param name="logPath">The full path to the log file, if available.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task RetroArchParameterIssueMessageBoxAsync(string? logPath);
-
-    /// <summary>
     ///     Displays a warning when Azahar configuration injection fails due to permission issues.
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task AzaharConfigurationInjectionPermissionErrorMessageBoxAsync();
 
-    /// <summary>
-    ///     Displays a generic error message when configuration injection fails.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task InjectionFailedGenericMessageBoxAsync();
-
-    /// <summary>
-    ///     Displays an error message when copying the system image fails.
-    /// </summary>
-    /// <param name="errorMessage">The error message to display.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task FailedToCopySystemImageMessageBoxAsync(string errorMessage);
-
-    /// <summary>
-    ///     Displays a generic warning message with the specified message text.
-    /// </summary>
-    /// <param name="message">The message text to display.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task WarningMessageBoxAsync(string message);
-
-    /// <summary>
-    ///     Displays a custom error message with the specified message and title.
-    /// </summary>
-    /// <param name="message">The message text to display.</param>
-    /// <param name="title">The title of the message box.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task CustomErrorMessageBoxAsync(string message, string title);
-
-    /// <summary>
-    ///     Displays a custom yes/no question dialog and returns the user's response.
-    /// </summary>
-    /// <param name="title">The title of the message box.</param>
-    /// <param name="message">The message text to display.</param>
-    /// <returns>A task representing the asynchronous operation, resulting in a value indicating the user's response.</returns>
-    Task<bool> CustomQuestionMessageBoxAsync(string title, string message);
-
-    /// <summary>
-    ///     Displays a custom informational message box with the specified message and title.
-    /// </summary>
-    /// <param name="title">The title of the message box.</param>
-    /// <param name="message">The message text to display.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    Task CustomInfoMessageBoxAsync(string title, string message);
-
-    /// <summary>
-    ///     Displays a question dialog asking whether 'Simple Launcher AI' should suggest correct parameters for the emulator.
-    /// </summary>
-    /// <returns>A task representing the asynchronous operation, resulting in a value indicating the user's response.</returns>
-    Task<bool> AskAiToFixParametersMessageBoxAsync();
 }

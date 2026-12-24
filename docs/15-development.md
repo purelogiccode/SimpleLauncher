@@ -331,15 +331,21 @@ script renames it to `SimpleLauncher.exe`.
   play-history, system manager, system configuration writer, Edit System backup, and legacy
   migrator accept an injected store for hermetic tests; `UnifiedSettingsDatabaseStore` is the
   only direct SQLite caller (architecture-guarded).
-  `IUserDialogService`/`UserDialogRequest` (`Core/Interfaces`, `Core/Models`) is the keyed dialog
-  contract: callers pass localization keys, button/icon choices, optional extra paragraphs and
-  format arguments, and the Avalonia adapter resolves them from the JSON packs through
+  `IUserDialogService`/`UserDialogRequest`/`UserDialogText` (`Core/Interfaces`, `Core/Models`) is
+  the keyed dialog contract: callers pass localization keys, button/icon choices, optional extra
+  paragraphs and format arguments, or compose dynamic messages from localized and literal text
+  (`UserDialogText.Localized`, `.Literal`, `.Concat`) and raw runtime text via `UserDialogRequest`
+  factories, and the Avalonia adapter resolves them from the JSON packs through
   `MessageBoxLibraryService`. Context-menu media/browser errors, extraction/disk-space notices,
   ISO execution-policy warnings, emulator configuration injection results, editor validation
-  prompts, search/stats errors, and the remaining pure parameterless notifications now use keyed
-  requests; `UserDialogRequest` compares by value for callers/tests. Legacy parameterized and
-  workflow helpers remain on `IMessageBoxLibraryService` while call sites migrate.
-  `DetectMissingResourceStringsTests` also scans keyed request keys.
+  prompts, search/stats errors, the pure parameterless notifications, parameterized/dynamic
+  notices and confirmations now use keyed/composed requests; `UserDialogRequest` compares by value
+  for callers/tests. Launch-error dialogs and their optional open-log workflow live in
+  `Core/Services/Dialogs/LaunchErrorDialogCoordinator.cs` over `IUserDialogService`, keeping the
+  dialog adapter free of process-launch side effects. The remaining 28 helpers on
+  `IMessageBoxLibraryService` are compact UI-side-effect workflows (external URLs, reinstall/quit,
+  process prompts) that migrate incrementally. `DetectMissingResourceStringsTests` scans both
+  keyed request factories and `UserDialogText.Localized` keys for missing resource strings.
   `GamePadController` defers Windows XInput/DirectInput hardware initialization until
   `StartAsync`, so resolving the DI graph or constructing test doubles never probes or acquires a
   gamepad.

@@ -3,6 +3,7 @@ using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.CheckPaths;
 using SimpleLauncher.Core.Services.InjectEmulatorConfig;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Avalonia.Services.GameLauncher;
 
@@ -175,7 +176,7 @@ internal sealed class EmulatorExitAnalyzer
                 if (selectedEmulatorManager.ReceiveANotificationOnEmulatorError)
                 {
                     await _messageBox.ShowAsync(UserDialogRequest.Error("RetroArchSpecialCharactersInPath1", "Error", additionalMessageKeys: ["RetroArchSpecialCharactersInPath2", "RetroArchSpecialCharactersInPath3"]));
-                    await _messageBox.WouldYouLikeToOpenTheLogMessageBoxAsync(LogFilePath());
+                    await _messageBox.WouldYouLikeToOpenTheLogAsync(LogFilePath(), _logger);
                     await _askAiToFixParameters.ExecuteAsync(
                         selectedSystemManager, selectedEmulatorManager, loadingStateProvider);
                 }
@@ -199,7 +200,7 @@ internal sealed class EmulatorExitAnalyzer
 
                 if (selectedEmulatorManager.ReceiveANotificationOnEmulatorError)
                 {
-                    await _messageBox.RetroArchParameterIssueMessageBoxAsync(LogFilePath());
+                    await _messageBox.RetroArchParameterIssueAsync(LogFilePath(), _logger);
                     await _askAiToFixParameters.ExecuteAsync(
                         selectedSystemManager, selectedEmulatorManager, loadingStateProvider);
                 }
@@ -225,7 +226,7 @@ internal sealed class EmulatorExitAnalyzer
                 if (selectedEmulatorManager.ReceiveANotificationOnEmulatorError)
                 {
                     await _messageBox.MameRomSetErrorMessageBoxAsync();
-                    await _messageBox.WouldYouLikeToOpenTheLogMessageBoxAsync(LogFilePath());
+                    await _messageBox.WouldYouLikeToOpenTheLogAsync(LogFilePath(), _logger);
                     await _askAiToFixParameters.ExecuteAsync(selectedSystemManager, selectedEmulatorManager,
                         loadingStateProvider);
                 }
@@ -256,7 +257,7 @@ internal sealed class EmulatorExitAnalyzer
                 if (selectedEmulatorManager.ReceiveANotificationOnEmulatorError)
                 {
                     await _messageBox.MameUnknownSystemErrorMessageBoxAsync();
-                    await _messageBox.WouldYouLikeToOpenTheLogMessageBoxAsync(LogFilePath());
+                    await _messageBox.WouldYouLikeToOpenTheLogAsync(LogFilePath(), _logger);
 
                     var launchFailureContext = BuildMameLaunchFailureContext(exitCode, stdout, stderr, mameDiagnosis);
                     await _askAiToFixParameters.ExecuteAsync(selectedSystemManager, selectedEmulatorManager,
@@ -279,7 +280,7 @@ internal sealed class EmulatorExitAnalyzer
                 if (selectedEmulatorManager.ReceiveANotificationOnEmulatorError)
                 {
                     await _messageBox.MameUnableToLoadImageMessageBoxAsync();
-                    await _messageBox.WouldYouLikeToOpenTheLogMessageBoxAsync(LogFilePath());
+                    await _messageBox.WouldYouLikeToOpenTheLogAsync(LogFilePath(), _logger);
                     await _askAiToFixParameters.ExecuteAsync(selectedSystemManager, selectedEmulatorManager,
                         loadingStateProvider);
                 }
@@ -318,7 +319,7 @@ internal sealed class EmulatorExitAnalyzer
 
             if (selectedEmulatorManager.ReceiveANotificationOnEmulatorError)
             {
-                await _messageBox.CouldNotLaunchGameMessageBoxAsync(LogFilePath());
+                await _messageBox.CouldNotLaunchGameAsync(LogFilePath(), _logger);
                 await _askAiToFixParameters.ExecuteAsync(
                     selectedSystemManager, selectedEmulatorManager, loadingStateProvider);
             }
@@ -340,7 +341,7 @@ internal sealed class EmulatorExitAnalyzer
 
             if (selectedEmulatorManager.ReceiveANotificationOnEmulatorError)
             {
-                await _messageBox.CouldNotLaunchGameMessageBoxAsync(LogFilePath());
+                await _messageBox.CouldNotLaunchGameAsync(LogFilePath(), _logger);
                 await _askAiToFixParameters.ExecuteAsync(
                     selectedSystemManager, selectedEmulatorManager, loadingStateProvider);
             }
@@ -363,7 +364,7 @@ internal sealed class EmulatorExitAnalyzer
 
             if (selectedEmulatorManager.ReceiveANotificationOnEmulatorError)
             {
-                await _messageBox.CouldNotLaunchGameMessageBoxAsync(LogFilePath());
+                await _messageBox.CouldNotLaunchGameAsync(LogFilePath(), _logger);
             }
 
             return;
@@ -389,7 +390,7 @@ internal sealed class EmulatorExitAnalyzer
 
             if (selectedEmulatorManager.ReceiveANotificationOnEmulatorError)
             {
-                await _messageBox.CouldNotLaunchGameMessageBoxAsync(LogFilePath());
+                await _messageBox.CouldNotLaunchGameAsync(LogFilePath(), _logger);
             }
 
             return;
@@ -408,7 +409,7 @@ internal sealed class EmulatorExitAnalyzer
 
         if (selectedEmulatorManager.ReceiveANotificationOnEmulatorError)
         {
-            await _messageBox.CouldNotLaunchGameMessageBoxAsync(LogFilePath());
+            await _messageBox.CouldNotLaunchGameAsync(LogFilePath(), _logger);
             await _askAiToFixParameters.ExecuteAsync(
                 selectedSystemManager, selectedEmulatorManager, loadingStateProvider);
         }

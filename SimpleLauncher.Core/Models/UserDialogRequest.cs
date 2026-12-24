@@ -148,6 +148,81 @@ public sealed record UserDialogRequest
     }
 
     /// <summary>
+    ///     Creates an informational dialog request from composed localized/literal text.
+    /// </summary>
+    /// <param name="message">The message paragraph.</param>
+    /// <param name="title">The dialog title.</param>
+    /// <param name="additionalMessageParts">Optional extra paragraphs appended after the message.</param>
+    /// <returns>The dialog request.</returns>
+    public static UserDialogRequest Info(UserDialogText message, UserDialogText title,
+        IReadOnlyList<UserDialogText>? additionalMessageParts = null)
+    {
+        return ComposeWithAdditional(message, title, MessageBoxButton.Ok, MessageBoxImage.Information,
+            additionalMessageParts);
+    }
+
+    /// <summary>
+    ///     Creates a warning dialog request from composed localized/literal text.
+    /// </summary>
+    /// <param name="message">The message paragraph.</param>
+    /// <param name="title">The dialog title.</param>
+    /// <param name="additionalMessageParts">Optional extra paragraphs appended after the message.</param>
+    /// <returns>The dialog request.</returns>
+    public static UserDialogRequest Warning(UserDialogText message, UserDialogText title,
+        IReadOnlyList<UserDialogText>? additionalMessageParts = null)
+    {
+        return ComposeWithAdditional(message, title, MessageBoxButton.Ok, MessageBoxImage.Warning,
+            additionalMessageParts);
+    }
+
+    /// <summary>
+    ///     Creates an error dialog request from composed localized/literal text.
+    /// </summary>
+    /// <param name="message">The message paragraph.</param>
+    /// <param name="title">The dialog title.</param>
+    /// <param name="additionalMessageParts">Optional extra paragraphs appended after the message.</param>
+    /// <returns>The dialog request.</returns>
+    public static UserDialogRequest Error(UserDialogText message, UserDialogText title,
+        IReadOnlyList<UserDialogText>? additionalMessageParts = null)
+    {
+        return ComposeWithAdditional(message, title, MessageBoxButton.Ok, MessageBoxImage.Error,
+            additionalMessageParts);
+    }
+
+    /// <summary>
+    ///     Creates a question dialog request from composed localized/literal text.
+    /// </summary>
+    /// <param name="message">The message paragraph.</param>
+    /// <param name="title">The dialog title.</param>
+    /// <param name="buttons">Buttons displayed by the dialog.</param>
+    /// <param name="additionalMessageParts">Optional extra paragraphs appended after the message.</param>
+    /// <returns>The dialog request.</returns>
+    public static UserDialogRequest Question(UserDialogText message, UserDialogText title,
+        MessageBoxButton buttons = MessageBoxButton.YesNo,
+        IReadOnlyList<UserDialogText>? additionalMessageParts = null)
+    {
+        return ComposeWithAdditional(message, title, buttons, MessageBoxImage.Question, additionalMessageParts);
+    }
+
+    /// <summary>
+    ///     Creates a dialog request from raw runtime message and title text (for example an
+    ///     exception detail or user-entered value) without localization lookups.
+    /// </summary>
+    /// <param name="message">The literal message text.</param>
+    /// <param name="title">The literal dialog title.</param>
+    /// <param name="buttons">Buttons displayed by the dialog.</param>
+    /// <param name="image">Icon displayed by the dialog.</param>
+    /// <returns>The dialog request.</returns>
+    public static UserDialogRequest Compose(
+        string message,
+        string title,
+        MessageBoxButton buttons = MessageBoxButton.Ok,
+        MessageBoxImage image = MessageBoxImage.Information)
+    {
+        return Compose(UserDialogText.Literal(message), UserDialogText.Literal(title), buttons, image);
+    }
+
+    /// <summary>
     ///     Creates a dialog request from explicitly composed localized/literal message paragraphs and title.
     /// </summary>
     /// <param name="messageParts">Message paragraphs joined with blank lines when shown.</param>
@@ -227,6 +302,31 @@ public sealed record UserDialogRequest
         foreach (var part in MessageParts)
             hash.Add(part);
         return hash.ToHashCode();
+    }
+
+    private static UserDialogRequest ComposeWithAdditional(
+        UserDialogText message,
+        UserDialogText title,
+        MessageBoxButton buttons,
+        MessageBoxImage image,
+        IReadOnlyList<UserDialogText>? additionalMessageParts)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(title);
+
+        if (additionalMessageParts is null || additionalMessageParts.Count == 0)
+            return new UserDialogRequest(([message], title), buttons, image);
+
+        var parts = new UserDialogText[1 + additionalMessageParts.Count];
+        parts[0] = message;
+        for (var index = 0; index < additionalMessageParts.Count; index++)
+        {
+            parts[index + 1] = additionalMessageParts[index] ??
+                               throw new ArgumentException("Message paragraphs cannot be null.",
+                                   nameof(additionalMessageParts));
+        }
+
+        return new UserDialogRequest((parts, title), buttons, image);
     }
 
     private static (IReadOnlyList<UserDialogText> Messages, UserDialogText Title) BuildKeyedParts(

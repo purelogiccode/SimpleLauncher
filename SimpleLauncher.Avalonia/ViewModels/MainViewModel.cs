@@ -1126,7 +1126,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
                     return;
                 }
 
-                var result = await _messageBox.ScanGamePathForRetroAchievementsMessageBoxAsync();
+                var result = await _messageBox.ShowDialogAsync(UserDialogRequest.Question("WeNeedToScanYourGamePath", "RetroAchievements"));
                 if (result != MessageBoxResult.Yes)
                 {
                     // User cancelled: do not filter the list of games

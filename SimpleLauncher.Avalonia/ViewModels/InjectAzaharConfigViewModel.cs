@@ -192,7 +192,7 @@ internal partial class InjectAzaharConfigViewModel : ObservableObject
             }
             else
             {
-                await _messageBox.InjectionFailedGenericMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("Failedtoinjectconfiguration", "Error"));
                 CloseRequested?.Invoke(this, EventArgs.Empty);
             }
         }
@@ -227,7 +227,7 @@ internal partial class InjectAzaharConfigViewModel : ObservableObject
             }
             else
             {
-                await _messageBox.InjectionFailedGenericMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("Failedtoinjectconfiguration", "Error"));
                 CloseRequested?.Invoke(this, EventArgs.Empty);
             }
         }

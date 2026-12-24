@@ -4,6 +4,7 @@ using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.GameLauncher.MountFiles;
 using SimpleLauncher.Core.Services.Lifecycle;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Avalonia.Services.GameLauncher.Strategies;
 
@@ -117,7 +118,7 @@ internal class ChdMountStrategy : ILaunchStrategy
                 // Expected condition (unsupported input; user already gets UI feedback): not a bug,
                 // keep it out of the bug report service.
                 _logger.Information($"No game file found in mounted CHD for emulator '{context.EmulatorName}'");
-                await _messageBox.ThereWasAnErrorLaunchingThisGameMessageBoxAsync(logPath);
+                await _messageBox.ThereWasAnErrorLaunchingThisGameAsync(logPath, _logger);
                 return; // no launch strategy runs after this one
             }
 
@@ -222,8 +223,8 @@ internal class ChdMountStrategy : ILaunchStrategy
 
         if (convertedPath == null)
         {
-            await _messageBox.ThereWasAnErrorLaunchingThisGameMessageBoxAsync(
-                PathHelper.ResolveLogFilePath(_configuration));
+            await _messageBox.ThereWasAnErrorLaunchingThisGameAsync(
+                PathHelper.ResolveLogFilePath(_configuration), _logger);
             return;
         }
 

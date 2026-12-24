@@ -89,10 +89,10 @@ internal sealed class EmulatorPreflightValidator
             _logger.Information(
                 "[LaunchRegularEmulatorAsync] RetroArch parameter should contain -L. Parameter field: {Parameters}",
                 launchParameters);
-            await _messageBox.CustomErrorMessageBoxAsync(
+            await _messageBox.ShowAsync(UserDialogRequest.Compose(
                 "RetroArch parameters must contain \"-L\" pointing to the desired core.\n\n" +
                 "Example: -L \"cores\\snes9x_libretro.dll\"",
-                "RetroArch Parameter Issue");
+                "RetroArch Parameter Issue", MessageBoxButton.Ok, MessageBoxImage.Error));
             await _askAiToFixParameters.ExecuteAsync(
                 selectedSystemManager, selectedEmulatorManager, loadingStateProvider);
             return new EmulatorPreflightResult(false, isMame, isRaine);
@@ -107,10 +107,10 @@ internal sealed class EmulatorPreflightValidator
             _logger.Information(
                 "[LaunchRegularEmulatorAsync] Xemu parameter should contain '-dvd_path'. Parameter field: {Parameters}",
                 launchParameters);
-            await _messageBox.CustomErrorMessageBoxAsync(
+            await _messageBox.ShowAsync(UserDialogRequest.Compose(
                 "Xemu parameters must contain \"-dvd_path\" pointing to the disc image.\n\n" +
                 "Example: -dvd_path \"%ROM%\"",
-                "Xemu Parameter Issue");
+                "Xemu Parameter Issue", MessageBoxButton.Ok, MessageBoxImage.Error));
             await _askAiToFixParameters.ExecuteAsync(
                 selectedSystemManager, selectedEmulatorManager, loadingStateProvider);
             return new EmulatorPreflightResult(false, isMame, isRaine);

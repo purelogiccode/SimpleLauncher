@@ -7,6 +7,7 @@ using SimpleLauncher.Core.Services.Lifecycle;
 using SimpleLauncher.Core.Services.SettingsManager;
 using SimpleLauncher.Core.Services.UsageStats;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Avalonia.Services.GameLauncher;
 
@@ -156,7 +157,7 @@ internal partial class LauncherService : ILauncherService
                 context.EmulatorManager == null)
             {
                 _logger.Warning("SystemManagerService or Emulators is null/empty when attempting to launch");
-                await _messageBox.ThereWasAnErrorLaunchingThisGameMessageBoxAsync(LogFilePath());
+                await _messageBox.ThereWasAnErrorLaunchingThisGameAsync(LogFilePath(), _logger);
                 return;
             }
 
@@ -205,7 +206,7 @@ internal partial class LauncherService : ILauncherService
                     _logger.Warning(
                         "No launch strategy found for the context: SystemName='{System}', EmulatorName='{Emulator}', FilePath='{Path}'",
                         context.SystemName, context.EmulatorName, context.FilePath);
-                    await _messageBox.ThereWasAnErrorLaunchingThisGameMessageBoxAsync(LogFilePath());
+                    await _messageBox.ThereWasAnErrorLaunchingThisGameAsync(LogFilePath(), _logger);
                     return;
                 }
 
@@ -237,7 +238,7 @@ internal partial class LauncherService : ILauncherService
                                   $"FilePath: '{context.FilePath ?? "null"}'\n" +
                                   $"ResolvedFilePath: '{context.ResolvedFilePath ?? "null"}'";
             _logger.Error(ex, detailedMessage);
-            await _messageBox.CouldNotLaunchGameMessageBoxAsync(LogFilePath());
+            await _messageBox.CouldNotLaunchGameAsync(LogFilePath(), _logger);
         }
         finally
         {
@@ -250,7 +251,7 @@ internal partial class LauncherService : ILauncherService
         if (string.IsNullOrWhiteSpace(context.ResolvedFilePath))
         {
             _logger.Warning("Resolved file path is empty");
-            await _messageBox.FilePathIsInvalidMessageBoxAsync(LogFilePath());
+            await _messageBox.FilePathIsInvalidAsync(LogFilePath(), _logger);
             return false;
         }
 
@@ -302,7 +303,7 @@ internal partial class LauncherService : ILauncherService
             // Expected condition: the game entry is stale (file deleted/moved since the list
             // was loaded) and the user is already notified via the message box — not a bug report.
             _logger.Information(new FileNotFoundException(msg), msg);
-            await _messageBox.FilePathIsInvalidMessageBoxAsync(LogFilePath());
+            await _messageBox.FilePathIsInvalidAsync(LogFilePath(), _logger);
             return false;
         }
 
@@ -339,7 +340,7 @@ internal partial class LauncherService : ILauncherService
         if (string.IsNullOrWhiteSpace(context.EmulatorName))
         {
             _logger.Warning("Emulator name is empty");
-            await _messageBox.CouldNotLaunchGameMessageBoxAsync(LogFilePath());
+            await _messageBox.CouldNotLaunchGameAsync(LogFilePath(), _logger);
             return false;
         }
 

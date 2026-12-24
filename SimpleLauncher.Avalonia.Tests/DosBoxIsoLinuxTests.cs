@@ -75,8 +75,8 @@ public class DosBoxIsoLinuxTests : IDisposable
             It.IsAny<string>(), It.IsAny<ILogger>(), It.IsAny<IMessageBoxLibraryService>()), Times.Never);
         messageBox.Verify(m => m.ThereWasAnErrorMountingTheFileMessageBoxAsync(It.IsAny<int?>()), Times.Never);
         messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Couldnotfindafilewiththeextensiondefined", "Error", additionalMessageKeys: new[] { "Pleaseeditthissystemto" })), Times.Never);
-        messageBox.Verify(m => m.ThereWasAnErrorLaunchingThisGameMessageBoxAsync(It.IsAny<string>()), Times.Never);
-        messageBox.Verify(m => m.CouldNotLaunchThisGameMessageBoxAsync(It.IsAny<string>()), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("Therewasanerrorlaunchingthisgame", StringComparison.Ordinal))), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("SimpleLaunchercouldnotlaunchthisgame", StringComparison.Ordinal))), Times.Never);
     }
 
     [Fact]

@@ -4,6 +4,7 @@ using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.Lifecycle;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Core.Services.GameLauncher.MountFiles;
 
@@ -38,7 +39,7 @@ internal sealed class ZipExtractedArchiveLauncher
             // Expected user-input condition (corrupt/unsupported archive or I/O) - not a bug.
             _logger.Debug($"[MountZipFiles] Could not extract archive {resolvedZipFilePath}: {ex}");
             logErrors.Information(ex, $"Could not extract archive: {resolvedZipFilePath}");
-            await messageBox.CouldNotLaunchGameMessageBoxAsync(logPath);
+            await messageBox.CouldNotLaunchGameAsync(logPath, _logger);
             return null;
         }
     }
@@ -84,7 +85,7 @@ internal sealed class ZipExtractedArchiveLauncher
         {
             _logger.Debug($"[MountZipFiles] Exception during archive launch: {ex}");
             logErrors.Error(ex, $"Error launching archive {resolvedZipFilePath}");
-            await messageBox.ThereWasAnErrorLaunchingThisGameMessageBoxAsync(logPath);
+            await messageBox.ThereWasAnErrorLaunchingThisGameAsync(logPath, _logger);
         }
     }
 
@@ -130,7 +131,7 @@ internal sealed class ZipExtractedArchiveLauncher
         {
             _logger.Debug($"[MountZipFiles] Exception during archive launch: {ex}");
             logErrors.Error(ex, $"Error launching archive {resolvedZipFilePath}");
-            await messageBox.ThereWasAnErrorLaunchingThisGameMessageBoxAsync(logPath);
+            await messageBox.ThereWasAnErrorLaunchingThisGameAsync(logPath, _logger);
         }
     }
 
@@ -163,7 +164,7 @@ internal sealed class ZipExtractedArchiveLauncher
         {
             _logger.Debug($"[MountZipFiles] Exception during ScummVM archive launch: {ex}");
             logErrors.Error(ex, $"Error launching archive with ScummVM: {resolvedZipFilePath}");
-            await messageBox.ThereWasAnErrorLaunchingThisGameMessageBoxAsync(logPath);
+            await messageBox.ThereWasAnErrorLaunchingThisGameAsync(logPath, _logger);
         }
     }
 

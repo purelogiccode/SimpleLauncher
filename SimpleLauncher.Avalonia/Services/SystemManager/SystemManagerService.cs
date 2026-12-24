@@ -209,7 +209,7 @@ internal class SystemManagerService
         catch (IOException ex)
         {
             _logger?.Error(ex, "The file 'system.xml' is locked");
-            _ = _messageBox?.FileSystemXmlIsLockedMessageBoxAsync();
+            _ = _messageBox?.ShowAsync(UserDialogRequest.Error(UserDialogText.Localized("Thefilesystemxmlislocked"), UserDialogText.Localized("Error")));
         }
         catch (Exception ex)
         {
@@ -224,7 +224,7 @@ internal class SystemManagerService
         foreach (var error in invalidErrors)
         {
             _logger?.Information("Skipped invalid system configuration: {Error}", error);
-            _ = _messageBox?.InvalidSystemConfigurationMessageBoxAsync(error);
+            _ = _messageBox?.ShowAsync(UserDialogRequest.Warning(UserDialogText.Literal(error), UserDialogText.Localized("InvalidSystemConfiguration")));
         }
 
         // Rewrite a cleaned, sorted copy so future loads don't re-corrupt.
@@ -259,7 +259,7 @@ internal class SystemManagerService
             if (backup is null) return;
 
             if (_messageBox is null) return;
-            var result = await _messageBox.WouldYouLikeToRestoreTheLastBackupMessageBoxAsync();
+            var result = await _messageBox.ShowDialogAsync(UserDialogRequest.Question("Icouldnotfindthefilesystemxml", "RestoreBackup", additionalMessageKeys: ["ButIfoundabackupfile", "Wouldyouliketorestore"]));
             if (result != MessageBoxResult.Yes) return;
 
             try

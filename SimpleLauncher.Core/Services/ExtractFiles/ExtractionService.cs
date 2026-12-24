@@ -143,7 +143,7 @@ public class ExtractionService : IExtractionService
             _logger.Information(contextMessage);
 
             // Notify user
-            await _messageBoxLibrary.FileNeedToBeCompressedMessageBoxAsync();
+            await _messageBoxLibrary.ShowAsync(UserDialogRequest.Compose([UserDialogText.Localized("Theselectedfilecannotbe"), UserDialogText.Localized("Toextractafileitneedstobe"), UserDialogText.Localized("PleasefixthatintheEditwindow")], UserDialogText.Localized("Warning"), MessageBoxButton.Ok, MessageBoxImage.Warning));
 
             return false;
         }
@@ -304,7 +304,7 @@ public class ExtractionService : IExtractionService
                         if (entryDestinationPath == null)
                         {
                             // Notify user
-                            await _messageBoxLibrary.PotentialPathManipulationDetectedMessageBoxAsync(archivePath);
+                            await _messageBoxLibrary.ShowAsync(UserDialogRequest.Compose([UserDialogText.Localized("PathManipulationDetected"), UserDialogText.Localized("ZipSlipExplanation"), UserDialogText.Concat(UserDialogText.Localized("ArchivePathMessage"), UserDialogText.Literal(" " + archivePath)), UserDialogText.Localized("ActionTaken"), UserDialogText.Localized("ReportedToDeveloper")], UserDialogText.Localized("SecurityWarning"), MessageBoxButton.Ok, MessageBoxImage.Warning));
                             throw new SecurityException($"Potentially dangerous zip entry path: {entry.Key}");
                         }
                     }
@@ -332,7 +332,7 @@ public class ExtractionService : IExtractionService
                                 GetSafeEntryPath(resolvedDestinationFolder, fullResolvedDestFolder, entry.Key);
                             if (destinationPath == null)
                             {
-                                await _messageBoxLibrary.PotentialPathManipulationDetectedMessageBoxAsync(archivePath);
+                                await _messageBoxLibrary.ShowAsync(UserDialogRequest.Compose([UserDialogText.Localized("PathManipulationDetected"), UserDialogText.Localized("ZipSlipExplanation"), UserDialogText.Concat(UserDialogText.Localized("ArchivePathMessage"), UserDialogText.Literal(" " + archivePath)), UserDialogText.Localized("ActionTaken"), UserDialogText.Localized("ReportedToDeveloper")], UserDialogText.Localized("SecurityWarning"), MessageBoxButton.Ok, MessageBoxImage.Warning));
                                 throw new SecurityException($"Potentially dangerous zip entry path: {entry.Key}");
                             }
 
@@ -545,7 +545,7 @@ public class ExtractionService : IExtractionService
             var destinationPath = GetSafeEntryPath(resolvedDestinationFolder, fullResolvedDestFolder, entry.Key);
             if (destinationPath == null)
             {
-                await _messageBoxLibrary.PotentialPathManipulationDetectedMessageBoxAsync(archivePath);
+                await _messageBoxLibrary.ShowAsync(UserDialogRequest.Compose([UserDialogText.Localized("PathManipulationDetected"), UserDialogText.Localized("ZipSlipExplanation"), UserDialogText.Concat(UserDialogText.Localized("ArchivePathMessage"), UserDialogText.Literal(" " + archivePath)), UserDialogText.Localized("ActionTaken"), UserDialogText.Localized("ReportedToDeveloper")], UserDialogText.Localized("SecurityWarning"), MessageBoxButton.Ok, MessageBoxImage.Warning));
                 throw new SecurityException($"Potentially dangerous zip entry path: {entry.Key}");
             }
 
@@ -598,7 +598,7 @@ public class ExtractionService : IExtractionService
                 $"Only 7z, ZIP, RAR, tar.gz, tgz, tar.xz, and txz files are supported by this extraction method. File type: {extension}");
 
             // Notify user
-            await _messageBoxLibrary.FileNeedToBeCompressedMessageBoxAsync();
+            await _messageBoxLibrary.ShowAsync(UserDialogRequest.Compose([UserDialogText.Localized("Theselectedfilecannotbe"), UserDialogText.Localized("Toextractafileitneedstobe"), UserDialogText.Localized("PleasefixthatintheEditwindow")], UserDialogText.Localized("Warning"), MessageBoxButton.Ok, MessageBoxImage.Warning));
 
             return null;
         }

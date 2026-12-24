@@ -10,6 +10,7 @@ using SimpleLauncher.Core.Services.CleanAndDeleteFiles;
 using SimpleLauncher.Core.Services.GameLauncher.MountFiles;
 using SimpleLauncher.Core.Services.Lifecycle;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Avalonia.Services.GameLauncher.Strategies;
 
@@ -236,8 +237,8 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                 catch (Exception ex)
                 {
                     _logger.Error(ex, $"[DosBoxLaunchStrategy] Error launching DOS game: {context.ResolvedFilePath}");
-                    await _messageBox.CouldNotLaunchThisGameMessageBoxAsync(
-                        PathHelper.ResolveLogFilePath(_configuration));
+                    await _messageBox.CouldNotLaunchThisGameAsync(
+                        PathHelper.ResolveLogFilePath(_configuration), _logger);
                 }
 
                 break;
@@ -459,8 +460,8 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
             catch (Exception ex)
             {
                 _logger.Error(ex, $"[DosBoxLaunchStrategy] Error scanning ISO: {context.ResolvedFilePath}");
-                await _messageBox.CouldNotLaunchThisGameMessageBoxAsync(
-                    PathHelper.ResolveLogFilePath(_configuration));
+                await _messageBox.CouldNotLaunchThisGameAsync(
+                    PathHelper.ResolveLogFilePath(_configuration), _logger);
                 return;
             }
         }
@@ -574,8 +575,8 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
         catch (Exception ex)
         {
             _logger.Error(ex, $"[DosBoxLaunchStrategy] Error launching ISO: {isoPath}");
-            await _messageBox.CouldNotLaunchThisGameMessageBoxAsync(
-                PathHelper.ResolveLogFilePath(_configuration));
+            await _messageBox.CouldNotLaunchThisGameAsync(
+                PathHelper.ResolveLogFilePath(_configuration), _logger);
         }
     }
 
@@ -677,8 +678,8 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
         catch (Exception ex)
         {
             _logger.Error(ex, $"[DosBoxLaunchStrategy] Error launching CHD: {context.ResolvedFilePath}");
-            await _messageBox.CouldNotLaunchThisGameMessageBoxAsync(
-                PathHelper.ResolveLogFilePath(_configuration));
+            await _messageBox.CouldNotLaunchThisGameAsync(
+                PathHelper.ResolveLogFilePath(_configuration), _logger);
         }
     }
 
@@ -718,8 +719,8 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
             {
                 // Conversion details are logged by the converter (expected user-data condition).
                 _logger.Debug($"[DosBoxLaunchStrategy] Could not convert CHD image: {chdPath}");
-                await _messageBox.ThereWasAnErrorLaunchingThisGameMessageBoxAsync(
-                    PathHelper.ResolveLogFilePath(_configuration));
+                await _messageBox.ThereWasAnErrorLaunchingThisGameAsync(
+                    PathHelper.ResolveLogFilePath(_configuration), _logger);
                 return;
             }
 
@@ -759,8 +760,8 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
         catch (Exception ex)
         {
             _logger.Error(ex, $"[DosBoxLaunchStrategy] Error launching CHD: {chdPath}");
-            await _messageBox.CouldNotLaunchThisGameMessageBoxAsync(
-                PathHelper.ResolveLogFilePath(_configuration));
+            await _messageBox.CouldNotLaunchThisGameAsync(
+                PathHelper.ResolveLogFilePath(_configuration), _logger);
         }
     }
 

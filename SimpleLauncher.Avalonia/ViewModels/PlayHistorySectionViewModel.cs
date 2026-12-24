@@ -175,7 +175,7 @@ internal partial class PlayHistorySectionViewModel : ObservableObject
         try
         {
             // WPF parity: prompt the user before wiping the whole history.
-            var result = await _messageBox.ReallyWantToRemoveAllPlayHistoryMessageBoxAsync();
+            var result = await _messageBox.ShowDialogAsync(UserDialogRequest.Question("AreYouSureYouWantToRemoveAllHistory", "Confirmation"));
             if (result != MessageBoxResult.Yes) return;
 
             _playSoundEffects.PlayTrashSound();

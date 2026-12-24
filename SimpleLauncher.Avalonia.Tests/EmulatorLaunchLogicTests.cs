@@ -195,7 +195,7 @@ public class EmulatorLaunchLogicTests : IDisposable
     public async Task ValidateAsyncBlocksRetroArchWithoutStandaloneCoreFlag()
     {
         var messageBox = new Mock<IMessageBoxLibraryService>();
-        messageBox.Setup(m => m.AskAiToFixParametersMessageBoxAsync()).ReturnsAsync(false);
+        messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(MessageBoxResult.No);
         var logger = TestDependencies.Logger();
         var validator = new EmulatorPreflightValidator(
             messageBox.Object, CreateAskAi(messageBox.Object, logger.Object), logger.Object);
@@ -208,16 +208,16 @@ public class EmulatorLaunchLogicTests : IDisposable
 
         Assert.False(blocked.Allowed);
         Assert.True(allowed.Allowed);
-        messageBox.Verify(m => m.CustomErrorMessageBoxAsync(
-            It.Is<string>(s => s.Contains("must contain \"-L\"", StringComparison.Ordinal)),
-            "RetroArch Parameter Issue"), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(It.Is<UserDialogRequest>(r =>
+            r.ResolveMessage(k => k).Contains("must contain \"-L\"", StringComparison.Ordinal) &&
+            r.ResolveTitle(k => k) == "RetroArch Parameter Issue")), Times.Once);
     }
 
     [Fact]
     public async Task ValidateAsyncBlocksXemuWithoutDvdPathAndReportsEmulatorFlags()
     {
         var messageBox = new Mock<IMessageBoxLibraryService>();
-        messageBox.Setup(m => m.AskAiToFixParametersMessageBoxAsync()).ReturnsAsync(false);
+        messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(MessageBoxResult.No);
         var logger = TestDependencies.Logger();
         var validator = new EmulatorPreflightValidator(
             messageBox.Object, CreateAskAi(messageBox.Object, logger.Object), logger.Object);
@@ -230,9 +230,9 @@ public class EmulatorLaunchLogicTests : IDisposable
 
         Assert.False(blocked.Allowed);
         Assert.True(allowed.Allowed);
-        messageBox.Verify(m => m.CustomErrorMessageBoxAsync(
-            It.Is<string>(s => s.Contains("must contain \"-dvd_path\"", StringComparison.Ordinal)),
-            "Xemu Parameter Issue"), Times.Once);
+        messageBox.Verify(m => m.ShowAsync(It.Is<UserDialogRequest>(r =>
+            r.ResolveMessage(k => k).Contains("must contain \"-dvd_path\"", StringComparison.Ordinal) &&
+            r.ResolveTitle(k => k) == "Xemu Parameter Issue")), Times.Once);
 
         var mame = new Emulator { EmulatorName = "MAME", EmulatorLocation = "/usr/bin/mame" };
         var mameResult = await validator.ValidateAsync(CreateSystem(), mame, "MAME", "/usr/bin/mame",

@@ -135,7 +135,7 @@ public class MinimalLauncherServiceGatingTests : IDisposable
         // …the "Configuring emulator..." state was shown, then cleared, and nothing else ran.
         Assert.Contains(_loading.Calls, c => c is (true, "Configuring emulator..."));
         Assert.False(_loading.Calls[^1].IsLoading);
-        _messageBox.Verify(m => m.CustomErrorMessageBoxAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        _messageBox.Verify(m => m.ShowAsync(It.IsAny<UserDialogRequest>()), Times.Never);
     }
 
     [Fact]
@@ -158,8 +158,8 @@ public class MinimalLauncherServiceGatingTests : IDisposable
             new Mock<IWindowContext>().Object,
             _loading);
 
-        _messageBox.Verify(m => m.CustomErrorMessageBoxAsync(
-            It.Is<string>(t => t.Contains("-L", StringComparison.Ordinal)), It.IsAny<string>()), Times.Once);
+        _messageBox.Verify(m => m.ShowAsync(It.Is<UserDialogRequest>(r =>
+            r.ResolveMessage(k => k).Contains("-L", StringComparison.Ordinal))), Times.Once);
     }
 
     [Fact]
@@ -181,8 +181,8 @@ public class MinimalLauncherServiceGatingTests : IDisposable
 
         _handler.Verify(h => h.HandleConfigurationAsync(It.IsAny<LaunchContext>()), Times.Never);
         // Flow reached pre-flight directly (no handler matched).
-        _messageBox.Verify(m => m.CustomErrorMessageBoxAsync(
-            It.Is<string>(t => t.Contains("-L", StringComparison.Ordinal)), It.IsAny<string>()), Times.Once);
+        _messageBox.Verify(m => m.ShowAsync(It.Is<UserDialogRequest>(r =>
+            r.ResolveMessage(k => k).Contains("-L", StringComparison.Ordinal))), Times.Once);
     }
 
     private sealed class FakeLoadingState : ILoadingState

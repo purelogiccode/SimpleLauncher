@@ -10,6 +10,7 @@ using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.PlaySound;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
 
@@ -354,7 +355,7 @@ internal partial class GlobalSearchSectionViewModel : ObservableObject
                 _logErrors.Information(
                     "[GlobalSearch] filePath, selectedSystemName or selectedEmulatorManager is null for '{FileName}'",
                     result.FileName);
-                await _messageBox.ErrorLaunchingGameMessageBoxAsync(PathHelper.ResolveLogFilePath(_configuration));
+                await _messageBox.ErrorLaunchingGameAsync(PathHelper.ResolveLogFilePath(_configuration), _logErrors);
                 return;
             }
 
@@ -364,7 +365,7 @@ internal partial class GlobalSearchSectionViewModel : ObservableObject
         catch (Exception ex)
         {
             _logErrors.Error(ex, "Error launching game from the global search results");
-            await _messageBox.ErrorLaunchingGameMessageBoxAsync(PathHelper.ResolveLogFilePath(_configuration));
+            await _messageBox.ErrorLaunchingGameAsync(PathHelper.ResolveLogFilePath(_configuration), _logErrors);
         }
     }
 

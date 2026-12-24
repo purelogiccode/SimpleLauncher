@@ -208,7 +208,7 @@ internal partial class InjectSegaModel2ConfigViewModel : ObservableObject
             }
             else
             {
-                await _messageBox.InjectionFailedGenericMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("Failedtoinjectconfiguration", "Error"));
                 CloseRequested?.Invoke(this, EventArgs.Empty);
             }
         }
@@ -238,7 +238,7 @@ internal partial class InjectSegaModel2ConfigViewModel : ObservableObject
             }
             else
             {
-                await _messageBox.InjectionFailedGenericMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("Failedtoinjectconfiguration", "Error"));
                 CloseRequested?.Invoke(this, EventArgs.Empty);
             }
         }

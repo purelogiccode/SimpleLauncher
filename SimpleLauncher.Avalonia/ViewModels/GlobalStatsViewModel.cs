@@ -366,7 +366,7 @@ internal class GlobalStatsViewModel : ObservableObject, IDisposable
     {
         try
         {
-            var result = await _messageBox.WouldYouLikeToSaveAReportMessageBoxAsync();
+            var result = await _messageBox.ShowDialogAsync(UserDialogRequest.Question("Wouldyouliketosaveareport", "SaveReport"));
             if (result == MessageBoxResult.Yes) await SaveReportAsync();
         }
         catch (Exception ex)
@@ -452,7 +452,7 @@ internal class GlobalStatsViewModel : ObservableObject, IDisposable
             }
 
             // Processing is active - ask the user to confirm
-            var result = await _messageBox.DoYouWantToCancelAndCloseMessageBoxAsync();
+            var result = await _messageBox.ShowDialogAsync(UserDialogRequest.Question("ProcessingStillRunningMessage", "ConfirmClose"));
             if (result == MessageBoxResult.Yes)
             {
                 _forceClose = true;

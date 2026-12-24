@@ -17,6 +17,7 @@ using SimpleLauncher.Core.Services.PlaySound;
 using SimpleLauncher.Core.Services.RetroAchievements;
 using ILogger = Serilog.ILogger;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Avalonia.Services.ContextMenus;
 
@@ -100,7 +101,7 @@ internal class AvaloniaContextMenuFunctions(
                 if (context.SourceCard is { } card) card.IsFavorite = true;
 
                 context.MainViewModel.StatusText = GetStatus("FileAddedToFavorites", "File added to favorites.");
-                await _messageBox.FileAddedToFavoritesMessageBoxAsync(context.FileNameWithExtension);
+                await _messageBox.ShowAsync(UserDialogRequest.Info(UserDialogText.Concat(UserDialogText.Literal(context.FileNameWithExtension + " "), UserDialogText.Localized("Addedtofavorites")), UserDialogText.Localized("Added")));
 
                 // Keep dependent UI (favorites table hearts, etc.) in sync.
                 context.MainViewModel.RefreshFavoritesAndHistory();
@@ -113,7 +114,7 @@ internal class AvaloniaContextMenuFunctions(
                 _logErrors.Debug("[ContextMenu] '{File}' of system '{System}' is already in favorites",
                     context.FileNameWithExtension, context.SelectedSystemName);
 
-                await _messageBox.GameIsAlreadyInFavoritesMessageBoxAsync(context.FileNameWithExtension);
+                await _messageBox.ShowAsync(UserDialogRequest.Info(UserDialogText.Concat(UserDialogText.Literal(context.FileNameWithExtension + " "), UserDialogText.Localized("isalreadyinfavorites")), UserDialogText.Localized("AlreadyFavorited")));
             }
         }
         catch (Exception ex)
@@ -145,7 +146,7 @@ internal class AvaloniaContextMenuFunctions(
             if (context.SourceCard is { } card) card.IsFavorite = false;
 
             context.MainViewModel.StatusText = GetStatus("FileRemovedFromFavorites", "File removed from favorites.");
-            await _messageBox.FileRemovedFromFavoritesMessageBoxAsync(context.FileNameWithExtension);
+            await _messageBox.ShowAsync(UserDialogRequest.Info(UserDialogText.Concat(UserDialogText.Literal(context.FileNameWithExtension + " "), UserDialogText.Localized("Removedfromfavorites")), UserDialogText.Localized("Removed")));
 
             context.OnFavoriteRemoved?.Invoke();
             context.MainViewModel.RefreshFavoritesAndHistory();
@@ -174,14 +175,14 @@ internal class AvaloniaContextMenuFunctions(
             _logErrors.Information(
                 "[ContextMenu] Launch requested but no system or emulator is configured for '{System}'",
                 context.SelectedSystemName);
-            await _messageBox.CouldNotLaunchThisGameMessageBoxAsync(GetLogFilePath());
+            await _messageBox.CouldNotLaunchThisGameAsync(GetLogFilePath(), _logErrors);
             return;
         }
 
         if (string.IsNullOrEmpty(context.FilePath))
         {
             _logErrors.Information("[ContextMenu] Launch requested but FilePath is null or empty");
-            await _messageBox.CouldNotLaunchThisGameMessageBoxAsync(GetLogFilePath());
+            await _messageBox.CouldNotLaunchThisGameAsync(GetLogFilePath(), _logErrors);
             return;
         }
 
@@ -189,7 +190,7 @@ internal class AvaloniaContextMenuFunctions(
         if (string.IsNullOrEmpty(selectedEmulatorName))
         {
             _logErrors.Information("[ContextMenu] Launch requested but no emulator name was resolved");
-            await _messageBox.CouldNotLaunchThisGameMessageBoxAsync(GetLogFilePath());
+            await _messageBox.CouldNotLaunchThisGameAsync(GetLogFilePath(), _logErrors);
             return;
         }
 
@@ -337,7 +338,7 @@ internal class AvaloniaContextMenuFunctions(
                 _logErrors.Debug(
                     $"[RA Service] System '{context.SelectedSystemName}' is not supported for RetroAchievements.");
 
-                var messageBoxResult = await _messageBox.GameNotSupportedByRetroAchievementsMessageBoxAsync();
+                var messageBoxResult = await _messageBox.ShowDialogAsync(UserDialogRequest.Question("SimpleLaunchercouldnotcalculate", "RetroAchievements", additionalMessageKeys: ["DoyouwanttoopentheglobalRetroAchievements"]));
                 if (messageBoxResult == MessageBoxResult.Yes)
                 {
                     _playSoundEffects.PlayNotificationSound();
@@ -377,7 +378,7 @@ internal class AvaloniaContextMenuFunctions(
                 // Expected user condition (unsupported/unmatched game): Information.
                 _logErrors.Information("[RA Service] SystemName is null or empty after matching");
 
-                var messageBoxResult = await _messageBox.GameNotSupportedByRetroAchievementsMessageBoxAsync();
+                var messageBoxResult = await _messageBox.ShowDialogAsync(UserDialogRequest.Question("SimpleLaunchercouldnotcalculate", "RetroAchievements", additionalMessageKeys: ["DoyouwanttoopentheglobalRetroAchievements"]));
                 if (messageBoxResult == MessageBoxResult.Yes)
                 {
                     _playSoundEffects.PlayNotificationSound();
@@ -423,7 +424,7 @@ internal class AvaloniaContextMenuFunctions(
                         StringComparison.OrdinalIgnoreCase) == true
                     || raHashResult.IsExtractionSuccessful)
                 {
-                    var messageBoxResult = await _messageBox.GameNotSupportedByRetroAchievementsMessageBoxAsync();
+                    var messageBoxResult = await _messageBox.ShowDialogAsync(UserDialogRequest.Question("SimpleLaunchercouldnotcalculate", "RetroAchievements", additionalMessageKeys: ["DoyouwanttoopentheglobalRetroAchievements"]));
                     if (messageBoxResult == MessageBoxResult.Yes)
                     {
                         _playSoundEffects.PlayNotificationSound();
@@ -459,7 +460,7 @@ internal class AvaloniaContextMenuFunctions(
             {
                 _logErrors.Debug($"[RA Service] No match found for hash: {hash}");
 
-                var messageBoxResult = await _messageBox.GameNotSupportedByRetroAchievementsMessageBoxAsync();
+                var messageBoxResult = await _messageBox.ShowDialogAsync(UserDialogRequest.Question("SimpleLaunchercouldnotcalculate", "RetroAchievements", additionalMessageKeys: ["DoyouwanttoopentheglobalRetroAchievements"]));
                 if (messageBoxResult == MessageBoxResult.Yes)
                 {
                     _playSoundEffects.PlayNotificationSound();
@@ -777,14 +778,14 @@ internal class AvaloniaContextMenuFunctions(
                     _logErrors.Information(
                         "[ContextMenu] Could not delete game file '{FilePath}' (still exists after retries, _logErrors)",
                         context.FilePath);
-                    await _messageBox.FileCouldNotBeDeletedMessageBoxAsync(context.FileNameWithExtension);
+                    await _messageBox.ShowAsync(UserDialogRequest.Error(UserDialogText.Concat(UserDialogText.Localized("Couldnotdelete"), UserDialogText.Literal(context.FileNameWithExtension)), UserDialogText.Localized("Error")));
                     await RefreshCurrentGameListAsync(context);
                     return;
                 }
 
                 _playSoundEffects.PlayTrashSound();
 
-                await _messageBox.FileSuccessfullyDeletedMessageBoxAsync(context.FileNameWithExtension);
+                await _messageBox.ShowAsync(UserDialogRequest.Info(UserDialogText.Concat(UserDialogText.Literal(context.FileNameWithExtension + " "), UserDialogText.Localized("wasdeleted")), UserDialogText.Localized("Deleted")));
 
                 // Remove the deleted game from favorites so the entry does not linger.
                 await RemoveFromFavoritesSilentlyAsync(context);
@@ -800,7 +801,7 @@ internal class AvaloniaContextMenuFunctions(
                     $"An error occurred while trying to delete the file '{context.FileNameWithExtension}'.";
                 _logErrors.Error(ex, errorMessage);
 
-                await _messageBox.FileCouldNotBeDeletedMessageBoxAsync(context.FileNameWithExtension);
+                await _messageBox.ShowAsync(UserDialogRequest.Error(UserDialogText.Concat(UserDialogText.Localized("Couldnotdelete"), UserDialogText.Literal(context.FileNameWithExtension)), UserDialogText.Localized("Error")));
             }
         }
         else
@@ -809,7 +810,7 @@ internal class AvaloniaContextMenuFunctions(
                 context.FilePath);
 
             // Notify user the file no longer exists
-            await _messageBox.FileNoLongerExistsMessageBoxAsync(context.FileNameWithExtension);
+            await _messageBox.ShowAsync(UserDialogRequest.Warning(UserDialogText.Concat(UserDialogText.Literal(context.FileNameWithExtension), UserDialogText.Localized("nolongerexists")), UserDialogText.Localized("Notfound")));
 
             // Refresh the game list to remove the stale entry
             await RefreshCurrentGameListAsync(context);
@@ -846,7 +847,7 @@ internal class AvaloniaContextMenuFunctions(
 
             if (existedBefore && !File.Exists(coverPath))
             {
-                await _messageBox.FileSuccessfullyDeletedMessageBoxAsync(coverPath);
+                await _messageBox.ShowAsync(UserDialogRequest.Info(UserDialogText.Concat(UserDialogText.Literal(coverPath + " "), UserDialogText.Localized("wasdeleted")), UserDialogText.Localized("Deleted")));
 
                 _logErrors.Information("[ContextMenu] Deleted cover image '{CoverPath}'", coverPath);
 
@@ -859,7 +860,7 @@ internal class AvaloniaContextMenuFunctions(
             }
             else if (existedBefore && isGameCover)
             {
-                await _messageBox.FileCouldNotBeDeletedMessageBoxAsync(coverPath);
+                await _messageBox.ShowAsync(UserDialogRequest.Error(UserDialogText.Concat(UserDialogText.Localized("Couldnotdelete"), UserDialogText.Literal(coverPath)), UserDialogText.Localized("Error")));
             }
         }
         catch (Exception ex)
@@ -867,7 +868,7 @@ internal class AvaloniaContextMenuFunctions(
             var errorMessage = $"An error occurred while trying to delete the game cover '{coverPath}'.";
             _logErrors.Error(ex, errorMessage);
 
-            await _messageBox.FileCouldNotBeDeletedMessageBoxAsync(coverPath);
+            await _messageBox.ShowAsync(UserDialogRequest.Error(UserDialogText.Concat(UserDialogText.Localized("Couldnotdelete"), UserDialogText.Literal(coverPath)), UserDialogText.Localized("Error")));
         }
     }
 

@@ -215,7 +215,7 @@ internal partial class InjectSupermodelConfigViewModel : ObservableObject
             }
             else
             {
-                await _messageBox.InjectionFailedGenericMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("Failedtoinjectconfiguration", "Error"));
                 CloseRequested?.Invoke(this, EventArgs.Empty);
             }
         }
@@ -246,7 +246,7 @@ internal partial class InjectSupermodelConfigViewModel : ObservableObject
             }
             else
             {
-                await _messageBox.InjectionFailedGenericMessageBoxAsync();
+                await _messageBox.ShowAsync(UserDialogRequest.Error("Failedtoinjectconfiguration", "Error"));
                 CloseRequested?.Invoke(this, EventArgs.Empty);
             }
         }

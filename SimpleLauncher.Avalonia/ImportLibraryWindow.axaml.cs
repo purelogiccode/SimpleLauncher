@@ -6,6 +6,7 @@ using SimpleLauncher.Avalonia.Services.FrontendImport;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.FrontendImport;
 using ILogger = Serilog.ILogger;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia;
 
@@ -144,8 +145,8 @@ internal partial class ImportLibraryWindow : Window
             LogImportFailure(ex, "Failed to preview the imported frontend library");
             _preview = null;
             ImportButton.IsEnabled = false;
-            await _messageBox.CustomErrorMessageBoxAsync(ex.Message,
-                L("Import.Error", "Import Error"));
+            await _messageBox.ShowAsync(UserDialogRequest.Compose(ex.Message,
+                L("Import.Error", "Import Error"), MessageBoxButton.Ok, MessageBoxImage.Error));
         }
         finally
         {
@@ -181,7 +182,7 @@ internal partial class ImportLibraryWindow : Window
                 body += $"\n\n{L("ImportLibrary.Warnings", "Warnings")}:\n" +
                         string.Join("\n", result.Warnings.Take(8));
 
-            await _messageBox.CustomInfoMessageBoxAsync(L("Import.Complete", "Import Complete"), body);
+            await _messageBox.ShowAsync(UserDialogRequest.Compose(body, L("Import.Complete", "Import Complete")));
             // Clear the busy guard before closing: Closing cancels programmatic Close(true)
             // while _busy is true, which previously left the dialog open after a successful import.
             SetBusy(false);
@@ -190,7 +191,7 @@ internal partial class ImportLibraryWindow : Window
         catch (Exception ex)
         {
             LogImportFailure(ex, "Failed to import the frontend library");
-            await _messageBox.CustomErrorMessageBoxAsync(ex.Message, L("Import.Error", "Import Error"));
+            await _messageBox.ShowAsync(UserDialogRequest.Compose(ex.Message, L("Import.Error", "Import Error"), MessageBoxButton.Ok, MessageBoxImage.Error));
         }
         finally
         {

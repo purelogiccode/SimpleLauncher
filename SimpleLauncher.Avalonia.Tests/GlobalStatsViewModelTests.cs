@@ -49,7 +49,7 @@ public class GlobalStatsViewModelTests
     public async Task Start_NoSystems_ShowsInfoMessage()
     {
         var vm = CreateVm(out var messageBox, out _);
-        messageBox.Setup(m => m.WouldYouLikeToSaveAReportMessageBoxAsync()).ReturnsAsync(CoreMessageBoxResult.No);
+        messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(CoreMessageBoxResult.No);
 
         await vm.StartCommand.ExecuteAsync(null);
 
@@ -73,7 +73,7 @@ public class GlobalStatsViewModelTests
             File.WriteAllText(fileB, new string('b', 200));
 
             var vm = CreateVm(out var messageBox, out var getFiles);
-            messageBox.Setup(m => m.WouldYouLikeToSaveAReportMessageBoxAsync()).ReturnsAsync(CoreMessageBoxResult.No);
+            messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(CoreMessageBoxResult.No);
             getFiles.Setup(f => f.GetFilesAsync(It.IsAny<string>(), It.IsAny<IList<string>>(), It.IsAny<bool>(),
                     It.IsAny<bool>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new List<string> { fileA, fileB });
@@ -113,7 +113,7 @@ public class GlobalStatsViewModelTests
             filePicker.Setup(f => f.SaveFileAsync(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(reportPath);
 
             var vm = CreateVm(out var messageBox, out var getFiles, filePicker);
-            messageBox.Setup(m => m.WouldYouLikeToSaveAReportMessageBoxAsync()).ReturnsAsync(CoreMessageBoxResult.No);
+            messageBox.Setup(m => m.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(CoreMessageBoxResult.No);
             getFiles.Setup(f => f.GetFilesAsync(It.IsAny<string>(), It.IsAny<IList<string>>(), It.IsAny<bool>(),
                     It.IsAny<bool>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new List<string> { fileA });
@@ -147,13 +147,15 @@ public class GlobalStatsViewModelTests
     {
         var gate = new TaskCompletionSource<IList<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var vm = CreateVm(out var messageBox, out var getFiles);
-        messageBox.Setup(m => m.DoYouWantToCancelAndCloseMessageBoxAsync()).ReturnsAsync(CoreMessageBoxResult.Yes);
+        messageBox.Setup(m => m.ShowDialogAsync(
+            It.Is<UserDialogRequest>(r => r.ResolveTitle(k => k) == "ConfirmClose"))).ReturnsAsync(CoreMessageBoxResult.Yes);
         getFiles.Setup(f => f.GetFilesAsync(It.IsAny<string>(), It.IsAny<IList<string>>(), It.IsAny<bool>(),
                 It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .Returns(gate.Task);
 
         vm.Initialize(new List<SystemManagerConfig> { System("NES", "C:\\roms") });
-        messageBox.Setup(m => m.WouldYouLikeToSaveAReportMessageBoxAsync()).ReturnsAsync(CoreMessageBoxResult.No);
+        messageBox.Setup(m => m.ShowDialogAsync(
+            It.Is<UserDialogRequest>(r => r.ResolveTitle(k => k) == "SaveReport"))).ReturnsAsync(CoreMessageBoxResult.No);
 
         var closeRequested = false;
         vm.CloseRequested += (_, _) => closeRequested = true;

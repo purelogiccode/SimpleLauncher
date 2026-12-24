@@ -3,6 +3,7 @@ using Moq;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services;
 using SimpleLauncher.Diagnostics;
+using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.Tests;
 
@@ -78,7 +79,7 @@ public class CreateDefaultSystemFoldersServicePackagingTests : IDisposable
 
             Assert.True(Directory.Exists(expectedFolder));
             Assert.False(Directory.Exists(readOnlyFolder));
-            _messageBoxMock.Verify(x => x.FolderCreationFailedMessageBoxAsync(), Times.Never);
+            _messageBoxMock.Verify(x => x.ShowAsync(It.IsAny<UserDialogRequest>()), Times.Never);
         }
         finally
         {

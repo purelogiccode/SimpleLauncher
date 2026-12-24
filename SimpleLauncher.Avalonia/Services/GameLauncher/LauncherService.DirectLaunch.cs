@@ -6,6 +6,7 @@ using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.GameLauncher;
 using CheckApplicationControlPolicyService = SimpleLauncher.Core.Services.CheckApplicationControlPolicyService;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Avalonia.Services.GameLauncher;
 
@@ -37,7 +38,7 @@ internal partial class LauncherService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             _logger.Information(ex, "Unable to launch shell shortcut: {ScriptPath}", scriptPath);
-            await _messageBox.CouldNotLaunchGameMessageBoxAsync(LogFilePath());
+            await _messageBox.CouldNotLaunchGameAsync(LogFilePath(), _logger);
         }
     }
 
@@ -86,7 +87,15 @@ internal partial class LauncherService
             // Expected user condition (broken/moved paths referenced by the .bat) — Information level.
             _logger.Information("Batch file references {Count} missing path(s): {Paths}",
                 invalidPaths.Count, string.Join("; ", invalidPaths));
-            var shouldContinue = await _messageBox.BatchFilePathsMissingMessageBoxAsync(invalidPaths);
+            var missingPathsText = string.Join("\n", invalidPaths.Select(static p => $"  - {p}"));
+            var shouldContinue = await _messageBox.ShowDialogAsync(UserDialogRequest.Compose(
+                [
+                    UserDialogText.Localized("Batchfilepathsmissing"),
+                    UserDialogText.Literal(missingPathsText),
+                    UserDialogText.Localized("ThismaycausethebatchfiletofailNotallpathsmaybedetectedthisisabesteffortcheck"),
+                    UserDialogText.Localized("Doyouwanttocontinueanyway")
+                ],
+                UserDialogText.Localized("Warning"), MessageBoxButton.YesNo, MessageBoxImage.Question)) == MessageBoxResult.Yes;
             if (!shouldContinue) return;
         }
 
@@ -98,8 +107,8 @@ internal partial class LauncherService
                 batchWorkingDirectory);
             if (selectedEmulatorManager.ReceiveANotificationOnEmulatorError)
             {
-                await _messageBox.BatchFileFailedMessageBoxAsync(resolvedFilePath,
-                    $"Working directory not found: {batchWorkingDirectory}", LogFilePath());
+                await _messageBox.BatchFileFailedAsync(resolvedFilePath,
+                    $"Working directory not found: {batchWorkingDirectory}", LogFilePath(), logger: _logger);
             }
 
             return;
@@ -221,11 +230,11 @@ internal partial class LauncherService
             launchFeedback?.SetStatusText($"Error: {batchShortName} failed");
             if (selectedEmulatorManager.ReceiveANotificationOnEmulatorError)
             {
-                await _messageBox.BatchFileFailedMessageBoxAsync(resolvedFilePath, error.Message, LogFilePath());
+                await _messageBox.BatchFileFailedAsync(resolvedFilePath, error.Message, LogFilePath(), logger: _logger);
             }
             else
             {
-                await _messageBox.CouldNotLaunchGameMessageBoxAsync(LogFilePath());
+                await _messageBox.CouldNotLaunchGameAsync(LogFilePath(), _logger);
             }
 
             return;
@@ -235,8 +244,8 @@ internal partial class LauncherService
         {
             if (selectedEmulatorManager.ReceiveANotificationOnEmulatorError)
             {
-                await _messageBox.BatchFileFailedMessageBoxAsync(resolvedFilePath,
-                    "Process timed out after 5 minutes", LogFilePath());
+                await _messageBox.BatchFileFailedAsync(resolvedFilePath,
+                    "Process timed out after 5 minutes", LogFilePath(), logger: _logger);
             }
 
             return;
@@ -244,8 +253,8 @@ internal partial class LauncherService
 
         if (failureReason is not null && selectedEmulatorManager.ReceiveANotificationOnEmulatorError)
         {
-            await _messageBox.BatchFileFailedMessageBoxAsync(resolvedFilePath, failureReason, LogFilePath(),
-                failureExitCode);
+            await _messageBox.BatchFileFailedAsync(resolvedFilePath, failureReason, LogFilePath(),
+                failureExitCode, _logger);
         }
     }
 
@@ -285,8 +294,8 @@ internal partial class LauncherService
         if (!shortcutExists)
         {
             _logger.Information("Shortcut file not found: {Path}", resolvedFilePath);
-            await _messageBox.CustomErrorMessageBoxAsync($"Shortcut file not found: {resolvedFilePath}",
-                _localization.GetString("LaunchErrorTitle", "Launch Error"));
+            await _messageBox.ShowAsync(UserDialogRequest.Compose($"Shortcut file not found: {resolvedFilePath}",
+                _localization.GetString("LaunchErrorTitle", "Launch Error"), MessageBoxButton.Ok, MessageBoxImage.Error));
             return;
         }
 
@@ -297,8 +306,8 @@ internal partial class LauncherService
             if (string.IsNullOrWhiteSpace(targetUrl))
             {
                 _logger.Information("Invalid .url file format or missing URL in: {Path}", resolvedFilePath);
-                await _messageBox.CustomErrorMessageBoxAsync($"Invalid .url file: {resolvedFilePath}",
-                    _localization.GetString("LaunchErrorTitle", "Launch Error"));
+                await _messageBox.ShowAsync(UserDialogRequest.Compose($"Invalid .url file: {resolvedFilePath}",
+                    _localization.GetString("LaunchErrorTitle", "Launch Error"), MessageBoxButton.Ok, MessageBoxImage.Error));
                 return;
             }
 
@@ -314,7 +323,7 @@ internal partial class LauncherService
                     _logger.Information(
                         "Protocol handler '{Protocol}' is not registered. Cannot launch: {Url}",
                         protocol, targetUrl);
-                    await _messageBox.ProtocolHandlerNotRegisteredMessageBoxAsync(protocol);
+                    await _messageBox.ShowAsync(UserDialogRequest.Warning("ProtocolHandlerNotRegistered", "LaunchErrorTitle", arguments: [protocol]));
                     return;
                 }
             }
@@ -413,7 +422,7 @@ internal partial class LauncherService
         });
 
         // Show the error on the UI thread (continuation of the awaited Task.Run)
-        if (error is not null) await _messageBox.CouldNotLaunchGameMessageBoxAsync(LogFilePath());
+        if (error is not null) await _messageBox.CouldNotLaunchGameAsync(LogFilePath(), _logger);
     }
 
     public async Task LaunchExecutableAsync(
@@ -495,7 +504,7 @@ internal partial class LauncherService
         LastPlayTime = DateTime.Now - startTime;
 
         // Show the error on the UI thread (continuation of the awaited Task.Run)
-        if (error is not null) await _messageBox.CouldNotLaunchGameMessageBoxAsync(LogFilePath());
+        if (error is not null) await _messageBox.CouldNotLaunchGameAsync(LogFilePath(), _logger);
     }
 
     #endregion

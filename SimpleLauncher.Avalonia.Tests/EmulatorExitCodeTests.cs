@@ -47,7 +47,7 @@ public class EmulatorExitCodeTests
         var relevant = sink.EventsMatching("RetroArch parameter issue.");
         Assert.Single(relevant);
         Assert.Equal(LogEventLevel.Information, relevant[0].Level);
-        messageBox.Verify(m => m.RetroArchParameterIssueMessageBoxAsync(It.IsAny<string>()), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("RetroArchParameterIssue", StringComparison.Ordinal))), Times.Never);
     }
 
     /// <summary>
@@ -75,7 +75,7 @@ public class EmulatorExitCodeTests
         var relevant = sink.EventsMatching("Emulator exited with error.");
         Assert.Single(relevant);
         Assert.Equal(LogEventLevel.Information, relevant[0].Level);
-        messageBox.Verify(m => m.CouldNotLaunchGameMessageBoxAsync(It.IsAny<string>()), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("SimpleLaunchercouldnotlaunch\n\n", StringComparison.Ordinal))), Times.Never);
     }
 
     /// <summary>
@@ -106,7 +106,7 @@ public class EmulatorExitCodeTests
         var relevant = sink.EventsMatching("Emulator Unicode/ANSI path conversion error.");
         Assert.Single(relevant);
         Assert.Equal(LogEventLevel.Information, relevant[0].Level);
-        messageBox.Verify(m => m.CouldNotLaunchGameMessageBoxAsync(It.IsAny<string>()), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("SimpleLaunchercouldnotlaunch\n\n", StringComparison.Ordinal))), Times.Never);
     }
 
     /// <summary>
@@ -148,7 +148,7 @@ public class EmulatorExitCodeTests
         Assert.Equal(LogEventLevel.Information, unknownSystem[0].Level);
 
         Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
-        messageBox.Verify(m => m.CouldNotLaunchGameMessageBoxAsync(It.IsAny<string>()), Times.Never);
+        messageBox.Verify(m => m.ShowDialogAsync(It.Is<UserDialogRequest>(r => r.ResolveMessage(k => k).Contains("SimpleLaunchercouldnotlaunch\n\n", StringComparison.Ordinal))), Times.Never);
     }
 
     /// <summary>

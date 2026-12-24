@@ -6,6 +6,7 @@ using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.BundledTools;
 using SimpleLauncher.Core.Services.Lifecycle;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
+using SimpleLauncher.Core.Services.Dialogs;
 
 namespace SimpleLauncher.Core.Services.GameLauncher.MountFiles;
 
@@ -147,7 +148,7 @@ public class MountZipFiles : IMountZipFiles
                 $"The compressed file is corrupted or in an unsupported format and cannot be mounted: {resolvedZipFilePath}";
             _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
             logErrors.Information(ex, errorMessage);
-            await messageBox.CouldNotLaunchGameMessageBoxAsync(logPath);
+            await messageBox.CouldNotLaunchGameAsync(logPath, _logger);
             return;
         }
 
@@ -342,7 +343,7 @@ public class MountZipFiles : IMountZipFiles
                 $"The compressed file is corrupted or in an unsupported format and cannot be mounted: {resolvedZipFilePath}";
             _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
             logErrors.Information(ex, errorMessage);
-            await messageBox.CouldNotLaunchGameMessageBoxAsync(logPath);
+            await messageBox.CouldNotLaunchGameAsync(logPath, _logger);
             return;
         }
 
@@ -516,7 +517,7 @@ public class MountZipFiles : IMountZipFiles
                 $"The compressed file is corrupted or in an unsupported format and cannot be mounted: {resolvedZipFilePath}";
             _logger.Debug($"[MountZipFiles] Error: {errorMessage}");
             logErrors.Information(ex, errorMessage);
-            await messageBox.CouldNotLaunchGameMessageBoxAsync(logPath);
+            await messageBox.CouldNotLaunchGameAsync(logPath, _logger);
             return;
         }
 

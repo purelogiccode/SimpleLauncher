@@ -83,7 +83,7 @@ internal partial class SoundConfigurationViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.Error(ex, "Error choosing or copying sound file");
-            await _messageBox.ErrorSettingSoundFileMessageBoxAsync();
+            await _messageBox.ShowAsync(UserDialogRequest.Warning(UserDialogText.Localized("errorSettingSoundFile"), UserDialogText.Localized("Warning")));
         }
     }
 
