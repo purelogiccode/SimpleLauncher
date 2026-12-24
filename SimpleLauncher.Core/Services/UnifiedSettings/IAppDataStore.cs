@@ -74,7 +74,7 @@ public interface IAppDataStore
     /// <param name="readError">Receives the read exception for unreadable/corrupt states.</param>
     /// <param name="logger">Optional logger for diagnostics.</param>
     /// <returns>The classified database file state.</returns>
-    UnifiedSettingsDatabase.DatabaseFileState GetFileState(string path, out int? schemaVersion,
+    DatabaseFileState GetFileState(string path, out int? schemaVersion,
         out Exception? readError, ILogger? logger = null);
 
     /// <summary>

@@ -7,7 +7,7 @@ namespace SimpleLauncher.Core.Services;
 /// <summary>
 ///     Provides audio feedback and gamepad input control services to the application.
 /// </summary>
-public class AudioInputService : IAudioInputService, IDisposable
+internal class AudioInputService : IAudioInputService, IDisposable
 {
     private readonly GamePadController _gamePadController;
     private readonly PlaySoundEffects _playSoundEffects;

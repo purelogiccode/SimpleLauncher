@@ -348,7 +348,10 @@ script renames it to `SimpleLauncher.exe`.
   import UI frameworks, `SimpleLauncher.Diagnostics` has no project references, `#if WINDOWS` is
   restricted to approved platform-adapter/composition files in both Core and the Avalonia app,
   `UnifiedSettingsDatabase` calls stay behind `IAppDataStore`, and `App.ServiceProvider` lookups
-  stay limited to XAML boundaries.
+  stay limited to XAML boundaries. Core keeps helper/implementation types out of the public
+  surface unless a contract or serialized model requires it (tests access internals through
+  `InternalsVisibleTo`); `DatabaseFileState` is a top-level public contract enum and the SQLite
+  implementation stays internal.
 
 ## Versioning
 

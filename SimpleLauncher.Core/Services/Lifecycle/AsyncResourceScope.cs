@@ -5,7 +5,7 @@ namespace SimpleLauncher.Core.Services.Lifecycle;
 ///     order of registration. Cleanup failures are logged at Debug level so one failing cleanup
 ///     cannot prevent the remaining resources from being released.
 /// </summary>
-public sealed class AsyncResourceScope : IAsyncDisposable
+internal sealed class AsyncResourceScope : IAsyncDisposable
 {
     private readonly Stack<(string Description, Func<ValueTask> Cleanup)> _cleanup = new();
     private readonly ILogger? _logger;

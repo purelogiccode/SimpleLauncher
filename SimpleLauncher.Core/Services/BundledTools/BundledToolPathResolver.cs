@@ -8,7 +8,7 @@ namespace SimpleLauncher.Core.Services.BundledTools;
 ///     ship one folder per OS/architecture under <c>tools\{tool}\{rid}\</c> (for example
 ///     <c>win-x64</c> or <c>linux-arm64</c>).
 /// </summary>
-public static class BundledToolPathResolver
+internal static class BundledToolPathResolver
 {
     /// <summary>
     ///     Gets the tools\{tool}\ payload folder for the running OS/architecture (for example

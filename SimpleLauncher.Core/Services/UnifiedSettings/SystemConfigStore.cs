@@ -8,7 +8,7 @@ namespace SimpleLauncher.Core.Services.UnifiedSettings;
 ///     A dedicated DTO (instead of serializing the model directly) keeps the on-disk format
 ///     stable when the model gains init-only or required members.
 /// </summary>
-public sealed class SystemConfigData
+internal sealed class SystemConfigData
 {
     /// <summary>Display name of the system.</summary>
     public string SystemName { get; set; } = "";
@@ -39,7 +39,7 @@ public sealed class SystemConfigData
 }
 
 /// <summary>JSON persistence model for <see cref="Emulator" />.</summary>
-public sealed class EmulatorData
+internal sealed class EmulatorData
 {
     /// <summary>Display name of the emulator.</summary>
     public string EmulatorName { get; set; } = "";

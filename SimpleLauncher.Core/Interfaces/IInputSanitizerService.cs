@@ -4,7 +4,7 @@ namespace SimpleLauncher.Core.Interfaces;
 ///     Provides input sanitization for folder names and path validation to prevent invalid or dangerous file system
 ///     operations.
 /// </summary>
-public interface IInputSanitizerService
+internal interface IInputSanitizerService
 {
     /// <summary>
     ///     Checks whether a name contains characters that are invalid for file names.

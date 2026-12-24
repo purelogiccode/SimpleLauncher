@@ -6,7 +6,7 @@ namespace SimpleLauncher.Core.Services.GameItemFactory;
 ///     View model for game buttons in the grid view, exposing favorite and achievement state
 ///     with property change notification.
 /// </summary>
-public class GameButtonViewModel : INotifyPropertyChanged
+internal class GameButtonViewModel : INotifyPropertyChanged
 {
     /// <summary>
     ///     Gets or sets whether this game is marked as a favorite.

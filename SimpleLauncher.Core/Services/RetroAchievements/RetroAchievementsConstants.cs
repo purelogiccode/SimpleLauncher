@@ -3,7 +3,7 @@ namespace SimpleLauncher.Core.Services.RetroAchievements;
 /// <summary>
 ///     Constants shared by the RetroAchievements hashing services.
 /// </summary>
-public static class RetroAchievementsConstants
+internal static class RetroAchievementsConstants
 {
     /// <summary>
     ///     The largest console id the RetroAchievementsSharp engine can hash

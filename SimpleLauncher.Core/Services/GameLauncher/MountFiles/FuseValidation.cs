@@ -7,7 +7,7 @@ namespace SimpleLauncher.Core.Services.GameLauncher.MountFiles;
 ///     only exists when the kernel module is loaded and the user can access it, so it doubles as
 ///     a cheap availability probe before launching the tool.
 /// </summary>
-public static class FuseValidation
+internal static class FuseValidation
 {
     private const string FuseDevicePath = "/dev/fuse";
 

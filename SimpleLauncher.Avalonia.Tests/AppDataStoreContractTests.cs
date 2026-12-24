@@ -42,12 +42,12 @@ public class AppDataStoreContractTests
 
         public bool IsValidDatabase(string? dbPath = null) => true;
 
-        public UnifiedSettingsDatabase.DatabaseFileState GetFileState(string path, out int? schemaVersion,
+        public DatabaseFileState GetFileState(string path, out int? schemaVersion,
             out Exception? readError, ILogger? logger = null)
         {
             schemaVersion = UnifiedSettingsDatabase.CurrentSchemaVersion;
             readError = null;
-            return UnifiedSettingsDatabase.DatabaseFileState.Valid;
+            return DatabaseFileState.Valid;
         }
 
         public void EnsureCreated(string? dbPath = null, ILogger? logger = null) => EnsureCreatedCalls++;

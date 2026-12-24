@@ -3,7 +3,7 @@ namespace SimpleLauncher.Core.Interfaces;
 /// <summary>
 ///     Provides methods to load images from file paths or return default images.
 /// </summary>
-public interface IImageLoader
+internal interface IImageLoader
 {
     /// <summary>
     ///     Loads an image from the specified path.

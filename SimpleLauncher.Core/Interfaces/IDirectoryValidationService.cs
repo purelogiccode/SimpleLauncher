@@ -3,7 +3,7 @@ namespace SimpleLauncher.Core.Interfaces;
 /// <summary>
 ///     Provides methods to validate directory accessibility.
 /// </summary>
-public interface IDirectoryValidationService
+internal interface IDirectoryValidationService
 {
     /// <summary>
     ///     Determines whether the specified path is a writable directory.

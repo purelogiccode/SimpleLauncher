@@ -231,9 +231,8 @@ public class ArchitectureGuardTests
             "SimpleLauncher.Core/Services/UnifiedSettings/UnifiedSettingsRecords.cs",
             "SimpleLauncher.Core/Services/UnifiedSettings/IAppDataStore.cs"
         };
-        var staticCall = new Regex(
-            @"\bUnifiedSettingsDatabase\.(?!DatabaseFileState\b|CurrentSchemaVersion\b|DatabaseFileName\b)",
-            RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+        var staticCall = new Regex(@"\bUnifiedSettingsDatabase\.", RegexOptions.Compiled,
+            TimeSpan.FromSeconds(1));
         var repositoryRoot = GetRepositoryFilePath(".");
         var violations = new List<string>();
 

@@ -6,7 +6,7 @@ namespace SimpleLauncher.Core.Services.CheckIfDirectoryIsWritable;
 /// <summary>
 ///     Validates whether a directory is writable by creating and deleting a temporary test file.
 /// </summary>
-public class DirectoryValidationService : IDirectoryValidationService
+internal class DirectoryValidationService : IDirectoryValidationService
 {
     private readonly ILogger _logger;
 

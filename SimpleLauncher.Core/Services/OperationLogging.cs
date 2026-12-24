@@ -6,7 +6,7 @@ namespace SimpleLauncher.Core.Services;
 ///     Logs operation results at consistent levels: expected outcomes stay at Information or below,
 ///     while unexpected bugs are logged at Error so they reach the bug-report sink.
 /// </summary>
-public static class OperationLogging
+internal static class OperationLogging
 {
     /// <summary>
     ///     Logs a non-generic operation result at its outcome-appropriate level.

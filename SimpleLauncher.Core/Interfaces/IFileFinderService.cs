@@ -3,7 +3,7 @@ namespace SimpleLauncher.Core.Interfaces;
 /// <summary>
 ///     Provides methods to locate specific game files (executables, disc images) within a directory.
 /// </summary>
-public interface IFileFinderService
+internal interface IFileFinderService
 {
     /// <summary>
     ///     Finds the default Xbox 360 XEX executable in the specified directory.

@@ -5,7 +5,7 @@ namespace SimpleLauncher.Core.Interfaces;
 /// <summary>
 ///     Orchestrates the validation and preparation of game search queries.
 /// </summary>
-public interface ISearchOrchestratorService
+internal interface ISearchOrchestratorService
 {
     /// <summary>
     ///     Validates the search query and selected system, then clears previous search results from the cache.

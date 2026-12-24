@@ -5,7 +5,7 @@ namespace SimpleLauncher.Core.Interfaces;
 /// <summary>
 ///     Provides methods to display message box dialogs and retrieve the user's selection.
 /// </summary>
-public interface IMessageDialogService
+internal interface IMessageDialogService
 {
     /// <summary>
     ///     Displays an informational message box.

@@ -5,7 +5,7 @@ namespace SimpleLauncher.Core.Services.CheckForFileLock;
 /// <summary>
 ///     Provides methods to check whether a file is currently locked by another process.
 /// </summary>
-public static class CheckForFileLockService
+internal static class CheckForFileLockService
 {
     /// <summary>
     ///     Determines whether the file at the given path is locked by another process.

@@ -449,7 +449,7 @@ public partial class SettingsManagerService : IDisposable
             var dbPath = _appDataStore.GetDatabasePath();
             var state = _appDataStore.GetFileState(dbPath, out _, out var readError, _logger);
 
-            if (state == UnifiedSettingsDatabase.DatabaseFileState.Valid)
+            if (state == DatabaseFileState.Valid)
             {
                 try
                 {
@@ -477,7 +477,7 @@ public partial class SettingsManagerService : IDisposable
                     return;
                 }
             }
-            else if (state == UnifiedSettingsDatabase.DatabaseFileState.Unreadable)
+            else if (state == DatabaseFileState.Unreadable)
             {
                 // Never call SetDefaultsAndSave here: the defaults save would DELETE the
                 // user's AppSettings/EmulatorSettings/SystemPlayTimes rows. Run with the

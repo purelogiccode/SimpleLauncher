@@ -10,7 +10,7 @@ namespace SimpleLauncher.Core.Services.CoverCatalog;
 ///     Jaro-Winkler fuzzy match. The same matcher is used for the downloaded catalog and
 ///     for the local image folder, so "already present" and "available online" agree.
 /// </summary>
-public sealed class CoverCatalogLookup
+internal sealed class CoverCatalogLookup
 {
     private static readonly HashSet<string> Articles =
         new(StringComparer.OrdinalIgnoreCase) { "the", "a", "an" };

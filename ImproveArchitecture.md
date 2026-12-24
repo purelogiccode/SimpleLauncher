@@ -62,7 +62,7 @@ Status markers:
 - [ ] Replace the huge per-message `IMessageBoxLibraryService` contract (~1,600 lines) with a smaller localization/dialog abstraction using message keys/templates and arguments. *(Progress: removed 88 dead methods and migrated the 10 "no media" helpers plus 19 pure context-menu, extraction, and ISO execution-policy dialogs; added keyed `IUserDialogService` with `UserDialogRequest` (localization keys, multi-paragraph templates, format arguments), implemented by `MessageBoxLibraryService` and registered in DI. The contract shrunk from 311 to 194 methods and the implementation from ~3,680 to ~2,990 lines; remaining call sites migrate incrementally.)*
 - [ ] Move localized message templates into the existing JSON localization packs so messages can change without changing interfaces and implementations. *(Progress: keyed dialog requests resolve directly from the shared `strings.*.json` packs, and `DetectMissingResourceStringsTests` now scans `UserDialogRequest` factory calls for missing keys. Legacy per-message helpers with inline fallback text migrate incrementally.)*
 - [ ] Keep `MessageBoxLibraryService` implementations small UI adapters rather than message catalogs. *(Progress: removed ~695 lines of dead/per-message message catalog code; keyed requests flow through the shared localized dialog path.)*
-- [ ] Introduce feature folders/modules inside Core as internal boundaries; make `internal` the default and expose only contracts needed by the app and tests.
+- [ ] Introduce feature folders/modules inside Core as internal boundaries; make `internal` the default and expose only contracts needed by the app and tests. *(Progress: converted 26 Core service helpers/implementations and interfaces that no production project references to `internal`; extracted `DatabaseFileState` into a top-level public contract enum while keeping `UnifiedSettingsDatabase` internal. Core models used for XML/file serialization or exposed through public contracts stay public.)*
 
 ## 5. Add an explicit launch-session and resource lifecycle
 
@@ -139,7 +139,7 @@ Status markers:
 - [ ] Centralize version metadata. *(Deferred pending packaging-script/test migration; see section 1.)*
 - [x] Archive/remove the frozen WPF reference from the active tree (`wpf-reference-archive` tag; shared assets moved to `SharedAssets/`).
 - [x] Update architecture and project docs to match the Avalonia-first reality.
-- [ ] Make `internal` the default for Core types not needed externally.
+- [ ] Make `internal` the default for Core types not needed externally. *(Progress: Core service helpers/implementations not referenced by any production project are now `internal`; `DatabaseFileState` became a top-level public contract enum so the SQLite implementation can stay internal; serialized/public-contract models remain public.)*
 
 ### Phase 2 — Composition and structure
 

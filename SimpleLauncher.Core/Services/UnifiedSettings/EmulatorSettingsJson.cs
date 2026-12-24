@@ -6,7 +6,7 @@ namespace SimpleLauncher.Core.Services.UnifiedSettings;
 ///     Serializes individual emulator settings objects (e.g. <c>MameSettings</c>) to the
 ///     opaque JSON blobs stored in the EmulatorSettings table.
 /// </summary>
-public static class EmulatorSettingsJson
+internal static class EmulatorSettingsJson
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {

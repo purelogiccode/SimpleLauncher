@@ -3,7 +3,7 @@ namespace SimpleLauncher.Core.Interfaces;
 /// <summary>
 ///     Extends sound effect playback with gamepad input support for audio-driven interactions.
 /// </summary>
-public interface IAudioInputService : IPlaySoundEffects
+internal interface IAudioInputService : IPlaySoundEffects
 {
     /// <summary>
     ///     Gets a value indicating whether the gamepad polling loop is currently active.

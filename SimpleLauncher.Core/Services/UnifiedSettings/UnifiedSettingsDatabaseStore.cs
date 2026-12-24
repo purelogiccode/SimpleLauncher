@@ -40,7 +40,7 @@ public sealed class UnifiedSettingsDatabaseStore : IAppDataStore
         UnifiedSettingsDatabase.TryPreserveUnreadableDatabase(logger);
 
     /// <inheritdoc />
-    public UnifiedSettingsDatabase.DatabaseFileState GetFileState(string path, out int? schemaVersion,
+    public DatabaseFileState GetFileState(string path, out int? schemaVersion,
         out Exception? readError, ILogger? logger = null) =>
         UnifiedSettingsDatabase.GetFileState(path, out schemaVersion, out readError, logger);
 

@@ -468,7 +468,7 @@ public class RetroAchievementsSystemMatcher : IRetroAchievementsSystemMatcher
     /// <summary>
     ///     Holds information about a RetroAchievements system, including its ID and name aliases.
     /// </summary>
-    public class RaSystemInfo
+    internal class RaSystemInfo
     {
         /// <summary>
         ///     Initializes a new instance of the <see cref="RaSystemInfo" /> class.

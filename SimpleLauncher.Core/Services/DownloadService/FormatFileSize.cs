@@ -5,7 +5,7 @@ namespace SimpleLauncher.Core.Services.DownloadService;
 /// <summary>
 ///     Provides formatting helpers to display byte sizes in human-readable units.
 /// </summary>
-public static class FormatFileSize
+internal static class FormatFileSize
 {
     /// <summary>
     ///     Formats a byte size into MB.

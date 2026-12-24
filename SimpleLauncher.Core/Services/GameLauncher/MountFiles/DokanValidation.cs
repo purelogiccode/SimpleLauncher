@@ -7,7 +7,7 @@ namespace SimpleLauncher.Core.Services.GameLauncher.MountFiles;
 ///     Validates whether the Dokan user-mode filesystem driver is installed and available.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public static class DokanValidation
+internal static class DokanValidation
 {
     [DllImport("dokan2.dll", ExactSpelling = true, CallingConvention = CallingConvention.Cdecl)]
     private static extern uint DokanVersion();

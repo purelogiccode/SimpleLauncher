@@ -7,7 +7,7 @@ namespace SimpleLauncher.Core.Services.SettingsManager;
 ///     Provides static helper methods for reading typed values from emulator XML configuration sections with fallback
 ///     defaults.
 /// </summary>
-public static class EmulatorXmlHelpers
+internal static class EmulatorXmlHelpers
 {
     /// <summary>
     ///     Reads a boolean value from an XML element, falling back to an alternate location and then a default value.
