@@ -285,8 +285,9 @@ script renames it to `SimpleLauncher.exe`.
   during shutdown; `LaunchSession` owns launch timing (`TimeProvider`) and cleanup resources via
   `AsyncResourceScope` (conversion strategies, DOSBox/ISO flows, and CHD/ZIP mount processes
   register cleanup there instead of duplicating `try/finally` release blocks). Stale async work
-  is rejected through Core's thread-safe `OperationGeneration` token, used by `MainViewModel`
-  view loads, both RetroAchievements windows, and `CoverImageLoader` cache invalidation. Main-window
+  is rejected through Core's thread-safe `OperationGeneration` token, used by
+  `ViewLoadCoordinator` for `MainViewModel` view loads, both RetroAchievements windows, and
+  `CoverImageLoader` cache invalidation. Main-window
   bounds persistence lives in `WindowBoundsStore` and is written atomically through Core's
   `AtomicFileWriter`; Theme menu population/application lives in `ThemeMenuCoordinator`. All
   emulator configuration injectors and the RetroAchievements emulator configurator also write
@@ -326,6 +327,9 @@ script renames it to `SimpleLauncher.exe`.
   in the `MainWindow.Menu.cs` partial so the main window file keeps lifecycle/shell wiring. Library view loads own a
   cancellation source: a newer navigation cancels the superseded scan, with the token flowing
   through card building into cached folder enumeration (partial scans are never cached).
+  `Services/ViewLoad/ViewLoadCoordinator.cs` owns view-load generation, cancellation, and the
+  loading-overlay reference (including random-pick and RA-filter superseding paths, with tests in
+  `ViewLoadCoordinatorTests`), so superseded loads return null without stranding the overlay.
   `IAppDataStore` (`Core/Services/UnifiedSettings`) is the unified-database storage boundary;
   `UnifiedSettingsDatabaseStore` is the SQLite implementation used by DI; settings, favorites,
   play-history, system manager, system configuration writer, Edit System backup, and legacy

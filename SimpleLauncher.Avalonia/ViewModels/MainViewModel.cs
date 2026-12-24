@@ -16,9 +16,9 @@ using SimpleLauncher.Avalonia.Services.PlayHistory;
 using SimpleLauncher.Avalonia.Services.RetroAchievements;
 using SimpleLauncher.Avalonia.Services.SearchOrchestrator;
 using SimpleLauncher.Avalonia.Services.SystemManager;
+using SimpleLauncher.Avalonia.Services.ViewLoad;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
-using SimpleLauncher.Core.Services.Lifecycle;
 using SimpleLauncher.Core.Services.RetroAchievements;
 using SimpleLauncher.Core.Services.SettingsManager;
 
@@ -58,22 +58,13 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     private readonly IWindowContext _windowContext;
     private List<SystemManagerConfig> _allSystems;
 
-    // Incremented by every view load (navigation / search / reload / random pick). An
-    // async load whose generation changed while it was scanning was superseded by a
-    // newer request and must not overwrite the current view.
-    private readonly OperationGeneration _viewGeneration = new();
+    // Owns view-load generations, cancellation, and the loading-overlay reference so a
+    // superseded scan cannot overwrite the current view or strand the overlay.
+    private readonly ViewLoadCoordinator _viewLoad;
 
     // True when the Favorites view was opened for the selected system (not the global
     // Favorites view). RefreshCurrentViewAsync uses it to keep the same scope.
     private bool _favoritesScopeIsSystem;
-
-    // View loads own at most one loading-overlay reference. When a newer view load
-    // supersedes an older scan, the older count is released immediately instead of
-    // waiting for the (uncancellable) scan to finish - otherwise the overlay can stay
-    // on screen after the newer view has already rendered.
-    private readonly Lock _viewLoadOverlayLock = new();
-    private int _viewLoadOverlayCount;
-    private CancellationTokenSource? _viewLoadCts;
 
     /// <summary>
     ///     Font size for the game title caption on cards (from the Filename Font Size setting).
@@ -267,6 +258,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         _raGameFilter = raGameFilter ?? new RetroAchievementsGameFilterService(
             _gameCards, raHashStore, raManager, _logger);
         _loadingOverlay = loadingOverlay;
+        _viewLoad = new ViewLoadCoordinator(_loadingOverlay.SetLoadingState);
         _systemImageResolver = systemImageResolver;
         _localization = localization;
         Sidebar = new SidebarViewModel();
@@ -575,8 +567,9 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     /// <summary>
     ///     Scans and filters the library on the thread pool while the reference-counted
     ///     loading overlay is visible (WPF LoadGameFilesAsync parity: the overlay covers
-    ///     the disk scan, not just the UI update). Returns null when a newer view load
-    ///     superseded this one while it was scanning - callers must not apply the result.
+    ///     the disk scan, not just the UI update). Delegates generation, cancellation and
+    ///     overlay ownership to <see cref="ViewLoadCoordinator" />; returns null when a newer
+    ///     view load superseded this one while it was scanning - callers must not apply the result.
     /// </summary>
     /// <param name="loadingMessage">The message shown on the loading overlay.</param>
     /// <param name="load">The background work producing the view data; observes the supplied cancellation token.</param>
@@ -585,72 +578,10 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     ///     it cannot show through the translucent overlay. False for the file-watcher
     ///     refresh, which updates the current view in place.
     /// </param>
-    private async Task<T?> RunViewLoadAsync<T>(string loadingMessage, Func<CancellationToken, T> load,
+    private Task<T?> RunViewLoadAsync<T>(string loadingMessage, Func<CancellationToken, T> load,
         bool clearBeforeLoad = true) where T : class
     {
-        var generation = _viewGeneration.Next();
-        if (clearBeforeLoad) ClearGameViewBeforeLoad();
-
-        CancellationTokenSource loadCts;
-        lock (_viewLoadOverlayLock)
-        {
-            // Cancel the superseded scan so it stops enumerating the filesystem, then
-            // release its overlay reference. The newer load owns the single current
-            // reference and its own cancellation source.
-            ReleaseSupersededViewLoadOverlayLocked();
-            loadCts = new CancellationTokenSource();
-            _viewLoadCts = loadCts;
-            _viewLoadOverlayCount = 1;
-            SetLoadingState(true, loadingMessage);
-        }
-
-        try
-        {
-            var result = await Task.Run(() => load(loadCts.Token), loadCts.Token);
-            return _viewGeneration.IsCurrent(generation) && !loadCts.IsCancellationRequested ? result : null;
-        }
-        catch (OperationCanceledException) when (loadCts.IsCancellationRequested)
-        {
-            return null; // superseded by a newer view load or shutdown
-        }
-        finally
-        {
-            lock (_viewLoadOverlayLock)
-            {
-                if (ReferenceEquals(_viewLoadCts, loadCts)) _viewLoadCts = null;
-
-                // Only the current view load owns the overlay reference; superseded
-                // loads were already released by the newer load's start.
-                if (_viewGeneration.IsCurrent(generation))
-                {
-                    _viewLoadOverlayCount = 0;
-                    SetLoadingState(false);
-                }
-            }
-
-            loadCts.Dispose();
-        }
-    }
-
-    /// <summary>
-    ///     Releases the overlay reference owned by a superseded view load. Random selection and
-    ///     the RetroAchievements filter also advance the view generation; without this they
-    ///     could strand the previous scan's reference and leave the overlay visible.
-    /// </summary>
-    private void ReleaseSupersededViewLoadOverlay()
-    {
-        lock (_viewLoadOverlayLock)
-        {
-            ReleaseSupersededViewLoadOverlayLocked();
-        }
-    }
-
-    private void ReleaseSupersededViewLoadOverlayLocked()
-    {
-        _viewLoadCts?.Cancel();
-        var superseded = _viewLoadOverlayCount;
-        _viewLoadOverlayCount = 0;
-        for (var index = 0; index < superseded; index++) SetLoadingState(false);
+        return _viewLoad.RunAsync(loadingMessage, load, clearBeforeLoad ? ClearGameViewBeforeLoad : null);
     }
 
     /// <summary>
@@ -852,21 +783,15 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
             _suppressSearchReload = false;
         }
 
-        var generation = _viewGeneration.Next();
-        ClearGameViewBeforeLoad();
-        lock (_viewLoadOverlayLock)
-        {
-            ReleaseSupersededViewLoadOverlayLocked();
-            _viewLoadOverlayCount = 1;
-            SetLoadingState(true, _localization.GetString("LoadingGames", "Loading Games..."));
-        }
+        var load = _viewLoad.Begin(_localization.GetString("LoadingGames", "Loading Games..."),
+            ClearGameViewBeforeLoad);
         try
         {
             // Full library scan for the selected system - ignores letter/search/
-            // cover-image filters exactly like the WPF RANDOM_SELECTION mode
-            var pool = await Task.Run(() => ScanGames(systems));
+            // cover-image filters exactly like the WPF RANDOM_SELECTION mode.
+            var pool = await Task.Run(() => ScanGames(systems, load.Token), load.Token);
 
-            if (!_viewGeneration.IsCurrent(generation)) return null; // superseded by a newer view load
+            if (!load.IsCurrent) return null; // superseded by a newer view load
 
             GameCardViewModel? picked = null;
             if (pool.Count > 0)
@@ -902,18 +827,13 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
             return picked;
         }
+        catch (OperationCanceledException) when (load.Token.IsCancellationRequested)
+        {
+            return null; // superseded by a newer view load
+        }
         finally
         {
-            lock (_viewLoadOverlayLock)
-            {
-                // Only the current random pick owns the overlay reference; a newer view load
-                // already released a superseded pick when it started.
-                if (_viewGeneration.IsCurrent(generation))
-                {
-                    _viewLoadOverlayCount = 0;
-                    SetLoadingState(false);
-                }
-            }
+            load.Complete();
         }
     }
 
@@ -1188,8 +1108,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     private async Task ShowRetroAchievementsGamesAsync(List<SystemManagerConfig> systems,
         bool preservePagination = false)
     {
-        var generation = _viewGeneration.Next();
-        ReleaseSupersededViewLoadOverlay();
+        var generation = _viewLoad.StartSupersedingOperation();
         // One system → use its per-system box-art ratio; several systems → the uniform
         // mixed-view ratio (matches the virtualizing panel's ItemSize).
         IsMixedView = systems.Count != 1 || string.IsNullOrEmpty(SelectedSystem);
@@ -1199,7 +1118,7 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         var matched = filterResult.Matched;
         var total = filterResult.Total;
 
-        if (!_viewGeneration.IsCurrent(generation)) return; // superseded by a newer view load
+        if (!_viewLoad.IsCurrent(generation)) return; // superseded by a newer view load
 
         IsShowingRetroAchievements = true;
         LetterFilter = "";
