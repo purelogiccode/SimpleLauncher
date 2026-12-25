@@ -8,8 +8,8 @@
 | Concern | Storage | Class |
 |---|---|---|
 | App-level keys (URLs, paths, lists) | `appsettings.json` (copied to output) | `Microsoft.Extensions.Configuration` |
-| User preferences (UI, theme, gamepad, RA…) | `settings.dat` (SQLite `AppSettings` table, shipped app and WPF reference); legacy `settings.xml` (LINQ-to-XML) | `SettingsManagerService` + `UnifiedSettingsDatabase` |
-| System/game definitions | `settings.dat` (SQLite `Systems` table, shipped app and WPF reference); legacy `system.xml` | `SystemManagerService` / `SystemConfigurationWriterService` |
+| User preferences (UI, theme, gamepad, RA…) | `settings.dat` (SQLite `AppSettings` table; legacy `settings.xml` is LINQ-to-XML) | `SettingsManagerService` + `IAppDataStore` (`UnifiedSettingsDatabaseStore`) |
+| System/game definitions | `settings.dat` (SQLite `Systems` table; legacy `system.xml`) | `SystemManagerService` / `SystemConfigurationWriterService` |
 | Favorites / play history / RA data / MAME data | Favorites + play history in `settings.dat` (`Favorites`/`PlayHistory` tables); `history.dat`, `mame.dat`, `RetroAchievements.dat` (MessagePack) | see [12 — Data Formats](12-data-formats.md) |
 | Credentials (RA) | Protected values inside `settings.dat` (`AppSettings`; legacy `settings.xml`): DPAPI on Windows, Base64 obfuscation on Linux/macOS | `WindowsCredentialProtector` |
 | Emulator-specific settings | each emulator's own config file + `samples\{Emulator}\*` templates | `InjectEmulatorConfig` services |
@@ -43,8 +43,8 @@ Affected files (legacy): `settings.xml`, `favorites.dat`, `playhistory.dat`, `Re
 
 ## Unified database (`settings.dat`)
 
-Since 5.8.0 the app and the WPF reference persist **all** user data in one SQLite database (`settings.dat`).
-`UnifiedSettingsDatabase.ResolveDatabasePath` (Core) decides where it lives:
+The app persists **all** user data in one SQLite database (`settings.dat`; the archived WPF reference used the same shared format).
+`UnifiedSettingsDatabase.ResolveDatabasePath` (Core, reached through `IAppDataStore`) decides where it lives:
 
 1. **An existing database always wins**: a portable `settings.dat` next to the exe is kept;
    when both a portable and a per-user copy exist, the newest one is used.
@@ -72,7 +72,7 @@ database is used as before.
 
 - **File:** `DefaultSettingsFilePath = "settings.xml"` (`:221`); load `:287-322`, save `:565-685`.
 - **Load:** `XElement.Load`; missing or corrupt → defaults + save. `LoadFromXml` (`:395-560`) validates values against whitelists (`:23-33`) and reads both `<Application>` children and legacy root-level elements.
-- **Save:** read-lock snapshot (`CopyFrom` `:324-393`) → background thread → `BuildXElement` (`:687-764`) → temp file → atomic `File.Move` with 3 retries + exponential backoff; portable → LocalAppData fallback (`:627-642`); failure → `FailedToSaveSettingsMessageBoxAsync` (`:683`).
+- **Save:** read-lock snapshot (`CopyFrom`) on a worker thread (serialized by a save semaphore), `BuildXElement` on the snapshot, then `AtomicFileWriter` with 3 retry attempts and exponential backoff; portable mode falls back to LocalAppData only after those retries; serialization and save failures show the `FailedToSaveSettings` dialog. See `SettingsManagerService.Save.cs`. A credential that cannot be protected aborts the save (`CredentialProtectionException`) instead of writing an empty value over the stored secret; `ImportAppSettings` merges over the current exported values so missing keys keep their current settings.
 
 Persisted categories (`:38-155`): thumbnail sizes (games + system screen), `GamesPerPage`, `ShowGames`, `ViewMode`, `EnableGamePadNavigation`, `VideoUrl`/`InfoUrl` templates, `BaseTheme`/`AccentColor`/`StyleVariant`/`Language`, `DeadZoneX`/`DeadZoneY`, `ButtonAspectRatio`, `FilenameDisplayMode`, `DisplayMachineName`, filename/machine-name font sizes, `EnableFuzzyMatching` + `FuzzyMatchingThreshold` + `EnableAnnotationStripping`, notification sound setting, RA credentials (`RaUsername`/`RaApiKey`/`RaPassword`/`RaToken`, **protected** via `EncryptString/DecryptString` `:225-264` - DPAPI on Windows, Base64 obfuscation on Linux/macOS - written protected in `BuildXElement` `:717-719`), overlay-button booleans, emulator-section expansion states, `SystemPlayTimes`.
 

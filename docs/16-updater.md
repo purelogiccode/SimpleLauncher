@@ -14,8 +14,9 @@ the old WPF `CheckForUpdatesService` is preserved with the archive tag `wpf-refe
 - **Silent check** at startup. If every GitHub source is unreachable (offline, rate-limited, blocked), the check falls back to the secondary server.
 - **Manual check**: About window "Check for Updates".
 - **Rate limiting (investigated 2026-10-14)**: the GitHub REST API allows only **60 unauthenticated requests per hour per IP** (`HTTP 403 "API rate limit exceeded"`). Apps up to 5.6.0 have no fallback, so on a rate-limited/shared IP their check ends in "Error checking for updates" instead of the update window — for example a 5.6.0 run failed exactly this way right after a 5.7.0 run on the same IP. 5.6.1+ fall back to the secondary server on any non-success response, so keeping `version.txt` + the hosted packages in sync (see [15 — Development](15-development.md#release-workflow-from-git-history--whats-new)) is what makes update detection resilient to GitHub rate limits and outages.
-- Version comparison against the current `5.9.1`; new version → prompts to download.
+- Version comparison against the current `5.9.7`; a newer version prompts to download.
 - **Missing platform assets**: a release is not required to ship every RID — when the latest release has no `release_{version}_{rid}.zip` / `updater_{rid}.zip` for the current platform, the check logs at Information and reports no update (LB-23) instead of an Error (which would also file a bug report).
+- **Malformed external metadata**: missing/invalid `tag_name`, invalid version text, missing/invalid asset lists or non-JSON/HTML responses from GitHub or the secondary server are expected external conditions and are logged at Information/Debug, never as bug reports; the updater raises `InvalidUpdateMetadataException` for invalid fallback version metadata and classifies it at Information.
 
 ## Update assets
 
@@ -64,9 +65,9 @@ RID:
 
 ```mermaid
 sequenceDiagram
-    participant A as App (WPF or Avalonia)
+    participant A as App (Avalonia)
     participant U as Updater.exe
-    A->>A: ShutdownForUpdateAsync (QuitSimpleLauncher)
+    A->>A: LaunchUpdaterAndShutdownAsync (AvaloniaQuitSimpleLauncher)
     A->>U: download fresh Updater.exe from GitHub/secondary server (if needed) + launch with current PID and target app
     A->>A: app exits
     U->>U: download the release zip, extract over the app folder
@@ -74,7 +75,7 @@ sequenceDiagram
     A->>A: shows UpdateHistoryWindow (release notes)
 ```
 
-- `AvaloniaQuitSimpleLauncher` (shipped app) / `QuitSimpleLauncher` (WPF reference):
+- `AvaloniaQuitSimpleLauncher` (shipped app; the legacy WPF `QuitSimpleLauncher` is archived at tag `wpf-reference-archive`):
   - `RestartApplicationAsync` — spawns itself with `--restarting`, then shuts down; failed restart → "FailedToRestart" box, app stays alive; user-canceled launch (Win32 error 1223) → Information log + "FailedToRestart" box, app stays alive.
   - `ShutdownForUpdateAsync` — downloads a fresh `Updater.exe` from GitHub (fallback: secondary server), launches it with the current PID and the target executable name, kills the app.
 - `ReinstallSimpleLauncher` (WPF) / `ReinstallAndShutdownAsync` (Avalonia):

@@ -3,50 +3,87 @@
 ---
 
 ## Reliability
-- **Startup stays on the UI thread** - the post-window startup sequence (play-history migration,
-  status-bar timer, write-access check, gamepad start, required-files check, silent update check)
+- **Startup stays on the UI thread and observes shutdown** - the post-window startup sequence
   runs directly on the UI thread again instead of through the background task runner, so dialogs,
-  windows and Avalonia controls are never created or updated from a pool thread and shutdown no
-  longer waits on blocked UI work.
-- **Mount and extraction cleanup** - ISO dismount cleanup is registered before mounting so a
-  failed, timed-out or cancelled mount still dismounts; CHD cancellation waits for killed
-  processes and uses safe exit checks; ZIP archive inspection rejects all-dot/space traversal
-  segments while allowing names such as `game..iso`; cancellation tokens now flow through direct
-  launches, DOSBox/Commander Genius extraction, ZIP extracted-archive and ScummVM fallbacks, and
-  ScummVM mounts record play history/stats; 7za fallback cancellation removes only files created
-  by that run and preserves pre-existing destination files.
+  windows and Avalonia controls are never created or updated from a pool thread. The sequence also
+  observes the shared shutdown token between phases and cancels the silent update check, so an
+  early exit cannot keep scheduling stats, update windows or background registrations after
+  shutdown has begun.
+- **Mount and extraction cleanup** - ISO mount cleanup is registered before mounting but only runs
+  when the PowerShell mount command actually started and may have mounted (a command marker keeps
+  a failed or execution-policy-blocked mount from touching a pre-existing ISO mount); CHD
+  cancellation waits for killed processes and uses safe exit checks; XISO cancellation waits for
+  the killed mount tool before reuse; FUSE startup failures clean up already-started tools; ZIP
+  archive inspection rejects all-dot/space traversal segments while allowing names such as
+  `game..iso`; cancellation tokens now flow through direct launches, CHD/PBP conversion, DOSBox/
+  Commander Genius extraction, ZIP extracted-archive and ScummVM fallbacks, and ScummVM mounts
+  record play history/stats; ScummVM output buffers are thread-safe; 7za fallback cancellation
+  removes only files created by that run and preserves pre-existing destination files.
 - **Persistence safety** - legacy settings, favorites, play-history and system saves retry with
   exponential backoff before the portable-mode LocalAppData fallback, so a transient file lock no
   longer permanently moves portable data; settings XML serialization failures show the save-error
-  dialog again; expected environment failures (including wrapped I/O exceptions) are classified at
-  Information; deleting a locked/read-only system now shows an error dialog instead of claiming
-  success or filing a bug report; the Azahar writability probe no longer creates a missing
-  emulator directory; the legacy migrator keeps a thread-safe once-per-database-path guard.
+  dialog again; a credential that cannot be protected aborts the save instead of overwriting the
+  stored secret with an empty value; a valid database that cannot be read at startup suppresses
+  saves for that manager so an empty in-memory snapshot cannot wipe favorites or play history; the
+  SQLite classifier only treats expected lock/read-only/I/O/corruption/native-library errors as
+  environment conditions while constraint/schema defects remain errors; partial app-setting
+  imports merge over current values instead of resetting missing keys; deleting a
+  locked/read-only system shows an error dialog instead of claiming success or filing a bug report;
+  the Azahar writability probe no longer creates a missing emulator directory; the legacy
+  migrator serializes each database path with a per-path gate so concurrent launches cannot
+  duplicate migration or delete another caller's live database.
+- **Expected-condition reporting** - non-success RetroAchievements API statuses and Unauthorized
+  responses, RetroArch special-character permission failures, missing extraction inputs/files,
+  EA/Microsoft Store game-classification status and malformed JSON responses, malformed or invalid
+  update metadata in the app and updater, missing Stats configuration, storefront database/locked
+  shortcut conditions, and browser/folder-open failures are logged at Information or Debug so they
+  never generate false bug reports; genuine unexpected exceptions remain errors. Storefront scans
+  isolate per-game shortcut/image failures so one locked file cannot abort the rest of a scan;
+  the updater telemetry classifies every non-success status and network failure at Information.
 - **RetroAchievements reliability** - superseded window loads no longer dispose their active
-  cancellation source while an HTTP request may still use it; missing credentials mid-load clear
-  the loading overlay and re-enable the Fetch Unlocks button; the hash-scan up-to-date check now
-  compares an input fingerprint (paths, sizes, last-write times) so replaced or renamed ROMs
-  trigger a rescan even when the file count is unchanged; archive-hash cancellation stays quiet.
-- **UI state and recovery prompts** - selecting a system, Recently Played/Added or the
-  system-selection screen clears the Favorites/RetroAchievements view flags so watcher and cover
-  refreshes reload the correct list; the system-selection fallback glyph is the gamepad emoji
-  again; dismissing the missing-required-files or corrupt-`mame.dat` prompt with Cancel, Escape or
-  the close button shuts the app down as before (no-owner calls still skip the prompt).
-- **Cover catalog hardening** - catalog system slugs containing path separators, Windows-invalid
-  filename characters (such as `:`) or control characters are ignored before building cache paths
-  or URLs.
+  cancellation source while an HTTP request may still use it and only the current load resets the
+  loading/unlocks state; missing credentials mid-load clear the loading overlay and re-enable the
+  Fetch Unlocks button; hash-scan freshness compares an input fingerprint (paths, sizes,
+  last-write times) so replaced or renamed ROMs trigger a rescan even when the file count is
+  unchanged; archive-hash and filter cancellation stay quiet while a superseding view load cancels
+  the RA hash check/filter work.
+- **UI state and recovery** - selecting a system, Recently Played/Added, Favorites/RetroAchievements
+  or the system-selection screen clears stale search/filter/view flags without scheduling a
+  debounced reload, so watcher and cover refreshes reload the correct list; the window-selection
+  screenshot dialog returns a positive result and the temp-folder download prompts open the folder
+  on Yes; Easy Mode and image-pack downloads use operation-scoped gates so Stop cannot release the
+  gate of a still-running task; Games Per Page re-paginates the current view in place; Edit System
+  skips the full reload when cancelled and system deletion separates its confirmation from the
+  success dialog; expected image-folder, image-viewer and global-stats IO/cancellation conditions
+  are handled without faulting the UI; the system-selection fallback glyph is the gamepad emoji;
+  dismissing the missing-required-files or corrupt-`mame.dat` prompt with Cancel, Escape or the
+  close button shuts the app down as before (no-owner calls still skip the prompt).
+- **Cover catalog and platform hardening** - catalog system slugs containing path separators,
+  Windows-invalid filename characters (such as `:`) or control characters are ignored before
+  building cache paths or URLs; macOS's default case-insensitive filesystem is reflected by the
+  platform capabilities and `PathHelper` containment checks.
+- **Diagnostics** - `BugReportApiSink.Initialize`/`Dispose` share the initialization lock so a sink
+  disposed during startup cannot dispose the cancellation source under a newly started consumer;
+  the updater's duplicate warning/error classifications were aligned with the shared bug-report
+  policy.
 
 ## Architecture and tests
 - The architecture plan, Core services catalog, UI layer guide, logging guide, testing guide and
   project docs were refreshed for the Avalonia-first tree; the new hardening is documented in
   `ImproveArchitecture.md`.
-- **3,362 fast tests and 11 slow tests** - new regression coverage for the startup UI-thread
+- **3,377 fast tests and 11 slow tests** - new regression coverage for the startup UI-thread
   contract, recovery Cancel/no-owner paths, Azahar missing-directory probe, unsafe cover-catalog
-  slugs, wrapped environment-failure classification, fingerprint-aware RetroAchievements hash
-  freshness, RetroAchievements no-credentials overlay clearing, ZIP traversal/ScummVM history
-  forwarding, mount/extraction cancellation and cleanup, stale navigation flags, and post-exit
-  emulator classification (missing system DLL, MAME missing ROM set, Xenia exit 1 and Ryujinx
-  unhandled exception stay at Information).
+  slugs, wrapped environment-failure/SQLite classification, credential-protection save aborts,
+  failed-database-load save suppression, partial settings imports, fingerprint-aware
+  RetroAchievements hash freshness, RetroAchievements no-credentials overlay clearing, RA/API
+  status classification, malformed update metadata, ZIP traversal/ScummVM history forwarding,
+  mount/extraction/converter cancellation and cleanup, thread-safe RA filter cancellation, stale
+  navigation/search and operation-gate behavior, dialog folder-opening/selection results, pagination
+  refresh, and post-exit emulator classification (missing system DLL, MAME missing ROM set, Xenia
+  exit 1 and Ryujinx unhandled exception stay at Information).
+
+## Dependencies
+- CHDSharp 1.7.10 (pooled zlib deflate-state cleanup in its managed CHD codec).
 
 # Release 5.9.7
 *2026-12-09*
