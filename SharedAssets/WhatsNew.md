@@ -40,11 +40,13 @@
 - The architecture plan, Core services catalog, UI layer guide, logging guide, testing guide and
   project docs were refreshed for the Avalonia-first tree; the new hardening is documented in
   `ImproveArchitecture.md`.
-- **3,358 fast tests and 11 slow tests** - new regression coverage for the startup UI-thread
+- **3,362 fast tests and 11 slow tests** - new regression coverage for the startup UI-thread
   contract, recovery Cancel/no-owner paths, Azahar missing-directory probe, unsafe cover-catalog
   slugs, wrapped environment-failure classification, fingerprint-aware RetroAchievements hash
   freshness, RetroAchievements no-credentials overlay clearing, ZIP traversal/ScummVM history
-  forwarding, mount/extraction cancellation and cleanup, and stale navigation flags.
+  forwarding, mount/extraction cancellation and cleanup, stale navigation flags, and post-exit
+  emulator classification (missing system DLL, MAME missing ROM set, Xenia exit 1 and Ryujinx
+  unhandled exception stay at Information).
 
 # Release 5.9.7
 *2026-12-09*

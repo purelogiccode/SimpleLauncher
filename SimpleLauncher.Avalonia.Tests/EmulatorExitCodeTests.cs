@@ -110,6 +110,128 @@ public class EmulatorExitCodeTests
     }
 
     /// <summary>
+    ///     Bugs 71336/71337: an emulator that dies on startup with STATUS_DLL_NOT_FOUND
+    ///     (-1073741515) is a missing-system-library environment condition, not an app bug;
+    ///     it must be logged at Information only and never reach the bug-report sink.
+    /// </summary>
+    [Fact]
+    public async Task MissingSystemDllExitCodeLogsInformationNeverWarningOrError()
+    {
+        var sink = new ListSink();
+        var logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
+        var messageBox = new Mock<IUserDialogService>();
+        var analyzer = CreateAnalyzer(messageBox.Object, logger);
+        var emulator = new Emulator
+        {
+            EmulatorName = "Yuzu",
+            EmulatorLocation = @"C:\Emulators\Switch\yuzu.exe",
+            ReceiveANotificationOnEmulatorError = false
+        };
+
+        await InvokeAnalyzeProcessExitAsync(analyzer, -1073741515, "", "",
+            @"C:\Emulators\Switch\yuzu.exe", "\"C:\\Games\\Mario Kart 8 Deluxe.nsp\"",
+            "Yuzu", @"C:\Emulators\Switch", emulator);
+
+        var relevant = sink.EventsMatching("Emulator missing system DLL error.");
+        Assert.Single(relevant);
+        Assert.Equal(LogEventLevel.Information, relevant[0].Level);
+        Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
+    }
+
+    /// <summary>
+    ///     Bugs 71341/71342: MAME reporting missing ROM-set files ("NOT FOUND" /
+    ///     "Required files are missing") is a user-content condition, logged at Information
+    ///     with the MAME ROM-set guidance instead of filing a bug report.
+    /// </summary>
+    [Fact]
+    public async Task MameMissingRomSetLogsInformationNeverWarningOrError()
+    {
+        var sink = new ListSink();
+        var logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
+        var messageBox = new Mock<IUserDialogService>();
+        var analyzer = CreateAnalyzer(messageBox.Object, logger);
+        var emulator = new Emulator
+        {
+            EmulatorName = "MAME",
+            EmulatorLocation = @"C:\Emulators\NeoGeo\mame.bat",
+            ReceiveANotificationOnEmulatorError = false
+        };
+        const string output =
+            "257-p1.p1 NOT FOUND (tried in kof2000 neogeo)\n" +
+            "Fatal error: Required files are missing, the machine cannot be run.";
+
+        await InvokeAnalyzeProcessExitAsync(analyzer, 2, "", output,
+            @"C:\Emulators\NeoGeo\mame.bat", "\"C:\\Games\\NeoGeo\\kof2000.7z\"",
+            "MAME", @"C:\Emulators\NeoGeo", emulator);
+
+        var relevant = sink.EventsMatching("MAME ROM set error.");
+        Assert.Single(relevant);
+        Assert.Equal(LogEventLevel.Information, relevant[0].Level);
+        Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
+    }
+
+    /// <summary>
+    ///     Bugs 71343/71345: Xenia exiting with code 1 after its own startup dump is an
+    ///     emulator/content outcome; the generic post-exit fallback must log at Information
+    ///     and stay out of the bug-report sink.
+    /// </summary>
+    [Fact]
+    public async Task XeniaNonZeroExitLogsInformationNeverWarningOrError()
+    {
+        var sink = new ListSink();
+        var logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
+        var messageBox = new Mock<IUserDialogService>();
+        var analyzer = CreateAnalyzer(messageBox.Object, logger);
+        var emulator = new Emulator
+        {
+            EmulatorName = "Xenia",
+            EmulatorLocation = @"C:\Emulators\Xbox360\xenia_canary.exe",
+            ReceiveANotificationOnEmulatorError = false
+        };
+
+        await InvokeAnalyzeProcessExitAsync(analyzer, 1, "i> Build: canary_experimental", "",
+            @"C:\Emulators\Xbox360\xenia_canary.exe", "\"C:\\Games\\Gears of War 3.zar\"",
+            "Xenia", @"C:\Emulators\Xbox360", emulator);
+
+        var relevant = sink.EventsMatching("Emulator exited with error.");
+        Assert.Single(relevant);
+        Assert.Equal(LogEventLevel.Information, relevant[0].Level);
+        Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
+    }
+
+    /// <summary>
+    ///     Bugs 71376/71378: Ryujinx dying with a .NET unhandled exception
+    ///     (-532462766 / 0xE0434352) is an emulator-side crash, not an app defect; the
+    ///     generic post-exit fallback logs it at Information only.
+    /// </summary>
+    [Fact]
+    public async Task RyujinxUnhandledExceptionExitLogsInformationNeverWarningOrError()
+    {
+        var sink = new ListSink();
+        var logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
+        var messageBox = new Mock<IUserDialogService>();
+        var analyzer = CreateAnalyzer(messageBox.Object, logger);
+        var emulator = new Emulator
+        {
+            EmulatorName = "Ryujinx",
+            EmulatorLocation = @"C:\Emulators\Switch\Ryujinx.exe",
+            ReceiveANotificationOnEmulatorError = false
+        };
+        const string output =
+            "Unhandled exception. Ryujinx.Memory.InvalidMemoryRegionException: " +
+            "Attempted to access an invalid memory region.";
+
+        await InvokeAnalyzeProcessExitAsync(analyzer, -532462766, "", output,
+            @"C:\Emulators\Switch\Ryujinx.exe", "\"C:\\Games\\Puyo Puyo Tetris 2.nsp\"",
+            "Ryujinx", @"C:\Emulators\Switch", emulator);
+
+        var relevant = sink.EventsMatching("Emulator exited with error.");
+        Assert.Single(relevant);
+        Assert.Equal(LogEventLevel.Information, relevant[0].Level);
+        Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
+    }
+
+    /// <summary>
     ///     Bugs 67522/67529: MAME echoing a full ROM path as the system name logs the
     ///     dedicated parameter hint and the unknown-system error, both at Information -
     ///     never Warning/Error (notifications disabled: dialogs are covered by the WPF

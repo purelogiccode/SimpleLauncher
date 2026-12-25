@@ -9,7 +9,7 @@
 - **Persistence safety**: legacy settings/favorites/play-history/system saves retry with backoff before portable LocalAppData fallback; settings serialization failures show the error dialog; expected I/O failures (including wrapped exceptions) stay at Information; failed system deletes show an error dialog and never claim success; the Azahar writability probe does not create missing directories; the legacy migrator uses a thread-safe once-per-database-path guard.
 - **RetroAchievements**: superseded loads no longer dispose an in-use cancellation source; missing credentials clear the loading overlay and re-enable Fetch Unlocks; hash scan freshness compares paths/sizes/last-write times, not only file count/version; archive-hash cancellation is quiet.
 - **UI/recovery**: leaving Favorites/RetroAchievements for a system or system selection clears the stale view flags; the system fallback glyph is the gamepad emoji; dismissing required-file/corrupt-data prompts with Cancel/Escape/close shuts down (no-owner calls skip); unsafe cover-catalog slugs are rejected.
-- **Docs/tests**: refreshed architecture, Core services, UI, logging, testing and project docs; 3,358 fast tests and 11 slow tests (new regression coverage for all fixes above).
+- **Docs/tests**: refreshed architecture, Core services, UI, logging, testing and project docs; 3,362 fast tests and 11 slow tests (new regression coverage for all fixes above).
 
 ## 5.9.7 - 2026-12-09
 
