@@ -358,7 +358,8 @@ script renames it to `SimpleLauncher.exe`.
   in the `MainWindow.Menu.cs` partial, quick actions/letter bar in `MainWindow.QuickActions.cs`,
   game-card interaction in `MainWindow.GameCards.cs`, page-section grid handlers in
   `MainWindow.PageSections.cs`, system-selection/config-refresh flows in
-  `MainWindow.SystemSelection.cs`, toast presentation in `MainWindow.Toast.cs`, and game
+  `MainWindow.SystemSelection.cs`, window lifecycle/startup/sidebar/bounds flows in
+  `MainWindow.Lifecycle.cs`, toast presentation in `MainWindow.Toast.cs`, and game
   context-menu context building/extra actions (details, clipboard, reveal-in-folder, edit-system)
   live in `Services/ContextMenus/GameContextMenuCoordinator.cs`, so the main window file keeps
   lifecycle/shell wiring. Library view loads own a
