@@ -417,7 +417,10 @@ script renames it to `SimpleLauncher.exe`.
   `Unsupported*` adapters. `StartupOrchestrator` resolves the interfaces (no `#if WINDOWS`) and
   checks `IsSupported` before showing the shortcut-in-use warning (`TakeScreenshotPlatformTests`).
   Steam's Windows-only JPG/ICO artwork conversions live behind `SteamArtworkConverter` (no-op on
-  other targets) so `ScanSteamGames` no longer needs `#if WINDOWS`.
+  other targets) so `ScanSteamGames` no longer needs `#if WINDOWS`. macOS DMG bundle installation
+  (`hdiutil`/`ditto`/`xattr`, mount cleanup, execute-bit restoration) lives in
+  `Core/Services/DownloadService/MacDiskImageInstaller.cs`, while `DownloadManager` handles the
+  download/install-path selection.
   `IPlatformCapabilities` (`Core/Interfaces`) exposes platform identity, Dokan/FUSE mount
   availability, and filesystem case-sensitivity; its default `SystemPlatformCapabilities`
   implementation (`Core/Services/PlatformServices`) owns the OS/native-driver probes. All mount
