@@ -416,6 +416,8 @@ script renames it to `SimpleLauncher.exe`.
   `AvaloniaActiveWindowScreenshotService`, while portable/other targets register no-op
   `Unsupported*` adapters. `StartupOrchestrator` resolves the interfaces (no `#if WINDOWS`) and
   checks `IsSupported` before showing the shortcut-in-use warning (`TakeScreenshotPlatformTests`).
+  Steam's Windows-only JPG/ICO artwork conversions live behind `SteamArtworkConverter` (no-op on
+  other targets) so `ScanSteamGames` no longer needs `#if WINDOWS`.
   `IPlatformCapabilities` (`Core/Interfaces`) exposes platform identity, Dokan/FUSE mount
   availability, and filesystem case-sensitivity; its default `SystemPlatformCapabilities`
   implementation (`Core/Services/PlatformServices`) owns the OS/native-driver probes. All mount

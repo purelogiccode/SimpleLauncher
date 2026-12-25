@@ -142,7 +142,7 @@ public class ArchitectureGuardTests
             "Services/ContextMenus/AvaloniaContextMenuService.cs",
             "Services/GamePad/GamepadNavigationService.cs",
             "Services/GameScan/IconExtractor.cs",
-            "Services/GameScan/ScanSteamGames.cs",
+            "Services/GameScan/SteamArtworkConverter.cs",
             "Services/TakeScreenshot/AvaloniaActiveWindowScreenshotService.cs",
             "Services/TakeScreenshot/AvaloniaGlobalHotkeyService.cs",
             "Services/TakeScreenshot/AvaloniaWindowCapture.cs",
