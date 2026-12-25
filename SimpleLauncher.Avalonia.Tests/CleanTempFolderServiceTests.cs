@@ -90,8 +90,8 @@ public class CleanTempFolderServiceTests : IDisposable
 
         var deletedPaths = new List<string>();
         _deleteFilesMock
-            .Setup(x => x.TryDeleteFileAsync(It.IsAny<string>()))
-            .Callback<string>(deletedPaths.Add)
+            .Setup(x => x.TryDeleteFileAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback<string, CancellationToken>((path, _) => deletedPaths.Add(path))
             .Returns(Task.CompletedTask);
 
         await _service.CleanupPartialExtractionAsync(_tempDir);
@@ -137,7 +137,7 @@ public class CleanTempFolderServiceTests : IDisposable
         File.WriteAllText(Path.Combine(_tempDir, ".extraction_in_progress"), "partial");
         File.WriteAllText(Path.Combine(_tempDir, "game.iso"), "data");
         _deleteFilesMock
-            .Setup(x => x.TryDeleteFileAsync(It.IsAny<string>()))
+            .Setup(x => x.TryDeleteFileAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new IOException("File is locked"));
 
         return _service.CleanupPartialExtractionAsync(_tempDir);

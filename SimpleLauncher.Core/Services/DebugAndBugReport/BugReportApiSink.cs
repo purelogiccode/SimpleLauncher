@@ -41,7 +41,7 @@ public class BugReportApiSink : DiagnosticsSink
             UserLogFileName = configuration.GetValue<string>("LogPath") ?? "error_user.log",
             CriticalLogFileName = configuration.GetValue<string>("LogPathCritical") ?? "critical_error.log",
             HttpClientFactory = () => httpClientFactory.CreateClient("LogErrorsClient"),
-            DeleteFileAsync = deleteFilesService.TryDeleteFileAsync
+            DeleteFileAsync = path => deleteFilesService.TryDeleteFileAsync(path)
         };
 
         Initialize(options);

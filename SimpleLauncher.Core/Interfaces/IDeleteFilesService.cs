@@ -15,7 +15,8 @@ public interface IDeleteFilesService
     ///     Asynchronously attempts to delete the specified file, handling any errors gracefully.
     /// </summary>
     /// <param name="filePath">The path of the file to delete.</param>
-    Task TryDeleteFileAsync(string filePath);
+    /// <param name="cancellationToken">A token that cancels retry waits.</param>
+    Task TryDeleteFileAsync(string filePath, CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Attempts to delete the specified directory, handling any errors gracefully.

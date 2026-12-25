@@ -1,6 +1,4 @@
-using System.Diagnostics;
 using SimpleLauncher.Core.Interfaces;
-using SimpleLauncher.Core.Services.CheckPaths;
 
 namespace SimpleLauncher.Core.Services.CleanAndDeleteFiles;
 
@@ -9,18 +7,18 @@ namespace SimpleLauncher.Core.Services.CleanAndDeleteFiles;
 /// </summary>
 public class DeleteFilesService : IDeleteFilesService
 {
-    private const int MaxDeleteRetries = 15;
-    private const int DeleteRetryDelayMs = 1000;
-
     private readonly ILogger _logger;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="DeleteFilesService" /> class.
     /// </summary>
     /// <param name="logger">The logger used to record debug information.</param>
-    public DeleteFilesService(ILogger logger)
+    /// <param name="timeProvider">Optional clock for retry delays; defaults to <see cref="TimeProvider.System" />.</param>
+    public DeleteFilesService(ILogger logger, TimeProvider? timeProvider = null)
     {
         _logger = logger;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <summary>
@@ -29,128 +27,17 @@ public class DeleteFilesService : IDeleteFilesService
     /// <param name="filePath">The path of the file to delete.</param>
     public void TryDeleteFile(string filePath)
     {
-        if (string.IsNullOrEmpty(filePath)) return;
-
-        var longPath = PathHelper.GetLongPath(filePath);
-
-        if (!File.Exists(longPath)) return;
-
-        for (var i = 0; i < MaxDeleteRetries; i++)
-        {
-            try
-            {
-                var fileInfo = new FileInfo(longPath);
-                if (fileInfo.IsReadOnly) fileInfo.IsReadOnly = false;
-
-                File.Delete(longPath);
-                return;
-            }
-            catch (IOException ex)
-            {
-                if (i == MaxDeleteRetries - 1)
-                {
-                    _logger.Debug(
-                        $"[DeleteFiles] Failed to delete file '{longPath}' after {MaxDeleteRetries} retries: {ex.Message}");
-                    return;
-                }
-
-                Thread.Sleep(DeleteRetryDelayMs);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                if (Path.GetFileName(filePath).Equals("Updater.exe", StringComparison.OrdinalIgnoreCase))
-                {
-                    try
-                    {
-                        if (Process.GetProcessesByName("Updater").Length != 0) return;
-                    }
-                    catch
-                    {
-                        // Process check failed, proceed with normal retry logic
-                    }
-                }
-
-                if (i == MaxDeleteRetries - 1)
-                {
-                    _logger.Debug(
-                        $"[DeleteFiles] Failed to delete file '{longPath}' after {MaxDeleteRetries} retries (permissions): {ex.Message}");
-                    return;
-                }
-
-                Thread.Sleep(DeleteRetryDelayMs);
-            }
-            catch (Exception ex)
-            {
-                _logger.Debug(
-                    $"[DeleteFiles] Attempt {i + 1}/{MaxDeleteRetries}: Unexpected error deleting file '{longPath}': {ex.Message}");
-                return;
-            }
-        }
+        DeleteFiles.TryDeleteFile(filePath, _logger);
     }
 
     /// <summary>
     ///     Attempts to delete a file asynchronously with retry logic for locked files.
     /// </summary>
     /// <param name="filePath">The path of the file to delete.</param>
-    public async Task TryDeleteFileAsync(string filePath)
+    /// <param name="cancellationToken">A token that cancels retry waits.</param>
+    public Task TryDeleteFileAsync(string filePath, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrEmpty(filePath)) return;
-
-        var longPath = PathHelper.GetLongPath(filePath);
-
-        if (!File.Exists(longPath)) return;
-
-        for (var i = 0; i < MaxDeleteRetries; i++)
-        {
-            try
-            {
-                var fileInfo = new FileInfo(longPath);
-                if (fileInfo.IsReadOnly) fileInfo.IsReadOnly = false;
-
-                File.Delete(longPath);
-                return;
-            }
-            catch (IOException ex)
-            {
-                if (i == MaxDeleteRetries - 1)
-                {
-                    _logger.Debug(
-                        $"[DeleteFiles] Failed to delete file '{longPath}' after {MaxDeleteRetries} retries: {ex.Message}");
-                    return;
-                }
-
-                await Task.Delay(DeleteRetryDelayMs);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                if (Path.GetFileName(filePath).Equals("Updater.exe", StringComparison.OrdinalIgnoreCase))
-                {
-                    try
-                    {
-                        if (Process.GetProcessesByName("Updater").Length != 0) return;
-                    }
-                    catch
-                    {
-                        // Process check failed, proceed with normal retry logic
-                    }
-                }
-
-                if (i == MaxDeleteRetries - 1)
-                {
-                    _logger.Debug(
-                        $"[DeleteFiles] Failed to delete file '{longPath}' after {MaxDeleteRetries} retries (permissions): {ex.Message}");
-                    return;
-                }
-
-                await Task.Delay(DeleteRetryDelayMs);
-            }
-            catch (Exception ex)
-            {
-                _logger.Debug(
-                    $"[DeleteFiles] Attempt {i + 1}/{MaxDeleteRetries}: Unexpected error deleting file '{longPath}': {ex.Message}");
-                return;
-            }
-        }
+        return DeleteFiles.TryDeleteFileAsync(filePath, _logger, cancellationToken, _timeProvider);
     }
 
     /// <summary>
@@ -159,16 +46,6 @@ public class DeleteFilesService : IDeleteFilesService
     /// <param name="directoryPath">The path of the directory to delete.</param>
     public void TryDeleteDirectory(string directoryPath)
     {
-        if (string.IsNullOrEmpty(directoryPath) || !Directory.Exists(directoryPath))
-            return;
-
-        try
-        {
-            Directory.Delete(directoryPath, true);
-        }
-        catch (Exception ex)
-        {
-            _logger.Debug($"[DeleteFiles] Failed to delete directory '{directoryPath}': {ex.Message}");
-        }
+        DeleteFiles.TryDeleteDirectory(directoryPath, _logger);
     }
 }

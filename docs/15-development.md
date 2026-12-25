@@ -447,7 +447,11 @@ script renames it to `SimpleLauncher.exe`.
   and first-run flows pass the UI reset token (`GameScannerServiceTests`). `ParameterResolverService`
   and the RetroAchievements API methods accept optional cancellation tokens linked to their request
   timeouts; caller cancellation propagates instead of being classified as a timeout (`ParameterResolverServiceTests`,
-  `RetroAchievementsServiceNetworkFailureTests`).
+  `RetroAchievementsServiceNetworkFailureTests`). File deletion retries live once in Core's
+  `DeleteFiles` helper: `DeleteFilesService` delegates to it, async deletion accepts a
+  `CancellationToken` plus an injectable `TimeProvider` for retry delays, and locked-file waits
+  cancel promptly (`DeleteFilesServiceTests`); the sync compatibility path keeps a bounded
+  `Thread.Sleep` retry.
   Remote-service credentials come from
   the immutable `IApiKeyProvider` (`ApiKeyProvider`, registered in DI) decoded from configuration;
   there is no process-wide mutable API-key state. Windows receive their dependencies (including an

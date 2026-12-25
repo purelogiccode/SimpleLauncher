@@ -224,8 +224,9 @@ public class CleanSimpleLauncherFolderServiceTests
         ///     Does nothing; the no-op implementation ignores asynchronous file deletion requests.
         /// </summary>
         /// <param name="filePath">The path of the file that would be deleted.</param>
+        /// <param name="cancellationToken">Unused cancellation token.</param>
         /// <returns>A completed <see cref="Task" />.</returns>
-        public Task TryDeleteFileAsync(string filePath)
+        public Task TryDeleteFileAsync(string filePath, CancellationToken cancellationToken = default)
         {
             return Task.CompletedTask;
         }
@@ -261,8 +262,9 @@ public class CleanSimpleLauncherFolderServiceTests
         ///     Records the requested path and returns a completed task.
         /// </summary>
         /// <param name="filePath">The path of the file that would be deleted.</param>
+        /// <param name="cancellationToken">Unused cancellation token.</param>
         /// <returns>A completed <see cref="Task" />.</returns>
-        public Task TryDeleteFileAsync(string filePath)
+        public Task TryDeleteFileAsync(string filePath, CancellationToken cancellationToken = default)
         {
             TryDeleteFile(filePath);
             return Task.CompletedTask;

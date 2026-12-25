@@ -139,6 +139,38 @@ public class DeleteFilesServiceTests : IDisposable
         Assert.False(File.Exists(filePath));
     }
 
+    [Fact]
+    public async Task TryDeleteFileAsyncPreCancelledTokenThrowsAndKeepsFile()
+    {
+        var filePath = Path.Combine(_testDirectory, "precancelled.txt");
+        await File.WriteAllTextAsync(filePath, "content");
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            _service.TryDeleteFileAsync(filePath, cts.Token));
+
+        Assert.True(File.Exists(filePath));
+    }
+
+    [Fact]
+    public async Task TryDeleteFileAsyncCancellationDuringRetryWaitStopsPromptly()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        var filePath = Path.Combine(_testDirectory, "locked_cancelled.txt");
+        await File.WriteAllTextAsync(filePath, "content");
+        using var lockStream = new FileStream(filePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            _service.TryDeleteFileAsync(filePath, cts.Token));
+
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(5));
+        Assert.True(File.Exists(filePath));
+    }
+
     /// <summary>
     ///     Verifies that TryDeleteFileAsync deletes a read-only file.
     /// </summary>
