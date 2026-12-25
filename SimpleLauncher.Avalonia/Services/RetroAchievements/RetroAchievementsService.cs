@@ -50,8 +50,10 @@ internal class RetroAchievementsService
     /// <summary>
     ///     Logs in to RetroAchievements to retrieve a session token.
     /// </summary>
-    public async Task<string?> GetSessionTokenAsync(string username, string password)
+    public async Task<string?> GetSessionTokenAsync(string username, string password,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
             return null;
 
@@ -65,11 +67,11 @@ internal class RetroAchievementsService
             };
 
             using var content = new FormUrlEncodedContent(values);
-            using var response = await _httpClient.PostAsync(_requestBaseUrl, content);
+            using var response = await _httpClient.PostAsync(_requestBaseUrl, content, cancellationToken);
 
             if (!response.IsSuccessStatusCode) return null;
 
-            var jsonString = await response.Content.ReadAsStringAsync();
+            var jsonString = await response.Content.ReadAsStringAsync(cancellationToken);
             if (!TryGetJsonPayload(jsonString, nameof(GetSessionTokenAsync), out var json)) return null;
 
             using var doc = JsonDocument.Parse(json);
@@ -93,6 +95,10 @@ internal class RetroAchievementsService
             _logger.Information(ex, "[RA Service] Network error in GetSessionTokenAsync.");
             return null;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (OperationCanceledException ex)
         {
             // Expected condition (request timed out): not a bug.
@@ -110,8 +116,10 @@ internal class RetroAchievementsService
     ///     Fetches the user's progress and achievement list for a specific game ID.
     /// </summary>
     public async Task<(RaUserGameProgress? Progress, List<RaAchievement>? Achievements)>
-        GetGameInfoAndUserProgressAsync(int gameId, string username, string apiKey)
+        GetGameInfoAndUserProgressAsync(int gameId, string username, string apiKey,
+            CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(apiKey))
         {
             _logger.Debug("[RA Service] Username or API Key is missing");
@@ -125,10 +133,10 @@ internal class RetroAchievementsService
             var url =
                 $"{_apiBaseUrl}API_GetGameInfoAndUserProgress.php?u={Uri.EscapeDataString(username)}&g={gameId}&y={Uri.EscapeDataString(apiKey)}";
 
-            using var response = await _httpClient.GetAsync(url);
+            using var response = await _httpClient.GetAsync(url, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                var error = await response.Content.ReadAsStringAsync();
+                var error = await response.Content.ReadAsStringAsync(cancellationToken);
                 _logger.Warning(
                     $"[RA Service] API_GetGameInfoAndUserProgress failed with status {response.StatusCode} for gameId {gameId}: {error}");
 
@@ -141,7 +149,7 @@ internal class RetroAchievementsService
                 return (null, null);
             }
 
-            var json = await response.Content.ReadAsStringAsync();
+            var json = await response.Content.ReadAsStringAsync(cancellationToken);
             var apiResponse = DeserializeApiResponse<RaGameProgressResponse>(json, nameof(GetGameInfoAndUserProgressAsync));
 
             if (apiResponse == null) return (null, null);
@@ -208,6 +216,10 @@ internal class RetroAchievementsService
                 $"[RA Service] Network error in GetGameInfoAndUserProgressAsync for gameId {gameId}.");
             return (null, null);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (OperationCanceledException ex)
         {
             // Expected condition (request timed out): not a bug.
@@ -225,15 +237,17 @@ internal class RetroAchievementsService
     /// <summary>
     ///     Fetches extended game details including achievements, metadata, and player statistics.
     /// </summary>
-    public async Task<RaGameExtendedDetails?> GetGameExtendedAsync(int gameId, string username, string apiKey)
+    public async Task<RaGameExtendedDetails?> GetGameExtendedAsync(int gameId, string username, string apiKey,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(apiKey)) return null;
 
         try
         {
             var url =
                 $"{_apiBaseUrl}API_GetGameExtended.php?u={Uri.EscapeDataString(username)}&i={gameId}&y={Uri.EscapeDataString(apiKey)}";
-            using var response = await _httpClient.GetAsync(url);
+            using var response = await _httpClient.GetAsync(url, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 if (response.StatusCode == HttpStatusCode.Unauthorized)
@@ -242,7 +256,7 @@ internal class RetroAchievementsService
                 return null;
             }
 
-            var json = await response.Content.ReadAsStringAsync();
+            var json = await response.Content.ReadAsStringAsync(cancellationToken);
             return DeserializeApiResponse<RaGameExtendedDetails>(json, nameof(GetGameExtendedAsync));
         }
         catch (RaUnauthorizedException)
@@ -253,6 +267,10 @@ internal class RetroAchievementsService
         {
             _logger.Information(ex, $"[RA Service] Network error in GetGameExtendedAsync for gameId {gameId}.");
             return null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (OperationCanceledException ex)
         {
@@ -269,15 +287,17 @@ internal class RetroAchievementsService
     /// <summary>
     ///     Retrieves the user's rank and score for a specific game.
     /// </summary>
-    public async Task<IList<RaUserGameRank>?> GetUserGameRankAndScoreAsync(int gameId, string username, string apiKey)
+    public async Task<IList<RaUserGameRank>?> GetUserGameRankAndScoreAsync(int gameId, string username, string apiKey,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(apiKey)) return null;
 
         try
         {
             var url =
                 $"{_apiBaseUrl}API_GetUserGameRankAndScore.php?u={Uri.EscapeDataString(username)}&g={gameId}&y={Uri.EscapeDataString(apiKey)}";
-            using var response = await _httpClient.GetAsync(url);
+            using var response = await _httpClient.GetAsync(url, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 if (response.StatusCode == HttpStatusCode.Unauthorized)
@@ -286,7 +306,7 @@ internal class RetroAchievementsService
                 return null;
             }
 
-            var json = await response.Content.ReadAsStringAsync();
+            var json = await response.Content.ReadAsStringAsync(cancellationToken);
             return DeserializeApiResponse<List<RaUserGameRank>>(json, nameof(GetUserGameRankAndScoreAsync));
         }
         catch (RaUnauthorizedException)
@@ -298,6 +318,10 @@ internal class RetroAchievementsService
             _logger.Information(ex,
                 $"[RA Service] Network error in GetUserGameRankAndScoreAsync for gameId {gameId}.");
             return null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (OperationCanceledException ex)
         {
@@ -315,8 +339,9 @@ internal class RetroAchievementsService
     ///     Retrieves the global leaderboard rank and score data for a specific game.
     /// </summary>
     public async Task<IList<RaGameRankAndScore>?> GetGameRankAndScoreAsync(int gameId, string username, string apiKey,
-        bool latestMasters = false)
+        bool latestMasters = false, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(apiKey)) return null;
 
         var typeParam = latestMasters ? "1" : "0";
@@ -324,7 +349,7 @@ internal class RetroAchievementsService
         {
             var url =
                 $"{_apiBaseUrl}API_GetGameRankAndScore.php?u={Uri.EscapeDataString(username)}&g={gameId}&y={Uri.EscapeDataString(apiKey)}&t={typeParam}";
-            using var response = await _httpClient.GetAsync(url);
+            using var response = await _httpClient.GetAsync(url, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 if (response.StatusCode == HttpStatusCode.Unauthorized)
@@ -333,7 +358,7 @@ internal class RetroAchievementsService
                 return null;
             }
 
-            var json = await response.Content.ReadAsStringAsync();
+            var json = await response.Content.ReadAsStringAsync(cancellationToken);
             return DeserializeApiResponse<List<RaGameRankAndScore>>(json, nameof(GetGameRankAndScoreAsync));
         }
         catch (RaUnauthorizedException)
@@ -344,6 +369,10 @@ internal class RetroAchievementsService
         {
             _logger.Information(ex, $"[RA Service] Network error in GetGameRankAndScoreAsync for gameId {gameId}.");
             return null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (OperationCanceledException ex)
         {
@@ -360,15 +389,17 @@ internal class RetroAchievementsService
     /// <summary>
     ///     Retrieves the RetroAchievements profile for the specified user.
     /// </summary>
-    public async Task<RaProfile?> GetUserProfileAsync(string username, string apiKey)
+    public async Task<RaProfile?> GetUserProfileAsync(string username, string apiKey,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(apiKey)) return null;
 
         try
         {
             var url =
                 $"{_apiBaseUrl}API_GetUserProfile.php?u={Uri.EscapeDataString(username)}&y={Uri.EscapeDataString(apiKey)}";
-            using var response = await _httpClient.GetAsync(url);
+            using var response = await _httpClient.GetAsync(url, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 if (response.StatusCode == HttpStatusCode.Unauthorized)
@@ -377,7 +408,7 @@ internal class RetroAchievementsService
                 return null;
             }
 
-            var json = await response.Content.ReadAsStringAsync();
+            var json = await response.Content.ReadAsStringAsync(cancellationToken);
             return DeserializeApiResponse<RaProfile>(json, nameof(GetUserProfileAsync));
         }
         catch (RaUnauthorizedException)
@@ -390,6 +421,10 @@ internal class RetroAchievementsService
             // not a bug, keep it out of the bug report service.
             _logger.Information(ex, $"[RA Service] Network error in GetUserProfileAsync for user {username}.");
             return null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (TaskCanceledException ex)
         {
@@ -408,15 +443,16 @@ internal class RetroAchievementsService
     ///     Retrieves the user's recently played games with achievement progress.
     /// </summary>
     public async Task<IList<RaRecentlyPlayedGame>?> GetUserRecentlyPlayedGamesAsync(string username, string apiKey,
-        int count = 10, int offset = 0)
+        int count = 10, int offset = 0, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(apiKey)) return null;
 
         try
         {
             var url =
                 $"{_apiBaseUrl}API_GetUserRecentlyPlayedGames.php?u={Uri.EscapeDataString(username)}&y={Uri.EscapeDataString(apiKey)}&c={count}&o={offset}";
-            using var response = await _httpClient.GetAsync(url);
+            using var response = await _httpClient.GetAsync(url, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 if (response.StatusCode == HttpStatusCode.Unauthorized)
@@ -425,7 +461,7 @@ internal class RetroAchievementsService
                 return null;
             }
 
-            var json = await response.Content.ReadAsStringAsync();
+            var json = await response.Content.ReadAsStringAsync(cancellationToken);
             return DeserializeApiResponse<List<RaRecentlyPlayedGame>>(json, nameof(GetUserRecentlyPlayedGamesAsync));
         }
         catch (RaUnauthorizedException)
@@ -437,6 +473,10 @@ internal class RetroAchievementsService
             _logger.Information(ex,
                 $"[RA Service] Network error in GetUserRecentlyPlayedGamesAsync for user {username}.");
             return null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (OperationCanceledException ex)
         {
@@ -455,8 +495,9 @@ internal class RetroAchievementsService
     ///     Retrieves achievements earned by the user within a specified date range.
     /// </summary>
     public async Task<IList<RaEarnedAchievement>?> GetAchievementsEarnedBetweenAsync(string username, string apiKey,
-        DateTime fromDate, DateTime toDate)
+        DateTime fromDate, DateTime toDate, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(apiKey)) return null;
 
         var epochFrom = new DateTimeOffset(fromDate).ToUnixTimeSeconds();
@@ -466,7 +507,7 @@ internal class RetroAchievementsService
         {
             var url =
                 $"{_apiBaseUrl}API_GetAchievementsEarnedBetween.php?u={Uri.EscapeDataString(username)}&f={epochFrom}&t={epochTo}&y={Uri.EscapeDataString(apiKey)}";
-            using var response = await _httpClient.GetAsync(url);
+            using var response = await _httpClient.GetAsync(url, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 if (response.StatusCode == HttpStatusCode.Unauthorized)
@@ -475,7 +516,7 @@ internal class RetroAchievementsService
                 return null;
             }
 
-            var json = await response.Content.ReadAsStringAsync();
+            var json = await response.Content.ReadAsStringAsync(cancellationToken);
             return DeserializeApiResponse<List<RaEarnedAchievement>>(json, nameof(GetAchievementsEarnedBetweenAsync));
         }
         catch (RaUnauthorizedException)
@@ -487,6 +528,10 @@ internal class RetroAchievementsService
             _logger.Information(ex,
                 $"[RA Service] Network error in GetAchievementsEarnedBetweenAsync for user {username}.");
             return null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (OperationCanceledException ex)
         {
@@ -505,15 +550,16 @@ internal class RetroAchievementsService
     ///     Retrieves the user's game completion progress with award information.
     /// </summary>
     public async Task<IList<RaUserCompletionGame>?> GetUserCompletionProgressAsync(string username, string apiKey,
-        int count = 100, int offset = 0)
+        int count = 100, int offset = 0, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(apiKey)) return null;
 
         try
         {
             var url =
                 $"{_apiBaseUrl}API_GetUserCompletionProgress.php?u={Uri.EscapeDataString(username)}&y={Uri.EscapeDataString(apiKey)}&c={count}&o={offset}";
-            using var response = await _httpClient.GetAsync(url);
+            using var response = await _httpClient.GetAsync(url, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 if (response.StatusCode == HttpStatusCode.Unauthorized)
@@ -522,7 +568,7 @@ internal class RetroAchievementsService
                 return null;
             }
 
-            var json = await response.Content.ReadAsStringAsync();
+            var json = await response.Content.ReadAsStringAsync(cancellationToken);
             var apiResponse = DeserializeApiResponse<RaUserCompletionProgressResponse>(json,
                 nameof(GetUserCompletionProgressAsync));
 
@@ -548,6 +594,10 @@ internal class RetroAchievementsService
             _logger.Information(ex,
                 $"[RA Service] Network error in GetUserCompletionProgressAsync for user {username}.");
             return null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (OperationCanceledException ex)
         {

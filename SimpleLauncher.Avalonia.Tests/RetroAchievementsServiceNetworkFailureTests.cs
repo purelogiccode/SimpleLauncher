@@ -75,6 +75,38 @@ public class RetroAchievementsServiceNetworkFailureTests
         Assert.Contains(sink.Events, static e => e.Level == LogEventLevel.Information);
     }
 
+    [Fact]
+    public async Task GetUserProfileAsync_PreCancelledToken_ThrowsWithoutRequest()
+    {
+        var handler = new BlockingHandler();
+        var service = CreateService(handler, TestDependencies.Logger().Object);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.GetUserProfileAsync("gosseyn", "api-key", cts.Token));
+
+        Assert.Equal(0, handler.Calls);
+    }
+
+    [Fact]
+    public async Task GetUserProfileAsync_CallerCancellation_PropagatesInsteadOfTimeout()
+    {
+        var sink = new CaptureSink();
+        var logger = new LoggerConfiguration().WriteTo.Sink(sink).CreateLogger();
+        var handler = new BlockingHandler();
+        var service = CreateService(handler, logger);
+        using var cts = new CancellationTokenSource();
+
+        var task = service.GetUserProfileAsync("gosseyn", "api-key", cts.Token);
+        await handler.Started.WaitAsync(TimeSpan.FromSeconds(5));
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task)
+            .WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
+    }
+
     private static RetroAchievementsService CreateService(HttpMessageHandler handler, ILogger logger)
     {
         var httpClientFactory = new Mock<IHttpClientFactory>();
@@ -135,6 +167,24 @@ public class RetroAchievementsServiceNetworkFailureTests
             {
                 Content = new StringContent(html, Encoding.UTF8, "text/html")
             });
+        }
+    }
+
+    private sealed class BlockingHandler : HttpMessageHandler
+    {
+        private readonly TaskCompletionSource<bool> _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int Calls { get; private set; }
+
+        public Task Started => _started.Task;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            Calls++;
+            _started.TrySetResult(true);
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK);
         }
     }
 

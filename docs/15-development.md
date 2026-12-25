@@ -444,7 +444,10 @@ script renames it to `SimpleLauncher.exe`.
   requests/retry waits, classification API calls (linked to their per-request timeouts), and the
   Microsoft Store PowerShell helper. Cancelled scans reject without saving a system entry or
   surfacing an error dialog, concurrent callers share the active scan, and the main-window scan
-  and first-run flows pass the UI reset token (`GameScannerServiceTests`).
+  and first-run flows pass the UI reset token (`GameScannerServiceTests`). `ParameterResolverService`
+  and the RetroAchievements API methods accept optional cancellation tokens linked to their request
+  timeouts; caller cancellation propagates instead of being classified as a timeout (`ParameterResolverServiceTests`,
+  `RetroAchievementsServiceNetworkFailureTests`).
   Remote-service credentials come from
   the immutable `IApiKeyProvider` (`ApiKeyProvider`, registered in DI) decoded from configuration;
   there is no process-wide mutable API-key state. Windows receive their dependencies (including an

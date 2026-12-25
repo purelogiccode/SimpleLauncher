@@ -42,10 +42,12 @@ public class ParameterResolverService : IParameterResolverService
     ///     Sends a parameter resolution request to the remote API and returns the resolved parameters.
     /// </summary>
     /// <param name="request">The request containing system name, emulator name, and ROM file information.</param>
+    /// <param name="cancellationToken">A token that cancels the HTTP request.</param>
     /// <returns>The classified result carrying the resolved parameters on success.</returns>
     public async Task<OperationResult<ParameterResolverResult>> ResolveParametersAsync(
-        ParameterResolverRequest request)
+        ParameterResolverRequest request, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var apiKey = _apiKeyProvider?.GetApiKey() ?? "";
         var client = _httpClientFactory.CreateClient("ParameterResolverClient");
 
@@ -62,11 +64,16 @@ public class ParameterResolverService : IParameterResolverService
             // Bound the call so a black-holed API cannot hang the launch flow forever (CORE-20).
             // The response is disposed before returning (CORE-19); only the body and
             // status are captured for use below.
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            cts.CancelAfter(TimeSpan.FromSeconds(30));
             using var response = await client.SendAsync(httpRequest, cts.Token);
             responseBody = await response.Content.ReadAsStringAsync(cts.Token);
             success = response.IsSuccessStatusCode;
             statusCode = (int)response.StatusCode;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (OperationCanceledException ex)
         {

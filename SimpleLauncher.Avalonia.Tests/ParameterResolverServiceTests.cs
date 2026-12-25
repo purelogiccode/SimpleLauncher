@@ -155,6 +155,35 @@ public class ParameterResolverServiceTests
     }
 
     [Fact]
+    public async Task ResolveParametersAsync_PreCancelledToken_ThrowsWithoutCallingHandler()
+    {
+        var handler = new CancellationWaitHandler();
+        var service = CreateService(handler);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.ResolveParametersAsync(CreateRequest(), cts.Token));
+
+        Assert.Equal(0, handler.Calls);
+    }
+
+    [Fact]
+    public async Task ResolveParametersAsync_CallerCancellation_Propagates()
+    {
+        var handler = new CancellationWaitHandler();
+        var service = CreateService(handler);
+        using var cts = new CancellationTokenSource();
+
+        var task = service.ResolveParametersAsync(CreateRequest(), cts.Token);
+        await handler.Started.WaitAsync(TimeSpan.FromSeconds(5));
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task)
+            .WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
     public async Task ResolveParametersAsync_NullLogger_DoesNotThrowOnSuccess()
     {
         var handler = new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
@@ -183,6 +212,24 @@ public class ParameterResolverServiceTests
             CancellationToken cancellationToken)
         {
             return Task.FromResult(_responder(request));
+        }
+    }
+
+    private sealed class CancellationWaitHandler : HttpMessageHandler
+    {
+        private readonly TaskCompletionSource<bool> _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int Calls { get; private set; }
+
+        public Task Started => _started.Task;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            Calls++;
+            _started.TrySetResult(true);
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK);
         }
     }
 
