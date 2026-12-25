@@ -46,6 +46,7 @@ internal partial class EditSystemWindow
 
     private async void DeleteSystemButton_ClickAsync(object sender, RoutedEventArgs e)
     {
+        string? selectedSystemName = null;
         try
         {
             ClearSystemHelp();
@@ -56,7 +57,7 @@ internal partial class EditSystemWindow
                 return;
             }
 
-            var selectedSystemName = SystemNameDropdown.SelectedItem.ToString()!;
+            selectedSystemName = SystemNameDropdown.SelectedItem.ToString()!;
 
             var result = await _messageBox.ShowDialogAsync(UserDialogRequest.Question("Areyousureyouwanttodeletethis", "Confirmation"));
             if (result != CoreMessageBoxResult.Yes) return;
@@ -79,7 +80,18 @@ internal partial class EditSystemWindow
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "Error in method DeleteSystemButton_ClickAsync");
+            if (_appDataStore.IsExpectedEnvironmentFailure(ex))
+                _logger.Information(ex, "Could not delete system {SystemName}", selectedSystemName);
+            else
+                _logger.Error(ex, "Error in method DeleteSystemButton_ClickAsync");
+
+            if (!string.IsNullOrEmpty(selectedSystemName))
+            {
+                await _messageBox.ShowAsync(UserDialogRequest.Error(
+                    UserDialogText.Concat(UserDialogText.Localized("Couldnotdelete"),
+                        UserDialogText.Literal(selectedSystemName)),
+                    UserDialogText.Localized("Error")));
+            }
         }
     }
 

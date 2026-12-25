@@ -210,8 +210,13 @@ internal sealed class StartupOrchestrator
                 mainWindow.SetNextPageButtonEnabled(false);
             };
 
-            _services.GetRequiredService<BackgroundTaskTracker>().Run("Startup tasks",
-                _ => RunStartupTasksAsync(lifecycle));
+            // The startup sequence touches UI-affine state (status-bar timer, pagination
+            // buttons) and the silent update check creates dialogs/windows that must stay on
+            // the Avalonia dispatcher. Start it directly on the UI thread (like the original
+            // startup flow); the background subtasks it spawns are tracked by
+            // BackgroundTaskTracker, and shutdown does not block the UI thread waiting on
+            // this UI-affine sequence.
+            _ = RunStartupTasksAsync(lifecycle);
         }
         catch (Exception ex)
         {

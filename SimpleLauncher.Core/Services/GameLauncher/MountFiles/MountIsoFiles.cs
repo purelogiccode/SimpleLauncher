@@ -61,7 +61,8 @@ public class MountIsoFiles : IMountIsoFiles
         _logger.Debug($"[MountIsoFiles] Starting to mount ISO using PowerShell: {resolvedIsoFilePath}");
         _logger.Debug($"[MountIsoFiles] System: {selectedSystemName}, Emulator: {selectedEmulatorName}");
 
-        string? mountPath;
+        string mountPath;
+        var mountState = new IsoMountState();
 
         if (resolvedIsoFilePath == null)
         {
@@ -76,6 +77,12 @@ public class MountIsoFiles : IMountIsoFiles
         }
 
         await using var resources = new AsyncResourceScope(logErrors);
+
+        // Register cleanup before attempting the mount: Mount-DiskImage can succeed and
+        // still leave us without a parsed drive letter (or time out/cancel mid-command),
+        // so the ISO must always be dismounted on every exit path.
+        resources.Add("mounted ISO", () =>
+            ReleaseMountedIsoAsync(resolvedIsoFilePath, mountState.MountPath, logErrors, messageBox));
 
         try
         {
@@ -93,9 +100,7 @@ public class MountIsoFiles : IMountIsoFiles
             }
 
             mountPath = $"{mountedDriveLetter}:\\";
-            var mountedPath = mountPath;
-            resources.Add("mounted ISO", () =>
-                ReleaseMountedIsoAsync(resolvedIsoFilePath, mountedPath, logErrors, messageBox));
+            mountState.MountPath = mountPath;
             _logger.Debug(
                 $"[MountIsoFiles] ISO reportedly mounted to drive: {mountedDriveLetter}. Mount path: {mountPath}");
 
@@ -497,5 +502,14 @@ public class MountIsoFiles : IMountIsoFiles
                  lowerError.Contains("cannot be loaded", StringComparison.Ordinal))) ||
                (lowerError.Contains("is not digitally signed", StringComparison.Ordinal) &&
                 lowerError.Contains("execution policy", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Holds the mounted path so the cleanup callback can read it without capturing a
+    ///     local variable that is reassigned after the callback is registered.
+    /// </summary>
+    private sealed class IsoMountState
+    {
+        public string? MountPath { get; set; }
     }
 }

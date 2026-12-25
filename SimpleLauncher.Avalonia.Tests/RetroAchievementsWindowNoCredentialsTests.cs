@@ -85,6 +85,64 @@ public class RetroAchievementsWindowNoCredentialsTests
     }
 
     [Fact]
+    public async Task ForAGameWindow_WithoutCredentials_HidesLoadingOverlayAndShowsNoAchievements()
+    {
+        HeadlessAvalonia.EnsureInitialized();
+
+        var resourceProvider = TestDependencies.ResourceProvider();
+        var messageBox = TestDependencies.MessageBox();
+        var logger = TestDependencies.Logger();
+        var settings = TestDependencies.Settings(messageBox: messageBox);
+        settings.RaUsername = "";
+        settings.RaApiKey = "";
+
+        var windowServiceProvider = new FakeWindowServiceProvider(resourceProvider.Object, messageBox.Object);
+        var raService = new RetroAchievementsService(
+            TestDependencies.HttpFactory(
+                TestDependencies.HttpClientWith(_ => new HttpResponseMessage(HttpStatusCode.OK))).Object,
+            new RetroAchievementsManager(),
+            new ConfigurationBuilder().Build(),
+            logger.Object);
+
+        RetroAchievementsForAGameWindow? window = null;
+        Border? loadingOverlay = null;
+        Grid? noAchievementsOverlay = null;
+
+        HeadlessAvalonia.RunOnUiThread(() =>
+        {
+            window = new RetroAchievementsForAGameWindow(
+                TestDependencies.PlaySound(settings), settings, raService, logger.Object,
+                messageBox.Object, resourceProvider.Object, new LocalizationService(), windowServiceProvider);
+            window.Initialize(1, "Test Game");
+            loadingOverlay = window.FindControl<Border>("LoadingOverlay");
+            noAchievementsOverlay = window.FindControl<Grid>("NoAchievementsOverlay");
+            window.Show();
+        });
+
+        try
+        {
+            Assert.NotNull(window);
+            Assert.NotNull(loadingOverlay);
+            Assert.NotNull(noAchievementsOverlay);
+
+            await HeadlessAvalonia.WaitUntilAsync(() => HeadlessAvalonia.RunOnUiThread(() => window!.IsLoaded));
+            await HeadlessAvalonia.WaitUntilAsync(() =>
+                HeadlessAvalonia.RunOnUiThread(() =>
+                    noAchievementsOverlay!.IsVisible && !loadingOverlay!.IsVisible));
+
+            HeadlessAvalonia.RunOnUiThread(() =>
+            {
+                Assert.False(loadingOverlay!.IsVisible);
+                Assert.True(noAchievementsOverlay!.IsVisible);
+            });
+        }
+        finally
+        {
+            if (window is not null) HeadlessAvalonia.RunOnUiThread(() => window.Close());
+        }
+    }
+
+    [Fact]
     public async Task ClosingWindow_CancelsInFlightProfileRequest()
     {
         HeadlessAvalonia.EnsureInitialized();

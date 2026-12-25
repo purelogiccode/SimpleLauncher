@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SimpleLauncher.Avalonia.Services.SystemSelection;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
+using SimpleLauncher.Core.Services.UnifiedSettings;
 
 namespace SimpleLauncher.Avalonia;
 
@@ -48,6 +49,11 @@ internal partial class MainWindow
         // were never loaded. A restart worked because UiResetService clears it.
         SystemComboBox.SelectedItem = null;
         _viewModel.SelectedSystem = "";
+        // Leaving the game browser for the system-selection screen clears the active
+        // game-list filters, so a watcher/cover refresh cannot jump back to Favorites or
+        // RetroAchievements while the selection screen is visible.
+        _viewModel.IsShowingFavorites = false;
+        _viewModel.IsShowingRetroAchievements = false;
 
         // WPF parity: both the top system-selection bar and the status bar are hidden
         // while the full-screen system selection grid is shown
@@ -143,9 +149,9 @@ internal partial class MainWindow
     /// </summary>
     private async Task DeleteSystemFromGridAsync(string systemName)
     {
+        var messageBox = _serviceProvider.GetRequiredService<IUserDialogService>();
         try
         {
-            var messageBox = _serviceProvider.GetRequiredService<IUserDialogService>();
             var result = await messageBox.ShowDialogAsync(UserDialogRequest.Question("Areyousureyouwanttodeletethis", "Confirmation"));
             if (result != MessageBoxResult.Yes) return;
 
@@ -177,7 +183,16 @@ internal partial class MainWindow
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "Error deleting system from grid");
+            var appDataStore = _serviceProvider.GetService<IAppDataStore>();
+            if (appDataStore?.IsExpectedEnvironmentFailure(ex) == true)
+                _logger.Information(ex, "Could not delete system {System}", systemName);
+            else
+                _logger.Error(ex, "Error deleting system from grid");
+
+            await messageBox.ShowAsync(UserDialogRequest.Error(
+                UserDialogText.Concat(UserDialogText.Localized("Couldnotdelete"),
+                    UserDialogText.Literal(systemName)),
+                UserDialogText.Localized("Error")));
         }
     }
     #endregion

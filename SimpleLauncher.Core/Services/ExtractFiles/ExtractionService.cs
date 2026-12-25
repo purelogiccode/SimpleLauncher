@@ -416,6 +416,10 @@ public class ExtractionService : IExtractionService
             {
                 _logger.Debug(
                     $"[ExtractionService] SharpCompress failed for .7z file, trying 7za fallback: {archivePath}");
+                // 7za writes directly into the user destination and does not report which
+                // entries it created. Snapshot the existing files first so a failed/cancelled
+                // fallback can still remove only the files this run added (CORE-01).
+                var filesBefore7Zip = SnapshotDestinationFiles(resolvedDestinationFolder);
                 bool fallbackSuccess;
                 try
                 {
@@ -424,6 +428,7 @@ public class ExtractionService : IExtractionService
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
+                    TrackNewDestinationFiles(resolvedDestinationFolder, filesBefore7Zip, extractedFiles);
                     await CleanupPartialExtractionAsync(resolvedDestinationFolder, extractedFiles);
                     throw;
                 }
@@ -438,6 +443,7 @@ public class ExtractionService : IExtractionService
                     return true;
                 }
 
+                TrackNewDestinationFiles(resolvedDestinationFolder, filesBefore7Zip, extractedFiles);
                 _logger.Debug($"[ExtractionService] 7za fallback extraction also failed for: {archivePath}");
             }
 
@@ -472,6 +478,61 @@ public class ExtractionService : IExtractionService
             return false;
         }
     }
+
+    /// <summary>
+    ///     Captures the files that already exist in the destination before a 7za fallback run,
+    ///     so cancellation/failure cleanup can distinguish files created by this run from
+    ///     pre-existing user files (CORE-01).
+    /// </summary>
+    private HashSet<string> SnapshotDestinationFiles(string destinationFolder)
+    {
+        var snapshot = new HashSet<string>(ArchivePathComparison == StringComparison.OrdinalIgnoreCase
+            ? StringComparer.OrdinalIgnoreCase
+            : StringComparer.Ordinal);
+        try
+        {
+            if (!Directory.Exists(destinationFolder)) return snapshot;
+            foreach (var file in Directory.EnumerateFiles(destinationFolder, "*", SearchOption.AllDirectories))
+                snapshot.Add(Path.GetRelativePath(destinationFolder, file));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.Debug(ex,
+                "[ExtractionService] Could not snapshot destination folder before 7za fallback: {Folder}",
+                destinationFolder);
+        }
+
+        return snapshot;
+    }
+
+    /// <summary>
+    ///     Adds files that appeared in the destination after the 7za fallback to the current
+    ///     run's cleanup list. Pre-existing files are never added.
+    /// </summary>
+    private void TrackNewDestinationFiles(string destinationFolder, HashSet<string> filesBefore,
+        List<string> extractedFiles)
+    {
+        try
+        {
+            if (!Directory.Exists(destinationFolder)) return;
+            foreach (var file in Directory.EnumerateFiles(destinationFolder, "*", SearchOption.AllDirectories))
+            {
+                var relativePath = Path.GetRelativePath(destinationFolder, file);
+                if (!filesBefore.Contains(relativePath) && !extractedFiles.Contains(file, ArchivePathComparer))
+                    extractedFiles.Add(file);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.Debug(ex,
+                "[ExtractionService] Could not enumerate destination folder after 7za fallback: {Folder}",
+                destinationFolder);
+        }
+    }
+
+    private static StringComparer ArchivePathComparer => ArchivePathComparison == StringComparison.OrdinalIgnoreCase
+        ? StringComparer.OrdinalIgnoreCase
+        : StringComparer.Ordinal;
 
     /// <summary>
     ///     Removes only the files written by the current extraction run plus the tracking

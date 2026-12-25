@@ -70,6 +70,17 @@ public sealed class UnifiedSettingsNativeLibraryTests : IDisposable
     }
 
     [Fact]
+    public void ExpectedEnvironmentFailures_IncludeWrappedIoFailures()
+    {
+        Assert.True(UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(
+            new InvalidOperationException("wrapped", new IOException("locked"))));
+        Assert.True(UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(
+            new InvalidOperationException("wrapped", new UnauthorizedAccessException())));
+        Assert.False(UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(
+            new InvalidOperationException("wrapped", new NullReferenceException())));
+    }
+
+    [Fact]
     public async Task SaveAsync_WhenNativeLibraryUnavailable_WritesSettingsXmlInstead()
     {
         var settingsXmlPath = Path.Combine(_tempRoot, "settings.xml");
@@ -137,7 +148,7 @@ public sealed class UnifiedSettingsNativeLibraryTests : IDisposable
     public void LegacyMigrator_WhenNativeLibraryUnavailable_KeepsLegacyFilesAndLogsInformation()
     {
         UnifiedSettingsDatabase.NativeLibraryAvailabilityOverride = false;
-        AvaloniaLegacyMigrator.ResetForTests();
+        AvaloniaLegacyMigrator.ResetForTests(_dbPath);
 
         var legacyFolder = Path.Combine(_tempRoot, "legacy");
         Directory.CreateDirectory(legacyFolder);

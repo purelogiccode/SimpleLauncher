@@ -80,7 +80,7 @@ public static class RecoveryDialogCoordinator
     }
 
     /// <summary>
-    ///     Shows the corrupt-mame.dat prompt, reinstall on Yes, or shut down on No.
+    ///     Shows the corrupt-mame.dat prompt: reinstall on Yes, or shut down on any other answer.
     /// </summary>
     /// <param name="dialogs">The dialog service used to display the prompt.</param>
     /// <param name="recovery">Host recovery actions; may be null in unit tests.</param>
@@ -159,8 +159,9 @@ public static class RecoveryDialogCoordinator
     }
 
     /// <summary>
-    ///     Shows the missing-required-files prompt. Yes triggers reinstall; No explains the shutdown
-    ///     and then shuts the application down.
+    ///     Shows the missing-required-files prompt. Yes triggers reinstall; any other answer
+    ///     (including No, Cancel, Escape or closing the dialog) explains the shutdown and then
+    ///     shuts the application down. Without a dialog owner the prompt is skipped.
     /// </summary>
     /// <param name="dialogs">The dialog service used to display the prompts.</param>
     /// <param name="recovery">Host recovery actions; may be null in unit tests.</param>
@@ -170,6 +171,7 @@ public static class RecoveryDialogCoordinator
         IApplicationRecoveryService? recovery, string fileList)
     {
         ArgumentNullException.ThrowIfNull(dialogs);
+        if (dialogs is IUserDialogAvailability { HasDialogOwner: false }) return;
 
         var request = UserDialogRequest.Question(
             UserDialogText.Concat(
@@ -184,8 +186,6 @@ public static class RecoveryDialogCoordinator
             if (recovery is not null) _ = recovery.ReinstallAndShutdownAsync();
             return;
         }
-
-        if (result != MessageBoxResult.No) return;
 
         var guidance = UserDialogRequest.Compose(
             [
@@ -219,13 +219,17 @@ public static class RecoveryDialogCoordinator
         IApplicationRecoveryService? recovery, UserDialogRequest request)
     {
         ArgumentNullException.ThrowIfNull(dialogs);
+        if (dialogs is IUserDialogAvailability { HasDialogOwner: false }) return;
+
         var result = await dialogs.ShowDialogAsync(request);
         if (result == MessageBoxResult.Yes)
         {
             if (recovery is not null) _ = recovery.ReinstallAndShutdownAsync();
         }
-        else if (result == MessageBoxResult.No)
+        else
         {
+            // Any non-Yes answer (No, Cancel, Escape or closing the dialog) must shut down:
+            // the application cannot run safely without the missing/corrupt required data.
             recovery?.Shutdown();
         }
     }

@@ -452,6 +452,20 @@ public class ArchitectureGuardTests
     }
 
     [Fact]
+    public void StartupOrchestratorKeepsUiAffineStartupTasksOnTheUiThread()
+    {
+        var orchestratorPath = GetRepositoryFilePath(
+            Path.Combine("SimpleLauncher.Avalonia", "Composition", "StartupOrchestrator.cs"));
+        var source = File.ReadAllText(orchestratorPath);
+
+        // The startup sequence touches UI state and the silent update check creates
+        // dialogs/windows, so it must not be wrapped in BackgroundTaskTracker.Run (which
+        // executes on the thread pool and makes shutdown block the UI thread waiting on it).
+        Assert.Contains("_ = RunStartupTasksAsync(lifecycle);", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Run(\"Startup tasks\"", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void SystemSelectionOrchestratorUsesAsyncSelectionHandling()
     {
         var orchestratorPath = GetRepositoryFilePath(

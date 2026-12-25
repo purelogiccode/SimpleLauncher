@@ -266,7 +266,7 @@ script renames it to `SimpleLauncher.exe`.
 - Windows-only features (F8 global hotkey, active-window screenshot) are compiled with
   `#if WINDOWS` (defined only on the `net11.0-windows` TFM) and pull `System.Drawing.Common`
   as a package reference conditional on that TFM; the tray icon is cross-platform.
-- **WSL2 smoke test (Linux):** after `publish -f net11.0 -r linux-x64`, run the binary under WSLg: `wsl ./SimpleLauncher.Avalonia/bin/Release/net11.0/linux-x64/publish/SimpleLauncher.Avalonia` —   window 1280×800 should map, single-instance mutex enforces one instance, tray icon is NoOp on WSL2. The full headless fast suite also runs on WSL2 without a display: `wsl dotnet test SimpleLauncher.Avalonia.Tests/... -c Debug` (3,077 tests via `Avalonia.Headless`; the same suite also runs natively on macOS).
+- **WSL2 smoke test (Linux):** after `publish -f net11.0 -r linux-x64`, run the binary under WSLg: `wsl ./SimpleLauncher.Avalonia/bin/Release/net11.0/linux-x64/publish/SimpleLauncher.Avalonia` —   window 1280×800 should map, single-instance mutex enforces one instance, tray icon is NoOp on WSL2. The full headless fast suite also runs on WSL2 without a display: `wsl dotnet test SimpleLauncher.Avalonia.Tests/... -c Debug` (3,358 tests via `Avalonia.Headless`; the same suite also runs natively on macOS).
 
 ## Build metadata and dependencies
 
@@ -346,7 +346,8 @@ script renames it to `SimpleLauncher.exe`.
   filter/rescan, navigation, and launch/favorite methods are separated into
   `MainViewModel.Search.cs`, `.RetroAchievements.cs`, `.Navigation.cs`, and `.Launching.cs`.
   Test-only overrides (unified database path, native
-  SQLite probe, legacy settings path, legacy-migration guard) are `AsyncLocal`, so parallel test
+  SQLite probe, legacy settings path) are `AsyncLocal`, the legacy migrator uses a thread-safe
+  once-per-database-path guard, so parallel test
   classes stay isolated without serialized test collections. `LauncherService` delegates command
   argument/ROM-placeholder resolution to `EmulatorArgumentBuilder` and emulator format/flag
   pre-flight checks to `EmulatorPreflightValidator`; its launch pipeline, regular-emulator launch,
@@ -513,7 +514,7 @@ generator read/validate the same set.
 
 ## Localization
 
-- **One shared pack set**: `SimpleLauncher.Core\Localization\strings.{code}.json` (ar, bn, de, en, es, fr, hi, id, it, ja, ko, nl, pt-BR, ru, tr, ur, vi, zh-Hans) - UTF-8 without BOM, 2-space indent, `StringComparer.OrdinalIgnoreCase` key order. `strings.en.json` is the canonical key set (2671 keys, all files in full key parity).
+- **One shared pack set**: `SimpleLauncher.Core\Localization\strings.{code}.json` (ar, bn, de, en, es, fr, hi, id, it, ja, ko, nl, pt-BR, ru, tr, ur, vi, zh-Hans) - UTF-8 without BOM, 2-space indent, `StringComparer.OrdinalIgnoreCase` key order. `strings.en.json` is the canonical key set (2701 keys, all files in full key parity).
 - Avalonia **embeds** the packs as manifest resources (`SimpleLauncher.Avalonia.Resources.strings.{code}.json`, loaded by `LocalizationService` via `Assembly.GetManifestResourceStream`; no loose `Resources` folder ships). The archived WPF reference embedded the same packs as pack resources.
 - `SimpleLauncher.ResourceTranslator` (OpenRouter API, default `z-ai/glm-5.3-flash`) translates missing keys into the shared packs; see its [README](../SimpleLauncher.ResourceTranslator/README.md).
 - Unit tests guard against common translation issues: keys used in source but missing from English (auto-added with fallbacks), duplicate keys, mismatched fallbacks, empty values, key parity and key counts.
@@ -524,7 +525,7 @@ generator read/validate the same set.
 
 ## Static analysis & code style
 
-- **Meziantou.Analyzer 3.0.343**, **Microsoft.CodeAnalysis.NetAnalyzers 11.0.100** and **Roslynator.Analyzers 5.0.1** (all `PrivateAssets`).
+- **Meziantou.Analyzer 3.0.362**, **Microsoft.CodeAnalysis.NetAnalyzers 11.0.101** and **Roslynator.Analyzers 5.0.1** (all `PrivateAssets`).
 - `Nullable` enabled everywhere; `LangVersion 15`; implicit usings + global `using System.IO; using System.Net.Http; using Serilog;`.
 - `NoWarn` in app: `NU1903;CS0436`.
 - Tests must satisfy the analyzers (e.g. `StringComparison` overloads on string assertions).

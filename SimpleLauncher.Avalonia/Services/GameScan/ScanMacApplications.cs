@@ -95,8 +95,12 @@ internal sealed class ScanMacApplications : IGamePlatformScanner
             timeoutCts.CancelAfter(TimeSpan.FromSeconds(5));
 
             process.Start();
-            var stdoutTask = process.StandardOutput.ReadToEndAsync(timeoutCts.Token);
-            var stderrTask = process.StandardError.ReadToEndAsync(timeoutCts.Token);
+            // Only the exit wait uses the 5-second timeout token: if plutil exits just before
+            // the timeout fires, reading the remaining buffered output must not be cancelled by
+            // that timer (which would surface as an unhandled OperationCanceledException and
+            // abort the whole macOS scan). Caller cancellation still cancels these reads.
+            var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+            var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
             ObserveReadTask(stdoutTask);
             ObserveReadTask(stderrTask);
 

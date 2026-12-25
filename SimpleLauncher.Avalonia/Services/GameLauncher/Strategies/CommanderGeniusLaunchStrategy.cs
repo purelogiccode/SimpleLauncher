@@ -103,7 +103,7 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
             if (Directory.Exists(extractionDir)) await CleanTempFolder.CleanupTempDirectoryAsync(extractionDir);
 
             var extracted = await _extractionService.ExtractToFolderAsync(
-                context.ResolvedFilePath, extractionDir);
+                context.ResolvedFilePath, extractionDir, context.CancellationToken);
 
             if (!extracted || !Directory.Exists(extractionDir))
             {
@@ -149,6 +149,8 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
                     launchFeedback.SetStatusText(
                         $"{originalFileName} {launchedWith} {context.EmulatorName}");
                 }
+
+                context.CancellationToken.ThrowIfCancellationRequested();
 
                 var psi = HostProcess.Create(
                     emulatorLocation,
@@ -222,6 +224,11 @@ internal partial class CommanderGeniusLaunchStrategy : ILaunchStrategy
                     }
                 }
             }
+        }
+        catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+        {
+            _logger.Information("[CommanderGeniusLaunchStrategy] Launch cancelled. File: {FilePath}", context.FilePath);
+            throw;
         }
         catch (Exception ex)
         {

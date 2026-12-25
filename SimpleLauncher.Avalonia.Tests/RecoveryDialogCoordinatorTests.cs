@@ -75,13 +75,26 @@ public class RecoveryDialogCoordinatorTests
     }
 
     [Fact]
-    public async Task ReinstallSimpleLauncherFileCorruptedAsync_NoOwnerCancel_DoesNothing()
+    public async Task ReinstallSimpleLauncherFileCorruptedAsync_CancelWithOwner_ShutsDown()
     {
         var dialogs = TestDependencies.MessageBox();
         dialogs.Setup(d => d.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(MessageBoxResult.Cancel);
         var recovery = new Mock<IApplicationRecoveryService>();
 
         await dialogs.Object.ReinstallSimpleLauncherFileCorruptedAsync(recovery.Object);
+
+        recovery.Verify(r => r.Shutdown(), Times.Once);
+        recovery.Verify(r => r.ReinstallAndShutdownAsync(), Times.Never);
+    }
+
+    [Fact]
+    public async Task ReinstallSimpleLauncherFileCorruptedAsync_NoOwnerCancel_DoesNothing()
+    {
+        var dialogs = new MessageBoxLibraryService(
+            new ThrowingWindowContext(), new LocalizationService());
+        var recovery = new Mock<IApplicationRecoveryService>();
+
+        await dialogs.ReinstallSimpleLauncherFileCorruptedAsync(recovery.Object);
 
         recovery.Verify(r => r.Shutdown(), Times.Never);
         recovery.Verify(r => r.ReinstallAndShutdownAsync(), Times.Never);
@@ -172,6 +185,34 @@ public class RecoveryDialogCoordinatorTests
             r.ResolveMessage(static key => key) ==
             "PleasereinstallSimpleLauncher\n\nTheapplicationwillshutdown")), Times.Once);
         recovery.Verify(r => r.Shutdown(), Times.Once);
+        recovery.Verify(r => r.ReinstallAndShutdownAsync(), Times.Never);
+    }
+
+    [Fact]
+    public async Task HandleMissingRequiredFilesAsync_DismissedWithCancel_ShowsGuidanceAndShutsDown()
+    {
+        var dialogs = TestDependencies.MessageBox();
+        dialogs.Setup(d => d.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(MessageBoxResult.Cancel);
+        var recovery = new Mock<IApplicationRecoveryService>();
+
+        await dialogs.Object.HandleMissingRequiredFilesAsync(recovery.Object, "missing1");
+
+        dialogs.Verify(d => d.ShowAsync(It.Is<UserDialogRequest>(r =>
+            r.Title.Resolve(static key => key) == "MissingRequiredFiles")), Times.Once);
+        recovery.Verify(r => r.Shutdown(), Times.Once);
+        recovery.Verify(r => r.ReinstallAndShutdownAsync(), Times.Never);
+    }
+
+    [Fact]
+    public async Task HandleMissingRequiredFilesAsync_NoOwner_DoesNothing()
+    {
+        var dialogs = new MessageBoxLibraryService(
+            new ThrowingWindowContext(), new LocalizationService());
+        var recovery = new Mock<IApplicationRecoveryService>();
+
+        await dialogs.HandleMissingRequiredFilesAsync(recovery.Object, "missing1");
+
+        recovery.Verify(r => r.Shutdown(), Times.Never);
         recovery.Verify(r => r.ReinstallAndShutdownAsync(), Times.Never);
     }
 

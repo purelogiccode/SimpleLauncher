@@ -235,6 +235,11 @@ public static class AzaharConfigurationService
     {
         try
         {
+            // Probe only an existing directory: AtomicFileWriter creates missing parent
+            // directories, so without this check a bogus emulator path would be created
+            // and reported writable instead of failing with AzaharPermissionException.
+            if (!Directory.Exists(dirPath)) return false;
+
             var testFile = Path.Combine(dirPath, $".write_test_{Guid.NewGuid()}.tmp");
             AtomicFileWriter.WriteAllText(testFile, "test");
             File.Delete(testFile);

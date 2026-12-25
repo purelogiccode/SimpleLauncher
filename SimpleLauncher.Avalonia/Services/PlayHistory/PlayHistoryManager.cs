@@ -233,10 +233,12 @@ internal partial class PlayHistoryManager
         }
 
         var bytes = SerializeSnapshot();
-        Exception? lastException;
+        const int maxRetries = 3;
+        var retryDelayMs = 100;
+        var attempt = 0;
         var attemptedFallback = false;
 
-        while (true)
+        while (attempt < maxRetries)
         {
             try
             {
@@ -245,25 +247,33 @@ internal partial class PlayHistoryManager
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
-                lastException = ex;
-                _logger?.Warning(ex, "Error saving playhistory.dat");
-                if (!attemptedFallback && IsPortableMode)
+                _logger?.Warning(ex, "Error saving playhistory.dat (attempt {Attempt})", attempt + 1);
+                attempt++;
+
+                // Only fall back to LocalAppData after in-place retries are exhausted so a
+                // transient lock does not permanently relocate portable play history.
+                if (IsPortableMode && attempt >= maxRetries && !attemptedFallback)
                 {
                     attemptedFallback = true;
-                    if (TryFallbackToLocalAppData(_logger)) continue;
+                    if (TryFallbackToLocalAppData(_logger))
+                    {
+                        attempt = 0;
+                        continue;
+                    }
                 }
 
-                break;
+                if (attempt < maxRetries)
+                {
+                    Thread.Sleep(retryDelayMs);
+                    retryDelayMs *= 2;
+                }
             }
             catch (Exception ex)
             {
-                lastException = ex;
-                _logger?.Error(ex, "Error saving playhistory.dat");
+                _logger?.Error(ex, "Error saving playhistory.dat (attempt {Attempt})", attempt + 1);
                 break;
             }
         }
-
-        _logger?.Error(lastException, "Error saving playhistory.dat");
     }
 
     /// <summary>
@@ -324,10 +334,12 @@ internal partial class PlayHistoryManager
         }
 
         var bytes = SerializeSnapshot();
-        Exception? lastException;
+        const int maxRetries = 3;
+        var retryDelayMs = 100;
+        var attempt = 0;
         var attemptedFallback = false;
 
-        while (true)
+        while (attempt < maxRetries)
         {
             try
             {
@@ -336,25 +348,33 @@ internal partial class PlayHistoryManager
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
-                lastException = ex;
-                _logger?.Warning(ex, "Error saving playhistory.dat");
-                if (!attemptedFallback && IsPortableMode)
+                _logger?.Warning(ex, "Error saving playhistory.dat (attempt {Attempt})", attempt + 1);
+                attempt++;
+
+                // Only fall back to LocalAppData after in-place retries are exhausted so a
+                // transient lock does not permanently relocate portable play history.
+                if (IsPortableMode && attempt >= maxRetries && !attemptedFallback)
                 {
                     attemptedFallback = true;
-                    if (TryFallbackToLocalAppData(_logger)) continue;
+                    if (TryFallbackToLocalAppData(_logger))
+                    {
+                        attempt = 0;
+                        continue;
+                    }
                 }
 
-                break;
+                if (attempt < maxRetries)
+                {
+                    await Task.Delay(retryDelayMs);
+                    retryDelayMs *= 2;
+                }
             }
             catch (Exception ex)
             {
-                lastException = ex;
-                _logger?.Error(ex, "Error saving playhistory.dat");
+                _logger?.Error(ex, "Error saving playhistory.dat (attempt {Attempt})", attempt + 1);
                 break;
             }
         }
-
-        _logger?.Error(lastException, "Error saving playhistory.dat");
     }
 
     /// <summary>

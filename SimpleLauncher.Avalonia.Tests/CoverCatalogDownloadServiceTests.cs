@@ -175,6 +175,47 @@ public class CoverCatalogDownloadServiceTests : IDisposable
         Assert.Equal(CoverDownloadStatus.NoGames, result.Status);
     }
 
+    [Fact]
+    public async Task DownloadMissingCovers_UnsafeCatalogSlug_IsIgnoredWithoutIndexRequest()
+    {
+        WriteRom("Super Mario Bros. (USA).nes");
+        var indexRequested = false;
+        var handler = new TestHandler(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/catalog.json", StringComparison.Ordinal))
+            {
+                return Json(HttpStatusCode.OK, """
+                    {
+                      "version": 1,
+                      "baseUrl": "https://covers.test/v1",
+                      "systems": [
+                        { "name": "Nintendo NES", "slug": "nintendo:nes", "indexFile": "nintendo:nes/index.json" }
+                      ]
+                    }
+                    """);
+            }
+
+            if (path.Contains("nintendo:nes", StringComparison.Ordinal))
+            {
+                indexRequested = true;
+                return Json(HttpStatusCode.OK, """{"version":1,"images":[]}""");
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+        var service = CreateService(handler);
+
+        var result = await service.DownloadMissingCoversAsync(
+            CreateRequest("Super Mario Bros. (USA).nes"));
+
+        Assert.False(indexRequested);
+        Assert.Equal(CoverDownloadStatus.Completed, result.Status);
+        Assert.Equal(1, result.NotFound);
+        Assert.False(Directory.Exists(_cache) &&
+                     Directory.EnumerateFiles(_cache, "*nintendo:nes*").Any());
+    }
+
     private CoverCatalogDownloadService CreateService(TestHandler handler)
     {
         return new CoverCatalogDownloadService(_configuration, new FakeHttpClientFactory(handler),

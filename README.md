@@ -149,7 +149,9 @@ Want the longer story, including where the other frontends are stronger? Read th
 * **Elevation Detection:** Automatically detects games requiring Administrator privileges
 * **Startup Validation:** Detects if running from temporary folders and prompts for proper extraction
 * **Secure Connections:** All metadata and image downloads use TLS 1.2/1.3
-* **Resilient Saving:** Improved file lock handling with retry logic and exponential backoff
+* **Resilient Saving:** Improved file lock handling with retry logic and exponential backoff before the portable LocalAppData fallback; atomic writes through a shared temp-file writer; expected lock/permission failures are classified so they stay out of bug reports
+* **Safe Startup and Cleanup:** UI-affine startup work stays on the UI thread; mount, extraction and temp-resource cleanup runs on failure, timeout and cancellation (including ISO dismounts and 7za fallback files), and archive traversal checks reject all-dot/space segments
+* **Reliable Recovery and Views:** dismissing required-file or corrupt-data prompts shuts down cleanly; watcher/cover refreshes reload the correct system/favorites/RetroAchievements view; RetroAchievements hash reuse checks paths, sizes and timestamps; unsafe cover-catalog slugs are rejected
 
 ### 🎮 Deep Emulator Integration
 * **Configuration Injection:** Manage and inject settings directly into 20+ popular emulators:

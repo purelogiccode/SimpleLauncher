@@ -123,13 +123,20 @@ public class GamepadNavigationServiceTests
         using (controller)
         using (service)
         {
-            HeadlessAvalonia.RunOnUiThread(() => first.Focus());
+            var movedDown = HeadlessAvalonia.RunOnUiThread(() =>
+            {
+                first.Focus();
+                service.ProcessInput(State(leftY: -1f));
+                return window.FocusManager?.GetFocusedElement();
+            });
+            Assert.Same(second, movedDown);
 
-            HeadlessAvalonia.RunOnUiThread(() => service.ProcessInput(State(leftY: -1f)));
-            Assert.Same(second, HeadlessAvalonia.RunOnUiThread(() => window.FocusManager?.GetFocusedElement()));
-
-            HeadlessAvalonia.RunOnUiThread(() => service.ProcessInput(State(leftY: 1f)));
-            Assert.Same(first, HeadlessAvalonia.RunOnUiThread(() => window.FocusManager?.GetFocusedElement()));
+            var movedUp = HeadlessAvalonia.RunOnUiThread(() =>
+            {
+                service.ProcessInput(State(leftY: 1f));
+                return window.FocusManager?.GetFocusedElement();
+            });
+            Assert.Same(first, movedUp);
 
             HeadlessAvalonia.RunOnUiThread(window.Close);
         }
@@ -365,6 +372,9 @@ public class GamepadNavigationServiceTests
                 Content = new StackPanel { Children = { first, second } },
             };
             w.Show();
+            // Complete the initial layout/focus pass before directional navigation is exercised;
+            // without it the first KeyDown can race the headless layout pass and lose focus movement.
+            Dispatcher.UIThread.RunJobs();
             navigationService.Attach(w, openContextMenu ?? (() => false));
             navigationService.ActiveTargetProvider = () => w;
             return w;

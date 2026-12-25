@@ -125,20 +125,32 @@ public partial class SettingsManagerService
             }
         }
 
-        var root = BuildXElement(snapshot);
-
         byte[] xmlBytes;
-        using (var ms = new MemoryStream())
+        try
         {
+            var root = BuildXElement(snapshot);
+            using var ms = new MemoryStream();
             root.Save(ms);
             xmlBytes = ms.ToArray();
+            if (xmlBytes.Length == 0) throw new InvalidOperationException("Generated settings XML is empty.");
+        }
+        catch (Exception ex)
+        {
+            // Serialization failures must surface to the user like write failures did
+            // before the save orchestration was split into partials.
+            _logger.Error(ex, "Error saving settings.xml");
+            if (_messageBox != null)
+                await _messageBox.ShowAsync(UserDialogRequest.Error("FailedToSaveSettings", "Error"));
+            return;
         }
 
-        if (xmlBytes.Length == 0) throw new InvalidOperationException("Generated settings XML is empty.");
-
-        Exception? lastException;
+        const int maxRetries = 3;
+        var retryDelayMs = 500;
+        Exception? lastException = null;
+        var attempt = 0;
         var attemptedFallback = false;
-        while (true)
+
+        while (attempt < maxRetries)
         {
             try
             {
@@ -148,13 +160,21 @@ public partial class SettingsManagerService
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
                 lastException = ex;
+                attempt++;
 
-                if (!attemptedFallback && IsPortableMode)
+                // Only migrate to LocalAppData after in-place retries are exhausted; a
+                // transient lock (antivirus/cloud sync) must not permanently move portable
+                // settings out of the portable folder.
+                if (IsPortableMode && attempt >= maxRetries && !attemptedFallback)
                 {
                     attemptedFallback = true;
                     try
                     {
-                        if (_fileLocation.TryFallbackToLocalAppData()) continue;
+                        if (_fileLocation.TryFallbackToLocalAppData())
+                        {
+                            attempt = 0;
+                            continue;
+                        }
                     }
                     catch
                     {
@@ -162,7 +182,11 @@ public partial class SettingsManagerService
                     }
                 }
 
-                break;
+                if (attempt < maxRetries)
+                {
+                    await Task.Delay(retryDelayMs);
+                    retryDelayMs *= 2;
+                }
             }
             catch (Exception ex)
             {

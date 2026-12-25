@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Reflection;
+using Moq;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.RetroAchievements;
@@ -321,6 +322,41 @@ public class RetroAchievementsHashScannerTests : IDisposable
     }
 
     /// <summary>
+    ///     Verifies that cancelling while hashing an extracted archive stops quietly without
+    ///     logging an Error (which would otherwise reach the bug-report sink).
+    /// </summary>
+    [Fact]
+    public async Task ScanSystemAsync_CancelledDuringArchiveHash_LogsNoErrorAndDoesNotPersist()
+    {
+        File.WriteAllText(Path.Combine(_romsFolder, "Game.7z"), "rom");
+        _fileHasher.BlockCalls = true;
+        var logger = TestDependencies.Logger();
+        var scanner = new RetroAchievementsHashScanner(logger.Object, _systemMatcher, _fileHasher,
+            _getListOfFiles, _extractionService, _store);
+        using var cts = new CancellationTokenSource();
+
+        var scanTask = scanner.ScanSystemAsync(
+            "Nintendo 64",
+            [_romsFolder],
+            [".7z"],
+            [".a26"],
+            true,
+            false,
+            cancellationToken: cts.Token);
+
+        var waitStopwatch = Stopwatch.StartNew();
+        while (_fileHasher.HashCallCount == 0 && waitStopwatch.Elapsed < TimeSpan.FromSeconds(5))
+            await Task.Delay(10);
+        Assert.Equal(1, _fileHasher.HashCallCount);
+
+        cts.Cancel();
+        Assert.False(await scanTask.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.False(_store.HasSystemHashes("Nintendo 64"));
+        logger.Verify(l => l.Error(It.IsAny<Exception>(), It.IsAny<string>()), Times.Never);
+        logger.Verify(l => l.Error(It.IsAny<string>()), Times.Never);
+    }
+
+    /// <summary>
     ///     Verifies that <see cref="RetroAchievementsHashScanner.CancelScanAndWaitAsync" />
     ///     cancels a running scan (even one blocked inside the hasher), waits for it to
     ///     finish within the timeout, releases the scan flag, and makes the abandoned
@@ -531,6 +567,35 @@ public class RetroAchievementsHashScannerTests : IDisposable
             false);
 
         Assert.True(_scanner.IsScanUpToDate("Nintendo 64"));
+    }
+
+    /// <summary>
+    ///     Verifies that the fingerprint-aware up-to-date check rejects a scan when a ROM
+    ///     is replaced without changing the file count.
+    /// </summary>
+    [Fact]
+    public async Task IsScanUpToDateAsync_DetectsReplacedFileWithSameCount()
+    {
+        var gamePath = Path.Combine(_romsFolder, "Game 1.7z");
+        File.WriteAllText(gamePath, "rom1");
+        var target = new RaHashScanTarget
+        {
+            SystemName = "Nintendo 64",
+            SystemFolders = [_romsFolder],
+            FileFormatsToSearch = [".7z"],
+            FileFormatsToLaunch = [".a26"],
+            DisableRecursiveSearch = true,
+            GroupByFolder = false
+        };
+
+        Assert.False(await _scanner.IsScanUpToDateAsync(target));
+
+        await _scanner.ScanSystemAsync("Nintendo 64", [_romsFolder], [".7z"], [".a26"], true, false);
+        Assert.True(await _scanner.IsScanUpToDateAsync(target));
+
+        // Same file count and path, but different content/size: fingerprint must invalidate it.
+        File.WriteAllText(gamePath, "rom1-replaced-with-longer-content");
+        Assert.False(await _scanner.IsScanUpToDateAsync(target));
     }
 
     /// <summary>

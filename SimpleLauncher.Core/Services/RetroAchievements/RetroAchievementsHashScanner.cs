@@ -96,6 +96,23 @@ public class RetroAchievementsHashScanner : IRetroAchievementsHashScanner
         return existing is { HashVersion: CurrentHashVersion };
     }
 
+    /// <inheritdoc />
+    public async Task<bool> IsScanUpToDateAsync(RaHashScanTarget target, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var existing = _hashStore.LoadSystemHashes(target.SystemName);
+        if (existing is not { HashVersion: CurrentHashVersion } ||
+            string.IsNullOrEmpty(existing.InputFingerprint))
+        {
+            return false;
+        }
+
+        var uniqueFiles = await EnumerateUniqueFilesAsync(target, cancellationToken).ConfigureAwait(false);
+        var fingerprint = ComputeInputFingerprint(uniqueFiles.Keys);
+        return existing.FileCount == uniqueFiles.Count &&
+               string.Equals(existing.InputFingerprint, fingerprint, StringComparison.Ordinal);
+    }
+
     /// <summary>
     ///     Scans the game folders of a single system and persists the calculated hashes.
     /// </summary>
@@ -284,27 +301,7 @@ public class RetroAchievementsHashScanner : IRetroAchievementsHashScanner
         var systemId = _systemMatcher.GetSystemId(matchedSystemName);
 
         // Enumerate all game files across the configured folders (same logic as the game list cache)
-        var uniqueFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var folder in target.SystemFolders)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var resolvedPath = PathHelper.ResolveRelativeToAppDirectory(folder);
-            if (string.IsNullOrEmpty(resolvedPath) ||
-                !Directory.Exists(resolvedPath) ||
-                target.FileFormatsToSearch == null)
-            {
-                continue;
-            }
-
-            var filesInFolder = await _getListOfFiles.GetFilesAsync(
-                resolvedPath, target.FileFormatsToSearch, target.DisableRecursiveSearch, target.GroupByFolder,
-                cancellationToken);
-
-            // Key by full path: same-named games in different folders are distinct
-            // entries (the game list cache uses full paths too).
-            foreach (var file in filesInFolder) uniqueFiles.TryAdd(file, file);
-        }
+        var uniqueFiles = await EnumerateUniqueFilesAsync(target, cancellationToken).ConfigureAwait(false);
 
         // Only recalculate hashes when the input files (paths, sizes, timestamps) changed
         // or the stored scan was produced by older hash logic; there is no need to hash
@@ -383,6 +380,34 @@ public class RetroAchievementsHashScanner : IRetroAchievementsHashScanner
         return HashScanResult.Completed;
     }
 
+    private async Task<Dictionary<string, string>> EnumerateUniqueFilesAsync(RaHashScanTarget target,
+        CancellationToken cancellationToken)
+    {
+        // Key by full path: same-named games in different folders are distinct entries
+        // (the game list cache uses full paths too).
+        var uniqueFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var folder in target.SystemFolders)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var resolvedPath = PathHelper.ResolveRelativeToAppDirectory(folder);
+            if (string.IsNullOrEmpty(resolvedPath) ||
+                !Directory.Exists(resolvedPath) ||
+                target.FileFormatsToSearch == null)
+            {
+                continue;
+            }
+
+            var filesInFolder = await _getListOfFiles.GetFilesAsync(
+                resolvedPath, target.FileFormatsToSearch, target.DisableRecursiveSearch, target.GroupByFolder,
+                cancellationToken).ConfigureAwait(false);
+
+            foreach (var file in filesInFolder) uniqueFiles.TryAdd(file, file);
+        }
+
+        return uniqueFiles;
+    }
+
     /// <summary>
     ///     Builds a deterministic fingerprint of the scanned input files (sorted path, size
     ///     and last-write UTC ticks) so replacing or renaming a ROM triggers a rescan even
@@ -449,6 +474,12 @@ public class RetroAchievementsHashScanner : IRetroAchievementsHashScanner
             }
 
             return await _fileHasher.CalculateHashAsync(extractedGameFilePath, matchedSystemName, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Cancellation during extraction/hashing is expected (shutdown or a superseded
+            // scan); let the scan unwind quietly instead of logging an Error.
+            throw;
         }
         catch (Exception ex)
         {

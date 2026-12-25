@@ -143,9 +143,16 @@ internal static class UnifiedSettingsDatabase
     {
         ArgumentNullException.ThrowIfNull(exception);
 
-        return exception is IOException or UnauthorizedAccessException or SqliteException
-                   or NewerSchemaVersionException
-               || IsNativeLibraryUnavailable(exception);
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is IOException or UnauthorizedAccessException or SqliteException
+                or NewerSchemaVersionException)
+            {
+                return true;
+            }
+        }
+
+        return IsNativeLibraryUnavailable(exception);
     }
 
     /// <summary>

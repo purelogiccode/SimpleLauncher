@@ -40,14 +40,14 @@ public class DefaultLaunchStrategy : ILaunchStrategy
         {
             case ".BAT":
                 return launcher.RunBatchFileAsync(context.ResolvedFilePath, emulatorManager,
-                    windowContext);
+                    windowContext, context.CancellationToken);
             case ".LNK":
             case ".URL":
                 return launcher.LaunchShortcutFileAsync(context.ResolvedFilePath, emulatorManager,
-                    windowContext);
+                    windowContext, context.CancellationToken);
             case ".EXE":
                 return launcher.LaunchExecutableAsync(context.ResolvedFilePath, emulatorManager,
-                    windowContext);
+                    windowContext, context.CancellationToken);
             default:
                 var systemManagerService = context.SystemManagerService ??
                                            throw new InvalidOperationException(

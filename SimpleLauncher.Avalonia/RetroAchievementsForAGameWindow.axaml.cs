@@ -91,17 +91,22 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
     private (long Generation, CancellationToken CancellationToken) BeginLoad()
     {
         var generation = _loadGeneration.Next();
-        _activeLoadCts?.Cancel();
-        _activeLoadCts?.Dispose();
-        _activeLoadCts = new CancellationTokenSource();
-        return (generation, _activeLoadCts.Token);
+        // Cancel the previous load, but do not dispose its CTS while the superseded
+        // HttpClient request may still be using its token (disposing concurrently can
+        // surface ObjectDisposedException instead of a quiet cancellation). The CTS
+        // becomes collectable once that load finishes.
+        var previous = _activeLoadCts;
+        var current = new CancellationTokenSource();
+        _activeLoadCts = current;
+        previous?.Cancel();
+        return (generation, current.Token);
     }
 
     private void CancelActiveLoad()
     {
-        _activeLoadCts?.Cancel();
-        _activeLoadCts?.Dispose();
+        var active = _activeLoadCts;
         _activeLoadCts = null;
+        active?.Cancel();
     }
 
     /// <summary>
@@ -439,6 +444,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
         if (string.IsNullOrWhiteSpace(_settings.RaUsername) || string.IsNullOrWhiteSpace(_settings.RaApiKey))
         {
+            SetLoadingState(false);
             NoAchievementsOverlay.IsVisible = true;
             NoAchievementsMessage.Text = L("RaErrorCredentialsNotSet",
                 "RetroAchievements username or API key is not set. Configure in settings.");
@@ -533,6 +539,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
         if (string.IsNullOrWhiteSpace(_settings.RaUsername) || string.IsNullOrWhiteSpace(_settings.RaApiKey))
         {
+            SetLoadingState(false);
             NoGameInfoOverlay.IsVisible = true;
             NoGameInfoMessage.Text = L("RaErrorCredentialsNotSet",
                 "RetroAchievements username or API key is not set. Configure in settings.");
@@ -697,6 +704,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
         // Check credentials first (no overlay flash when they are missing)
         if (string.IsNullOrWhiteSpace(_settings.RaUsername) || string.IsNullOrWhiteSpace(_settings.RaApiKey))
         {
+            SetLoadingState(false);
             LatestMastersDataGrid.ItemsSource = null;
             LatestMastersDataGrid.IsVisible = false;
             HighScoresDataGrid.ItemsSource = null;
@@ -881,6 +889,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
         if (string.IsNullOrWhiteSpace(_settings.RaUsername) || string.IsNullOrWhiteSpace(_settings.RaApiKey))
         {
+            SetLoadingState(false);
             NoProfileOverlay.IsVisible = true;
             NoProfileMainMessage.Text = L("RaErrorCredentialsNotSetShort",
                 "RetroAchievements username or API key is not set.");
@@ -1037,6 +1046,8 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
         if (string.IsNullOrWhiteSpace(_settings.RaUsername) || string.IsNullOrWhiteSpace(_settings.RaApiKey))
         {
             // Display specific message for missing credentials
+            SetLoadingState(false);
+            FetchUnlocksButton.IsEnabled = true;
             NoUnlocksOverlay.IsVisible = true;
             NoUnlocksMessage.Text = L("RaErrorCredentialsNotSet",
                 "RetroAchievements username or API key is not set. Configure in settings.");
@@ -1183,6 +1194,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
         if (string.IsNullOrWhiteSpace(_settings.RaUsername) || string.IsNullOrWhiteSpace(_settings.RaApiKey))
         {
+            SetLoadingState(false);
             NoUserProgressOverlay.IsVisible = true;
             NoUserProgressMainMessage.Text = L("RaErrorCredentialsNotSetShort",
                 "RetroAchievements username or API key is not set.");

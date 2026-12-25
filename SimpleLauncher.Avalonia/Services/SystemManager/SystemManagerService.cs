@@ -394,15 +394,29 @@ internal class SystemManagerService
         }
 
         var doc = new XDocument(new XDeclaration("1.0", "utf-8", null), root);
+        var xmlBytes = SystemXmlSerialization.Serialize(doc);
 
-        try
+        const int maxRetries = 3;
+        var retryDelayMs = 500;
+        for (var attempt = 0; attempt < maxRetries; attempt++)
         {
-            var xmlBytes = SystemXmlSerialization.Serialize(doc);
-            AtomicFileWriter.WriteAllBytes(path, xmlBytes);
-        }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
-        {
-            _logger?.Error(ex, "Error saving cleaned 'system.xml'");
+            try
+            {
+                AtomicFileWriter.WriteAllBytes(path, xmlBytes);
+                return;
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+            {
+                if (attempt < maxRetries - 1)
+                {
+                    Thread.Sleep(retryDelayMs);
+                    retryDelayMs *= 2;
+                }
+                else
+                {
+                    _logger?.Error(ex, "Error saving cleaned 'system.xml'");
+                }
+            }
         }
     }
 
@@ -640,12 +654,15 @@ internal class SystemManagerService
                     root.Add(sorted);
 
                     // Atomic write with retry-on-lock replace; in portable mode, a blocked
-                    // deployment falls back to LocalAppData once and retries there.
+                    // deployment falls back to LocalAppData only after the in-place retries
+                    // are exhausted, so a transient lock cannot permanently relocate the file.
                     var xmlBytes = SystemXmlSerialization.Serialize(xmlDoc);
-                    Exception? lastException;
+                    const int maxRetries = 3;
+                    var retryDelayMs = 500;
+                    Exception? lastException = null;
                     var attemptedFallback = false;
 
-                    while (true)
+                    for (var attempt = 0; attempt < maxRetries; attempt++)
                     {
                         try
                         {
@@ -656,9 +673,10 @@ internal class SystemManagerService
                         {
                             lastException = ex;
 
-                            // WPF parity: in portable mode, when the in-place write fails
+                            // WPF parity: in portable mode, when the final in-place attempt fails
                             // (read-only/blocked deployment), fall back to LocalAppData and retry.
-                            if (!attemptedFallback && fileLocation.IsPortableMode)
+                            if (fileLocation.IsPortableMode && attempt == maxRetries - 1 &&
+                                !attemptedFallback)
                             {
                                 attemptedFallback = true;
                                 try
@@ -668,7 +686,10 @@ internal class SystemManagerService
                                     {
                                         systemXmlPath = fileLocation.FilePath;
                                         if (!string.Equals(systemXmlPath, oldSystemXmlPath, StringComparison.Ordinal))
+                                        {
+                                            attempt--;
                                             continue;
+                                        }
                                     }
                                 }
                                 catch (Exception fallbackEx)
@@ -678,7 +699,11 @@ internal class SystemManagerService
                                 }
                             }
 
-                            break;
+                            if (attempt < maxRetries - 1)
+                            {
+                                Thread.Sleep(retryDelayMs);
+                                retryDelayMs *= 2;
+                            }
                         }
                         catch (Exception ex)
                         {

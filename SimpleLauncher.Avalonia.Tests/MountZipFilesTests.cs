@@ -68,6 +68,41 @@ public class MountZipFilesTests
     }
 
     /// <summary>
+    ///     Verifies that Windows-style parent-directory variants such as ".. " are rejected too.
+    /// </summary>
+    [Fact]
+    public void ValidateZipForPathTraversalDotDotSpaceEntryThrowsInvalidOperationException()
+    {
+        var zipPath = CreateTestZip([".. /evil.exe"]);
+        try
+        {
+            Assert.Throws<InvalidOperationException>(() => InvokeValidateZipForPathTraversal(zipPath));
+        }
+        finally
+        {
+            File.Delete(zipPath);
+        }
+    }
+
+    /// <summary>
+    ///     Verifies that a legitimate filename containing consecutive dots is still accepted.
+    /// </summary>
+    [Fact]
+    public void ValidateZipForPathTraversalFilenameWithEmbeddedDotsDoesNotThrow()
+    {
+        var zipPath = CreateTestZip(["roms/game..iso"]);
+        try
+        {
+            var ex = Record.Exception(() => InvokeValidateZipForPathTraversal(zipPath));
+            Assert.Null(ex);
+        }
+        finally
+        {
+            File.Delete(zipPath);
+        }
+    }
+
+    /// <summary>
     ///     Verifies that a zip entry with a rooted absolute path throws an exception.
     /// </summary>
     [Fact]

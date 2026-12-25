@@ -302,8 +302,13 @@ public sealed class CoverCatalogDownloadService
     {
         if (string.IsNullOrWhiteSpace(value)) return false;
         if (value is "." or "..") return false;
-        return value.IndexOfAny(['/', '\\']) < 0 &&
-               string.Equals(value, Path.GetFileName(value), StringComparison.Ordinal);
+        // Reject path separators, Windows-invalid filename characters (including ':'
+        // which would create an alternate data stream on NTFS) and control characters.
+        // The cache path is built from this segment, so a remote catalog must never be
+        // able to pick an invalid or ambiguous file name.
+        if (value.IndexOfAny(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) >= 0) return false;
+        if (value.Any(char.IsControl)) return false;
+        return string.Equals(value, Path.GetFileName(value), StringComparison.Ordinal);
     }
 
     private static bool IsSafeCatalogRelativePath(string? value)

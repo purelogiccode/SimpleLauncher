@@ -338,6 +338,25 @@ public class MainViewModelQuickActionsTests : IDisposable
         Assert.Contains("Test System", _viewModel.StatusText, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task RefreshCurrentView_AfterLeavingFavorites_ReloadsSelectedSystem()
+    {
+        await _viewModel.NavigateToSystemCommand.ExecuteAsync("Test System");
+        await _viewModel.NavigateToFavoritesCommand.ExecuteAsync(null);
+        Assert.True(_viewModel.IsShowingFavorites);
+
+        // Selecting a system must clear the Favorites flag; otherwise the next watcher or
+        // cover refresh reloads Favorites instead of the system the user is looking at.
+        await _viewModel.NavigateToSystemCommand.ExecuteAsync("Test System");
+        Assert.False(_viewModel.IsShowingFavorites);
+
+        await _viewModel.RefreshCurrentViewAsync();
+
+        Assert.False(_viewModel.IsShowingFavorites);
+        Assert.Equal("Test System", _viewModel.StatusText);
+        Assert.Equal(FullGameCount(), _viewModel.Games.Count);
+    }
+
     // ── System information panel (WPF DisplaySystemInformation parity) ──
 
     [Fact]
@@ -347,7 +366,9 @@ public class MainViewModelQuickActionsTests : IDisposable
 
         // Pretend the system has an up-to-date scan that matches no game (the mocked
         // hash store returns null), so the filter shows an empty RetroAchievements view.
-        _raHashScanner.Setup(s => s.IsScanUpToDate("Test System")).Returns(true);
+        _raHashScanner.Setup(s => s.IsScanUpToDateAsync(
+                It.Is<RaHashScanTarget>(t => t.SystemName == "Test System"), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         await _viewModel.ShowGamesWithRetroAchievementsCommand.ExecuteAsync(null);
         Assert.True(_viewModel.IsShowingRetroAchievements);
         Assert.Empty(_viewModel.Games);

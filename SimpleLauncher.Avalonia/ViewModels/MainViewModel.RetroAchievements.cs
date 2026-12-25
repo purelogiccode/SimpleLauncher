@@ -40,11 +40,20 @@ internal partial class MainViewModel
             var system = _systemManager.GetSystem(SelectedSystem);
             if (system == null) return;
 
-            // If no valid hash scan result exists yet (missing or produced by older
-            // hash logic), ask the user to scan the game path first.
-            // IsScanUpToDate performs synchronous file I/O + JSON deserialization, so it
-            // runs on a worker thread to keep the UI responsive for large libraries.
-            var isScanUpToDate = await Task.Run(() => _raHashScanner.IsScanUpToDate(system.SystemName));
+            // If no valid hash scan result exists yet (missing, produced by older hash
+            // logic, or stale inputs), ask the user to scan the game path first.
+            // Fingerprinting and JSON deserialization run on a worker thread to keep the
+            // UI responsive for large libraries.
+            var scanTarget = new RaHashScanTarget
+            {
+                SystemName = system.SystemName,
+                SystemFolders = system.SystemFolders,
+                FileFormatsToSearch = system.FileFormatsToSearch,
+                FileFormatsToLaunch = system.FileFormatsToLaunch,
+                DisableRecursiveSearch = system.DisableRecursiveSearch,
+                GroupByFolder = system.GroupByFolder
+            };
+            var isScanUpToDate = await Task.Run(() => _raHashScanner.IsScanUpToDateAsync(scanTarget));
             if (!isScanUpToDate)
             {
                 if (!_raHashScanner.IsSystemScannable(system.SystemName))
@@ -128,6 +137,7 @@ internal partial class MainViewModel
 
         if (!_viewLoad.IsCurrent(generation)) return; // superseded by a newer view load
 
+        IsShowingFavorites = false;
         IsShowingRetroAchievements = true;
         LetterFilter = "";
         ShowGames(matched, preservePagination);

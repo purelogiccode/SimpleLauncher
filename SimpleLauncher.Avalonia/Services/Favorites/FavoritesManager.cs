@@ -200,10 +200,13 @@ internal partial class FavoritesManager
         }
 
         var bytes = SerializeSnapshot(sortedSnapshot);
-        Exception? lastException;
+        const int maxRetries = 3;
+        var retryDelayMs = 500;
+        Exception? lastException = null;
+        var attempt = 0;
         var attemptedFallback = false;
 
-        while (true)
+        while (attempt < maxRetries)
         {
             try
             {
@@ -213,13 +216,25 @@ internal partial class FavoritesManager
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
                 lastException = ex;
-                if (!attemptedFallback && IsPortableMode)
+                attempt++;
+
+                // Only fall back to LocalAppData after in-place retries are exhausted so a
+                // transient lock does not permanently relocate portable favorites.
+                if (IsPortableMode && attempt >= maxRetries && !attemptedFallback)
                 {
                     attemptedFallback = true;
-                    if (TryFallbackToLocalAppData(_logger)) continue;
+                    if (TryFallbackToLocalAppData(_logger))
+                    {
+                        attempt = 0;
+                        continue;
+                    }
                 }
 
-                break;
+                if (attempt < maxRetries)
+                {
+                    Thread.Sleep(retryDelayMs);
+                    retryDelayMs *= 2;
+                }
             }
             catch (Exception ex)
             {
@@ -272,10 +287,13 @@ internal partial class FavoritesManager
         }
 
         var bytes = SerializeSnapshot(sortedSnapshot);
-        Exception? lastException;
+        const int maxRetries = 3;
+        var retryDelayMs = 500;
+        Exception? lastException = null;
+        var attempt = 0;
         var attemptedFallback = false;
 
-        while (true)
+        while (attempt < maxRetries)
         {
             try
             {
@@ -285,13 +303,25 @@ internal partial class FavoritesManager
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
                 lastException = ex;
-                if (!attemptedFallback && IsPortableMode)
+                attempt++;
+
+                // Only fall back to LocalAppData after in-place retries are exhausted so a
+                // transient lock does not permanently relocate portable favorites.
+                if (IsPortableMode && attempt >= maxRetries && !attemptedFallback)
                 {
                     attemptedFallback = true;
-                    if (TryFallbackToLocalAppData(_logger)) continue;
+                    if (TryFallbackToLocalAppData(_logger))
+                    {
+                        attempt = 0;
+                        continue;
+                    }
                 }
 
-                break;
+                if (attempt < maxRetries)
+                {
+                    await Task.Delay(retryDelayMs);
+                    retryDelayMs *= 2;
+                }
             }
             catch (Exception ex)
             {

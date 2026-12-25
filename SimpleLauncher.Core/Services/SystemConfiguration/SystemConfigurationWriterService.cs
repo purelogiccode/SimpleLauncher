@@ -257,7 +257,11 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
         }
         catch (Exception ex)
         {
-            _logger?.Error(ex, $"Error deleting system '{systemName}'.");
+            if (_appDataStore.IsExpectedEnvironmentFailure(ex))
+                _logger?.Information(ex, $"Could not delete system '{systemName}'.");
+            else
+                _logger?.Error(ex, $"Error deleting system '{systemName}'.");
+
             throw;
         }
     }

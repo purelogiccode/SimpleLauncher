@@ -71,7 +71,7 @@ public class ZipMountStrategy : ILaunchStrategy
         {
             return _mountZipFiles.MountZipFileAndLoadWithScummVmAsync(context.ResolvedFilePath, context.SystemName,
                 context.EmulatorName, context.SystemManagerService!, context.EmulatorManager!, context.Parameters, log,
-                _logger, _messageBox, cancellationToken: context.CancellationToken);
+                _logger, _messageBox, gameLauncher: launcher, cancellationToken: context.CancellationToken);
         }
 
         return _mountZipFiles.MountZipFileAndSearchForFileToLoadAsync(context.ResolvedFilePath, context.SystemName,

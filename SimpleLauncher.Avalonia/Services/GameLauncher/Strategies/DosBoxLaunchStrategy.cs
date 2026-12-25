@@ -164,7 +164,7 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                     else
                     {
                         var (_, extractedDir) = await _extractionService.ExtractToTempAndGetLaunchFileAsync(
-                            context.ResolvedFilePath, ExtractionFormats);
+                            context.ResolvedFilePath, ExtractionFormats, context.CancellationToken);
 
                         if (string.IsNullOrEmpty(extractedDir) || !Directory.Exists(extractedDir))
                         {
@@ -395,6 +395,17 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
 
         await using (var mountSession = new LaunchSession(_logger))
         {
+            // Register cleanup before mounting: Mount-DiskImage may succeed while the helper
+            // still fails to parse a drive letter (or times out/cancels), and that mount must
+            // still be dismounted when the session ends.
+            mountSession.AddResource("mounted ISO", () =>
+            {
+                _logger.Debug(
+                    $"[DosBoxLaunchStrategy] Dismounting PowerShell ISO mount after scanning: {context.ResolvedFilePath}");
+                return new ValueTask(_mountIsoFiles.ExecutePowerShellDismountCommandAsync(
+                    context.ResolvedFilePath, _logger, _messageBox));
+            });
+
             try
             {
                 // 1. Mount ISO via PowerShell to scan for executables
@@ -407,14 +418,6 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
                     await _messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, logger: _logger);
                     return;
                 }
-
-                mountSession.AddResource("mounted ISO", () =>
-                {
-                    _logger.Debug(
-                        $"[DosBoxLaunchStrategy] Dismounting PowerShell ISO mount after scanning: {context.ResolvedFilePath}");
-                    return new ValueTask(_mountIsoFiles.ExecutePowerShellDismountCommandAsync(
-                        context.ResolvedFilePath, _logger, _messageBox));
-                });
 
                 mountPath = $"{driveLetter}:\\";
                 _logger.Debug($"[DosBoxLaunchStrategy] ISO mounted to {mountPath} for scanning");

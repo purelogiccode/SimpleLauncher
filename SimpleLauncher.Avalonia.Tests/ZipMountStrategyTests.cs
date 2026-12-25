@@ -267,6 +267,43 @@ public class ZipMountStrategyTests
     }
 
     /// <summary>
+    ///     Verifies that the ScummVM branch forwards the launcher so play history/stats are
+    ///     recorded when the strategy launches ScummVM directly.
+    /// </summary>
+    [Fact]
+    public async Task ExecuteAsync_ScummVm_ForwardsLauncherToMountService()
+    {
+        var mountZipFiles = new Mock<IMountZipFiles>();
+        var launcher = new Mock<ILauncherService>().Object;
+        var context = new LaunchContext
+        {
+            ResolvedFilePath = "game.zip",
+            EmulatorName = "ScummVM",
+            SystemName = "ScummVM",
+            SystemManagerService = new Mock<ISystemManager>().Object,
+            EmulatorManager = new Emulator { EmulatorName = "ScummVM" },
+            WindowContext = new Mock<IWindowContext>().Object
+        };
+        var strategy = new ZipMountStrategy(
+            TestEnvironment.ConfigurationFromJson("{}"),
+            TestDependencies.Logger().Object,
+            TestDependencies.MessageBox().Object,
+            mountZipFiles.Object);
+        mountZipFiles.Setup(m => m.MountZipFileAndLoadWithScummVmAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ISystemManager>(),
+                It.IsAny<Emulator>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<ILogger>(),
+                It.IsAny<IUserDialogService>(), It.IsAny<ILauncherService?>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        await strategy.ExecuteAsync(context, launcher);
+
+        mountZipFiles.Verify(m => m.MountZipFileAndLoadWithScummVmAsync(
+            "game.zip", "ScummVM", "ScummVM", context.SystemManagerService, context.EmulatorManager,
+            context.Parameters, It.IsAny<string?>(), It.IsAny<ILogger>(), It.IsAny<IUserDialogService>(),
+            launcher, context.CancellationToken), Times.Once);
+    }
+
+    /// <summary>
     ///     Verifies that XBLA system name variants are all recognized.
     /// </summary>
     [Fact]

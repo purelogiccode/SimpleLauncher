@@ -5,11 +5,11 @@
 
 ## Serilog bootstrap
 
-Serilog 4.4.1 (+ `Serilog.Sinks.Async` 2.1.0, `Serilog.Sinks.Debug` 3.0.0, `Serilog.Sinks.File` 7.0.0) is configured in `App.OnStartup` (`App.xaml.cs:117-137`):
+Serilog 4.4.2 (+ `Serilog.Sinks.Async` 2.2.0, `Serilog.Sinks.Debug` 3.0.1, `Serilog.Sinks.File` 8.0.0) is configured in `Composition/AppLogging.cs` (`AppLogging.Configure`, called from `App.axaml.cs`):
 
-- **File sink:** rolling daily file in the local app-data folder (`%LocalAppData%\SimpleLauncher\error_user.log` by default, or `LogPath` override), 7 days retained.
+- **File sink:** async rolling daily file (`LogEventLevel.Warning` and above) at `PathHelper.ResolveLogFilePath(configuration)` (`%LocalAppData%\SimpleLauncher\error_user.log` by default, or `LogPath` override), 7 days retained.
 - **`DebugWindowSink`:** pushes log events to the live Debug Window (buffered; flushed when the window connects).
-- **`BugReportApiSink`:** queues events for the bug-report API (see below).
+- **`BugReportApiSink`:** queues Warning+ events for the bug-report API (see below).
 - **Fallback:** if Serilog initialization fails, the app falls back to debug output instead of crashing.
 
 `ILogger` (Serilog) is injected everywhere — Core and app projects both have a global `using Serilog;` (see [02 — Projects & Solution](02-projects-and-solution.md)).
@@ -44,13 +44,15 @@ Project policy: expected environment/user conditions are logged at **Information
 - **Statistics API** — HTTP 429 rate-limit responses stay at Information and never reach the bug-report sink.
 - **Updates** — GitHub 403/429, download timeouts after retry, updater "process not found", a GitHub release without assets for the current platform (LB-23).
 - **Settings database** — a `settings.dat` written by a newer app build (downgrade): migration and saves fail safe at Information, leaving the database and the legacy files untouched (`NewerSchemaVersionException`). A native SQLite library blocked by an application-control policy/antivirus (or missing) is detected once, logged at Information and disables the database for the session, which keeps saving through the legacy XML/dat files; the migration also stays at Information and leaves the legacy files in place.
-- **Files** — missing files on launch/delete, a non-writable install/extraction folder (the app shows the move-to-writable-folder guidance; see `ExtractionService`).
+- **Files** - missing files on launch/delete, a non-writable install/extraction folder (the app shows the move-to-writable-folder guidance; see `ExtractionService`), and expected I/O/lock failures (including wrapped `IOException`/`UnauthorizedAccessException` chains) classified through `UnifiedSettingsDatabase.IsExpectedEnvironmentFailure`.
+- **Systems / persistence** - deleting a system whose database/XML file is locked or read-only logs at Information, rethrows so the UI can show an error dialog instead of claiming success, and never files a bug report; legacy settings/favorites/play-history/system saves retry with exponential backoff before the portable LocalAppData fallback. Cover-catalog entries with unsafe slugs (path separators, `:`, other Windows-invalid filename characters or control characters) are ignored at Information.
+- **RetroAchievements** - archive hashing cancelled during shutdown/superseded scans stays quiet (no Error); network errors and request timeouts are logged at Information; missing credentials during a window load clears the overlay instead of leaving it stuck.
 
 ## Log locations summary
 
 | Path | Content |
 |---|---|
-| `%LocalAppData%\SimpleLauncher\error_user.log` | rolling daily log (7 days) |
+| `%LocalAppData%\SimpleLauncher\error_user.log` | rolling daily Warning+ log (7 days) |
 | `%LocalAppData%\SimpleLauncher\error.log` | error-level log |
 | `%LocalAppData%\SimpleLauncher\critical_error.log` | written when the bug-report API is unreachable |
 | Debug Window (in-app) | live stream via `DebugWindowSink` |

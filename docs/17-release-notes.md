@@ -2,6 +2,15 @@
 
 > Condensed changelog. The canonical, fully detailed file is `SharedAssets\WhatsNew.md` (shown in-app via **Help → Update History**).
 
+## Unreleased (after 5.9.7) - 2026-12-25
+
+- **Startup UI affinity**: the post-window startup sequence runs on the UI thread again instead of the thread-pool background task runner, preventing cross-thread dialog/control updates and shutdown waits on blocked UI work.
+- **Mount/extraction safety**: ISO dismount cleanup is registered before mounting, cancellation tokens flow through direct launches and DOSBox/Commander Genius/ZIP-extracted/ScummVM paths, ZIP traversal validation rejects all-dot/space segments, CHD cancellation waits for killed processes, and 7za fallback cleanup preserves pre-existing destination files.
+- **Persistence safety**: legacy settings/favorites/play-history/system saves retry with backoff before portable LocalAppData fallback; settings serialization failures show the error dialog; expected I/O failures (including wrapped exceptions) stay at Information; failed system deletes show an error dialog and never claim success; the Azahar writability probe does not create missing directories; the legacy migrator uses a thread-safe once-per-database-path guard.
+- **RetroAchievements**: superseded loads no longer dispose an in-use cancellation source; missing credentials clear the loading overlay and re-enable Fetch Unlocks; hash scan freshness compares paths/sizes/last-write times, not only file count/version; archive-hash cancellation is quiet.
+- **UI/recovery**: leaving Favorites/RetroAchievements for a system or system selection clears the stale view flags; the system fallback glyph is the gamepad emoji; dismissing required-file/corrupt-data prompts with Cancel/Escape/close shuts down (no-owner calls skip); unsafe cover-catalog slugs are rejected.
+- **Docs/tests**: refreshed architecture, Core services, UI, logging, testing and project docs; 3,358 fast tests and 11 slow tests (new regression coverage for all fixes above).
+
 ## 5.9.7 - 2026-12-09
 
 - **Settings database resilience**: a bundled SQLite library (`e_sqlite3`) blocked by an application-control policy or antivirus (or missing from the install) is detected once and logged at Information instead of reported as a bug (bugs 71022-71040). The unified database is skipped for the session and settings, systems, favorites and play history fall back to the legacy `settings.xml`/`system.xml`/`.dat` files, so nothing is lost while the policy blocks the library; the migration leaves the legacy files untouched for the next launch.

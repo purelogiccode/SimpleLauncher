@@ -197,8 +197,9 @@ internal sealed class ZipArchiveInspector
     ///     separators are normalized so Windows-authored archives (DIR\FILE.BIN) keep their
     ///     directory structure on Unix, and every destination is containment-checked.
     /// </summary>
-    internal string ExtractArchiveToTempDirectory(string archivePath)
+    internal string ExtractArchiveToTempDirectory(string archivePath, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var tempDirectory = Path.Combine(Path.GetTempPath(), "SimpleLauncher", "ZipLaunch",
             Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDirectory);
@@ -209,10 +210,16 @@ internal sealed class ZipArchiveInspector
 
             foreach (var entry in archive.Entries)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (entry.IsDirectory) continue;
 
                 var entryName = entry.Key;
                 if (string.IsNullOrEmpty(entryName)) continue;
+                if (HasDotDotSegment(entryName) || Path.IsPathRooted(entryName) ||
+                    entryName.StartsWith('/') || entryName.StartsWith('\\'))
+                {
+                    throw new InvalidOperationException($"Archive contains path traversal entry: '{entryName}'");
+                }
 
                 var normalizedEntryName = entryName
                     .Replace('\\', Path.DirectorySeparatorChar)
@@ -228,7 +235,13 @@ internal sealed class ZipArchiveInspector
 
                 using var entryStream = entry.OpenEntryStream();
                 using var outputStream = File.Create(destinationPath);
-                entryStream.CopyTo(outputStream);
+                var buffer = new byte[81920];
+                int bytesRead;
+                while ((bytesRead = entryStream.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    outputStream.Write(buffer, 0, bytesRead);
+                }
             }
 
             return tempDirectory;
@@ -266,7 +279,16 @@ internal sealed class ZipArchiveInspector
     {
         foreach (var segment in entryName.Split(['/', '\\']))
         {
-            if (string.Equals(segment, "..", StringComparison.Ordinal)) return true;
+            // Win32 strips trailing dots/spaces from path components, so ".. ", "..."
+            // and similar variants can resolve as parent-directory segments even though
+            // they are not literally "..". Reject any all-dots/spaces component with at
+            // least two dots; ordinary names such as "game..iso" stay allowed.
+            if (segment.Length > 0 &&
+                segment.All(static c => c is '.' or ' ') &&
+                segment.Count(static c => c == '.') >= 2)
+            {
+                return true;
+            }
         }
 
         return false;

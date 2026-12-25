@@ -45,7 +45,7 @@ Windows-only features (Dokan mounting, emulator config injection, F8 hotkey) are
 
 ## Localization
 
-18 languages ship as **one shared set of JSON packs**: `SimpleLauncher.Core\Localization\strings.{code}.json` (2671 keys per file, UTF-8 without BOM, key-sorted). The shipped Avalonia app embeds them as manifest resources (`SimpleLauncher.Avalonia.Resources.strings.{code}.json`, loaded by `LocalizationService`); the archived WPF reference embedded the same packs as pack resources. Switching language restarts the app. See [08 — UI Layer](08-ui-layer.md#themes--language).
+18 languages ship as **one shared set of JSON packs**: `SimpleLauncher.Core\Localization\strings.{code}.json` (2,701 keys per file, UTF-8 without BOM, key-sorted). The shipped Avalonia app embeds them as manifest resources (`SimpleLauncher.Avalonia.Resources.strings.{code}.json`, loaded by `LocalizationService`); the archived WPF reference embedded the same packs as pack resources. Switching language restarts the app. See [08 — UI Layer](08-ui-layer.md#themes--language).
 
 `SimpleLauncher.ResourceTranslator` (OpenRouter API, default `z-ai/glm-5.3-flash`) propagates missing keys from `strings.en.json` to all other languages; see its [README](../SimpleLauncher.ResourceTranslator/README.md).
 

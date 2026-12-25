@@ -16,6 +16,7 @@ internal partial class MainViewModel
             _logger.Debug("Navigating to system {System}", systemName);
             SelectedSystem = systemName;
             IsMixedView = string.IsNullOrEmpty(systemName);
+            IsShowingFavorites = false;
             IsShowingRetroAchievements = false;
             // A watcher/cover refresh keeps the active letter filter and page; only a
             // user-initiated navigation starts from the full unfiltered list.
@@ -193,6 +194,7 @@ internal partial class MainViewModel
         try
         {
             _logger.Debug("Navigating to Recently Played");
+            IsShowingFavorites = false;
             IsShowingRetroAchievements = false;
             IsMixedView = true;
             LetterFilter = "";
@@ -231,6 +233,7 @@ internal partial class MainViewModel
         try
         {
             _logger.Debug("Navigating to Recently Added");
+            IsShowingFavorites = false;
             IsShowingRetroAchievements = false;
             IsMixedView = true;
             LetterFilter = "";

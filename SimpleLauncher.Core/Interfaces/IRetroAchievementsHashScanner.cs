@@ -25,11 +25,22 @@ public interface IRetroAchievementsHashScanner
 
     /// <summary>
     ///     Determines whether an existing hash scan for the given system was produced by the
-    ///     current hash logic (same <see cref="RaSystemHashes.HashVersion" />).
+    ///     current hash logic (same <see cref="RaSystemHashes.HashVersion" />). This overload
+    ///     cannot inspect the system's files; use <see cref="IsScanUpToDateAsync" /> when the
+    ///     system configuration is available.
     /// </summary>
     /// <param name="systemName">The name of the system.</param>
     /// <returns>True if the stored scan is up to date; false if missing or stale.</returns>
     bool IsScanUpToDate(string systemName);
+
+    /// <summary>
+    ///     Determines whether an existing hash scan for the target system matches the current
+    ///     hash logic and the current files (paths, sizes and last-write times).
+    /// </summary>
+    /// <param name="target">The system configuration to fingerprint.</param>
+    /// <param name="cancellationToken">Token to cancel file enumeration.</param>
+    /// <returns>True if the stored scan matches the current inputs; false if missing or stale.</returns>
+    Task<bool> IsScanUpToDateAsync(RaHashScanTarget target, CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Scans the game folders of a single system and persists the calculated hashes.

@@ -29,7 +29,7 @@ public sealed class LegacyMigrationTests : IDisposable
         _legacyFolder = Path.Combine(_tempRoot, "legacy");
         Directory.CreateDirectory(_legacyFolder);
         _dbPath = Path.Combine(_tempRoot, "settings.dat");
-        AvaloniaLegacyMigrator.ResetForTests();
+        AvaloniaLegacyMigrator.ResetForTests(_dbPath);
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public sealed class LegacyMigrationTests : IDisposable
         }
 
         // Second call is a no-op.
-        AvaloniaLegacyMigrator.ResetForTests();
+        AvaloniaLegacyMigrator.ResetForTests(_dbPath);
         var second = AvaloniaLegacyMigrator.EnsureMigrated(
             TestEnvironment.ConfigurationFromJson("{\"SystemXmlPath\": \"system.xml\"}"),
             logger.Object,
@@ -189,7 +189,7 @@ public sealed class LegacyMigrationTests : IDisposable
 
         // The once-per-process guard must be reset: a fresh launch would now find
         // the legacy files again and merge them into the existing database.
-        AvaloniaLegacyMigrator.ResetForTests();
+        AvaloniaLegacyMigrator.ResetForTests(_dbPath);
         var result = AvaloniaLegacyMigrator.EnsureMigrated(
             TestEnvironment.ConfigurationFromJson("{\"SystemXmlPath\": \"system.xml\"}"),
             logger.Object,
@@ -254,7 +254,7 @@ public sealed class LegacyMigrationTests : IDisposable
         }
 
         // The once-per-process guard is set: a second call is a no-op.
-        AvaloniaLegacyMigrator.ResetForTests();
+        AvaloniaLegacyMigrator.ResetForTests(_dbPath);
         var second = AvaloniaLegacyMigrator.EnsureMigrated(
             TestEnvironment.ConfigurationFromJson("{\"SystemXmlPath\": \"system.xml\"}"),
             logger.Object,
@@ -276,7 +276,7 @@ public sealed class LegacyMigrationTests : IDisposable
             _legacyFolder);
         Assert.Equal(MigrationStatus.FreshCreated, first.Status);
 
-        AvaloniaLegacyMigrator.ResetForTests();
+        AvaloniaLegacyMigrator.ResetForTests(_dbPath);
         var second = AvaloniaLegacyMigrator.EnsureMigrated(
             TestEnvironment.ConfigurationFromJson("{\"SystemXmlPath\": \"system.xml\"}"),
             logger.Object,
@@ -315,7 +315,7 @@ public sealed class LegacyMigrationTests : IDisposable
         // that wiped theme, language, RA credentials and every emulator configuration).
         WriteLegacyFavorites(("game1.zip", "NES"));
 
-        AvaloniaLegacyMigrator.ResetForTests();
+        AvaloniaLegacyMigrator.ResetForTests(_dbPath);
         var result = AvaloniaLegacyMigrator.EnsureMigrated(
             TestEnvironment.ConfigurationFromJson("{\"SystemXmlPath\": \"system.xml\"}"),
             logger.Object,
@@ -355,7 +355,7 @@ public sealed class LegacyMigrationTests : IDisposable
         File.WriteAllText(Path.Combine(_legacyFolder, "settings.xml"), "<Settings><Application>");
         WriteLegacyFavorites(("game1.zip", "NES"));
 
-        AvaloniaLegacyMigrator.ResetForTests();
+        AvaloniaLegacyMigrator.ResetForTests(_dbPath);
         var result = AvaloniaLegacyMigrator.EnsureMigrated(
             TestEnvironment.ConfigurationFromJson("{\"SystemXmlPath\": \"system.xml\"}"),
             logger.Object,
@@ -437,7 +437,7 @@ public sealed class LegacyMigrationTests : IDisposable
         Assert.Single(Directory.GetFiles(appDataFolder, "favorites.dat.*.bak"));
 
         // The next launch is a no-op: nothing reappears, nothing is reverted.
-        AvaloniaLegacyMigrator.ResetForTests();
+        AvaloniaLegacyMigrator.ResetForTests(_dbPath);
         var second = AvaloniaLegacyMigrator.EnsureMigrated(
             TestEnvironment.ConfigurationFromJson("{\"SystemXmlPath\": \"system.xml\"}"),
             logger.Object,
@@ -478,7 +478,7 @@ public sealed class LegacyMigrationTests : IDisposable
                                                                        """);
         WriteLegacyFavorites(("game1.zip", "NES"));
 
-        AvaloniaLegacyMigrator.ResetForTests();
+        AvaloniaLegacyMigrator.ResetForTests(_dbPath);
         var result = AvaloniaLegacyMigrator.EnsureMigrated(
             TestEnvironment.ConfigurationFromJson("{\"SystemXmlPath\": \"system.xml\"}"),
             logger.Object,
@@ -517,7 +517,7 @@ public sealed class LegacyMigrationTests : IDisposable
         Assert.Equal(UnifiedSettingsDatabase.CurrentSchemaVersion + 99, ReadSchemaVersion(_dbPath));
 
         // A retry in a new "launch" still fails safe instead of destroying data.
-        AvaloniaLegacyMigrator.ResetForTests();
+        AvaloniaLegacyMigrator.ResetForTests(_dbPath);
         var retry = AvaloniaLegacyMigrator.EnsureMigrated(
             TestEnvironment.ConfigurationFromJson("{\"SystemXmlPath\": \"system.xml\"}"),
             logger.Object,
@@ -581,7 +581,7 @@ public sealed class LegacyMigrationTests : IDisposable
         }, _dbPath);
         WriteLegacyFavorites(("restored.zip", "NES"));
 
-        AvaloniaLegacyMigrator.ResetForTests();
+        AvaloniaLegacyMigrator.ResetForTests(_dbPath);
         var result = AvaloniaLegacyMigrator.EnsureMigrated(
             config, logger.Object, new WindowsCredentialProtector(), _dbPath, _legacyFolder);
 
@@ -836,7 +836,7 @@ public sealed class LegacyMigrationTests : IDisposable
 
     public void Dispose()
     {
-        AvaloniaLegacyMigrator.ResetForTests();
+        AvaloniaLegacyMigrator.ResetForTests(_dbPath);
         try
         {
             if (Directory.Exists(_tempRoot))

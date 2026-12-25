@@ -2,166 +2,191 @@
 
 > Layers, dependency injection, startup/shutdown lifecycle, host-interface pattern, MVVM.
 >
-> **Archive note:** the frozen WPF reference documented throughout the WPF-specific sections
-> below was removed from `master` and preserved at tag `wpf-reference-archive`. The active
-> shipped application is `SimpleLauncher.Avalonia`; shared runtime assets live in `SharedAssets`.
-> Related: [02 — Projects & Solution](02-projects-and-solution.md) · [05 — Configuration](05-configuration.md)
+> **Active app:** `SimpleLauncher.Avalonia` (Windows, Linux and macOS). The frozen WPF reference
+> was removed from `master` and preserved at tag `wpf-reference-archive`; it is not in the source
+> tree, solution, CI or release bundles. Shared runtime assets live in `SharedAssets/`.
+> Related: [02 - Projects & Solution](02-projects-and-solution.md) - [05 - Configuration](05-configuration.md)
 
 ## Layer overview
 
 ```mermaid
 flowchart TB
-    subgraph App [SimpleLauncher — WPF app]
-        V[Windows / Pages / Views]
+    subgraph App [SimpleLauncher.Avalonia]
+        V[Windows / Views]
         VM[ViewModels]
-        US[UI services & orchestrators]
-        LH[Launch handlers / scanners / RA]
-        DI[App.xaml.cs — DI composition root]
+        US[UI services and orchestrators]
+        LH[Launch handlers / scanners / RetroAchievements]
+        COMP[Composition: DI, startup, logging, shutdown]
     end
     subgraph Core [SimpleLauncher.Core]
         S[Services]
         M[Models]
         I[Interfaces]
     end
+    subgraph Diagnostics [SimpleLauncher.Diagnostics]
+        D[Bug-report sink, log paths, OS details]
+    end
     subgraph Infra [Infrastructure]
-        OS[Emulators, Dokan, CHDMounter, PowerShell, 7za, chdman…]
+        OS[Emulators, Dokan, FUSE, bundled tools, storefronts]
         HTTP[RetroAchievements / ParameterResolver / Stats / GitHub APIs]
-        FS[settings.dat, system.xml, legacy *.dat/.xml, tools\\ payloads]
+        FS[settings.dat, legacy XML/dat files, covers, tools payloads]
     end
     V --> VM --> US
     US --> S
     LH --> S
-    DI --> V & VM & US & LH
+    COMP --> V & VM & US & LH
     S --> Infra
     S --> I
     I --> US & LH
+    S --> D
 ```
 
-The rule of thumb: **Core knows nothing about WPF windows** — it exposes services and interfaces; the app implements host interfaces and binds them via `Initialize(host)`.
+**Core is UI-agnostic:** it owns services, models and contracts and never imports Avalonia or
+WPF namespaces (enforced by `ArchitectureGuardTests.CoreSourcesDoNotImportUiFrameworks`).
+The Avalonia app implements the host interfaces and platform adapters, and owns the composition
+root. `SimpleLauncher.Diagnostics` has no project references and is shared by the app, updater and
+tools.
 
 ## Dependency injection
 
-> **Shipped Avalonia app:** the active DI registrations live in
-> `SimpleLauncher.Avalonia\Composition\AvaloniaServiceRegistration.cs` (called from
-> `App.axaml.cs`); `AsyncResourceScope` in Core owns launch cleanup for temporary extraction
-> directories and mounted drives. The WPF details below describe the frozen reference app.
+- **Composition root:** `SimpleLauncher.Avalonia/Composition/AvaloniaServiceRegistration.cs`,
+  called from `App.axaml.cs`. Configuration is built from `appsettings.json`, Serilog and the
+  bug-report sink are configured by `Composition/AppLogging.cs`, then the provider is built with
+  `ValidateOnBuild = true` and `ValidateScopes = true`.
+- **Access pattern:** dependencies are injected through constructors. `App.ServiceProvider`
+  fallbacks are restricted to XAML parse-time converters/markup extensions
+  (`ArchitectureGuardTests.AppServiceProviderLookupsAreLimitedToXamlBoundaries`). Windows that
+  create child dialogs receive an injected `IServiceProvider` rather than looking up the global
+  one.
+- **Service lifetimes:** stateful services, caches, scanners, mount services, platform adapters
+  and `BackgroundTaskTracker` are singletons; windows and their ViewModels (including the 21
+  `Inject*` configuration dialogs) are transient. `DownloadManager` is transient because each
+  download flow owns its progress/cancellation state.
+- **Cross-cutting seams:**
+  - `IAppDataStore` (`Core/Services/UnifiedSettings`) is the storage boundary for settings,
+    systems, emulator settings, favorites, play history and play times. `UnifiedSettingsDatabase`
+    stays internal and is the only direct SQLite caller.
+  - `IUserDialogService` + `UserDialogRequest`/`UserDialogText` (`Core/Interfaces`, `Core/Models`)
+    is the keyed/composed dialog contract. Dialog workflow coordinators live in
+    `Core/Services/Dialogs`; the Avalonia adapter (`MessageBoxLibraryService`) only resolves
+    localization and shows windows.
+  - `ILogger` (Serilog) is injected into services, windows and ViewModels. Core static helpers
+    accept optional logger seams. Static `Log.*` calls are confined to composition/bootstrap and
+    a small allowlist of static XAML helpers (`ArchitectureGuardTests`).
+  - `TimeProvider` is registered in DI and injected into timing-sensitive seams (launch sessions,
+    play history, gamepad repeat/reconnect timing, system-image cache lifetime).
+  - `IPlatformCapabilities` (`Core/Interfaces`) exposes platform identity, Dokan/FUSE mount
+    availability and filesystem case sensitivity. Mount services and strategies consume it
+    instead of probing the OS/driver directly.
+  - `IDispatcherService` (`Invoke`, `InvokeAsync`, `CheckAccess`, `Post`) keeps UI-thread
+    marshaling explicit; ViewModels and UI services use it instead of `Dispatcher.UIThread`.
+  - `IExternalLinkService` and `IApplicationRecoveryService` keep shell URL/folder launching and
+    updater/shutdown actions behind platform adapters.
+- **Resource lifetime:** `AsyncResourceScope` releases cleanup actions in reverse order with
+  fault isolation; `LaunchSession` layers launch timing and temp/mount ownership on top.
+  `BackgroundTaskTracker` tracks background operations and cancels/drains them during shutdown.
+  `OperationGeneration` + `ViewLoadCoordinator` suppress stale async view loads and own the
+  loading-overlay reference.
 
-- **Composition root:** `SimpleLauncher\App.xaml.cs`. Config is built first (`ConfigurationBuilder().AddJsonFile("appsettings.json")`, `App.xaml.cs:108-112`), then ~200 registrations, then `BuildServiceProvider(ValidateOnBuild = true)` (`App.xaml.cs:491`).
-- **Access pattern:** `App.ServiceProvider` is a public static `IServiceProvider` (`App.xaml.cs:89`); windows/VMs resolve on demand with `App.ServiceProvider.GetRequiredService<T>()` (e.g. `MainWindow.xaml.cs:319`, `EasyModeWindow` at `MainWindow.xaml.cs:416`).
+## Host-interface pattern
 
-### Registration groups (summary, all in `App.xaml.cs`)
-
-| Group | Lines | Examples |
-|---|---|---|
-| HTTP clients (named, via `AddHttpClient`) | 141–201 | `LogErrorsClient`, `StatsClient`, `UpdateCheckerClient`, `SupportWindowClient`, `RetroAchievementsClient` (30 s), `GameImageClient` (20 s), `EasyModeClient`, `GameClassificationClient` (30 s), `ParameterResolverClient` (60 s), `DownloadClient` (Polly: 5 retries, 5-min handler lifetime) |
-| Managers & infrastructure (singleton) | 204–259 | `IConfiguration`, `IMemoryCache`, Serilog `ILogger`, `ICredentialProtector→WindowsCredentialProtector`, `SettingsManagerService` (factory + `Load()`), `CheckForUpdatesService`, `QuitSimpleLauncher`, `ReinstallSimpleLauncher`, `GameLauncherService`, `IExtractionService`, mount services, `FavoritesManager`/`PlayHistoryManager`/`RetroAchievementsManager` (factories) |
-| Game platform scanners (singleton) | 261–274 | 11 × `IGamePlatformScanner` + `GameScannerService` + `ISteamVdfParser`, `IIconExtractor` |
-| UI services (singleton) | 275–303 | `ThemeMenuService`, `LanguageMenuService`, `LoadingOverlayService`, `StartupInitializationService`, `GameListUiService`, `GameFileWatcherService`, `MenuActionHandlerService`, `IUpdateStatusBar`, `IMenuCheckMarkService`, `IUiResetService`, `IFindCoverImageService`, `IImageLoader→WpfImageLoader`… |
-| WPF platform + orchestrators (singleton) | 306–356 | `IMessageDialogService`, `IResourceProvider`, `IDispatcherService`, `IFilePickerService`, `IApplicationLifetime`, `IMessageBoxLibraryService`, `IParameterResolverService`, `IUiOrchestrator`, `IGameItemRenderService`, `IRetroAchievementsHasherTool`, `ISystemSelectionOrchestrator`, `IGameFileLoadingOrchestrator`, `IDiscConverter`, `IAudioInputService`, `IApplicationLifecycleService`, `IMenuOrchestrator`, `IGameBrowserService`, hotkey + screenshot services |
-| Emulator config handlers (singleton) | 445–465 | 21 × `IEmulatorConfigHandler` (Ares…Yumir) |
-| Launch strategies (singleton) | 468–475 | 8 × `ILaunchStrategy` (Default, DOSBox, CommanderGenius, ChdToCue, ChdMount, PbpToCue, XisoMount, ZipMount) |
-| Transient | 229, 359–397, 400–442 | `DownloadManager`; 44 ViewModels (incl. 21 `Inject*ConfigViewModel`); 43 windows (incl. `MainWindow`, `EasyModeWindow`, 21 `Inject*ConfigWindow`) |
-
-### Host-interface pattern
-
-Plain services are **not** given a window reference in the constructor. Instead:
-
-```csharp
-service.Initialize(host);   // host = the MainWindow (or an orchestrator) implementing the host interface
-```
-
-Examples (all interfaces in `SimpleLauncher\Interfaces\`):
+Plain services do not hold a window reference. They are initialized with a host interface that
+the Avalonia window or orchestrator implements:
 
 | Interface | Implemented by | Consumed by |
 |---|---|---|
-| `IUiOrchestratorHost` | MainWindow | `UiOrchestratorService` (which also implements `ILoadingOverlayHost`/`IGameListUiHost` proxies) |
-| `IMenuCheckMarkHost` | MainWindow (partial `MenuCheckMarkHost.cs`) | `MenuCheckMarkService` |
-| `IUiResetHost` | MainWindow | `UiResetService` |
-| `IStatusBarHost` | MainWindow | `UpdateStatusBarService` |
-| `IStartupInitializationHost` | MainWindow | `StartupInitializationService` |
-| `IThemeMenuHost` / `ILanguageMenuHost` | MainWindow | `ThemeMenuService` / `LanguageMenuService` |
-| `IGameFileLoadingHost`, `IGameItemRenderHost`, `ISystemSelectionHost`, `IMenuActionHost`, `IMenuOrchestratorHost` | MainWindow partials | loading/render/system-selection/menu orchestrators |
-| `IWindowContext` | `WpfWindowContext` (ad-hoc via `WpfWindowContext.FromMainWindow(window)`, not DI-registered) | `GameLauncherService` |
+| `ISystemSelectionHost` | `MainWindow` | `AvaloniaSystemSelectionOrchestratorService` |
+| `IAvaloniaLoadingOverlayHost` | `MainWindow` | `AvaloniaLoadingOverlayService` |
+| `IAvaloniaStatusBarHost` | `MainWindow` | `AvaloniaUpdateStatusBarService` |
+| `IUiResetHost` | `MainWindow` (`MainWindow.UIResetHost.cs`) | `UiResetService` |
+| `IPaginationHost` | `MainWindow` | `AvaloniaPaginationService` |
+| `IWindowContext` | `AvaloniaWindowContext` (DI singleton) | launcher, dialog and external-link services |
+| `ILaunchFeedback` | launch loading-state provider | Commander Genius/launch feedback toasts |
 
-`MainWindow` implements 10 host interfaces and is wired in its constructor (`MainWindow.xaml.cs:252-256`): `UiOrchestratorService.Initialize(this)`, `_gameBrowser.Initialize(this, this, this)`, `_menuOrchestrator.Initialize(...)`, `UiResetService.Initialize(this)`, `UpdateStatusBarService.Initialize(this)`.
+`MainWindow` is split into focused partials (see [08 - UI Layer](08-ui-layer.md)) so the main
+file keeps layout, wiring and window lifecycle.
 
-## Startup sequence (`App.OnStartup`, `App.xaml.cs:102-669`)
+## Startup sequence
 
-```mermaid
-sequenceDiagram
-    participant App as App.OnStartup
-    participant SP as ServiceProvider
-    participant MW as MainWindow
-    App->>App: Global exception handlers, -debug arg
-    App->>App: Build config (appsettings.json)
-    App->>App: Serilog bootstrap (file sink + DebugWindowSink + BugReportApiSink)
-    App->>App: Register DI (ValidateOnBuild)
-    App->>App: Temp-folder check → abort if running from %TEMP%
-    App->>SP: BuildServiceProvider
-    App->>App: Fire-and-forget CleanupTrash + CleanupTempFiles
-    App->>App: Single-instance Mutex + EventWaitHandle shared with the Avalonia app (skipped with --restarting)
-    App->>App: ApplyTheme + ApplyLanguage from settings
-    App->>MW: new MainWindow() via DI → Show()
-    App->>App: -debug → DebugWindow; -whatsnew → UpdateHistoryWindow
-    App->>App: Fire-and-forget usage stats
-    MW->>MW: OnLoadedAsync → StartupInitializationService.InitializeAsync + HandleLoadedAsync
-```
+`App.OnFrameworkInitializationCompleted` (`App.axaml.cs`):
 
-The shared single-instance guard lives in `SimpleLauncher.Core/SingleInstance.cs`: the shipped app and the WPF reference use
-the same named mutex + event, plus a per-user lock file that is authoritative on every platform.
-Launching a second copy of **either** app signals the running instance (which restores and
-foregrounds its window) and then exits immediately — including a WPF copy launched while the
-Avalonia app is running, and vice versa. `--restarting` bypasses the guard so the
-update/reinstall restart cannot be mistaken for a second launch.
+1. Skip design-time/previewer runs; detect a temporary-extraction launch (WinRAR/7-Zip) and show
+   the blocking warning instead of starting normally.
+2. Register global exception handlers and parse `-debug`, `-whatsnew` and `--restarting`.
+3. Enforce the single-instance guard (`SimpleLauncher.Core/SingleInstance.cs`): per-user lock file
+   is authoritative on every platform, plus the named mutex/event shared with legacy WPF installs.
+   A second instance signals the first to foreground its window and exits.
+4. Build configuration, configure Serilog and the bug-report sink (`AppLogging.Configure`), build
+   the validated DI provider, then create `StartupOrchestrator`.
+5. `StartupOrchestrator.RunPreUiStartup`:
+   - one-time legacy migration via `AvaloniaLegacyMigrator.EnsureMigrated`;
+   - resolve `LocalizationService` and apply the saved or `--language` startup language;
+   - initialize `BugReportApiSink` with DI services;
+   - start background cleanup of temp/trash files through `BackgroundTaskTracker`.
+6. `StartupOrchestrator.RunUiStartup`:
+   - resolve and show `MainWindow`; open `DebugWindow` with `-debug`;
+   - initialize the F8 hotkey and screenshot adapters (`IsSupported`/`IsRegistered`), tray icon;
+   - wire status-bar timeout and pagination-reset events, then start the startup sequence on the
+     UI thread: play-history migration, startup initialization (status-bar timer, write-access
+     check, pagination defaults, gamepad start/stop, required-files check, MAME data failure
+     notice), tracked usage/application stats calls, and the silent update check;
+   - show `UpdateHistoryWindow` for `-whatsnew`.
+7. Call `base.OnFrameworkInitializationCompleted()` and apply the saved base theme/accent color
+   (`StartupOrchestrator.ApplyTheme`).
 
-The named mutex is created and acquired **only** by the instance that is allowed to run (the
-lock-file winner, or the fallback when the lock file is unavailable), and it is released only by
-the thread that owns it. A process that already lost the lock-file race no longer creates or
-disposes an owned mutex, so a simultaneous double launch cannot leave the winner with an
-abandoned mutex that throws `ApplicationException` on exit (#68430).
+The startup sequence is intentionally UI-thread-affine: its continuations create dialogs/windows
+and update Avalonia controls. Only genuine background subtasks (cleanup, usage stats,
+application stats) go through `BackgroundTaskTracker.Run` (which executes on the thread pool).
 
-**Loading-overlay invariant (shipped app and WPF reference):** every `SetLoadingState(true)` / overlay-show call must
-be paired with a close **inside a `finally`**, so exceptions and early returns can never leave the
-overlay stuck. `LoadingOverlayService`/`AvaloniaLoadingOverlayService` are reference-counted, so
-shows and closes must stay balanced even when a flow advances the message text through several
-stages (mounting → extracting → launching): the launch pipeline owns one show for the whole
-operation, stage messages use either a balanced nested show/hide pair or the status bar, and the
-window/view-model-level overlays (`EasyModeWindow`, `EditSystemWindow`, `RetroAchievements*`,
-`DownloadImagePack`, `Support`) close theirs in `finally` as well. Multi-load windows additionally
-guard the close with a load generation so a stale load cannot clear a newer load's overlay.
-
-`StartupInitializationService.InitializeAsync` (`Services\StartupInitialization\StartupInitializationService.cs:59-72`) order:
-1. Status-bar timer (`StatusBarTimeoutSeconds`, default 3 s) — `:74-88`
-2. Theme/language menu state — `:90-98`
-3. UI initial state ("No system selected", view mode) — `:100-109`
-4. **Write-access check** on base dir → `MoveToWritableFolderMessageBoxAsync` — `:111-118`
-5. Pagination defaults — `:120-124`
-6. **Tray icon** — `:126-137`
-7. **Required-files check** (`CheckForRequiredFilesService`) — `:139-150`
-8. Overlay-button checkmarks — `:152-158`
-9. **Gamepad controller** start/stop per settings — `:160-175`
-
-`HandleLoadedAsync` (`MainWindow.xaml.cs:350-430`):
-1. `DisplaySystemSelectionScreenAsync` — `:354`
-2. **Silent update check** (GitHub `releases/latest`, `CheckForUpdatesService.cs:89-143`) — `:368`
-3. Usage stats call — `:370`
-4. **First-run flow**: if `system.xml` has no systems → loading overlay "Scanning for games..." → all registered store scanners run in parallel (`GameScannerService.cs`) → if still empty → **FirstRunWizardWindow** (Welcome → Add System → Finish). The Add System step hosts the same `EasyModeView`/`EasyModeViewModel` as the standalone `EasyModeWindow`; Back/Next/Skip, step progress, download progress/cancel and an error banner come from the shared `FirstRunWizardState` (`SimpleLauncher.Core\Services\FirstRun`). A successful add reloads the system list; Skip finishes without one. The Windows scanners read the registry; Linux uses Steam/Heroic/Lutris/desktop entries; macOS uses Steam/Epic/GOG manifests, native `.app` bundles and CrossOver bottles. The resulting system is named **Microsoft Windows**, **Linux** or **macOS**.
+`MainWindow.Window_Opened` loads the system list without scanning ROM counts, runs the first-run
+store scan/wizard when no systems exist, and shows the system-selection grid. ROM counts, file
+watchers and library scans start after a system (or All Games) is opened.
 
 ## Shutdown & close lifecycle
 
-- `MainWindow_Closing` (`MainWindow.CloseWindowEvents.cs:14-45`): defers close until settings are saved; unsubscribes events; disposes watchers/hotkey/tray/CHD mounter.
-- **Minimize-to-tray** hides the window (`:49`); tray menu provides Open / Minimize to Tray / Debug Window / Exit.
-- `QuitSimpleLauncher` / `ReinstallSimpleLauncher` handle restart/update/reinstall (see [16 — Updater](16-updater.md)).
+- `MainWindow.Window_Closing` cancels and disposes the UI-reset token and persists window bounds
+  atomically through `WindowBoundsStore` (Core `AtomicFileWriter`).
+- `MainWindow.Closed` unsubscribes ViewModel/watcher/input handlers, detaches gamepad navigation,
+  stops the gamepad and file watcher, kills lingering CHD/ZIP mount processes, and starts a
+  bounded shutdown watchdog.
+- `App.Dispose` runs `ShutdownCoordinator.Shutdown()`:
+  1. `BackgroundTaskTracker.CancelAndWait(5 s)`;
+  2. dispose the tray icon;
+  3. cancel and bounded-wait any RetroAchievements hash scan (`CancelScanAndWaitAsync`);
+  4. stop/dispose the gamepad controller, dispose the file watcher and debug window;
+  5. `Log.CloseAndFlush()`;
+  6. release the single-instance mutex/event/lock file.
+- Individual cleanup failures are logged at Debug and never prevent later steps.
+
+## Loading-overlay invariant
+
+Every `SetLoadingState(true)` / overlay-show call must be paired with a close inside a `finally`,
+so exceptions and early returns cannot leave the overlay stuck. `AvaloniaLoadingOverlayService`
+is reference-counted, so shows and closes stay balanced even when a flow advances the message text
+through stages (mounting -> extracting -> launching). Multi-load windows guard their close with a
+load generation (`ViewLoadCoordinator`/`OperationGeneration`) so stale work cannot clear a newer
+load's overlay.
 
 ## MVVM
 
-- **CommunityToolkit.Mvvm 8.4.2**: ViewModels derive from `ObservableObject`, commands from `[RelayCommand]` (source generators) — e.g. `SystemSelectionViewModel`.
-- 44 ViewModels registered transient; windows resolve them and set `DataContext`.
-- `IWindowContext` decouples the launcher from `MainWindow` (`Services\WpfServices\WpfWindowContext.cs:10`).
+- **CommunityToolkit.Mvvm 8.4.2**: ViewModels derive from `ObservableObject`; commands use
+  `[RelayCommand]` source generators.
+- `MainViewModel` coordinates view state and navigation; card building, display titles,
+  favorites/play-history hydration and Show Games filtering live in `GameCardLibraryService`;
+  RetroAchievements hash matching lives in `RetroAchievementsGameFilterService`; feature methods
+  live in `MainViewModel.Search.cs`, `.RetroAchievements.cs`, `.Navigation.cs`, and
+  `.Launching.cs`.
+- `MainWindow` is split into `.Lifecycle.cs`, `.SystemSelection.cs`, `.GameGrid.cs`,
+  `.Navigation.cs`, `.Menu.cs`, `.ToolsMenu.cs`, `.QuickActions.cs`, `.GameCards.cs`,
+  `.PageSections.cs`, `.Toast.cs`, `.UIResetHost.cs`, `.LoadingOverlayHost.cs`, and
+  `.SystemSelectionHost.cs`.
+- `EditSystemWindow` delegates pure rules to `Services/SystemEditor/SystemEditorInput.cs` and is
+  split into loading, actions, pickers, parameters, save and validation partials.
 
 ## Related docs
 
-- [02 — Projects & Solution](02-projects-and-solution.md)
-- [05 — Configuration](05-configuration.md)
-- [07 — Core Services](07-core-services.md)
-- [08 — UI Layer](08-ui-layer.md)
+- [02 - Projects & Solution](02-projects-and-solution.md)
+- [05 - Configuration](05-configuration.md)
+- [07 - Core Services](07-core-services.md)
+- [08 - UI Layer](08-ui-layer.md)
+- [15 - Development](15-development.md)

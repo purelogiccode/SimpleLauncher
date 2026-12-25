@@ -1,3 +1,51 @@
+# Unreleased (after 5.9.7)
+*2026-12-25*
+---
+
+## Reliability
+- **Startup stays on the UI thread** - the post-window startup sequence (play-history migration,
+  status-bar timer, write-access check, gamepad start, required-files check, silent update check)
+  runs directly on the UI thread again instead of through the background task runner, so dialogs,
+  windows and Avalonia controls are never created or updated from a pool thread and shutdown no
+  longer waits on blocked UI work.
+- **Mount and extraction cleanup** - ISO dismount cleanup is registered before mounting so a
+  failed, timed-out or cancelled mount still dismounts; CHD cancellation waits for killed
+  processes and uses safe exit checks; ZIP archive inspection rejects all-dot/space traversal
+  segments while allowing names such as `game..iso`; cancellation tokens now flow through direct
+  launches, DOSBox/Commander Genius extraction, ZIP extracted-archive and ScummVM fallbacks, and
+  ScummVM mounts record play history/stats; 7za fallback cancellation removes only files created
+  by that run and preserves pre-existing destination files.
+- **Persistence safety** - legacy settings, favorites, play-history and system saves retry with
+  exponential backoff before the portable-mode LocalAppData fallback, so a transient file lock no
+  longer permanently moves portable data; settings XML serialization failures show the save-error
+  dialog again; expected environment failures (including wrapped I/O exceptions) are classified at
+  Information; deleting a locked/read-only system now shows an error dialog instead of claiming
+  success or filing a bug report; the Azahar writability probe no longer creates a missing
+  emulator directory; the legacy migrator keeps a thread-safe once-per-database-path guard.
+- **RetroAchievements reliability** - superseded window loads no longer dispose their active
+  cancellation source while an HTTP request may still use it; missing credentials mid-load clear
+  the loading overlay and re-enable the Fetch Unlocks button; the hash-scan up-to-date check now
+  compares an input fingerprint (paths, sizes, last-write times) so replaced or renamed ROMs
+  trigger a rescan even when the file count is unchanged; archive-hash cancellation stays quiet.
+- **UI state and recovery prompts** - selecting a system, Recently Played/Added or the
+  system-selection screen clears the Favorites/RetroAchievements view flags so watcher and cover
+  refreshes reload the correct list; the system-selection fallback glyph is the gamepad emoji
+  again; dismissing the missing-required-files or corrupt-`mame.dat` prompt with Cancel, Escape or
+  the close button shuts the app down as before (no-owner calls still skip the prompt).
+- **Cover catalog hardening** - catalog system slugs containing path separators, Windows-invalid
+  filename characters (such as `:`) or control characters are ignored before building cache paths
+  or URLs.
+
+## Architecture and tests
+- The architecture plan, Core services catalog, UI layer guide, logging guide, testing guide and
+  project docs were refreshed for the Avalonia-first tree; the new hardening is documented in
+  `ImproveArchitecture.md`.
+- **3,358 fast tests and 11 slow tests** - new regression coverage for the startup UI-thread
+  contract, recovery Cancel/no-owner paths, Azahar missing-directory probe, unsafe cover-catalog
+  slugs, wrapped environment-failure classification, fingerprint-aware RetroAchievements hash
+  freshness, RetroAchievements no-credentials overlay clearing, ZIP traversal/ScummVM history
+  forwarding, mount/extraction cancellation and cleanup, and stale navigation flags.
+
 # Release 5.9.7
 *2026-12-09*
 ---

@@ -92,17 +92,22 @@ internal partial class RetroAchievementsWindow : Window
     private (long Generation, CancellationToken CancellationToken) BeginLoad()
     {
         var generation = _loadGeneration.Next();
-        _activeLoadCts?.Cancel();
-        _activeLoadCts?.Dispose();
-        _activeLoadCts = new CancellationTokenSource();
-        return (generation, _activeLoadCts.Token);
+        // Cancel the previous load, but do not dispose its CTS while the superseded
+        // HttpClient request may still be using its token (disposing concurrently can
+        // surface ObjectDisposedException instead of a quiet cancellation). The CTS
+        // becomes collectable once that load finishes.
+        var previous = _activeLoadCts;
+        var current = new CancellationTokenSource();
+        _activeLoadCts = current;
+        previous?.Cancel();
+        return (generation, current.Token);
     }
 
     private void CancelActiveLoad()
     {
-        _activeLoadCts?.Cancel();
-        _activeLoadCts?.Dispose();
+        var active = _activeLoadCts;
         _activeLoadCts = null;
+        active?.Cancel();
     }
 
     private void TabControl_SelectionChanged(object? sender, SelectionChangedEventArgs e)

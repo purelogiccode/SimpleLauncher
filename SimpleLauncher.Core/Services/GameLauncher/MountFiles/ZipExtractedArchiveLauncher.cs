@@ -28,11 +28,15 @@ internal sealed class ZipExtractedArchiveLauncher
     }
 
     private async Task<string?> ExtractArchiveAsync(string resolvedZipFilePath, string? logPath, ILogger logErrors,
-        IUserDialogService messageBox)
+        IUserDialogService messageBox, CancellationToken cancellationToken = default)
     {
         try
         {
-            return _archiveInspector.ExtractArchiveToTempDirectory(resolvedZipFilePath);
+            return _archiveInspector.ExtractArchiveToTempDirectory(resolvedZipFilePath, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -51,9 +55,11 @@ internal sealed class ZipExtractedArchiveLauncher
     internal async Task LaunchEbootFromExtractedArchiveAsync(string resolvedZipFilePath, string selectedEmulatorName,
         ISystemManager selectedSystemManager, Emulator selectedEmulatorManager, string rawEmulatorParameters,
         IWindowContext windowContext, string? logPath, ILauncherService gameLauncher, ILogger logErrors,
-        IUserDialogService messageBox)
+        IUserDialogService messageBox, CancellationToken cancellationToken = default)
     {
-        var extractedDirectory = await ExtractArchiveAsync(resolvedZipFilePath, logPath, logErrors, messageBox);
+        cancellationToken.ThrowIfCancellationRequested();
+        var extractedDirectory = await ExtractArchiveAsync(resolvedZipFilePath, logPath, logErrors, messageBox,
+            cancellationToken);
         if (extractedDirectory is null) return;
 
         await using var session = new LaunchSession(_logger);
@@ -77,9 +83,14 @@ internal sealed class ZipExtractedArchiveLauncher
 
             // Pass the original ZIP file path for display in notifications
             await gameLauncher.LaunchRegularEmulatorAsync(ebootBinPath, selectedEmulatorName, selectedSystemManager,
-                selectedEmulatorManager, rawEmulatorParameters, windowContext, null, resolvedZipFilePath);
+                selectedEmulatorManager, rawEmulatorParameters, windowContext, null, resolvedZipFilePath,
+                cancellationToken);
 
             _logger.Debug($"[MountZipFiles] Emulator for {ebootBinPath} has exited.");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -96,9 +107,11 @@ internal sealed class ZipExtractedArchiveLauncher
     internal async Task LaunchNestedFileFromExtractedArchiveAsync(string resolvedZipFilePath,
         string selectedEmulatorName, ISystemManager selectedSystemManager, Emulator selectedEmulatorManager,
         string rawEmulatorParameters, IWindowContext windowContext, string? logPath, ILauncherService gameLauncher,
-        ILogger logErrors, IUserDialogService messageBox)
+        ILogger logErrors, IUserDialogService messageBox, CancellationToken cancellationToken = default)
     {
-        var extractedDirectory = await ExtractArchiveAsync(resolvedZipFilePath, logPath, logErrors, messageBox);
+        cancellationToken.ThrowIfCancellationRequested();
+        var extractedDirectory = await ExtractArchiveAsync(resolvedZipFilePath, logPath, logErrors, messageBox,
+            cancellationToken);
         if (extractedDirectory is null) return;
 
         await using var session = new LaunchSession(_logger);
@@ -123,9 +136,14 @@ internal sealed class ZipExtractedArchiveLauncher
 
             // Pass the original ZIP file path for display in notifications
             await gameLauncher.LaunchRegularEmulatorAsync(fileToLoad, selectedEmulatorName, selectedSystemManager,
-                selectedEmulatorManager, rawEmulatorParameters, windowContext, null, resolvedZipFilePath);
+                selectedEmulatorManager, rawEmulatorParameters, windowContext, null, resolvedZipFilePath,
+                cancellationToken);
 
             _logger.Debug($"[MountZipFiles] Emulator for {fileToLoad} has exited.");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -142,9 +160,12 @@ internal sealed class ZipExtractedArchiveLauncher
     internal async Task LaunchScummVmFromExtractedArchiveAsync(string resolvedZipFilePath,
         string selectedEmulatorName, ISystemManager selectedSystemManager, Emulator selectedEmulatorManager,
         string selectedEmulatorParameters, string? logPath, ILogger logErrors,
-        IUserDialogService messageBox, ILauncherService? gameLauncher = null)
+        IUserDialogService messageBox, ILauncherService? gameLauncher = null,
+        CancellationToken cancellationToken = default)
     {
-        var extractedDirectory = await ExtractArchiveAsync(resolvedZipFilePath, logPath, logErrors, messageBox);
+        cancellationToken.ThrowIfCancellationRequested();
+        var extractedDirectory = await ExtractArchiveAsync(resolvedZipFilePath, logPath, logErrors, messageBox,
+            cancellationToken);
         if (extractedDirectory is null) return;
 
         await using var session = new LaunchSession(_logger);
@@ -158,7 +179,11 @@ internal sealed class ZipExtractedArchiveLauncher
 
             await LaunchScummVmWithGameRootAsync(gamePath, resolvedZipFilePath, selectedEmulatorName,
                 selectedSystemManager, selectedEmulatorManager, selectedEmulatorParameters, logErrors,
-                gameLauncher);
+                gameLauncher, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -175,8 +200,10 @@ internal sealed class ZipExtractedArchiveLauncher
     internal async Task LaunchScummVmWithGameRootAsync(string scummVmPath, string resolvedZipFilePath,
         string selectedEmulatorName, ISystemManager selectedSystemManager, Emulator selectedEmulatorManager,
         // ReSharper disable once UnusedParameter.Local
-        string selectedEmulatorParameters, ILogger logErrors, ILauncherService? gameLauncher = null)
+        string selectedEmulatorParameters, ILogger logErrors, ILauncherService? gameLauncher = null,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         // 1. Resolve Emulator Path
         if (string.IsNullOrWhiteSpace(selectedEmulatorManager.EmulatorLocation))
         {
@@ -246,6 +273,7 @@ internal sealed class ZipExtractedArchiveLauncher
             if (!string.IsNullOrEmpty(args.Data)) errorBuilder.AppendLine(args.Data);
         };
 
+        cancellationToken.ThrowIfCancellationRequested();
         emulatorProcess.Start();
         // ScummVM is launched directly (not through LaunchRegularEmulatorAsync), so tell the
         // launcher pipeline a process really started: play history/stats depend on it.

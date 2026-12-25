@@ -155,6 +155,21 @@ public class EmulatorConfigInjectionTests2 : IDisposable
     }
 
     /// <summary>
+    ///     Verifies that a missing emulator directory is not created by the writability probe:
+    ///     it must fail with AzaharPermissionException and leave the filesystem untouched.
+    /// </summary>
+    [Fact]
+    public void AzaharMissingEmulatorDirectoryThrowsPermissionExceptionWithoutCreatingDirectory()
+    {
+        var emuDir = Path.Combine(_testDirectory, "MissingAzahar");
+        var settings = CreateSettingsManager();
+
+        Assert.Throws<AzaharPermissionException>(() =>
+            AzaharConfigurationService.InjectSettings(FakeEmulatorExePath(emuDir), settings, Log.Logger));
+        Assert.False(Directory.Exists(emuDir));
+    }
+
+    /// <summary>
     ///     Verifies that Azahar injection sets the default key to false for injected settings.
     /// </summary>
     [Fact]

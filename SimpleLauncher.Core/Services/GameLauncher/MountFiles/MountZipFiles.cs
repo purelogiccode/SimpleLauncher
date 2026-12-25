@@ -168,7 +168,7 @@ public class MountZipFiles : IMountZipFiles
             cancellationToken.ThrowIfCancellationRequested();
             await _extractedArchiveLauncher.LaunchEbootFromExtractedArchiveAsync(resolvedZipFilePath, selectedEmulatorName,
                 selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters, windowContext, logPath,
-                gameLauncher, logErrors, messageBox);
+                gameLauncher, logErrors, messageBox, cancellationToken);
             return;
         }
 
@@ -216,7 +216,7 @@ public class MountZipFiles : IMountZipFiles
             cancellationToken.ThrowIfCancellationRequested();
             await _extractedArchiveLauncher.LaunchNestedFileFromExtractedArchiveAsync(resolvedZipFilePath,
                 selectedEmulatorName, selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters,
-                windowContext, logPath, gameLauncher, logErrors, messageBox);
+                windowContext, logPath, gameLauncher, logErrors, messageBox, cancellationToken);
             return;
         }
 
@@ -263,7 +263,7 @@ public class MountZipFiles : IMountZipFiles
             cancellationToken.ThrowIfCancellationRequested();
             await _extractedArchiveLauncher.LaunchScummVmFromExtractedArchiveAsync(resolvedZipFilePath, selectedEmulatorName,
                 selectedSystemManager, selectedEmulatorManager, selectedEmulatorParameters, logPath, logErrors,
-                messageBox, gameLauncher);
+                messageBox, gameLauncher, cancellationToken);
             return;
         }
 
@@ -462,7 +462,7 @@ public class MountZipFiles : IMountZipFiles
 
                     await _extractedArchiveLauncher.LaunchScummVmWithGameRootAsync(scummVmPath, resolvedZipFilePath,
                         selectedEmulatorName, selectedSystemManager, selectedEmulatorManager, launchParameters,
-                        logErrors, gameLauncher);
+                        logErrors, gameLauncher, cancellationToken);
 
                     _logger.Debug($"[MountZipFiles] Emulator for {mountDriveRootForChecks} has exited.");
                     break;
@@ -711,7 +711,7 @@ public class MountZipFiles : IMountZipFiles
 
                     await _extractedArchiveLauncher.LaunchScummVmWithGameRootAsync(scummVmPath, resolvedZipFilePath, selectedEmulatorName,
                         selectedSystemManager, selectedEmulatorManager, rawEmulatorParameters, logErrors,
-                        gameLauncher);
+                        gameLauncher, cancellationToken);
                     break;
                 }
             }

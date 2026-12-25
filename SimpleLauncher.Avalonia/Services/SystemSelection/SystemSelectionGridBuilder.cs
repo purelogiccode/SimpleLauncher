@@ -188,7 +188,7 @@ internal sealed class SystemSelectionGridBuilder
     {
         return new TextBlock
         {
-            Text = "??",
+            Text = "\U0001F3AE",
             FontSize = 36,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center

@@ -144,7 +144,7 @@ public class MountChdFiles : IMountChdFiles
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             _logger.Debug($"[MountChdFiles.MountAsync] CHD mount cancelled for {resolvedChdFilePath}.");
-            TryKillProcessQuietly(mountProcess);
+            KillProcessAndWaitForExit(mountProcess);
             mountProcess.Dispose();
             throw;
         }
@@ -295,7 +295,9 @@ public class MountChdFiles : IMountChdFiles
                     mountProcess.WaitForExit(5000);
                 }
 
-                mountProcess.Dispose();
+                // Leave disposal to the resource scope: mountState.Process still references
+                // this process and ReleaseMountedChdProcessAsync must be able to inspect and
+                // dispose it safely.
                 await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, exitCode, _logger);
                 return;
             }
@@ -458,7 +460,9 @@ public class MountChdFiles : IMountChdFiles
                     mountProcess.WaitForExit(5000);
                 }
 
-                mountProcess.Dispose();
+                // Leave disposal to the resource scope: mountState.Process still references
+                // this process and ReleaseMountedChdProcessAsync must be able to inspect and
+                // dispose it safely.
                 await messageBox.ThereWasAnErrorMountingTheFileAsync(_externalLinks, _configuration, exitCode, _logger);
                 return;
             }
@@ -933,7 +937,7 @@ public class MountChdFiles : IMountChdFiles
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             _logger.Debug($"[MountChdFiles.MountWithFuseAsync] FUSE mount cancelled for {resolvedChdFilePath}.");
-            TryKillProcessQuietly(mountProcess);
+            KillProcessAndWaitForExit(mountProcess);
             mountProcess.Dispose();
             FuseValidation.TryUnmount(mountPoint, _logger);
             await TryDeleteMountPointDirectoryAsync(mountPoint);
@@ -1041,11 +1045,15 @@ public class MountChdFiles : IMountChdFiles
         }
     }
 
-    private static void TryKillProcessQuietly(Process process)
+    private static void KillProcessAndWaitForExit(Process process, int timeoutMilliseconds = 5000)
     {
         try
         {
-            if (!process.HasExited) process.Kill(true);
+            if (!process.HasExited)
+            {
+                process.Kill(true);
+                process.WaitForExit(timeoutMilliseconds);
+            }
         }
         catch
         {
@@ -1092,7 +1100,8 @@ public class MountChdFiles : IMountChdFiles
 
         _logger.Debug(
             $"[MountChdFiles] Entering cleanup for {resolvedChdFilePath}. Mount Process ID: {mountProcessId}");
-        if (mountProcess != null && mountProcessId != -1 && !mountProcess.HasExited)
+        var processAlreadyExited = mountProcess is null || IsProcessExited(mountProcess);
+        if (mountProcess != null && mountProcessId != -1 && !processAlreadyExited)
         {
             _logger.Debug(
                 $"[MountChdFiles] Attempting to unmount by terminating CHDMounter (ID: {mountProcessId}).");
@@ -1106,21 +1115,21 @@ public class MountChdFiles : IMountChdFiles
                 {
                     await mountProcess.WaitForExitAsync(cts.Token);
                 }
-                catch (TaskCanceledException)
+                catch (OperationCanceledException)
                 {
                     _logger.Debug(
-                        $"[MountChdFiles] Timeout (10s) waiting for CHDMounter (ID: {mountProcessId}) to exit after Kill.");
+                        $"[MountChdFiles] Timeout (20s) waiting for CHDMounter (ID: {mountProcessId}) to exit after Kill.");
                 }
 
-                if (mountProcess.HasExited)
+                if (IsProcessExited(mountProcess, out var exitCode))
                 {
                     _logger.Debug(
-                        $"[MountChdFiles] CHDMounter (ID: {mountProcessId}) terminated. Exit code: {mountProcess.ExitCode.ToString(CultureInfo.InvariantCulture)}.");
+                        $"[MountChdFiles] CHDMounter (ID: {mountProcessId}) terminated. Exit code: {exitCode.ToString(CultureInfo.InvariantCulture)}.");
                 }
                 else
                 {
                     _logger.Debug(
-                        $"[MountChdFiles] CHDMounter (ID: {mountProcessId}) did NOT terminate after Kill signal and 10s wait.");
+                        $"[MountChdFiles] CHDMounter (ID: {mountProcessId}) did NOT terminate after Kill signal and 20s wait.");
                 }
             }
             catch (InvalidOperationException ioEx)
@@ -1147,8 +1156,8 @@ public class MountChdFiles : IMountChdFiles
         }
         else if (mountProcessId != -1)
         {
-            var exitCodeStr = mountProcess is { HasExited: true }
-                ? mountProcess.ExitCode.ToString(CultureInfo.InvariantCulture)
+            var exitCodeStr = mountProcess is not null && IsProcessExited(mountProcess, out var exitCode)
+                ? exitCode.ToString(CultureInfo.InvariantCulture)
                 : "N/A";
             _logger.Debug(
                 $"[MountChdFiles] CHDMounter (ID: {mountProcessId}) had already exited. Exit code likely {exitCodeStr}.");
@@ -1166,6 +1175,27 @@ public class MountChdFiles : IMountChdFiles
             _logger.Debug($"[MountChdFiles] WARNING: Drive {driveRoot} still exists after attempting to unmount.");
         else
             _logger.Debug($"[MountChdFiles] Drive {driveRoot} successfully unmounted.");
+    }
+
+    private static bool IsProcessExited(Process process)
+    {
+        return IsProcessExited(process, out _);
+    }
+
+    private static bool IsProcessExited(Process process, out int exitCode)
+    {
+        exitCode = 0;
+        try
+        {
+            if (!process.HasExited) return false;
+            exitCode = process.ExitCode;
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            // The Process object was already disposed or has no associated process.
+            return true;
+        }
     }
 
     private string? FindGameFile(string driveRoot, ILogger logErrors)

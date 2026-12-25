@@ -40,7 +40,10 @@ namespace SimpleLauncher.Avalonia.Services.SettingsDatabase;
 internal static class AvaloniaLegacyMigrator
 {
     private static readonly Lock MigrationLock = new();
-    private static readonly AsyncLocal<bool> MigrationAttempted = new();
+    // One attempt per database path per process (production has a single path). Keying by
+    // path keeps the process-wide, thread-safe contract while letting parallel tests use
+    // isolated temp databases without interfering with each other.
+    private static readonly HashSet<string> AttemptedDatabasePaths = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     ///     Ensures the unified database exists and contains the migrated legacy data.
@@ -77,14 +80,14 @@ internal static class AvaloniaLegacyMigrator
         var dbPath = dbPathOverride ?? store.GetDatabasePath();
         lock (MigrationLock)
         {
-            if (MigrationAttempted.Value)
+            if (AttemptedDatabasePaths.Contains(dbPath))
             {
                 var alreadyCurrent = store.IsValidDatabase(dbPath);
                 if (!alreadyCurrent)
                 {
                     // A previous attempt failed: allow the next in-process call to retry
                     // (the legacy files are still present).
-                    MigrationAttempted.Value = false;
+                    AttemptedDatabasePaths.Remove(dbPath);
                 }
 
                 return new MigrationResult(
@@ -92,7 +95,7 @@ internal static class AvaloniaLegacyMigrator
                     0, 0, 0);
             }
 
-            MigrationAttempted.Value = true;
+            AttemptedDatabasePaths.Add(dbPath);
         }
 
         var portableFolder = portableFolderOverride ?? legacyFolderOverride ?? AppDomain.CurrentDomain.BaseDirectory;
@@ -200,7 +203,7 @@ internal static class AvaloniaLegacyMigrator
 
             lock (MigrationLock)
             {
-                MigrationAttempted.Value = false;
+                AttemptedDatabasePaths.Remove(dbPath);
             }
 
             return new MigrationResult(MigrationStatus.Failed, 0, 0, 0);
@@ -219,7 +222,7 @@ internal static class AvaloniaLegacyMigrator
             // Allow the next in-process call (and the next launch) to retry.
             lock (MigrationLock)
             {
-                MigrationAttempted.Value = false;
+                AttemptedDatabasePaths.Remove(dbPath);
             }
 
             return new MigrationResult(MigrationStatus.Failed, 0, 0, 0);
@@ -232,7 +235,7 @@ internal static class AvaloniaLegacyMigrator
             // Allow the next in-process call (and the next launch) to retry.
             lock (MigrationLock)
             {
-                MigrationAttempted.Value = false;
+                AttemptedDatabasePaths.Remove(dbPath);
             }
 
             // Remove the half-written database so the next launch retries cleanly.
@@ -256,12 +259,19 @@ internal static class AvaloniaLegacyMigrator
         }
     }
 
-    /// <summary>Resets the once-per-flow guard (unit tests only).</summary>
-    internal static void ResetForTests()
+    /// <summary>
+    ///     Resets the once-per-process guard (unit tests only). When <paramref name="dbPath" />
+    ///     is supplied only that database path is reset, so parallel test classes do not clear
+    ///     each other's state.
+    /// </summary>
+    internal static void ResetForTests(string? dbPath = null)
     {
         lock (MigrationLock)
         {
-            MigrationAttempted.Value = false;
+            if (dbPath is null)
+                AttemptedDatabasePaths.Clear();
+            else
+                AttemptedDatabasePaths.Remove(dbPath);
         }
     }
 
@@ -428,7 +438,7 @@ internal static class AvaloniaLegacyMigrator
 
             lock (MigrationLock)
             {
-                MigrationAttempted.Value = false;
+                AttemptedDatabasePaths.Remove(dbPath);
             }
 
             return new MigrationResult(MigrationStatus.Failed, 0, 0, 0);
@@ -442,7 +452,7 @@ internal static class AvaloniaLegacyMigrator
             // Allow the next in-process call (and the next launch) to retry.
             lock (MigrationLock)
             {
-                MigrationAttempted.Value = false;
+                AttemptedDatabasePaths.Remove(dbPath);
             }
 
             return new MigrationResult(MigrationStatus.Failed, 0, 0, 0);
