@@ -14,10 +14,11 @@ public partial class HelpUserManager
     // Resolve against the app base directory (not CWD): parameters.md ships next to
     // the executable, and depending on the working directory made the file appear
     // "missing" (modal reinstall dialog) whenever the app was launched from elsewhere.
-    private static readonly string FilePath = Path.Combine(AppContext.BaseDirectory, "parameters.md");
+    private static readonly string DefaultFilePath = Path.Combine(AppContext.BaseDirectory, "parameters.md");
 
     // Regex to match Markdown H2 headers: ## System Name
     private static readonly Regex HeaderRegex = MyRegex();
+    private readonly string _filePath;
     private readonly ILogger _logger;
     private readonly IUserDialogService _messageBoxLibrary;
     private readonly IApplicationRecoveryService? _recovery;
@@ -28,12 +29,14 @@ public partial class HelpUserManager
     /// <param name="logErrors">The error logger.</param>
     /// <param name="messageBoxLibrary">The message box service for user notifications.</param>
     /// <param name="recovery">Optional host recovery actions for reinstall prompts.</param>
+    /// <param name="filePath">Optional custom parameters.md path (test seam); defaults to the app directory.</param>
     public HelpUserManager(ILogger logErrors, IUserDialogService messageBoxLibrary,
-        IApplicationRecoveryService? recovery = null)
+        IApplicationRecoveryService? recovery = null, string? filePath = null)
     {
         _logger = logErrors;
         _messageBoxLibrary = messageBoxLibrary;
         _recovery = recovery;
+        _filePath = string.IsNullOrWhiteSpace(filePath) ? DefaultFilePath : filePath;
     }
 
     /// <summary>
@@ -49,11 +52,11 @@ public partial class HelpUserManager
     {
         try
         {
-            if (!File.Exists(FilePath))
+            if (!File.Exists(_filePath))
             {
-                // Notify developer
+                // Notify developer (expected user/environment condition: no bug report)
                 const string contextMessage = "The file 'parameters.md' is missing.";
-                _logger.Warning(contextMessage);
+                _logger.Information(contextMessage);
 
                 // Notify user
                 await _messageBoxLibrary.FileParametersMdIsMissingAsync(_recovery);
@@ -64,13 +67,13 @@ public partial class HelpUserManager
             string markdownContent;
             try
             {
-                markdownContent = await File.ReadAllTextAsync(FilePath);
+                markdownContent = await File.ReadAllTextAsync(_filePath);
             }
             catch (Exception ex)
             {
-                // Notify developer
+                // Notify developer (expected user/environment condition: no bug report)
                 const string contextMessage = "Unable to load 'parameters.md'. The file may be corrupted or in use.";
-                _logger.Error(ex, contextMessage);
+                _logger.Information(ex, contextMessage);
 
                 // Notify user
                 await _messageBoxLibrary.FailedToLoadParametersMdAsync(_recovery);
@@ -80,9 +83,9 @@ public partial class HelpUserManager
 
             if (string.IsNullOrWhiteSpace(markdownContent))
             {
-                // Notify developer
+                // Notify developer (expected user/environment condition: no bug report)
                 const string contextMessage = "The file 'parameters.md' is empty.";
-                _logger.Warning(contextMessage);
+                _logger.Information(contextMessage);
 
                 // Notify user
                 await _messageBoxLibrary.FileParametersMdIsEmptyAsync(_recovery);
@@ -94,9 +97,9 @@ public partial class HelpUserManager
 
             if (parsedSystems.Count == 0)
             {
-                // Notify developer
+                // Notify developer (expected user/environment condition: no bug report)
                 const string contextMessage = "No valid systems found in 'parameters.md' after processing.";
-                _logger.Warning(contextMessage);
+                _logger.Information(contextMessage);
 
                 // Notify user
                 await _messageBoxLibrary.NoSystemInParametersMdAsync(_recovery);
@@ -126,10 +129,10 @@ public partial class HelpUserManager
     {
         try
         {
-            if (!File.Exists(FilePath))
+            if (!File.Exists(_filePath))
             {
                 const string contextMessage = "The file 'parameters.md' is missing.";
-                _logger.Warning(contextMessage);
+                _logger.Information(contextMessage);
                 Observe(_messageBoxLibrary.FileParametersMdIsMissingAsync(_recovery));
                 return;
             }
@@ -137,12 +140,12 @@ public partial class HelpUserManager
             string markdownContent;
             try
             {
-                markdownContent = File.ReadAllText(FilePath);
+                markdownContent = File.ReadAllText(_filePath);
             }
             catch (Exception ex)
             {
                 const string contextMessage = "Unable to load 'parameters.md'. The file may be corrupted or in use.";
-                _logger.Error(ex, contextMessage);
+                _logger.Information(ex, contextMessage);
                 Observe(_messageBoxLibrary.FailedToLoadParametersMdAsync(_recovery));
                 return;
             }
@@ -150,7 +153,7 @@ public partial class HelpUserManager
             if (string.IsNullOrWhiteSpace(markdownContent))
             {
                 const string contextMessage = "The file 'parameters.md' is empty.";
-                _logger.Warning(contextMessage);
+                _logger.Information(contextMessage);
                 Observe(_messageBoxLibrary.FileParametersMdIsEmptyAsync(_recovery));
                 return;
             }
@@ -159,7 +162,7 @@ public partial class HelpUserManager
             if (parsedSystems.Count == 0)
             {
                 const string contextMessage = "No valid systems found in 'parameters.md' after processing.";
-                _logger.Warning(contextMessage);
+                _logger.Information(contextMessage);
                 Observe(_messageBoxLibrary.NoSystemInParametersMdAsync(_recovery));
                 return;
             }

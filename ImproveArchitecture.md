@@ -87,7 +87,7 @@ Status markers:
 - [x] Keep exceptions for truly exceptional defects; expected outcomes carry `UnexpectedBug` only for defects and expected categories for user/environment/service conditions.
 - [x] Preserve the existing bug-report contract and full environment/inner-exception reporting in `SimpleLauncher.Diagnostics`.
 - [x] Add tests asserting outcome categories (`OperationResultTests`, updated stats failure tests) in addition to log-level side effects.
-- [ ] Audit remaining existing `catch (Exception)` blocks and migrate them incrementally to outcome-based classification.
+- [ ] Audit remaining existing `catch (Exception)` blocks and migrate them incrementally to outcome-based classification. *(Progress: `HelpUserManager` now logs missing, empty, unreadable, and no-valid-system `parameters.md` conditions at Information instead of Warning/Error so expected recovery conditions never reach the bug-report sink; its file path is injectable for hermetic tests (`HelpUserManagerTests`).)*
 
 ## 7. Make persistence a single, versioned boundary
 

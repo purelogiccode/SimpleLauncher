@@ -396,7 +396,10 @@ script renames it to `SimpleLauncher.exe`.
   `EmulatorErrorDialogCoordinator.cs`; manual-update and updater-launch guidance live in
   `UpdateDialogCoordinator.cs`; parameters.md/mame.dat/history/required-files reinstall or shutdown
   prompts and the corrupt system.xml recovery prompt live in `RecoveryDialogCoordinator.cs`;
-  mount-failure and Dokan-driver prompts live in `MountDialogCoordinator.cs`. All sit over
+  mount-failure and Dokan-driver prompts live in `MountDialogCoordinator.cs`. `HelpUserManager`
+  logs missing/empty/unreadable/invalid `parameters.md` conditions at Information (with an
+  injectable file path for tests; `HelpUserManagerTests`), so expected recovery states stay out
+  of the bug-report sink. All sit over
   `IUserDialogService` with external URL/folder launching through `IExternalLinkService`
   (`AvaloniaExternalLinkService` wrapping `ExternalLinkHelper` and the window's `TopLevel`, with
   `SystemExternalLinkService` as a Core fallback) and reinstall/quit actions through
