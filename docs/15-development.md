@@ -450,7 +450,10 @@ script renames it to `SimpleLauncher.exe`.
   and first-run flows pass the UI reset token (`GameScannerServiceTests`). `ParameterResolverService`
   and the RetroAchievements API methods accept optional cancellation tokens linked to their request
   timeouts; caller cancellation propagates instead of being classified as a timeout (`ParameterResolverServiceTests`,
-  `RetroAchievementsServiceNetworkFailureTests`). File deletion retries live once in Core's
+  `RetroAchievementsServiceNetworkFailureTests`). Both RetroAchievements windows own an active-load
+  cancellation source, cancel superseded tab loads and cancel on close; the profile ViewModel and
+  both windows stop quietly on cancellation (`RetroAchievementsViewModelTests`,
+  `RetroAchievementsWindowNoCredentialsTests`). File deletion retries live once in Core's
   `DeleteFiles` helper: `DeleteFilesService` delegates to it, async deletion accepts a
   `CancellationToken` plus an injectable `TimeProvider` for retry delays, and locked-file waits
   cancel promptly (`DeleteFilesServiceTests`); the sync compatibility path keeps a bounded

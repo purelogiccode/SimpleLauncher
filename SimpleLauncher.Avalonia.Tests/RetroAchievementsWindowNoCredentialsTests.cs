@@ -84,6 +84,75 @@ public class RetroAchievementsWindowNoCredentialsTests
         }
     }
 
+    [Fact]
+    public async Task ClosingWindow_CancelsInFlightProfileRequest()
+    {
+        HeadlessAvalonia.EnsureInitialized();
+
+        var resourceProvider = TestDependencies.ResourceProvider();
+        var messageBox = TestDependencies.MessageBox();
+        var logger = TestDependencies.Logger();
+        var settings = TestDependencies.Settings(messageBox: messageBox);
+        settings.RaUsername = "testuser";
+        settings.RaApiKey = "testkey";
+
+        var handler = new BlockingProfileHandler();
+        var windowServiceProvider = new FakeWindowServiceProvider(resourceProvider.Object, messageBox.Object);
+        var raService = new RetroAchievementsService(
+            TestDependencies.HttpFactory(new HttpClient(handler)).Object,
+            new RetroAchievementsManager(),
+            new ConfigurationBuilder().Build(),
+            logger.Object);
+
+        RetroAchievementsWindow? window = null;
+        HeadlessAvalonia.RunOnUiThread(() =>
+        {
+            window = new RetroAchievementsWindow(
+                TestDependencies.PlaySound(settings), logger.Object, settings, raService,
+                messageBox.Object, resourceProvider.Object, new LocalizationService(), windowServiceProvider);
+            window.Show();
+        });
+
+        try
+        {
+            await handler.Started.WaitAsync(TimeSpan.FromSeconds(5));
+            HeadlessAvalonia.RunOnUiThread(() => window!.Close());
+            await handler.Cancelled.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            if (window is not null) HeadlessAvalonia.RunOnUiThread(() => window.Close());
+        }
+    }
+
+    private sealed class BlockingProfileHandler : HttpMessageHandler
+    {
+        private readonly TaskCompletionSource<bool> _cancelled =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<bool> _started =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Started => _started.Task;
+        public Task Cancelled => _cancelled.Task;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            _started.TrySetResult(true);
+            try
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                _cancelled.TrySetResult(true);
+                throw;
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }
+    }
+
     private sealed class FakeWindowServiceProvider(
         IResourceProvider resourceProvider,
         IUserDialogService messageBox) : IServiceProvider

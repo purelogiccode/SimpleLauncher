@@ -159,6 +159,65 @@ public class RetroAchievementsViewModelTests
     // ---- LoadUserProfileAsync ----
 
     [Fact]
+    public async Task LoadUserProfile_PreCancelledToken_StopsQuietly()
+    {
+        var httpCalls = 0;
+        var vm = CreateVm(_ =>
+        {
+            httpCalls++;
+            return JsonResponse(ProfileJson());
+        });
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await vm.LoadUserProfileAsync(cts.Token);
+
+        Assert.Equal(0, httpCalls);
+        Assert.False(vm.IsLoading);
+        Assert.False(vm.NoProfileVisible);
+        Assert.Equal("", vm.NoProfileMainMessage);
+    }
+
+    [Fact]
+    public async Task LoadUnlocks_PreCancelledToken_StopsQuietly()
+    {
+        var httpCalls = 0;
+        var vm = CreateVm(_ =>
+        {
+            httpCalls++;
+            return JsonResponse(EarnedAchievementsJson());
+        });
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await vm.LoadUnlocksByDateAsync(cts.Token);
+
+        Assert.Equal(0, httpCalls);
+        Assert.False(vm.IsLoading);
+        Assert.True(vm.FetchUnlocksEnabled);
+        Assert.False(vm.NoUnlocksVisible);
+    }
+
+    [Fact]
+    public async Task LoadUserProgress_PreCancelledToken_StopsQuietly()
+    {
+        var httpCalls = 0;
+        var vm = CreateVm(_ =>
+        {
+            httpCalls++;
+            return JsonResponse(CompletionProgressJson());
+        });
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await vm.LoadUserProgressAsync(cts.Token);
+
+        Assert.Equal(0, httpCalls);
+        Assert.False(vm.IsLoading);
+        Assert.False(vm.NoUserProgressVisible);
+    }
+
+    [Fact]
     public async Task LoadUserProfile_CredentialsNotSet_ShowsNoProfile()
     {
         var vm = CreateVm(_ => JsonResponse("[]"), "", "");

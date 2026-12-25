@@ -29,6 +29,7 @@ internal partial class RetroAchievementsWindow : Window
     // switches overlap; only the latest load may touch the UI), and _isClosed
     // guards UI updates after the window closed mid-load.
     private readonly OperationGeneration _loadGeneration = new();
+    private CancellationTokenSource? _activeLoadCts;
     private bool _isClosed;
 
     /// <summary>
@@ -76,6 +77,7 @@ internal partial class RetroAchievementsWindow : Window
         {
             _isClosed = true;
             _loadGeneration.Invalidate(); // Invalidate any load still in flight.
+            CancelActiveLoad();
         };
     }
 
@@ -85,6 +87,22 @@ internal partial class RetroAchievementsWindow : Window
     private bool IsCurrentLoad(long generation)
     {
         return !_isClosed && IsLoaded && _loadGeneration.IsCurrent(generation);
+    }
+
+    private (long Generation, CancellationToken CancellationToken) BeginLoad()
+    {
+        var generation = _loadGeneration.Next();
+        _activeLoadCts?.Cancel();
+        _activeLoadCts?.Dispose();
+        _activeLoadCts = new CancellationTokenSource();
+        return (generation, _activeLoadCts.Token);
+    }
+
+    private void CancelActiveLoad()
+    {
+        _activeLoadCts?.Cancel();
+        _activeLoadCts?.Dispose();
+        _activeLoadCts = null;
     }
 
     private void TabControl_SelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -132,13 +150,13 @@ internal partial class RetroAchievementsWindow : Window
 
     private async Task LoadUserProfileAsync()
     {
-        var generation = _loadGeneration.Next();
+        var (generation, cancellationToken) = BeginLoad();
         _logger.Debug("Fetching user profile...");
         SetLoadingState(true);
 
         try
         {
-            await _viewModel.LoadUserProfileAsync();
+            await _viewModel.LoadUserProfileAsync(cancellationToken);
 
             // AV-21: superseded by a newer tab load, or the window closed mid-load.
             if (!IsCurrentLoad(generation)) return;
@@ -190,7 +208,7 @@ internal partial class RetroAchievementsWindow : Window
 
     private async Task LoadUnlocksByDateAsync()
     {
-        var generation = _loadGeneration.Next();
+        var (generation, cancellationToken) = BeginLoad();
         _logger.Debug("Fetching earned achievements by date...");
         SetLoadingState(true);
 
@@ -200,7 +218,7 @@ internal partial class RetroAchievementsWindow : Window
             FromDatePicker.SelectedDate = ToDateTimeOffset(_viewModel.FromDate);
             ToDatePicker.SelectedDate = ToDateTimeOffset(_viewModel.ToDate);
 
-            await _viewModel.LoadUnlocksByDateAsync();
+            await _viewModel.LoadUnlocksByDateAsync(cancellationToken);
 
             // AV-21: superseded by a newer tab load, or the window closed mid-load.
             if (!IsCurrentLoad(generation)) return;
@@ -280,13 +298,13 @@ internal partial class RetroAchievementsWindow : Window
 
     private async Task LoadUserProgressAsync()
     {
-        var generation = _loadGeneration.Next();
+        var (generation, cancellationToken) = BeginLoad();
         _logger.Debug("Fetching user completion progress...");
         SetLoadingState(true);
 
         try
         {
-            await _viewModel.LoadUserProgressAsync();
+            await _viewModel.LoadUserProgressAsync(cancellationToken);
 
             // AV-21: superseded by a newer tab load, or the window closed mid-load.
             if (!IsCurrentLoad(generation)) return;

@@ -36,6 +36,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
     // switches overlap; only the latest load may touch the UI), and _isClosed
     // guards UI updates after the window closed mid-load.
     private readonly OperationGeneration _loadGeneration = new();
+    private CancellationTokenSource? _activeLoadCts;
     private bool _isClosed;
 
     /// <summary>
@@ -75,6 +76,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
         {
             _isClosed = true;
             _loadGeneration.Invalidate(); // Invalidate any load still in flight.
+            CancelActiveLoad();
         };
     }
 
@@ -84,6 +86,22 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
     private bool IsCurrentLoad(long generation)
     {
         return !_isClosed && IsLoaded && _loadGeneration.IsCurrent(generation);
+    }
+
+    private (long Generation, CancellationToken CancellationToken) BeginLoad()
+    {
+        var generation = _loadGeneration.Next();
+        _activeLoadCts?.Cancel();
+        _activeLoadCts?.Dispose();
+        _activeLoadCts = new CancellationTokenSource();
+        return (generation, _activeLoadCts.Token);
+    }
+
+    private void CancelActiveLoad()
+    {
+        _activeLoadCts?.Cancel();
+        _activeLoadCts?.Dispose();
+        _activeLoadCts = null;
     }
 
     /// <summary>
@@ -416,7 +434,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
     private async Task LoadGameAchievementsAsync()
     {
-        var generation = _loadGeneration.Next();
+        var (generation, cancellationToken) = BeginLoad();
         _logger.Debug("Fetching game achievements...");
 
         if (string.IsNullOrWhiteSpace(_settings.RaUsername) || string.IsNullOrWhiteSpace(_settings.RaApiKey))
@@ -439,7 +457,8 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
             // Use the injected service
             var (progress, achievements) =
-                await _raService.GetGameInfoAndUserProgressAsync(_gameId, _settings.RaUsername, _settings.RaApiKey);
+                await _raService.GetGameInfoAndUserProgressAsync(_gameId, _settings.RaUsername, _settings.RaApiKey,
+                    cancellationToken);
 
             // AV-21: superseded by a newer tab load, or closed mid-load.
             if (!IsCurrentLoad(generation)) return;
@@ -476,6 +495,10 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
                     : L("RaInfoNoAchievementsForGame", "No achievements found for this game.");
             }
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // A superseded or closed load stops quietly without painting an error state.
+        }
         catch (RaUnauthorizedException)
         {
             // AV-21: a stale load must not paint error state over the current tab.
@@ -505,7 +528,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
     private async Task LoadGameInfoAsync()
     {
-        var generation = _loadGeneration.Next();
+        var (generation, cancellationToken) = BeginLoad();
         _logger.Debug("Fetching extended game info...");
 
         if (string.IsNullOrWhiteSpace(_settings.RaUsername) || string.IsNullOrWhiteSpace(_settings.RaApiKey))
@@ -526,7 +549,8 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
             await Task.Yield();
 
             // Use the injected service
-            var gameInfo = await _raService.GetGameExtendedAsync(_gameId, _settings.RaUsername, _settings.RaApiKey);
+            var gameInfo = await _raService.GetGameExtendedAsync(_gameId, _settings.RaUsername, _settings.RaApiKey,
+                cancellationToken);
 
             // AV-21: superseded by a newer tab load, or closed mid-load.
             if (!IsCurrentLoad(generation)) return;
@@ -634,6 +658,10 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
                     "Failed to load extended game information. Please check your RetroAchievements credentials or try again later.");
             }
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // A superseded or closed load stops quietly without painting an error state.
+        }
         catch (RaUnauthorizedException)
         {
             // AV-21: a stale load must not paint error state over the current tab.
@@ -663,7 +691,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
     private async Task LoadGameRankingAsync()
     {
-        var generation = _loadGeneration.Next();
+        var (generation, cancellationToken) = BeginLoad();
         _logger.Debug("Fetching game rankings...");
 
         // Check credentials first (no overlay flash when they are missing)
@@ -707,7 +735,8 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
             // Load Latest Masters (t=1)
             var latestMasters =
-                await _raService.GetGameRankAndScoreAsync(_gameId, _settings.RaUsername, _settings.RaApiKey, true);
+                await _raService.GetGameRankAndScoreAsync(_gameId, _settings.RaUsername, _settings.RaApiKey, true,
+                    cancellationToken);
 
             // AV-21: superseded by a newer tab load, or closed mid-load.
             if (!IsCurrentLoad(generation)) return;
@@ -732,7 +761,8 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
             }
 
             // Load High Scores (t=0, default)
-            var rankings = await _raService.GetGameRankAndScoreAsync(_gameId, _settings.RaUsername, _settings.RaApiKey);
+            var rankings = await _raService.GetGameRankAndScoreAsync(_gameId, _settings.RaUsername,
+                _settings.RaApiKey, cancellationToken: cancellationToken);
 
             // AV-21: superseded by a newer tab load, or closed mid-load.
             if (!IsCurrentLoad(generation)) return;
@@ -758,7 +788,8 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
             // Load User Rank and Score (for the current user)
             var userGameRankAndScoreList =
-                await _raService.GetUserGameRankAndScoreAsync(_gameId, _settings.RaUsername, _settings.RaApiKey);
+                await _raService.GetUserGameRankAndScoreAsync(_gameId, _settings.RaUsername, _settings.RaApiKey,
+                    cancellationToken);
 
             // AV-21: superseded by a newer tab load, or closed mid-load.
             if (!IsCurrentLoad(generation)) return;
@@ -790,6 +821,10 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
                         "Failed to load your rank data. Please check your RetroAchievements credentials or try again later.")
                     : L("RaInfoNoRankDataForGame", "No rank data available for this game.");
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // A superseded or closed load stops quietly without painting an error state.
         }
         catch (RaUnauthorizedException)
         {
@@ -841,7 +876,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
     private async Task LoadUserProfileAsync()
     {
-        var generation = _loadGeneration.Next();
+        var (generation, cancellationToken) = BeginLoad();
         _logger.Debug("Fetching user profile...");
 
         if (string.IsNullOrWhiteSpace(_settings.RaUsername) || string.IsNullOrWhiteSpace(_settings.RaApiKey))
@@ -864,11 +899,13 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
             await Task.Yield();
 
             // Fetch main user profile
-            var userProfile = await _raService.GetUserProfileAsync(_settings.RaUsername, _settings.RaApiKey);
+            var userProfile = await _raService.GetUserProfileAsync(_settings.RaUsername, _settings.RaApiKey,
+                cancellationToken);
 
             // Fetch detailed recently played games separately (max 50 games)
             var recentlyPlayedGames =
-                await _raService.GetUserRecentlyPlayedGamesAsync(_settings.RaUsername, _settings.RaApiKey, 50);
+                await _raService.GetUserRecentlyPlayedGamesAsync(_settings.RaUsername, _settings.RaApiKey, 50,
+                    cancellationToken: cancellationToken);
 
             // AV-21: superseded by a newer tab load, or closed mid-load.
             if (!IsCurrentLoad(generation)) return;
@@ -958,6 +995,10 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
                     "Please check your RetroAchievements credentials or try again later.");
             }
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // A superseded or closed load stops quietly without painting an error state.
+        }
         catch (RaUnauthorizedException)
         {
             // AV-21: a stale load must not paint error state over the current tab.
@@ -990,7 +1031,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
     private async Task LoadUnlocksByDateAsync()
     {
-        var generation = _loadGeneration.Next();
+        var (generation, cancellationToken) = BeginLoad();
         _logger.Debug("Fetching earned achievements by date...");
 
         if (string.IsNullOrWhiteSpace(_settings.RaUsername) || string.IsNullOrWhiteSpace(_settings.RaApiKey))
@@ -1023,7 +1064,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
             var unlocks =
                 await _raService.GetAchievementsEarnedBetweenAsync(_settings.RaUsername, _settings.RaApiKey, fromDate,
-                    toDate);
+                    toDate, cancellationToken);
 
             // AV-21: superseded by a newer tab load, or closed mid-load.
             if (!IsCurrentLoad(generation)) return;
@@ -1048,6 +1089,10 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
                         "Failed to load unlocks. Please check your RetroAchievements credentials or try again later.")
                     : L("RaInfoNoUnlocksFound", "No unlocks found for the selected date range.");
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // A superseded or closed load stops quietly without painting an error state.
         }
         catch (RaUnauthorizedException)
         {
@@ -1133,7 +1178,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
 
     private async Task LoadUserProgressAsync()
     {
-        var generation = _loadGeneration.Next();
+        var (generation, cancellationToken) = BeginLoad();
         _logger.Debug("Fetching user completion progress...");
 
         if (string.IsNullOrWhiteSpace(_settings.RaUsername) || string.IsNullOrWhiteSpace(_settings.RaApiKey))
@@ -1156,7 +1201,8 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
             await Task.Yield();
 
             var userProgressList =
-                await _raService.GetUserCompletionProgressAsync(_settings.RaUsername, _settings.RaApiKey);
+                await _raService.GetUserCompletionProgressAsync(_settings.RaUsername, _settings.RaApiKey,
+                    cancellationToken: cancellationToken);
 
             // AV-21: superseded by a newer tab load, or closed mid-load.
             if (!IsCurrentLoad(generation)) return;
@@ -1186,6 +1232,10 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
                         "This could be because you haven't played any games yet.");
                 }
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // A superseded or closed load stops quietly without painting an error state.
         }
         catch (RaUnauthorizedException)
         {

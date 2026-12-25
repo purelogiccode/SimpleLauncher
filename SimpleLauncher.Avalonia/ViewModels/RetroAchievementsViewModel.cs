@@ -113,8 +113,9 @@ internal partial class RetroAchievementsViewModel : ObservableObject
     }
 
     /// <summary>Loads the user profile and recently played games from RetroAchievements.</summary>
+    /// <param name="cancellationToken">A token that cancels in-flight API requests.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
-    public async Task LoadUserProfileAsync()
+    public async Task LoadUserProfileAsync(CancellationToken cancellationToken = default)
     {
         IsLoading = true;
         NoProfileVisible = false;
@@ -134,11 +135,13 @@ internal partial class RetroAchievementsViewModel : ObservableObject
         try
         {
             _logger.Debug($"[RA VM] Fetching user profile for {_settings.RaUsername}...");
-            var userProfile = await _raService.GetUserProfileAsync(_settings.RaUsername, _settings.RaApiKey);
+            var userProfile = await _raService.GetUserProfileAsync(_settings.RaUsername, _settings.RaApiKey,
+                cancellationToken);
 
             _logger.Debug($"[RA VM] Fetching recently played games for {_settings.RaUsername}...");
             var recentlyPlayedGames =
-                await _raService.GetUserRecentlyPlayedGamesAsync(_settings.RaUsername, _settings.RaApiKey, 50);
+                await _raService.GetUserRecentlyPlayedGamesAsync(_settings.RaUsername, _settings.RaApiKey, 50,
+                    cancellationToken: cancellationToken);
 
             if (userProfile != null)
             {
@@ -208,6 +211,10 @@ internal partial class RetroAchievementsViewModel : ObservableObject
                     "Please check your RetroAchievements credentials or try again later.");
             }
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // A superseded or closed load stops quietly without painting an error state.
+        }
         catch (RaUnauthorizedException)
         {
             NoProfileVisible = true;
@@ -232,8 +239,9 @@ internal partial class RetroAchievementsViewModel : ObservableObject
     }
 
     /// <summary>Loads the achievements earned between the selected dates.</summary>
+    /// <param name="cancellationToken">A token that cancels in-flight API requests.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
-    public async Task LoadUnlocksByDateAsync()
+    public async Task LoadUnlocksByDateAsync(CancellationToken cancellationToken = default)
     {
         IsLoading = true;
         FetchUnlocksEnabled = false;
@@ -261,7 +269,7 @@ internal partial class RetroAchievementsViewModel : ObservableObject
                 $"[RA VM] Fetching unlocks for {_settings.RaUsername} from {fromDate:yyyy-MM-dd} to {toDate:yyyy-MM-dd}...");
             var unlocks =
                 await _raService.GetAchievementsEarnedBetweenAsync(_settings.RaUsername, _settings.RaApiKey, fromDate,
-                    toDate);
+                    toDate, cancellationToken);
 
             if (unlocks is { Count: > 0 })
             {
@@ -283,6 +291,10 @@ internal partial class RetroAchievementsViewModel : ObservableObject
                     : _resourceProvider.GetString("RaInfoNoUnlocksFound",
                         "No unlocks found for the selected date range.");
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // A superseded or closed load stops quietly without painting an error state.
         }
         catch (RaUnauthorizedException)
         {
@@ -338,8 +350,9 @@ internal partial class RetroAchievementsViewModel : ObservableObject
     }
 
     /// <summary>Loads the user completion progress from RetroAchievements.</summary>
+    /// <param name="cancellationToken">A token that cancels in-flight API requests.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
-    public async Task LoadUserProgressAsync()
+    public async Task LoadUserProgressAsync(CancellationToken cancellationToken = default)
     {
         IsLoading = true;
         NoUserProgressVisible = false;
@@ -359,7 +372,8 @@ internal partial class RetroAchievementsViewModel : ObservableObject
         try
         {
             var userProgressList =
-                await _raService.GetUserCompletionProgressAsync(_settings.RaUsername, _settings.RaApiKey);
+                await _raService.GetUserCompletionProgressAsync(_settings.RaUsername, _settings.RaApiKey,
+                    cancellationToken: cancellationToken);
 
             if (userProgressList is { Count: > 0 })
             {
@@ -385,6 +399,10 @@ internal partial class RetroAchievementsViewModel : ObservableObject
                         "This could be because you haven't played any games yet.");
                 }
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // A superseded or closed load stops quietly without painting an error state.
         }
         catch (RaUnauthorizedException)
         {
