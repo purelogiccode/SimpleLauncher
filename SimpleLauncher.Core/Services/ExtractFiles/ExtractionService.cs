@@ -1016,7 +1016,7 @@ public class ExtractionService : IExtractionService
     }
 
     private static StringComparison ArchivePathComparison =>
-        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
 
     /// <summary>
     ///     Adds the execute bits to a file on Unix (best effort): git stores the bundled 7zz

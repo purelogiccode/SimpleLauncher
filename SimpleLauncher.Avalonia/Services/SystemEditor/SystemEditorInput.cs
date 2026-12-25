@@ -212,7 +212,10 @@ internal static class SystemEditorInput
     {
         var candidate = Path.GetFullPath(Path.Combine(imagesSystemsDir, $"{safeSystemName}{extension}"));
         var baseDirFull = Path.GetFullPath(imagesSystemsDir);
-        if (!candidate.StartsWith(baseDirFull + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        var comparison = OperatingSystem.IsLinux()
+            ? StringComparison.Ordinal
+            : StringComparison.OrdinalIgnoreCase;
+        if (!candidate.StartsWith(baseDirFull + Path.DirectorySeparatorChar, comparison))
             return null;
 
         return candidate;

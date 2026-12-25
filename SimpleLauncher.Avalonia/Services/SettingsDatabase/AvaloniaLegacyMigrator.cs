@@ -41,7 +41,7 @@ internal static class AvaloniaLegacyMigrator
 {
     private static readonly Lock MigrationLock = new();
     private static readonly StringComparer DatabasePathComparer =
-        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
     // One attempt per database path per process (production has a single path). Keying by
     // path keeps the process-wide, thread-safe contract while letting parallel tests use
     // isolated temp databases without interfering with each other. Each path also gets a

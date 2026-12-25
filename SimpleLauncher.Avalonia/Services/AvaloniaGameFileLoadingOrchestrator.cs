@@ -49,9 +49,9 @@ internal class AvaloniaGameFileLoadingOrchestrator
     private List<string> BuildFileList(SystemManagerConfig system, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var pathComparer = OperatingSystem.IsWindows()
-            ? StringComparer.OrdinalIgnoreCase
-            : StringComparer.Ordinal;
+        var pathComparer = OperatingSystem.IsLinux()
+            ? StringComparer.Ordinal
+            : StringComparer.OrdinalIgnoreCase;
 
         var files = EnumerateSystemFiles(system, cancellationToken)
             .Distinct(pathComparer)
@@ -79,7 +79,7 @@ internal class AvaloniaGameFileLoadingOrchestrator
                 var fileDirectory = Path.GetDirectoryName(file) ?? "";
                 var normalizedDirectory = EnsureTrailingSlash(fileDirectory);
                 return rootFolders.Contains(normalizedDirectory) ? file : fileDirectory;
-            }, StringComparer.Ordinal)
+            }, pathComparer)
             .Select(static group => group.Key)
             .ToList();
     }
@@ -187,9 +187,9 @@ internal class AvaloniaGameFileLoadingOrchestrator
 
         // Directory enumeration follows symbolic links/junctions; a link cycle would loop
         // forever (or overflow the stack). Visit each physical directory at most once.
-        visitedDirectories ??= new HashSet<string>(OperatingSystem.IsWindows()
-            ? StringComparer.OrdinalIgnoreCase
-            : StringComparer.Ordinal);
+        visitedDirectories ??= new HashSet<string>(OperatingSystem.IsLinux()
+            ? StringComparer.Ordinal
+            : StringComparer.OrdinalIgnoreCase);
         if (!visitedDirectories.Add(PathHelper.GetDirectoryIdentity(directory)))
             yield break;
 

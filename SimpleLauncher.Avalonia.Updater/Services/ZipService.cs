@@ -91,7 +91,7 @@ internal class ZipService
             // overwrites the first entry's .updbak, so a failure between the two moves
             // could restore a staged copy instead of the user's original file.
             var destinations = new HashSet<string>(
-                OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+                OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
 
             // Use ZipReader for streaming extraction - no upfront indexing needed
             using (var reader = ZipReader.Open(zipStream, new ReaderOptions { LeaveStreamOpen = true }))
@@ -626,7 +626,7 @@ internal class ZipService
     ///     app's updater-package extraction).
     /// </summary>
     private static StringComparison PathComparison =>
-        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
 
     private static string EnsureTrailingSeparator(string fullPath)
     {

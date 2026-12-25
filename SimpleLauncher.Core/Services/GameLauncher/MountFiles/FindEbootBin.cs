@@ -88,9 +88,9 @@ public static class FindEbootBin
     {
         const int maxDepth = 10;
         const int maxDirectories = 20_000;
-        var comparer = OperatingSystem.IsWindows()
-            ? StringComparer.OrdinalIgnoreCase
-            : StringComparer.Ordinal;
+        var comparer = OperatingSystem.IsLinux()
+            ? StringComparer.Ordinal
+            : StringComparer.OrdinalIgnoreCase;
         var visited = new HashSet<string>(comparer);
         var pending = new Queue<(string Path, int Depth)>();
         pending.Enqueue((root, 0));

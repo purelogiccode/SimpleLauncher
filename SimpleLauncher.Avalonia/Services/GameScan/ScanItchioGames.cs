@@ -35,7 +35,9 @@ internal partial class ScanItchioGames : IGamePlatformScanner
         try
         {
             var seenGameIds = new HashSet<string>(StringComparer.Ordinal);
-            var processedFolders = new HashSet<string>(StringComparer.Ordinal);
+            var processedFolders = new HashSet<string>(OperatingSystem.IsLinux()
+                ? StringComparer.Ordinal
+                : StringComparer.OrdinalIgnoreCase);
 
             // Primary source: butler's install database. It knows about custom install
             // locations, classifications and every cave of a game.

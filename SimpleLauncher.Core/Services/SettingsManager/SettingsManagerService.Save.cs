@@ -60,7 +60,10 @@ public partial class SettingsManagerService
                 catch (CredentialProtectionException)
                 {
                     // Already logged at Warning by EncryptString; the save was aborted before
-                    // touching the existing stored credential.
+                    // touching the existing stored credential. Surface the failure like the
+                    // XML path does instead of silently dropping the user's changes.
+                    if (_messageBox != null)
+                        await _messageBox.ShowAsync(UserDialogRequest.Error("FailedToSaveSettings", "Error"));
                 }
                 catch (Exception ex) when (_appDataStore.IsExpectedEnvironmentFailure(ex))
                 {

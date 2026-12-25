@@ -18,7 +18,8 @@ public static class TemporaryExtractionGuard
 
     /// <summary>
     ///     Returns true when <paramref name="baseDirectory" /> is the temporary folder itself
-    ///     or a directory below it. Case-insensitive on Windows, case-sensitive elsewhere.
+    ///     or a directory below it. Case-insensitive on Windows and macOS's default
+    ///     case-insensitive file system, case-sensitive on Linux.
     /// </summary>
     /// <param name="baseDirectory">The application directory; defaults to <see cref="AppContext.BaseDirectory" />.</param>
     /// <param name="tempDirectory">The temporary directory; defaults to <see cref="Path.GetTempPath" />.</param>
@@ -28,9 +29,9 @@ public static class TemporaryExtractionGuard
         var temporaryDirectory = NormalizeDirectory(tempDirectory ?? Path.GetTempPath());
         if (applicationDirectory.Length == 0 || temporaryDirectory.Length == 0) return false;
 
-        var comparison = OperatingSystem.IsWindows()
-            ? StringComparison.OrdinalIgnoreCase
-            : StringComparison.Ordinal;
+        var comparison = OperatingSystem.IsLinux()
+            ? StringComparison.Ordinal
+            : StringComparison.OrdinalIgnoreCase;
 
         return applicationDirectory.StartsWith(temporaryDirectory, comparison);
     }

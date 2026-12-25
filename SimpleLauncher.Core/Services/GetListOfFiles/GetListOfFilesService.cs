@@ -92,9 +92,9 @@ public class GetListOfFilesService : IGetListOfFilesService
         // Directory enumeration follows symbolic links/junctions. A link cycle
         // ("roms/latest -> roms") would recurse until the stack overflows (uncatchable) or
         // the scan never ends; visit every physical directory at most once.
-        visitedDirectories ??= new HashSet<string>(OperatingSystem.IsWindows()
-            ? StringComparer.OrdinalIgnoreCase
-            : StringComparer.Ordinal);
+        visitedDirectories ??= new HashSet<string>(OperatingSystem.IsLinux()
+            ? StringComparer.Ordinal
+            : StringComparer.OrdinalIgnoreCase);
         if (!visitedDirectories.Add(PathHelper.GetDirectoryIdentity(path)))
             return;
 
