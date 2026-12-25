@@ -418,8 +418,11 @@ script renames it to `SimpleLauncher.exe`.
   gamepad. The F8 global hotkey and active-window screenshot use `IGlobalHotkeyService` and
   `IActiveWindowScreenshotService` adapters: Windows registers `AvaloniaGlobalHotkeyService`/
   `AvaloniaActiveWindowScreenshotService`, while portable/other targets register no-op
-  `Unsupported*` adapters. `StartupOrchestrator` resolves the interfaces (no `#if WINDOWS`) and
-  checks `IsSupported` before showing the shortcut-in-use warning (`TakeScreenshotPlatformTests`).
+  `Unsupported*` adapters. `ISelectedWindowScreenshotService` likewise carries the context-menu
+  selected-window screenshot workflow (`AvaloniaSelectedWindowScreenshotService` on Windows,
+  `UnsupportedSelectedWindowScreenshotService` no-op elsewhere), and the context menu shows the
+  Take Screenshot entry only when `IsSupported` is true, keeping both context-menu files free of
+  `#if WINDOWS` (`TakeScreenshotPlatformTests`).
   Steam's Windows-only JPG/ICO artwork conversions live behind `SteamArtworkConverter` (no-op on
   other targets) so `ScanSteamGames` no longer needs `#if WINDOWS`. macOS DMG bundle installation
   (`hdiutil`/`ditto`/`xattr`, mount cleanup, execute-bit restoration) lives in

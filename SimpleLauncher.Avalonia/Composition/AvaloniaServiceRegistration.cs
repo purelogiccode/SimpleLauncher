@@ -548,9 +548,11 @@ internal static class AvaloniaServiceRegistration
 #if WINDOWS
         services.AddSingleton<IGlobalHotkeyService, AvaloniaGlobalHotkeyService>();
         services.AddSingleton<IActiveWindowScreenshotService, AvaloniaActiveWindowScreenshotService>();
+        services.AddSingleton<ISelectedWindowScreenshotService, AvaloniaSelectedWindowScreenshotService>();
 #else
         services.AddSingleton<IGlobalHotkeyService, UnsupportedGlobalHotkeyService>();
         services.AddSingleton<IActiveWindowScreenshotService, UnsupportedActiveWindowScreenshotService>();
+        services.AddSingleton<ISelectedWindowScreenshotService, UnsupportedSelectedWindowScreenshotService>();
 #endif
     }
 

@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using SimpleLauncher.Avalonia.Interfaces;
 using SimpleLauncher.Avalonia.Models;
 using SimpleLauncher.Avalonia.ViewModels;
 using SimpleLauncher.Core.Interfaces;
@@ -22,19 +23,22 @@ internal class AvaloniaContextMenuService
     private readonly ILogger _logger;
     private readonly IUserDialogService _messageBox;
     private readonly IRetroAchievementsHasherTool _raHasherTool;
+    private readonly ISelectedWindowScreenshotService _selectedWindowScreenshotService;
 
     public AvaloniaContextMenuService(
         LocalizationService localization,
         ILogger logger,
         IUserDialogService messageBox,
         AvaloniaContextMenuFunctions functions,
-        IRetroAchievementsHasherTool raHasherTool)
+        IRetroAchievementsHasherTool raHasherTool,
+        ISelectedWindowScreenshotService selectedWindowScreenshotService)
     {
         _localization = localization;
         _logger = logger;
         _messageBox = messageBox;
         _functions = functions;
         _raHasherTool = raHasherTool;
+        _selectedWindowScreenshotService = selectedWindowScreenshotService;
     }
 
     /// <summary>
@@ -190,18 +194,19 @@ internal class AvaloniaContextMenuService
 
         contextMenu.Items.Add(new Separator());
 
-        // Take Screenshot Context Menu — Windows-only (Win32 capture APIs are compiled into
-        // the net11.0-windows target only), so the entry is hidden on Linux/macOS (LB-04).
-#if WINDOWS
-        AddItem(contextMenu, "TakeScreenshot", "Take Screenshot", "snapshot.png", async () =>
+        // Take Screenshot Context Menu - hidden when the platform adapter does not support
+        // window capture (Linux/macOS), matching LB-04.
+        if (_selectedWindowScreenshotService.IsSupported)
         {
-            _logger.Debug("[AvaloniaContextMenuService] Context menu action '{Action}' invoked for '{File}'",
-                "TakeScreenshot", context.FileNameWithExtension);
-            context.MainViewModel.StatusText = GetStatusOrFallback("TakingScreenshot", "Taking screenshot...");
-            await _messageBox.ShowAsync(UserDialogRequest.Info("PressPrintScreentocaptureascreenshot", "Screenshot"));
-            await _functions.TakeScreenshotOfSelectedWindowAsync(context);
-        });
-#endif
+            AddItem(contextMenu, "TakeScreenshot", "Take Screenshot", "snapshot.png", async () =>
+            {
+                _logger.Debug("[AvaloniaContextMenuService] Context menu action '{Action}' invoked for '{File}'",
+                    "TakeScreenshot", context.FileNameWithExtension);
+                context.MainViewModel.StatusText = GetStatusOrFallback("TakingScreenshot", "Taking screenshot...");
+                await _messageBox.ShowAsync(UserDialogRequest.Info("PressPrintScreentocaptureascreenshot", "Screenshot"));
+                await _functions.TakeScreenshotOfSelectedWindowAsync(context);
+            });
+        }
 
         // Delete Game Context Menu
         AddItem(contextMenu, "DeleteGame", "Delete Game", "delete.png", async () =>

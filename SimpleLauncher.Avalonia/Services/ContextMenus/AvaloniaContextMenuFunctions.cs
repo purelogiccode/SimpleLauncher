@@ -1,14 +1,8 @@
-#if WINDOWS
-using SimpleLauncher.Avalonia.Services.TakeScreenshot;
-using AvaloniaWindowScreenshot = SimpleLauncher.Avalonia.Services.TakeScreenshot.WindowScreenshot;
-// WindowManager is compiled out of the Linux/macOS assembly (LB-12), so the alias is too.
-using CoreWindowManager = SimpleLauncher.Core.Services.TakeScreenshot.WindowManager;
-using SimpleLauncher.Core.Services.Lifecycle;
-#endif
 using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using SimpleLauncher.Avalonia.Interfaces;
 using SimpleLauncher.Avalonia.Models;
 using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
@@ -33,6 +27,7 @@ internal class AvaloniaContextMenuFunctions(
     IConfiguration configuration,
     IFindCoverImageService findCoverImage,
     LocalizationService localization,
+    ISelectedWindowScreenshotService selectedWindowScreenshotService,
     IServiceProvider? serviceProvider = null)
 {
     private readonly IConfiguration _configuration = configuration;
@@ -42,6 +37,8 @@ internal class AvaloniaContextMenuFunctions(
     private readonly IMameDataService _mameData = mameData;
     private readonly IUserDialogService _messageBox = messageBox;
     private readonly PlaySoundEffects _playSoundEffects = playSoundEffects;
+    private readonly ISelectedWindowScreenshotService _selectedWindowScreenshotService =
+        selectedWindowScreenshotService;
     private readonly IServiceProvider? _serviceProvider = serviceProvider;
 
     private T Resolve<T>() where T : notnull
@@ -618,145 +615,14 @@ internal class AvaloniaContextMenuFunctions(
     /// <summary>
     ///     Launches the specified game, waits for its window to appear, lets the user pick
     ///     the window, captures a screenshot, and saves it as the game's cover image.
-    ///     Windows-only: the Win32 capture code is compiled into the net11.0-windows target,
-    ///     so other platforms log an Information message and return (LB-04).
+    ///     Platform variance lives behind <see cref="ISelectedWindowScreenshotService" />:
+    ///     the Windows adapter captures with Win32 APIs and other platforms log an
+    ///     Information message and return (LB-04).
     /// </summary>
-    public async Task TakeScreenshotOfSelectedWindowAsync(AvaloniaRightClickContext context)
+    public Task TakeScreenshotOfSelectedWindowAsync(AvaloniaRightClickContext context)
     {
-#if !WINDOWS
-        // The context-menu entry is hidden outside Windows; this guard keeps any stray caller
-        // from creating an empty images folder and showing a misleading "error reported" dialog.
-        // Expected platform limitation, so Information (never Warning/Error).
-        _logErrors.Information(
-            "[TakeScreenshotOfSelectedWindow] Taking a screenshot is only supported on Windows");
-        await Task.CompletedTask;
-#else
-        context.MainViewModel.StatusText = GetStatus("TakingScreenshot", "Taking screenshot...");
-        try
-        {
-            var system = context.SelectedSystemManager.GetSystem(context.SelectedSystemName);
-            var systemImageFolder = PathHelper.ResolveRelativeToAppDirectory(system?.SystemImageFolder);
-            if (string.IsNullOrEmpty(systemImageFolder))
-            {
-                // Fallback to default if resolution fails or path is empty
-                systemImageFolder = Path.Combine(PathHelper.BaseFolder, "images",
-                    context.SelectedSystemName);
-            }
-
-            try
-            {
-                Directory.CreateDirectory(systemImageFolder);
-            }
-            catch (Exception ex)
-            {
-                _logErrors.Error(ex,
-                    $"[TakeScreenshotOfSelectedWindow] Could not create the system image folder: {systemImageFolder}");
-            }
-
-            await TakeScreenshotWindowsAsync(context, systemImageFolder);
-        }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("Failed to retrieve window dimensions",
-                     StringComparison.OrdinalIgnoreCase))
-        {
-            // Expected race: the selected emulator window closed between selection and
-            // capture — user timing, not an app bug.
-            _logErrors.Information(ex, "[TakeScreenshotOfSelectedWindow] There was a problem saving the screenshot");
-            await _messageBox.ShowAsync(UserDialogRequest.Error("Failedtosavescreenshot", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
-        }
-        catch (Exception ex)
-        {
-            _logErrors.Error(ex, "[TakeScreenshotOfSelectedWindow] There was a problem saving the screenshot");
-            await _messageBox.ShowAsync(UserDialogRequest.Error("Failedtosavescreenshot", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
-        }
-#endif
+        return _selectedWindowScreenshotService.CaptureAsync(context);
     }
-
-#if WINDOWS
-    private async Task TakeScreenshotWindowsAsync(AvaloniaRightClickContext context, string systemImageFolder)
-    {
-        // Capture initial window count before launch
-        var initialCount = CoreWindowManager.GetOpenWindows().Count;
-        _logErrors.Debug($"[Screenshot] Initial window count: {initialCount}");
-
-        // Launch game (fire and forget, as in WPF)
-        _ = context.MainViewModel.LaunchGameAtPathAsync(context.FilePath, context.SelectedSystemName);
-
-        // Minimum wait time to process startup
-        await Task.Delay(2000);
-
-        // Poll for new windows with a bounded wait
-        var maxWaitTime = TimeSpan.FromSeconds(30);
-        var pollInterval = TimeSpan.FromMilliseconds(500);
-        var result = await PollingHelper.WaitUntilAsync(
-            () => CoreWindowManager.GetOpenWindows().Count > initialCount,
-            maxWaitTime,
-            pollInterval);
-
-        if (!result.Succeeded)
-        {
-            // Timeout - no new windows appeared
-            _logErrors.Debug(
-                $"[Screenshot] Timeout after {result.Elapsed.TotalSeconds:F1}s. No new windows detected.");
-            await _messageBox.ShowAsync(UserDialogRequest.Error("GamelaunchtimedoutPleasetryagainorcheckiftheemulatorstarted", "Gamelaunchtimedout"));
-            return;
-        }
-
-        _logErrors.Debug(
-            $"[Screenshot] New window detected after {result.Elapsed.TotalSeconds:F1}s (initial window count: {initialCount}).");
-
-        // Proceed with window selection
-        var openWindows = CoreWindowManager.GetOpenWindows();
-        var dialog = Resolve<WindowSelectionDialogWindow>();
-        dialog.Initialize(openWindows);
-        if (!await dialog.ShowDialog<bool>(context.OwnerWindow) || dialog.SelectedWindowHandle == IntPtr.Zero) return;
-
-        var hWnd = dialog.SelectedWindowHandle;
-
-        if (AvaloniaWindowScreenshot.IsMinimized(hWnd))
-        {
-            await _messageBox.ShowAsync(UserDialogRequest.Error("Cannottakeascreenshotofaminimizedwindow", "Error"));
-            _logErrors.Debug("Cannot take a screenshot of a minimized window");
-            return;
-        }
-
-        // Try to get the client area dimensions; fall back to the full window dimensions
-        if (!AvaloniaWindowScreenshot.GetClientAreaRect(hWnd, out var rectangle, _logErrors)
-            && !AvaloniaWindowScreenshot.GetWindowRect(hWnd, out rectangle))
-            throw new InvalidOperationException("Failed to retrieve window dimensions.");
-
-        var width = rectangle.Right - rectangle.Left;
-        var height = rectangle.Bottom - rectangle.Top;
-
-        // Add a check for invalid dimensions (i.e., a minimized window)
-        if (width <= 0 || height <= 0)
-        {
-            await _messageBox.ShowAsync(UserDialogRequest.Error("Cannottakeascreenshotofaminimizedwindow", "Error"));
-            _logErrors.Debug("Cannot take a screenshot of a minimized window");
-            return;
-        }
-
-        var fileNameWithoutExtension = context.FileNameWithoutExtension;
-        var screenshotPath = Path.Combine(systemImageFolder, $"{fileNameWithoutExtension}.png");
-
-        // Capture the window into a bitmap and save it
-        if (!AvaloniaWindowCapture.CaptureRectangleToPng(rectangle.Left, rectangle.Top, width, height, screenshotPath,
-                _logErrors))
-        {
-            await _messageBox.ShowAsync(UserDialogRequest.Error("Failedtosavescreenshot", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
-            return;
-        }
-
-        _playSoundEffects.PlayShutterSound();
-
-        // Wait, then show the flash effect
-        await Task.Delay(1000);
-        var flashWindow = Resolve<FlashOverlayWindow>();
-        await flashWindow.ShowFlashAsync();
-
-        // Reload the current Game List
-        await RefreshCurrentGameListAsync(context);
-    }
-#endif
 
     /// <summary>
     ///     Deletes the specified game file from disk and reloads the game list.

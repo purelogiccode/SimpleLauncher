@@ -138,13 +138,12 @@ public class ArchitectureGuardTests
         var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "Composition/AvaloniaServiceRegistration.cs",
-            "Services/ContextMenus/AvaloniaContextMenuFunctions.cs",
-            "Services/ContextMenus/AvaloniaContextMenuService.cs",
             "Services/GamePad/GamepadNavigationService.cs",
             "Services/GameScan/IconExtractor.cs",
             "Services/GameScan/SteamArtworkConverter.cs",
             "Services/TakeScreenshot/AvaloniaActiveWindowScreenshotService.cs",
             "Services/TakeScreenshot/AvaloniaGlobalHotkeyService.cs",
+            "Services/TakeScreenshot/AvaloniaSelectedWindowScreenshotService.cs",
             "Services/TakeScreenshot/AvaloniaWindowCapture.cs",
             "Services/TakeScreenshot/WindowScreenshot.cs"
         };

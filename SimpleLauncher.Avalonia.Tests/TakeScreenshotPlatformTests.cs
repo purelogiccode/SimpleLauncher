@@ -26,6 +26,7 @@ public class TakeScreenshotPlatformTests
         var messageBox = TestDependencies.MessageBox();
         var configuration = TestEnvironment.ConfigurationFromJson("{}");
 
+        var screenshotService = new UnsupportedSelectedWindowScreenshotService(logger.Object);
         var functions = new AvaloniaContextMenuFunctions(
             logger.Object,
             messageBox.Object,
@@ -33,7 +34,8 @@ public class TakeScreenshotPlatformTests
             new Mock<IMameDataService>().Object,
             configuration,
             new Mock<IFindCoverImageService>().Object,
-            new LocalizationService());
+            new LocalizationService(),
+            screenshotService);
 
         // In the non-Windows build the guard returns before the context is dereferenced.
         await functions.TakeScreenshotOfSelectedWindowAsync(null!);
@@ -69,6 +71,16 @@ public class TakeScreenshotPlatformTests
 
         var screenshot = new UnsupportedActiveWindowScreenshotService();
         await screenshot.CaptureActiveWindowAsync();
+
+        var logger = TestDependencies.Logger();
+        var selectedWindowScreenshot = new UnsupportedSelectedWindowScreenshotService(logger.Object);
+        Assert.False(selectedWindowScreenshot.IsSupported);
+        await selectedWindowScreenshot.CaptureAsync(null!);
+        logger.Verify(
+            l => l.Information(It.Is<string>(s => s.Contains("only supported on Windows", StringComparison.Ordinal))),
+            Times.Once);
+        logger.Verify(l => l.Warning(It.IsAny<string>()), Times.Never);
+        logger.Verify(l => l.Error(It.IsAny<Exception>(), It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
@@ -82,9 +94,12 @@ public class TakeScreenshotPlatformTests
             provider.GetRequiredService<IGlobalHotkeyService>());
         var screenshot = Assert.IsType<UnsupportedActiveWindowScreenshotService>(
             provider.GetRequiredService<IActiveWindowScreenshotService>());
+        var selectedWindowScreenshot = Assert.IsType<UnsupportedSelectedWindowScreenshotService>(
+            provider.GetRequiredService<ISelectedWindowScreenshotService>());
 
         Assert.False(hotkey.IsSupported);
         Assert.False(hotkey.IsRegistered);
         Assert.NotNull(screenshot);
+        Assert.False(selectedWindowScreenshot.IsSupported);
     }
 }
