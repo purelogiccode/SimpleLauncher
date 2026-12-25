@@ -7,9 +7,9 @@
         <IsTestProject>true</IsTestProject>
         <GenerateDocumentationFile>false</GenerateDocumentationFile>
         <NoWarn>NU1903;xUnit1026</NoWarn>
-        <AssemblyVersion>5.9.7</AssemblyVersion>
-        <FileVersion>5.9.7</FileVersion>
-        <Version>5.9.7</Version>
+        <AssemblyVersion>5.9.8</AssemblyVersion>
+        <FileVersion>5.9.8</FileVersion>
+        <Version>5.9.8</Version>
     </PropertyGroup>
 
     <ItemGroup>

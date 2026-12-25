@@ -1,4 +1,4 @@
-# Unreleased (after 5.9.7)
+# Release 5.9.8
 *2026-12-25*
 ---
 
@@ -61,7 +61,9 @@
 - **Cover catalog and platform hardening** - catalog system slugs containing path separators,
   Windows-invalid filename characters (such as `:`) or control characters are ignored before
   building cache paths or URLs; macOS's default case-insensitive filesystem is reflected by the
-  platform capabilities and `PathHelper` containment checks.
+  platform capabilities, `PathHelper` containment checks, archive extraction/scan traversal
+  checks, legacy migration path serialization, storefront folder deduplication and updater
+  path containment checks.
 - **Diagnostics** - `BugReportApiSink.Initialize`/`Dispose` share the initialization lock so a sink
   disposed during startup cannot dispose the cancellation source under a newly started consumer;
   the updater's duplicate warning/error classifications were aligned with the shared bug-report

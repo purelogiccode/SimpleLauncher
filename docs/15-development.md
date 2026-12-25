@@ -495,7 +495,7 @@ script renames it to `SimpleLauncher.exe`.
 
 ## Versioning
 
-Version `5.9.7` must stay in sync across the shipped app and its release components:
+Version `5.9.8` must stay in sync across the shipped app and its release components:
 
 - `SimpleLauncher.Avalonia\SimpleLauncher.Avalonia.csproj` (`AssemblyVersion`, `FileVersion`, `Version`) — **canonical**
 - `SimpleLauncher.Core\SimpleLauncher.Core.csproj` (same three)

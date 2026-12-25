@@ -5,8 +5,8 @@
 
 
 
-        <AssemblyVersion>5.9.7</AssemblyVersion>
-        <FileVersion>5.9.7</FileVersion>
+        <AssemblyVersion>5.9.8</AssemblyVersion>
+        <FileVersion>5.9.8</FileVersion>
         <IsPackable>false</IsPackable>
     </PropertyGroup>
 

@@ -1,6 +1,6 @@
 # SimpleLauncher — Implementation Plan
 
-> **Baseline:** v5.9.7 (2026-12-09). Avalonia is the shipping app; the frozen WPF reference was
+> **Baseline:** v5.9.8 (2026-12-25). Avalonia is the shipping app; the frozen WPF reference was
 > archived at tag `wpf-reference-archive` and removed from `master`.
 > **Legend:** `[x]` done · `[ ]` open. Completed work from the old 1.x–5.x plan was removed.
 > **Sources of truth:** `docs/manual-tests.md` (verification backlog),
