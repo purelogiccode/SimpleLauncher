@@ -485,6 +485,16 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
     }
 
     /// <summary>
+    ///     Re-applies pagination to the already-loaded current view after the Games Per Page
+    ///     preference changes, without rescanning the library or leaving the open view.
+    /// </summary>
+    public void ReapplyPaginationAfterPageSizeChange()
+    {
+        _pagination.Reset();
+        ReapplyPagination();
+    }
+
+    /// <summary>
     ///     Navigates to the previous page of the current view (called by the status-bar button).
     /// </summary>
     public void GoToPreviousPage()
@@ -735,15 +745,9 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
 
         _logger.Debug("Picking a random game from {System}", SelectedSystem);
 
-        // Force the Show Games filter to ShowAll and persist it (WPF parity)
-        if (!string.Equals(_settings.ShowGames, "ShowAll", StringComparison.OrdinalIgnoreCase))
-        {
-            _settings.ShowGames = "ShowAll";
-            await _settings.SaveAsync();
-            ShowGamesFilterChanged?.Invoke();
-        }
-
         // Reset every active filter (letter / search / favorites / RetroAchievements)
+        // before the first await: an already-pending debounced search could otherwise
+        // complete while ShowGames is being saved and supersede the random pick.
         CancelPendingSearch();
         IsShowingFavorites = false;
         IsShowingRetroAchievements = false;
@@ -756,6 +760,14 @@ internal partial class MainViewModel : ObservableObject, ILoadingState, ILaunchF
         finally
         {
             _suppressSearchReload = false;
+        }
+
+        // Force the Show Games filter to ShowAll and persist it (WPF parity)
+        if (!string.Equals(_settings.ShowGames, "ShowAll", StringComparison.OrdinalIgnoreCase))
+        {
+            _settings.ShowGames = "ShowAll";
+            await _settings.SaveAsync();
+            ShowGamesFilterChanged?.Invoke();
         }
 
         var load = _viewLoad.Begin(_localization.GetString("LoadingGames", "Loading Games..."),

@@ -163,8 +163,18 @@ internal class SystemImageResolverService : ISystemImageResolverService
                 _timeProvider.GetElapsedTime(_imageFilesCacheTimestamp) >
                 TimeSpan.FromMilliseconds(ImageFileCacheMilliseconds))
             {
-                _imageFilesCache = Directory.GetFiles(systemImageFolder).ToList();
-                _imageFilesCacheTimestamp = now;
+                try
+                {
+                    _imageFilesCache = Directory.GetFiles(systemImageFolder).ToList();
+                    _imageFilesCacheTimestamp = now;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // The image folder can disappear or be temporarily unmounted/unreadable;
+                    // resolve no icons for this call instead of faulting the system grid.
+                    _imageFilesCache = null;
+                    return [];
+                }
             }
 
             files = _imageFilesCache;

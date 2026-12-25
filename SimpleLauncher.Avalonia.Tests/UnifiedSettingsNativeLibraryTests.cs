@@ -1,4 +1,5 @@
 using System.Reflection;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Serilog.Core;
 using Serilog.Events;
@@ -67,6 +68,22 @@ public sealed class UnifiedSettingsNativeLibraryTests : IDisposable
         Assert.True(UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(new IOException("locked")));
         Assert.True(UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(new UnauthorizedAccessException()));
         Assert.False(UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(new InvalidOperationException()));
+    }
+
+    [Fact]
+    public void ExpectedEnvironmentFailures_ClassifySqliteErrorsByKind()
+    {
+        // Locks, busy, read-only, I/O, corruption, full disk, unreadable files and auth failures
+        // are expected environment conditions.
+        foreach (var code in new[] { 3, 5, 6, 8, 10, 11, 13, 14, 23, 26 })
+            Assert.True(UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(
+                new SqliteException("expected environment condition", code)), $"code {code}");
+
+        // SQL/schema defects (constraint/mismatch/range/error) are application bugs, not
+        // expected environment failures, so they must stay at Error.
+        foreach (var code in new[] { 1, 19, 20, 25 })
+            Assert.False(UnifiedSettingsDatabase.IsExpectedEnvironmentFailure(
+                new SqliteException("application defect", code)), $"code {code}");
     }
 
     [Fact]

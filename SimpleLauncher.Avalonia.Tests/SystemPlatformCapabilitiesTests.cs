@@ -22,7 +22,8 @@ public class SystemPlatformCapabilitiesTests
         Assert.Equal(OperatingSystem.IsWindows(), capabilities.IsWindows);
         Assert.Equal(OperatingSystem.IsLinux(), capabilities.IsLinux);
         Assert.Equal(OperatingSystem.IsMacOS(), capabilities.IsMacOs);
-        Assert.Equal(OperatingSystem.IsWindows(), capabilities.IsFileSystemCaseInsensitive);
+        Assert.Equal(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS(),
+            capabilities.IsFileSystemCaseInsensitive);
         Assert.Equal(FuseValidation.IsFuseAvailable(), capabilities.SupportsFuseMounts);
         if (!OperatingSystem.IsWindows()) Assert.False(capabilities.SupportsDokanMounts);
     }

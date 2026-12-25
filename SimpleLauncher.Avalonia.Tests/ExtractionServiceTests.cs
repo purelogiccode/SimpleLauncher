@@ -597,6 +597,45 @@ public class ExtractionServiceTests
         service.TryPreserveLastWriteTime(missingPath, DateTime.UtcNow);
     }
 
+    [Fact]
+    public async Task ExtractToTempAndGetLaunchFileAsync_ArchiveWithoutMatchingFile_LogsInformationNotError()
+    {
+        var folder = Directory.CreateTempSubdirectory("sl-extract-no-match-");
+        try
+        {
+            var archivePath = Path.Combine(folder.FullName, "game.zip");
+            using (var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create))
+            {
+                // Only an empty directory entry: extraction succeeds but there is no game file.
+                archive.CreateEntry("empty/");
+            }
+
+            var sink = new CaptureSink();
+            using var logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
+            var messageBox = TestDependencies.MessageBox();
+            var service = new ExtractionService(messageBox.Object, logger);
+
+            var (gameFile, tempDirectory) =
+                await service.ExtractToTempAndGetLaunchFileAsync(archivePath, [".exe"]);
+
+            Assert.Null(gameFile);
+            Assert.NotNull(tempDirectory);
+            Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
+            Assert.Contains(sink.Events, static e => e.Level == LogEventLevel.Information &&
+                                                     e.RenderMessage().Contains(
+                                                         "Could not find a file with any of the specified extensions",
+                                                         StringComparison.Ordinal));
+            messageBox.Verify(m => m.ShowAsync(It.Is<UserDialogRequest>(r =>
+                r.ResolveTitle(k => k) == "Error")), Times.Once);
+
+            if (Directory.Exists(tempDirectory)) Directory.Delete(tempDirectory, true);
+        }
+        finally
+        {
+            if (Directory.Exists(folder.FullName)) Directory.Delete(folder.FullName, true);
+        }
+    }
+
     private static string? FindBundledSevenZip()
     {
         var name = ExtractionService.GetSevenZipExecutableName(RuntimeInformation.ProcessArchitecture,
@@ -628,5 +667,18 @@ public class ExtractionServiceTests
         if (process is null) return false;
         await process.WaitForExitAsync();
         return process.ExitCode == 0;
+    }
+
+    private sealed class CaptureSink : ILogEventSink
+    {
+        public List<LogEvent> Events { get; } = [];
+
+        public void Emit(LogEvent logEvent)
+        {
+            lock (Events)
+            {
+                Events.Add(logEvent);
+            }
+        }
     }
 }

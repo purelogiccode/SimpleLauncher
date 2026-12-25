@@ -110,6 +110,36 @@ public class EmulatorExitCodeTests
     }
 
     /// <summary>
+    ///     RetroArch reporting mkdir permission denied (special characters in the path) is
+    ///     an expected user-environment condition: it must be logged at Information, never
+    ///     Warning/Error, so it does not reach the bug-report sink.
+    /// </summary>
+    [Fact]
+    public async Task RetroArchSpecialCharactersPermissionDenied_LogsInformationNeverWarningOrError()
+    {
+        var sink = new ListSink();
+        var logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
+        var messageBox = new Mock<IUserDialogService>();
+        var analyzer = CreateAnalyzer(messageBox.Object, logger);
+        var emulator = new Emulator
+        {
+            EmulatorName = "RetroArch",
+            EmulatorLocation = "/home/vm/SimpleLauncher/emulators/RetroArch/retroarch",
+            ReceiveANotificationOnEmulatorError = false
+        };
+
+        await InvokeAnalyzeProcessExitAsync(analyzer, 1, "",
+            "mkdir( \"/home/user/My:Bad:Path\" ): Permission denied",
+            "/home/vm/SimpleLauncher/emulators/RetroArch/retroarch", "-L core.so game.zip",
+            "RetroArch", "/home/vm/SimpleLauncher/emulators/RetroArch", emulator);
+
+        var relevant = sink.EventsMatching("RetroArch special characters error.");
+        Assert.Single(relevant);
+        Assert.Equal(LogEventLevel.Information, relevant[0].Level);
+        Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
+    }
+
+    /// <summary>
     ///     Bugs 71336/71337: an emulator that dies on startup with STATUS_DLL_NOT_FOUND
     ///     (-1073741515) is a missing-system-library environment condition, not an app bug;
     ///     it must be logged at Information only and never reach the bug-report sink.

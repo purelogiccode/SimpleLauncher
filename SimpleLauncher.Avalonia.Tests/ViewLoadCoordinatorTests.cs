@@ -168,6 +168,32 @@ public class ViewLoadCoordinatorTests
     }
 
     [Fact]
+    public void BeginSupersedingOperation_CancelsPreviousTokenAndOwnsCancellationWithoutOverlay()
+    {
+        var calls = new List<(bool IsLoading, string? Message)>();
+        var coordinator = new ViewLoadCoordinator((isLoading, message) =>
+        {
+            calls.Add((isLoading, message));
+        });
+
+        using var first = coordinator.BeginSupersedingOperation();
+        Assert.True(first.IsCurrent);
+        Assert.False(first.Token.IsCancellationRequested);
+
+        using var second = coordinator.BeginSupersedingOperation();
+        Assert.True(first.Token.IsCancellationRequested);
+        Assert.False(first.IsCurrent);
+        Assert.True(second.IsCurrent);
+        Assert.False(second.Token.IsCancellationRequested);
+
+        using var third = coordinator.BeginSupersedingOperation();
+        Assert.True(second.Token.IsCancellationRequested);
+        Assert.False(second.IsCurrent);
+        Assert.True(third.IsCurrent);
+        Assert.Empty(calls);
+    }
+
+    [Fact]
     public async Task RunAsync_WhenLoadThrows_ReleasesOverlayAndPropagates()
     {
         var calls = new List<(bool IsLoading, string? Message)>();

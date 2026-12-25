@@ -321,11 +321,24 @@ internal class GlobalStatsViewModel : ObservableObject, IDisposable
                 var numberOfImages = 0;
                 if (Directory.Exists(resolvedImagePath))
                 {
-                    var imageFiles = Directory.EnumerateFiles(resolvedImagePath, "*.*", SearchOption.TopDirectoryOnly)
-                        .Where(f => imageExtensions.Any(ext => f.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
-                        .Select(Path.GetFileNameWithoutExtension);
+                    try
+                    {
+                        var imageFiles = Directory.EnumerateFiles(resolvedImagePath, "*.*",
+                                SearchOption.TopDirectoryOnly)
+                            .Where(f => imageExtensions.Any(ext =>
+                                f.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
+                            .Select(Path.GetFileNameWithoutExtension);
 
-                    numberOfImages = imageFiles.Count(f => romFileBaseNames.Contains(f ?? ""));
+                        numberOfImages = imageFiles.Count(f => romFileBaseNames.Contains(f ?? ""));
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        // A removed/unreadable image folder is an expected user-environment
+                        // condition; count zero images and keep calculating the other systems.
+                        _logger.Information(ex,
+                            "Could not enumerate images for system {System} in {Path}",
+                            systemManager.SystemName, resolvedImagePath);
+                    }
                 }
 
                 results.Add(new SystemStatsData
@@ -459,7 +472,16 @@ internal class GlobalStatsViewModel : ObservableObject, IDisposable
             var result = await _messageBox.ShowDialogAsync(UserDialogRequest.Question("ProcessingStillRunningMessage", "ConfirmClose"));
             if (result == MessageBoxResult.Yes)
             {
-                _forceClose = true;
+                lock (_processingLock)
+                {
+                    // Processing may have completed while the confirmation dialog was open:
+                    // in that case allow the close immediately instead of setting a flag
+                    // nothing will ever observe.
+                    if (!IsProcessing) return true;
+
+                    _forceClose = true;
+                }
+
                 Cancel();
                 return false; // keep the window open; it closes when processing ends
             }

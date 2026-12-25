@@ -63,6 +63,7 @@ internal partial class EditSystemWindow
             if (result != CoreMessageBoxResult.Yes) return;
 
             await _writer.DeleteSystemAsync(selectedSystemName);
+            ConfigurationChanged = true;
             _systemManager.InvalidateCache();
             _playSoundEffects.PlayNotificationSound();
 

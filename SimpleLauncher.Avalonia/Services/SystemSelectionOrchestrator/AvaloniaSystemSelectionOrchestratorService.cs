@@ -92,7 +92,7 @@ internal class AvaloniaSystemSelectionOrchestratorService
             var selectedManager = _systemManager.GetSystem(systemName);
             if (selectedManager == null)
             {
-                _logger.Warning("Selected system or its configuration is null.");
+                _logger.Information("Selected system or its configuration is null.");
 
                 if (_messageBox is { } invalidConfigMessageBox)
                     await invalidConfigMessageBox.ShowAsync(UserDialogRequest.Error("Therewasanerrorwhileloading", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));

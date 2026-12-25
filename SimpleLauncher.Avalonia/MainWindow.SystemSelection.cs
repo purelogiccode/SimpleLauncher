@@ -49,6 +49,10 @@ internal partial class MainWindow
         // were never loaded. A restart worked because UiResetService clears it.
         SystemComboBox.SelectedItem = null;
         _viewModel.SelectedSystem = "";
+        // Leaving the game browser for the system-selection screen also clears any active
+        // search (silently, without scheduling a debounced reload) so watcher/cover refreshes
+        // cannot jump back to a search result while the selection grid is visible.
+        ((IUiResetHost)this).SetSearchTextBoxText("");
         // Leaving the game browser for the system-selection screen clears the active
         // game-list filters, so a watcher/cover refresh cannot jump back to Favorites or
         // RetroAchievements while the selection screen is visible.
@@ -136,7 +140,8 @@ internal partial class MainWindow
             var factory = _serviceProvider.GetRequiredService<Func<string?, EditSystemWindow>>();
             var editWindow = factory(systemName);
             await editWindow.ShowDialog(this);
-            await RefreshAfterSystemConfigurationChangeAsync();
+            if (editWindow.ConfigurationChanged)
+                await RefreshAfterSystemConfigurationChangeAsync();
         }
         catch (Exception ex)
         {
@@ -150,11 +155,22 @@ internal partial class MainWindow
     private async Task DeleteSystemFromGridAsync(string systemName)
     {
         var messageBox = _serviceProvider.GetRequiredService<IUserDialogService>();
+        MessageBoxResult result;
         try
         {
-            var result = await messageBox.ShowDialogAsync(UserDialogRequest.Question("Areyousureyouwanttodeletethis", "Confirmation"));
-            if (result != MessageBoxResult.Yes) return;
+            result = await messageBox.ShowDialogAsync(
+                UserDialogRequest.Question("Areyousureyouwanttodeletethis", "Confirmation"));
+        }
+        catch (Exception ex)
+        {
+            _logger.Error(ex, "Error confirming deletion of system {System}", systemName);
+            return;
+        }
 
+        if (result != MessageBoxResult.Yes) return;
+
+        try
+        {
             _logger.Information("Deleting system {System}", systemName);
             _playSound.PlayNotificationSound();
 
@@ -174,12 +190,6 @@ internal partial class MainWindow
                     RefreshSidebarCounts();
                     await ShowSystemSelectionScreenAsync();
                 });
-
-            await messageBox.ShowAsync(UserDialogRequest.Info(
-                UserDialogText.Concat(UserDialogText.Localized("System"),
-                    UserDialogText.Literal(" '" + systemName + "' "),
-                    UserDialogText.Localized("hasbeendeleted")),
-                UserDialogText.Localized("Info")));
         }
         catch (Exception ex)
         {
@@ -193,6 +203,22 @@ internal partial class MainWindow
                 UserDialogText.Concat(UserDialogText.Localized("Couldnotdelete"),
                     UserDialogText.Literal(systemName)),
                 UserDialogText.Localized("Error")));
+            return;
+        }
+
+        try
+        {
+            // The delete already succeeded; a failure showing the confirmation must not be
+            // reported as a failed deletion.
+            await messageBox.ShowAsync(UserDialogRequest.Info(
+                UserDialogText.Concat(UserDialogText.Localized("System"),
+                    UserDialogText.Literal(" '" + systemName + "' "),
+                    UserDialogText.Localized("hasbeendeleted")),
+                UserDialogText.Localized("Info")));
+        }
+        catch (Exception ex)
+        {
+            _logger.Information(ex, "Could not show the system-deleted confirmation for {System}", systemName);
         }
     }
     #endregion

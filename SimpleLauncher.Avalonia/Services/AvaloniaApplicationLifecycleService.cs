@@ -60,9 +60,10 @@ internal class AvaloniaApplicationLifecycleService
     /// <summary>
     ///     Silently checks for application updates without notifying the user.
     /// </summary>
-    public Task SilentCheckForUpdatesAsync()
+    /// <param name="cancellationToken">Token cancelled when application shutdown begins.</param>
+    public Task SilentCheckForUpdatesAsync(CancellationToken cancellationToken = default)
     {
-        return _updateChecker.SilentCheckForUpdatesAsync();
+        return _updateChecker.SilentCheckForUpdatesAsync(cancellationToken);
     }
 
     /// <summary>

@@ -201,7 +201,7 @@ internal class UpdateService
             // user conditions — log at Information, not as a bug. Only unexpected exceptions
             // are errors, and this is the single Error log for the whole update attempt.
             if (ex is HttpRequestException or IOException or TimeoutException or UnauthorizedAccessException
-                or OutOfMemoryException)
+                or OutOfMemoryException or InvalidUpdateMetadataException)
                 Log.Information(ex, "Automatic update failed");
             else
                 Log.Error(ex, "Automatic update failed");

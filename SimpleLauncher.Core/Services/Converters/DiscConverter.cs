@@ -29,20 +29,24 @@ public class DiscConverter : IDiscConverter
     ///     Converts a CHD disc image to an ISO file with the managed CHDSharp decoder.
     /// </summary>
     /// <param name="chdPath">The path of the CHD file to convert.</param>
+    /// <param name="cancellationToken">Token to cancel the conversion.</param>
     /// <returns>The path of the converted ISO file, or null if the conversion failed.</returns>
-    public async Task<string?> ConvertChdToIsoAsync(string chdPath)
+    public async Task<string?> ConvertChdToIsoAsync(string chdPath, CancellationToken cancellationToken = default)
     {
-        return await Task.Run(() => TryExtractWithChdSharp(chdPath, ".iso", "[ConvertChdToIso]"));
+        return await Task.Run(() => TryExtractWithChdSharp(chdPath, ".iso", "[ConvertChdToIso]", cancellationToken),
+            cancellationToken);
     }
 
     /// <summary>
     ///     Converts a CHD disc image to a CUE/BIN pair with the managed CHDSharp decoder.
     /// </summary>
     /// <param name="chdPath">The path of the CHD file to convert.</param>
+    /// <param name="cancellationToken">Token to cancel the conversion.</param>
     /// <returns>The path of the converted CUE file, or null if the conversion failed.</returns>
-    public async Task<string?> ConvertChdToCueBinAsync(string chdPath)
+    public async Task<string?> ConvertChdToCueBinAsync(string chdPath, CancellationToken cancellationToken = default)
     {
-        return await Task.Run(() => TryExtractWithChdSharp(chdPath, ".cue", "[ConvertChdToCueBin]"));
+        return await Task.Run(() => TryExtractWithChdSharp(chdPath, ".cue", "[ConvertChdToCueBin]", cancellationToken),
+            cancellationToken);
     }
 
     /// <summary>
@@ -51,8 +55,10 @@ public class DiscConverter : IDiscConverter
     ///     the requested file, or null when the CHD is not the expected media type, cannot be
     ///     decoded, or the extraction fails.
     /// </summary>
-    private string? TryExtractWithChdSharp(string chdPath, string expectedExtension, string logTag)
+    private string? TryExtractWithChdSharp(string chdPath, string expectedExtension, string logTag,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         Directory.CreateDirectory(TempFolder);
         var baseName = Guid.NewGuid().ToString("N");
 
@@ -75,8 +81,10 @@ public class DiscConverter : IDiscConverter
                     return null;
                 }
 
-                using var timeoutCts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutCts.CancelAfter(TimeSpan.FromMinutes(5));
                 var created = chd.ExtractToDirectory(TempFolder, baseName, null, timeoutCts.Token, cooked: true);
+                cancellationToken.ThrowIfCancellationRequested();
 
                 var convertedPath = created.FirstOrDefault(file =>
                     Path.GetExtension(file).Equals(expectedExtension, StringComparison.OrdinalIgnoreCase));
@@ -88,6 +96,11 @@ public class DiscConverter : IDiscConverter
 
                 _logger.Debug($"{logTag} CHDSharp produced no '{expectedExtension}' file for '{chdPath}'.");
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            CleanupTempBaseName(baseName);
+            throw;
         }
         catch (OperationCanceledException)
         {
@@ -144,9 +157,11 @@ public class DiscConverter : IDiscConverter
     ///     Converts a PBP disc image to a CUE/BIN pair using the managed PBPSharp library.
     /// </summary>
     /// <param name="pbpPath">The path of the PBP file to convert.</param>
+    /// <param name="cancellationToken">Token to cancel the conversion.</param>
     /// <returns>The path of the converted CUE file, or null if the conversion failed.</returns>
-    public async Task<string?> ConvertPbpToCueBinAsync(string pbpPath)
+    public async Task<string?> ConvertPbpToCueBinAsync(string pbpPath, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         // Declared outside the try so the catch can clean up partial files left by exceptions.
         string? tempCuePath = null;
         string? tempBinPath = null;
@@ -163,6 +178,7 @@ public class DiscConverter : IDiscConverter
 
             return await Task.Run(() =>
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var openError = PbpFile.Open(pbpPath, out var pbp);
                 if (openError != PbpError.None || pbp is null)
                 {
@@ -181,6 +197,7 @@ public class DiscConverter : IDiscConverter
                     // Extract only disc 1 (Discs[0]) since we can only play one disc at a time.
                     var disc = pbp.Discs[0];
                     var extractError = disc.ExtractToBinCue(tempBinPath, tempCuePath);
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (extractError != PbpError.None)
                     {
                         _logger.Debug($"[ConvertPbpToCueBin] PBPSharp extraction failed: {extractError}.");
@@ -198,7 +215,12 @@ public class DiscConverter : IDiscConverter
                 _logger.Debug("[ConvertPbpToCueBin] Conversion failed: output files were not created");
                 TryDeleteTempFiles(tempCuePath, tempBinPath);
                 return null;
-            });
+            }, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            TryDeleteTempFiles(tempCuePath!, tempBinPath!);
+            throw;
         }
         catch (Exception ex)
         {

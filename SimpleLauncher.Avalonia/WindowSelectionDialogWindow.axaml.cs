@@ -19,7 +19,7 @@ internal partial class WindowSelectionDialogWindow : Window
         InitializeComponent();
 
         _viewModel = viewModel;
-        _viewModel.DialogResultRequested += (_, _) => Close();
+        _viewModel.DialogResultRequested += (_, e) => Close(e.Value ?? true);
 
         DataContext = _viewModel;
     }

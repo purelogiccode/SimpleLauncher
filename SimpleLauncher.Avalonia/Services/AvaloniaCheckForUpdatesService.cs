@@ -158,9 +158,11 @@ internal partial class AvaloniaCheckForUpdatesService
     ///     Checks for updates silently and prompts the user if an update is available.
     ///     WPF parity: always shows the update window when a newer version is found.
     /// </summary>
+    /// <param name="cancellationToken">Token cancelled when application shutdown begins.</param>
     /// <returns>A task representing the asynchronous update check operation.</returns>
-    public async Task SilentCheckForUpdatesAsync()
+    public async Task SilentCheckForUpdatesAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (PackagingEnvironment.UpdatesManagedExternally)
         {
             // Flatpak installs are updated by the software center (flatpak update), never by
@@ -174,7 +176,9 @@ internal partial class AvaloniaCheckForUpdatesService
 
         try
         {
-            var (latestVersion, releasePackageUrl, updaterZipAssetUrl, _) = await GetLatestReleaseInfoAsync();
+            var (latestVersion, releasePackageUrl, updaterZipAssetUrl, _) =
+                await GetLatestReleaseInfoAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
 
             if (latestVersion == null)
             {
@@ -195,6 +199,7 @@ internal partial class AvaloniaCheckForUpdatesService
                 latestVersion, CurrentVersion);
 
             // WPF parity: prompt the user directly instead of just raising an event
+            cancellationToken.ThrowIfCancellationRequested();
             var result = await _messageBoxLibrary.ShowDialogAsync(UserDialogRequest.Compose(
                     UserDialogText.Concat(
                         UserDialogText.Localized("Thereisasoftwareupdateavailable"),

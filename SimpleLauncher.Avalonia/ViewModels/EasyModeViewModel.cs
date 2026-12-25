@@ -101,6 +101,8 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
 
     private EasyModeManager? _manager;
     private int _operationInProgressFlag;
+    private long _activeOperationId;
+    private long _operationSequence;
 
     [ObservableProperty] public partial EasyModeSystemConfig? SelectedSystem { get; set; }
 
@@ -409,7 +411,8 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
             _currentDownloadType = null;
         }
 
-        EndOperation();
+        // Do not release the operation gate here: the running download task owns it and
+        // will release it once cancellation has actually stopped the download/extraction.
     }
 
     // ── Add System ────────────────────────────────────────────────────
@@ -417,17 +420,18 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task AddSystemAsync()
     {
+        long operationId = 0;
         try
         {
             _playSoundEffects.PlayNotificationSound();
-            if (!TryStartOperation()) return;
+            if (!TryStartOperation(out operationId)) return;
 
             ErrorMessage = null;
             var selectedSystem = SelectedSystem;
             if (selectedSystem == null)
             {
                 _logger.Debug("Add System requested but no system is selected");
-                EndOperation();
+                EndOperation(operationId);
                 return;
             }
 
@@ -520,12 +524,12 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
             {
                 IsAddSystemEnabled = true;
                 IsLoading = false;
-                EndOperation();
+                EndOperation(operationId);
             }
         }
         catch (Exception ex)
         {
-            EndOperation();
+            EndOperation(operationId);
             _logger.Error(ex, "Error in AddSystemAsync");
         }
     }
@@ -534,11 +538,12 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
 
     private async Task DownloadComponentAsync(string type)
     {
+        long operationId = 0;
         try
         {
             _playSoundEffects.PlayNotificationSound();
             if (_disposed || SelectedSystem == null) return;
-            if (!TryStartOperation()) return;
+            if (!TryStartOperation(out operationId)) return;
 
             ErrorMessage = null;
             var selectedSystem = SelectedSystem;
@@ -580,7 +585,7 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
                 if (easyModeExtractPath == null)
                 {
                     _logger.Debug("No extract path configured for {Component}; nothing to download", componentName);
-                    EndOperation();
+                    EndOperation(operationId);
                     SetDownloadState(type, DownloadButtonState.Idle);
                     return;
                 }
@@ -594,7 +599,7 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
                     DownloadStatus =
                         $"{_localization.GetString("ErrorNodownloadURLfor", "Error: No download URL for")} {componentName}";
                     ErrorMessage = DownloadStatus;
-                    EndOperation();
+                    EndOperation(operationId);
                     SetDownloadState(type, DownloadButtonState.Idle);
                     return;
                 }
@@ -604,9 +609,9 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
                     DownloadStatus =
                         $"{_localization.GetString("ErrorInvalidDestinationPath", "Error: Invalid destination path for")} {componentName}";
                     ErrorMessage = DownloadStatus;
-                    _logger.Warning("[EasyMode] Invalid destination path for {Component}: {Path}", componentName,
+                    _logger.Information("[EasyMode] Invalid destination path for {Component}: {Path}", componentName,
                         easyModeExtractPath);
-                    EndOperation();
+                    EndOperation(operationId);
                     SetDownloadState(type, DownloadButtonState.Idle);
                     return;
                 }
@@ -622,7 +627,7 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
 
                 if (_disposed)
                 {
-                    EndOperation();
+                    EndOperation(operationId);
                     return;
                 }
 
@@ -654,7 +659,7 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
 
                 if (success)
                 {
-                    EndOperation();
+                    EndOperation(operationId);
                     _logger.Information("{Component} downloaded and installed successfully", componentName);
                     DownloadStatus =
                         $"{componentName} {_localization.GetString("hasbeensuccessfullydownloadedandinstalled", "has been successfully downloaded and installed.")}";
@@ -675,7 +680,7 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
                 {
                     if (_disposed)
                     {
-                        EndOperation();
+                        EndOperation(operationId);
                         return;
                     }
 
@@ -685,7 +690,7 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
                         DownloadStatus =
                             $"{_localization.GetString("Downloadof", "Download of")} {componentName} {_localization.GetString("wascanceled", "was canceled.")}";
                         CanStopDownload = false;
-                        EndOperation();
+                        EndOperation(operationId);
                         SetDownloadState(type, DownloadButtonState.Failed);
                     }
                     else if (_downloadManager.IsFileLockedDuringDownload)
@@ -695,8 +700,8 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
                             componentName);
                         ErrorMessage = _localization.GetString("DownloadFileLockedMessage",
                             "The download could not be completed because the temporary file is locked by another process (e.g., antivirus software).");
-                        await _messageBox.DownloadFileLockedAsync(_downloadManager.TempFolder, _logger);
-                        EndOperation();
+                        await _messageBox.DownloadFileLockedAsync(_externalLinks, _downloadManager.TempFolder, _logger);
+                        EndOperation(operationId);
                         SetDownloadState(type, DownloadButtonState.Failed);
                     }
                     else if (_downloadManager.IsDownloadCompleted)
@@ -704,16 +709,17 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
                         DownloadStatus =
                             $"{_localization.GetString("ErrorFailedtoextract", "Error: Failed to extract")} {componentName}.";
                         ErrorMessage = DownloadStatus;
-                        EndOperation();
+                        EndOperation(operationId);
                         SetDownloadState(type, DownloadButtonState.Failed);
-                        await _messageBox.DownloadedFileExtractionFailedAsync(_downloadManager.TempFolder, _logger);
+                        await _messageBox.DownloadedFileExtractionFailedAsync(_externalLinks, _downloadManager.TempFolder,
+                            _logger);
                     }
                     else
                     {
                         DownloadStatus =
                             $"{_localization.GetString("Errorduringdownload", "Error during download")}: {componentName}.";
                         ErrorMessage = DownloadStatus;
-                        EndOperation();
+                        EndOperation(operationId);
                         await ShowDownloadErrorDialogAsync(type, selectedSystem);
                         SetDownloadState(type, DownloadButtonState.Failed);
                     }
@@ -725,7 +731,7 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
             {
                 if (_disposed)
                 {
-                    EndOperation();
+                    EndOperation(operationId);
                     return;
                 }
 
@@ -755,17 +761,18 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
 
                 if (_downloadManager.IsFileLockedDuringDownload)
                 {
-                    EndOperation();
-                    await _messageBox.DownloadFileLockedAsync(_downloadManager.TempFolder, _logger);
+                    EndOperation(operationId);
+                    await _messageBox.DownloadFileLockedAsync(_externalLinks, _downloadManager.TempFolder, _logger);
                 }
                 else if (_downloadManager.IsDownloadCompleted)
                 {
-                    EndOperation();
-                    await _messageBox.DownloadedFileExtractionFailedAsync(_downloadManager.TempFolder, _logger);
+                    EndOperation(operationId);
+                    await _messageBox.DownloadedFileExtractionFailedAsync(_externalLinks, _downloadManager.TempFolder,
+                        _logger);
                 }
                 else
                 {
-                    EndOperation();
+                    EndOperation(operationId);
                     await ShowDownloadErrorDialogAsync(type, selectedSystem);
                 }
 
@@ -773,18 +780,18 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
 
                 CanStopDownload = false;
                 SetDownloadState(type, DownloadButtonState.Failed);
-                EndOperation();
+                EndOperation(operationId);
             }
             finally
             {
                 _currentDownloadType = null;
                 CanStopDownload = false;
-                EndOperation();
+                EndOperation(operationId);
             }
         }
         catch (Exception ex)
         {
-            EndOperation();
+            EndOperation(operationId);
             ErrorMessage = DownloadStatus;
             _logger.Error(ex, "Error in DownloadComponentAsync");
         }
@@ -850,18 +857,25 @@ internal partial class EasyModeViewModel : ObservableObject, IDisposable
 
     // ── State management ──────────────────────────────────────────────
 
-    private bool TryStartOperation()
+    private bool TryStartOperation(out long operationId)
     {
+        operationId = 0;
         if (Interlocked.CompareExchange(ref _operationInProgressFlag, 1, 0) != 0)
             return false;
 
+        operationId = Interlocked.Increment(ref _operationSequence);
+        Interlocked.Exchange(ref _activeOperationId, operationId);
         IsOperationInProgress = true;
         IsContentEnabled = false; // Disable controls during operation
         return true;
     }
 
-    private void EndOperation()
+    private void EndOperation(long operationId)
     {
+        // A superseded/stale task must not release the gate of a newer operation.
+        if (Interlocked.CompareExchange(ref _activeOperationId, 0, operationId) != operationId)
+            return;
+
         IsOperationInProgress = false;
         IsContentEnabled = true; // Re-enable controls after operation
         Interlocked.Exchange(ref _operationInProgressFlag, 0);

@@ -42,26 +42,43 @@ internal sealed class ScanMacApplications : IGamePlatformScanner
             foreach (var app in apps)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                // GOG bundles are claimed by ScanMacGogGames and get the GOG launch path.
-                if (ScanMacGogGames.HasGogMarker(app)) continue;
+                try
+                {
+                    // GOG bundles are claimed by ScanMacGogGames and get the GOG launch path.
+                    if (ScanMacGogGames.HasGogMarker(app)) continue;
 
-                var info = await ReadInfoPlistAsync(app, logErrors, cancellationToken);
-                if (info is null) continue;
-                var appInfo = info.Value;
-                if (!appInfo.IsGame) continue;
-                if (appInfo.BundleId is not null && ExcludedBundleIds.Contains(appInfo.BundleId)) continue;
-                if (ignoredGameNames.Contains(appInfo.Name)) continue;
-                if (!seen.Add(appInfo.Name)) continue;
+                    var info = await ReadInfoPlistAsync(app, logErrors, cancellationToken);
+                    if (info is null) continue;
+                    var appInfo = info.Value;
+                    if (!appInfo.IsGame) continue;
+                    if (appInfo.BundleId is not null && ExcludedBundleIds.Contains(appInfo.BundleId)) continue;
+                    if (ignoredGameNames.Contains(appInfo.Name)) continue;
+                    if (!seen.Add(appInfo.Name)) continue;
 
-                var title = StoreGameName.RemoveTrademarks(appInfo.Name);
-                if (string.IsNullOrWhiteSpace(title)) continue;
+                    var title = StoreGameName.RemoveTrademarks(appInfo.Name);
+                    if (string.IsNullOrWhiteSpace(title)) continue;
 
-                await StoreShortcutWriter.WriteUrlAsync(windowsRomsPath, title,
-                    StoreShortcutWriter.FileUrl(app));
+                    await StoreShortcutWriter.WriteUrlAsync(windowsRomsPath, title,
+                        StoreShortcutWriter.FileUrl(app));
 
-                var sanitized = SanitizeInputSystemName.SanitizeFolderName(title);
-                await gameScannerService.FindAndSaveGameImageAsync(logErrors, title, app, sanitized,
-                    windowsImagesPath, cancellationToken: cancellationToken);
+                    var sanitized = SanitizeInputSystemName.SanitizeFolderName(title);
+                    await gameScannerService.FindAndSaveGameImageAsync(logErrors, title, app, sanitized,
+                        windowsImagesPath, cancellationToken: cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // A locked/inaccessible app bundle or destination is an expected environment
+                    // condition; keep scanning the remaining applications.
+                    logErrors.Information(ex, "Could not import macOS application '{App}'", app);
+                }
+                catch (Exception ex)
+                {
+                    logErrors.Error(ex, "Error processing macOS application '{App}'", app);
+                }
             }
         }
     }

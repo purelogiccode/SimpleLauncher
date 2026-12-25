@@ -40,10 +40,15 @@ namespace SimpleLauncher.Avalonia.Services.SettingsDatabase;
 internal static class AvaloniaLegacyMigrator
 {
     private static readonly Lock MigrationLock = new();
+    private static readonly StringComparer DatabasePathComparer =
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
     // One attempt per database path per process (production has a single path). Keying by
     // path keeps the process-wide, thread-safe contract while letting parallel tests use
-    // isolated temp databases without interfering with each other.
-    private static readonly HashSet<string> AttemptedDatabasePaths = new(StringComparer.OrdinalIgnoreCase);
+    // isolated temp databases without interfering with each other. Each path also gets a
+    // gate held for the full migration so concurrent callers cannot run a duplicate import
+    // or delete a database another caller just created.
+    private static readonly HashSet<string> AttemptedDatabasePaths = new(DatabasePathComparer);
+    private static readonly Dictionary<string, object> PathGates = new(DatabasePathComparer);
 
     /// <summary>
     ///     Ensures the unified database exists and contains the migrated legacy data.
@@ -78,16 +83,26 @@ internal static class AvaloniaLegacyMigrator
     {
         var store = appDataStore ?? new UnifiedSettingsDatabaseStore();
         var dbPath = dbPathOverride ?? store.GetDatabasePath();
-        lock (MigrationLock)
+        var dbKey = NormalizeDatabasePath(dbPath);
+        var gate = GetPathGate(dbKey);
+
+        lock (gate)
         {
-            if (AttemptedDatabasePaths.Contains(dbPath))
+            bool alreadyAttempted;
+            lock (MigrationLock)
+            {
+                alreadyAttempted = AttemptedDatabasePaths.Contains(dbKey);
+                if (!alreadyAttempted) AttemptedDatabasePaths.Add(dbKey);
+            }
+
+            if (alreadyAttempted)
             {
                 var alreadyCurrent = store.IsValidDatabase(dbPath);
                 if (!alreadyCurrent)
                 {
                     // A previous attempt failed: allow the next in-process call to retry
                     // (the legacy files are still present).
-                    AttemptedDatabasePaths.Remove(dbPath);
+                    RemoveAttempt(dbKey);
                 }
 
                 return new MigrationResult(
@@ -95,9 +110,22 @@ internal static class AvaloniaLegacyMigrator
                     0, 0, 0);
             }
 
-            AttemptedDatabasePaths.Add(dbPath);
+            return EnsureMigratedCore(configuration, logger, credentialProtector, store, dbPath, dbKey,
+                legacyFolderOverride, portableFolderOverride, appDataFolderOverride);
         }
+    }
 
+    private static MigrationResult EnsureMigratedCore(
+        IConfiguration configuration,
+        ILogger logger,
+        ICredentialProtector credentialProtector,
+        IAppDataStore store,
+        string dbPath,
+        string dbKey,
+        string? legacyFolderOverride,
+        string? portableFolderOverride,
+        string? appDataFolderOverride)
+    {
         var portableFolder = portableFolderOverride ?? legacyFolderOverride ?? AppDomain.CurrentDomain.BaseDirectory;
         var appDataFolder = appDataFolderOverride ?? legacyFolderOverride ?? AppDataPaths.SimpleLauncherDataFolder;
         var foldersOverridden = (portableFolderOverride ?? legacyFolderOverride) is not null;
@@ -201,10 +229,7 @@ internal static class AvaloniaLegacyMigrator
                 "[Migration] Database '{Path}' was written by a newer app build; leaving it and the legacy files untouched",
                 dbPath);
 
-            lock (MigrationLock)
-            {
-                AttemptedDatabasePaths.Remove(dbPath);
-            }
+            RemoveAttempt(dbKey);
 
             return new MigrationResult(MigrationStatus.Failed, 0, 0, 0);
         }
@@ -220,23 +245,20 @@ internal static class AvaloniaLegacyMigrator
                 dbPath);
 
             // Allow the next in-process call (and the next launch) to retry.
-            lock (MigrationLock)
-            {
-                AttemptedDatabasePaths.Remove(dbPath);
-            }
+            RemoveAttempt(dbKey);
 
             return new MigrationResult(MigrationStatus.Failed, 0, 0, 0);
         }
         catch (Exception ex)
         {
-            logger.Error(ex, "[Migration] Failed to migrate legacy files into '{Path}'. Legacy files left untouched",
-                dbPath);
+            if (ex is CredentialProtectionException)
+                logger.Debug(ex, "[Migration] Could not protect a legacy credential during migration");
+            else
+                logger.Error(ex, "[Migration] Failed to migrate legacy files into '{Path}'. Legacy files left untouched",
+                    dbPath);
 
             // Allow the next in-process call (and the next launch) to retry.
-            lock (MigrationLock)
-            {
-                AttemptedDatabasePaths.Remove(dbPath);
-            }
+            RemoveAttempt(dbKey);
 
             // Remove the half-written database so the next launch retries cleanly.
             // (Unlike the old valid-only check, this also removes a valid-but-empty
@@ -259,6 +281,40 @@ internal static class AvaloniaLegacyMigrator
         }
     }
 
+    private static string NormalizeDatabasePath(string dbPath)
+    {
+        try
+        {
+            return Path.GetFullPath(dbPath);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return dbPath;
+        }
+    }
+
+    private static object GetPathGate(string dbKey)
+    {
+        lock (MigrationLock)
+        {
+            if (!PathGates.TryGetValue(dbKey, out var gate))
+            {
+                gate = new object();
+                PathGates[dbKey] = gate;
+            }
+
+            return gate;
+        }
+    }
+
+    private static void RemoveAttempt(string dbKey)
+    {
+        lock (MigrationLock)
+        {
+            AttemptedDatabasePaths.Remove(dbKey);
+        }
+    }
+
     /// <summary>
     ///     Resets the once-per-process guard (unit tests only). When <paramref name="dbPath" />
     ///     is supplied only that database path is reset, so parallel test classes do not clear
@@ -271,7 +327,7 @@ internal static class AvaloniaLegacyMigrator
             if (dbPath is null)
                 AttemptedDatabasePaths.Clear();
             else
-                AttemptedDatabasePaths.Remove(dbPath);
+                AttemptedDatabasePaths.Remove(NormalizeDatabasePath(dbPath));
         }
     }
 
@@ -296,6 +352,7 @@ internal static class AvaloniaLegacyMigrator
         bool foldersOverridden,
         IAppDataStore store)
     {
+        var dbKey = NormalizeDatabasePath(dbPath);
         var legacyFiles = ResolveLegacyFiles(configuration, portableFolder, appDataFolder, foldersOverridden);
         var anyLegacy = legacyFiles.FavoritesPaths.Count > 0
                         || legacyFiles.HistoryPaths.Count > 0
@@ -436,24 +493,21 @@ internal static class AvaloniaLegacyMigrator
                 "[Migration] Database '{Path}' was written by a newer app build; skipping the merge and leaving the legacy files untouched",
                 dbPath);
 
-            lock (MigrationLock)
-            {
-                AttemptedDatabasePaths.Remove(dbPath);
-            }
+            RemoveAttempt(dbKey);
 
             return new MigrationResult(MigrationStatus.Failed, 0, 0, 0);
         }
         catch (Exception ex)
         {
-            logger.Error(ex,
-                "[Migration] Failed to merge legacy files into the existing database '{Path}'. Legacy files left untouched; the next launch retries",
-                dbPath);
+            if (ex is CredentialProtectionException)
+                logger.Debug(ex, "[Migration] Could not protect a legacy credential while merging");
+            else
+                logger.Error(ex,
+                    "[Migration] Failed to merge legacy files into the existing database '{Path}'. Legacy files left untouched; the next launch retries",
+                    dbPath);
 
             // Allow the next in-process call (and the next launch) to retry.
-            lock (MigrationLock)
-            {
-                AttemptedDatabasePaths.Remove(dbPath);
-            }
+            RemoveAttempt(dbKey);
 
             return new MigrationResult(MigrationStatus.Failed, 0, 0, 0);
         }

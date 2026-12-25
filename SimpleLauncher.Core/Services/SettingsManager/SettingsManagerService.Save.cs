@@ -57,6 +57,11 @@ public partial class SettingsManagerService
 
                     await WriteSnapshotAsync(snapshot);
                 }
+                catch (CredentialProtectionException)
+                {
+                    // Already logged at Warning by EncryptString; the save was aborted before
+                    // touching the existing stored credential.
+                }
                 catch (Exception ex) when (_appDataStore.IsExpectedEnvironmentFailure(ex))
                 {
                     // Settings persistence is best-effort and usually fire-and-forget:
@@ -134,6 +139,13 @@ public partial class SettingsManagerService
             xmlBytes = ms.ToArray();
             if (xmlBytes.Length == 0) throw new InvalidOperationException("Generated settings XML is empty.");
         }
+        catch (CredentialProtectionException)
+        {
+            // Already logged at Warning by EncryptString; never overwrite the stored secret.
+            if (_messageBox != null)
+                await _messageBox.ShowAsync(UserDialogRequest.Error("FailedToSaveSettings", "Error"));
+            return;
+        }
         catch (Exception ex)
         {
             // Serialization failures must surface to the user like write failures did
@@ -149,6 +161,7 @@ public partial class SettingsManagerService
         Exception? lastException = null;
         var attempt = 0;
         var attemptedFallback = false;
+        var expectedEnvironmentFailure = false;
 
         while (attempt < maxRetries)
         {
@@ -160,6 +173,7 @@ public partial class SettingsManagerService
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
                 lastException = ex;
+                expectedEnvironmentFailure = true;
                 attempt++;
 
                 // Only migrate to LocalAppData after in-place retries are exhausted; a
@@ -191,11 +205,15 @@ public partial class SettingsManagerService
             catch (Exception ex)
             {
                 lastException = ex;
+                expectedEnvironmentFailure = false;
                 break;
             }
         }
 
-        _logger.Error(lastException, "Error saving settings.xml");
+        if (expectedEnvironmentFailure)
+            _logger.Information(lastException, "Could not save settings.xml (expected environment condition)");
+        else
+            _logger.Error(lastException, "Error saving settings.xml");
         if (_messageBox != null) await _messageBox.ShowAsync(UserDialogRequest.Error("FailedToSaveSettings", "Error"));
     }
 }

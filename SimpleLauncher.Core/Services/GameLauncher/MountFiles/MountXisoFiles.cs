@@ -247,7 +247,13 @@ public class MountXisoFiles : IMountXisoFiles
     {
         try
         {
-            if (!process.HasExited) process.Kill(true);
+            if (!process.HasExited)
+            {
+                process.Kill(true);
+                // Wait for the killed mount tool to release the drive letter/mount point
+                // before a subsequent launch can pick the same resource.
+                process.WaitForExit(5000);
+            }
         }
         catch
         {

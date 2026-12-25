@@ -103,6 +103,36 @@ internal sealed class ViewLoadCoordinator
     }
 
     /// <summary>
+    ///     Starts a superseding operation that does not own the loading overlay but does own a
+    ///     cancellation source, so a newer load can cancel expensive background work (for
+    ///     example the RetroAchievements filter) without touching the shared overlay.
+    /// </summary>
+    /// <returns>A disposable operation lease carrying the generation and cancellation token.</returns>
+    public ViewLoadOperation BeginSupersedingOperation()
+    {
+        var generation = _generation.Next();
+        CancellationTokenSource cts;
+        lock (_overlayLock)
+        {
+            ReleaseSupersededOverlayLocked();
+            cts = new CancellationTokenSource();
+            _activeCts = cts;
+        }
+
+        return new ViewLoadOperation(this, generation, cts);
+    }
+
+    internal void Complete(ViewLoadOperation operation)
+    {
+        lock (_overlayLock)
+        {
+            if (ReferenceEquals(_activeCts, operation.CancellationSource)) _activeCts = null;
+        }
+
+        operation.DisposeCancellationSource();
+    }
+
+    /// <summary>
     ///     Returns true when <paramref name="generation" /> is still the latest view load.
     /// </summary>
     /// <param name="generation">A token returned by <see cref="StartSupersedingOperation" />.</param>
@@ -136,6 +166,50 @@ internal sealed class ViewLoadCoordinator
         var superseded = _overlayCount;
         _overlayCount = 0;
         for (var index = 0; index < superseded; index++) _setLoadingState(false, null);
+    }
+}
+
+/// <summary>
+///     Represents a superseding background operation that owns a cancellation source but not
+///     the loading overlay (see <see cref="ViewLoadCoordinator.BeginSupersedingOperation" />).
+/// </summary>
+internal sealed class ViewLoadOperation : IDisposable
+{
+    private readonly ViewLoadCoordinator _coordinator;
+    private bool _completed;
+
+    internal ViewLoadOperation(ViewLoadCoordinator coordinator, long generation, CancellationTokenSource cts)
+    {
+        _coordinator = coordinator;
+        Generation = generation;
+        CancellationSource = cts;
+    }
+
+    /// <summary>Gets the view-load generation of this operation.</summary>
+    public long Generation { get; }
+
+    /// <summary>Gets the cancellation token cancelled when a newer operation starts.</summary>
+    public CancellationToken Token => CancellationSource.Token;
+
+    /// <summary>
+    ///     Gets whether this operation is still the latest and has not been cancelled or completed.
+    /// </summary>
+    public bool IsCurrent =>
+        !_completed && !Token.IsCancellationRequested && _coordinator.IsCurrent(Generation);
+
+    internal CancellationTokenSource CancellationSource { get; }
+
+    /// <summary>Completes the operation and releases its cancellation source.</summary>
+    public void Dispose()
+    {
+        if (_completed) return;
+        _completed = true;
+        _coordinator.Complete(this);
+    }
+
+    internal void DisposeCancellationSource()
+    {
+        CancellationSource.Dispose();
     }
 }
 

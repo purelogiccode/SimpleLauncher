@@ -117,6 +117,7 @@ internal partial class RetroAchievementsViewModel : ObservableObject
     /// <returns>A task representing the asynchronous operation.</returns>
     public async Task LoadUserProfileAsync(CancellationToken cancellationToken = default)
     {
+        var resetStateOnCancellation = cancellationToken.IsCancellationRequested;
         IsLoading = true;
         NoProfileVisible = false;
         RecentlyPlayedGames = null;
@@ -234,7 +235,10 @@ internal partial class RetroAchievementsViewModel : ObservableObject
         }
         finally
         {
-            IsLoading = false;
+            // A superseded/failed load must not clear the loading state of a newer load.
+            // A token that was already cancelled before the load started (for example a
+            // caller checking a closed view) still leaves the ViewModel in a clean state.
+            if (resetStateOnCancellation || !cancellationToken.IsCancellationRequested) IsLoading = false;
         }
     }
 
@@ -243,6 +247,7 @@ internal partial class RetroAchievementsViewModel : ObservableObject
     /// <returns>A task representing the asynchronous operation.</returns>
     public async Task LoadUnlocksByDateAsync(CancellationToken cancellationToken = default)
     {
+        var resetStateOnCancellation = cancellationToken.IsCancellationRequested;
         IsLoading = true;
         FetchUnlocksEnabled = false;
         NoUnlocksVisible = false;
@@ -314,8 +319,14 @@ internal partial class RetroAchievementsViewModel : ObservableObject
         }
         finally
         {
-            IsLoading = false;
-            FetchUnlocksEnabled = true;
+            // Only the current (non-cancelled) load owns the shared loading/button state;
+            // a superseded load finishing late must not re-enable or clear the new load.
+            // A token cancelled before this load even started still resets the state.
+            if (resetStateOnCancellation || !cancellationToken.IsCancellationRequested)
+            {
+                IsLoading = false;
+                FetchUnlocksEnabled = true;
+            }
         }
     }
 
@@ -354,6 +365,7 @@ internal partial class RetroAchievementsViewModel : ObservableObject
     /// <returns>A task representing the asynchronous operation.</returns>
     public async Task LoadUserProgressAsync(CancellationToken cancellationToken = default)
     {
+        var resetStateOnCancellation = cancellationToken.IsCancellationRequested;
         IsLoading = true;
         NoUserProgressVisible = false;
         UserProgress = null;
@@ -423,7 +435,9 @@ internal partial class RetroAchievementsViewModel : ObservableObject
         }
         finally
         {
-            IsLoading = false;
+            // A superseded/failed load must not clear the loading state of a newer load.
+            // A token that was already cancelled before the load started still resets it.
+            if (resetStateOnCancellation || !cancellationToken.IsCancellationRequested) IsLoading = false;
         }
     }
 

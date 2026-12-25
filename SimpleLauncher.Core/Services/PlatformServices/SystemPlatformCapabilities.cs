@@ -26,5 +26,5 @@ internal sealed class SystemPlatformCapabilities : IPlatformCapabilities
     public bool SupportsFuseMounts => FuseValidation.IsFuseAvailable();
 
     /// <inheritdoc />
-    public bool IsFileSystemCaseInsensitive => OperatingSystem.IsWindows();
+    public bool IsFileSystemCaseInsensitive => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
 }

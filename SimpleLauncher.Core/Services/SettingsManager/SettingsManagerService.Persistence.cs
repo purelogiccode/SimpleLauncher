@@ -79,8 +79,14 @@ public partial class SettingsManagerService
     public void ImportAppSettings(IReadOnlyDictionary<string, string> values)
     {
         ArgumentNullException.ThrowIfNull(values);
+
+        // Merge over the current exported application values so absent keys keep their current
+        // settings instead of falling back to defaults through LoadApplicationSection.
+        var merged = ExportAppSettings();
+        foreach (var (key, value) in values) merged[key] = value;
+
         var app = new XElement("Application",
-            values.Select(static kvp => new XElement(kvp.Key, kvp.Value)));
+            merged.Select(static kvp => new XElement(kvp.Key, kvp.Value)));
         var root = new XElement("Settings", app);
 
         _settingsLock.EnterWriteLock();

@@ -7,6 +7,7 @@ using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.CheckPaths;
 using SimpleLauncher.Core.Services.FrontendImport;
 using SimpleLauncher.Core.Services.SanitizeInputString;
+using SimpleLauncher.Core.Services.UnifiedSettings;
 using ILogger = Serilog.ILogger;
 
 namespace SimpleLauncher.Avalonia.Services.FrontendImport;
@@ -53,6 +54,7 @@ public sealed class FrontendImportResult
 /// </summary>
 internal sealed class FrontendImportService
 {
+    private readonly IAppDataStore _appDataStore;
     private readonly FavoritesManager _favorites;
     private readonly PlayHistoryManager _history;
     private readonly ILogger _logger;
@@ -63,13 +65,21 @@ internal sealed class FrontendImportService
     /// <summary>
     ///     Initializes a new instance of the <see cref="FrontendImportService" /> class.
     /// </summary>
+    /// <param name="readers">Frontend readers available to the service.</param>
+    /// <param name="systemManager">System manager receiving imported systems.</param>
+    /// <param name="writer">System configuration writer.</param>
+    /// <param name="favorites">Favorites manager for imported favorites.</param>
+    /// <param name="history">Play history manager for imported history.</param>
+    /// <param name="logger">Logger for import diagnostics.</param>
+    /// <param name="appDataStore">Optional storage boundary used to classify expected environment failures.</param>
     public FrontendImportService(
         IEnumerable<IFrontendImportReader> readers,
         SystemManagerService systemManager,
         ISystemConfigurationWriterService writer,
         FavoritesManager favorites,
         PlayHistoryManager history,
-        ILogger logger)
+        ILogger logger,
+        IAppDataStore? appDataStore = null)
     {
         _readers = readers.ToList();
         _systemManager = systemManager;
@@ -77,6 +87,7 @@ internal sealed class FrontendImportService
         _favorites = favorites;
         _history = history;
         _logger = logger;
+        _appDataStore = appDataStore ?? new UnifiedSettingsDatabaseStore();
     }
 
     /// <summary>
@@ -171,7 +182,12 @@ internal sealed class FrontendImportService
             }
             catch (Exception ex)
             {
-                _logger.Error(ex, "Failed to save imported system {System}", systemName);
+                if (_appDataStore.IsExpectedEnvironmentFailure(ex) ||
+                    ex.InnerException is System.Xml.XmlException)
+                    _logger.Information(ex, "Could not save imported system {System} (expected environment condition)",
+                        systemName);
+                else
+                    _logger.Error(ex, "Failed to save imported system {System}", systemName);
                 warnings.Add($"Could not save system '{systemName}': {ex.Message}");
                 continue;
             }

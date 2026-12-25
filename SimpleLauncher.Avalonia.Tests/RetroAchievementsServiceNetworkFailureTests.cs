@@ -6,6 +6,7 @@ using Moq;
 using Serilog.Core;
 using Serilog.Events;
 using SimpleLauncher.Avalonia.Services.RetroAchievements;
+using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.RetroAchievements;
 
 namespace SimpleLauncher.Avalonia.Tests;
@@ -107,6 +108,37 @@ public class RetroAchievementsServiceNetworkFailureTests
         Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
     }
 
+    [Fact]
+    public async Task GetGameInfoAndUserProgressAsync_ServerError_IsLoggedAtInformation_NotAsBug()
+    {
+        var sink = new CaptureSink();
+        var logger = new LoggerConfiguration().WriteTo.Sink(sink).CreateLogger();
+        var service = CreateService(new StatusHandler(HttpStatusCode.InternalServerError, "server error"), logger);
+
+        var (progress, achievements) = await service.GetGameInfoAndUserProgressAsync(42, "user", "api-key");
+
+        Assert.Null(progress);
+        Assert.Null(achievements);
+        Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
+        Assert.Contains(sink.Events, static e =>
+            e.Level == LogEventLevel.Information &&
+            e.RenderMessage().Contains("InternalServerError", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task GetGameInfoAndUserProgressAsync_Unauthorized_ThrowsWithoutWarningOrError()
+    {
+        var sink = new CaptureSink();
+        var logger = new LoggerConfiguration().WriteTo.Sink(sink).CreateLogger();
+        var service = CreateService(new StatusHandler(HttpStatusCode.Unauthorized, "unauthorized"), logger);
+
+        await Assert.ThrowsAsync<RaUnauthorizedException>(() =>
+            service.GetGameInfoAndUserProgressAsync(42, "user", "api-key"));
+
+        Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
+        Assert.Contains(sink.Events, static e => e.Level == LogEventLevel.Information);
+    }
+
     private static RetroAchievementsService CreateService(HttpMessageHandler handler, ILogger logger)
     {
         var httpClientFactory = new Mock<IHttpClientFactory>();
@@ -166,6 +198,18 @@ public class RetroAchievementsServiceNetworkFailureTests
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(html, Encoding.UTF8, "text/html")
+            });
+        }
+    }
+
+    private sealed class StatusHandler(HttpStatusCode statusCode, string body) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(new HttpResponseMessage(statusCode)
+            {
+                Content = new StringContent(body, Encoding.UTF8, "text/plain")
             });
         }
     }

@@ -323,6 +323,31 @@ public sealed class UnifiedSettingsDatabaseTests : IDisposable
     }
 
     [Fact]
+    public void SettingsManager_ImportAppSettings_PreservesMissingKeys()
+    {
+        var config = new ConfigurationBuilder().Build();
+        var logger = TestDependencies.Logger();
+        var protector = new WindowsCredentialProtector();
+        var settings = new SettingsManagerService(config, logger.Object, protector);
+        settings.ThumbnailSize = 300;
+        settings.BaseTheme = "Light";
+        settings.Language = "fr";
+        settings.RaUsername = "player1";
+        settings.RaApiKey = "secret-key";
+
+        settings.ImportAppSettings(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Language"] = "de"
+        });
+
+        Assert.Equal(300, settings.ThumbnailSize);
+        Assert.Equal("Light", settings.BaseTheme);
+        Assert.Equal("de", settings.Language);
+        Assert.Equal("player1", settings.RaUsername);
+        Assert.Equal("secret-key", settings.RaApiKey);
+    }
+
+    [Fact]
     public void SettingsManager_ExportImport_RoundTrip()
     {
         var config = new ConfigurationBuilder().Build();

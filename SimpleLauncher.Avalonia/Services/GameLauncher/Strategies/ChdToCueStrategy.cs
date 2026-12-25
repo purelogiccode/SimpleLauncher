@@ -68,7 +68,8 @@ internal class ChdToCueStrategy : ILaunchStrategy
         string? cuePath;
         try
         {
-            cuePath = await _discConverter.ConvertChdToCueBinAsync(context.ResolvedFilePath);
+            cuePath = await _discConverter.ConvertChdToCueBinAsync(context.ResolvedFilePath,
+                context.CancellationToken);
         }
         finally
         {

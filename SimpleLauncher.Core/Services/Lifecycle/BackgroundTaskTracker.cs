@@ -22,6 +22,12 @@ public sealed class BackgroundTaskTracker : IDisposable
     }
 
     /// <summary>
+    ///     Gets the cancellation token that is cancelled when shutdown begins. Long-running
+    ///     UI-affine startup work can observe this token without being moved off the UI thread.
+    /// </summary>
+    public CancellationToken ShutdownToken => _cts.Token;
+
+    /// <summary>
     ///     Schedules an asynchronous operation on the thread pool and tracks it for shutdown.
     ///     Calls after disposal are ignored.
     /// </summary>

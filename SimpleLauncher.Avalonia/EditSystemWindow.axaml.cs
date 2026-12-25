@@ -42,6 +42,12 @@ internal partial class EditSystemWindow : Window
 
     private List<SystemManagerConfig> _systems = [];
 
+    /// <summary>
+    ///     Gets whether a system configuration was saved or deleted in this dialog. Used by the
+    ///     caller to skip an expensive reload when the user simply cancelled/closed the editor.
+    /// </summary>
+    public bool ConfigurationChanged { get; private set; }
+
     public EditSystemWindow(
         PlaySoundEffects playSoundEffects,
         IConfiguration configuration,

@@ -26,6 +26,7 @@ internal partial class FavoritesManager
     private static readonly DataFileLocation FileLocation = new("favorites.dat");
     [IgnoreMember] private IAppDataStore _appDataStore = new UnifiedSettingsDatabaseStore();
     [IgnoreMember] private ILogger? _logger;
+    [IgnoreMember] private bool _databaseUnavailable;
 
     [Key(0)] public ObservableCollection<Favorite> FavoriteList { get; set; } = [];
 
@@ -80,6 +81,7 @@ internal partial class FavoritesManager
     {
         var store = appDataStore ?? new UnifiedSettingsDatabaseStore();
         var databaseLoadFailed = false;
+        var databaseUnavailable = false;
 
         if (store.IsValidDatabase())
         {
@@ -87,14 +89,24 @@ internal partial class FavoritesManager
             {
                 return LoadFromDatabase(logErrors, store);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (store.IsExpectedEnvironmentFailure(ex))
             {
                 // Expected environment condition (lock, I/O, corruption). Information level,
                 // preserve a copy, and do NOT seed defaults below: that save would DELETE the
                 // user's favorites table because the read (not the data) failed.
                 databaseLoadFailed = true;
+                databaseUnavailable = true;
                 logErrors?.Information(ex,
                     "Error loading favorites from the unified database; keeping the database untouched");
+                store.TryPreserveUnreadableDatabase(logErrors);
+            }
+            catch (Exception ex)
+            {
+                // A bug while reading a valid database must surface and must not fall back to
+                // stale legacy files that could later overwrite the real database.
+                databaseLoadFailed = true;
+                databaseUnavailable = true;
+                logErrors?.Error(ex, "Unexpected error loading favorites from the unified database");
                 store.TryPreserveUnreadableDatabase(logErrors);
             }
         }
@@ -123,7 +135,7 @@ internal partial class FavoritesManager
             }
         }
 
-        if (File.Exists(DatFilePath))
+        if (!databaseLoadFailed && File.Exists(DatFilePath))
         {
             try
             {
@@ -144,7 +156,12 @@ internal partial class FavoritesManager
             }
         }
 
-        var newManager = new FavoritesManager { _logger = logErrors, _appDataStore = store };
+        var newManager = new FavoritesManager
+        {
+            _logger = logErrors,
+            _appDataStore = store,
+            _databaseUnavailable = databaseUnavailable
+        };
         // Never seed defaults over a database that exists but could not be read: the
         // in-memory empty list is used for this session, the file stays intact (a copy was
         // preserved above).
@@ -166,6 +183,12 @@ internal partial class FavoritesManager
     /// </summary>
     private void SaveFavoritesSync()
     {
+        if (_databaseUnavailable)
+        {
+            _logger?.Debug("Skipping favorites save: the unified database was unreadable at startup");
+            return;
+        }
+
         if (_appDataStore.DatabaseFileExists())
         {
             try
@@ -205,6 +228,7 @@ internal partial class FavoritesManager
         Exception? lastException = null;
         var attempt = 0;
         var attemptedFallback = false;
+        var expectedEnvironmentFailure = false;
 
         while (attempt < maxRetries)
         {
@@ -216,6 +240,7 @@ internal partial class FavoritesManager
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
                 lastException = ex;
+                expectedEnvironmentFailure = true;
                 attempt++;
 
                 // Only fall back to LocalAppData after in-place retries are exhausted so a
@@ -239,11 +264,15 @@ internal partial class FavoritesManager
             catch (Exception ex)
             {
                 lastException = ex;
+                expectedEnvironmentFailure = false;
                 break;
             }
         }
 
-        _logger?.Error(lastException, "Error saving favorites.dat");
+        if (expectedEnvironmentFailure)
+            _logger?.Information(lastException, "Could not save favorites.dat (expected environment condition)");
+        else
+            _logger?.Error(lastException, "Error saving favorites.dat");
     }
 
     /// <summary>
@@ -253,6 +282,12 @@ internal partial class FavoritesManager
     /// </summary>
     public async Task SaveFavoritesAsync()
     {
+        if (_databaseUnavailable)
+        {
+            _logger?.Debug("Skipping favorites save: the unified database was unreadable at startup");
+            return;
+        }
+
         if (_appDataStore.DatabaseFileExists())
         {
             try
@@ -292,6 +327,7 @@ internal partial class FavoritesManager
         Exception? lastException = null;
         var attempt = 0;
         var attemptedFallback = false;
+        var expectedEnvironmentFailure = false;
 
         while (attempt < maxRetries)
         {
@@ -303,6 +339,7 @@ internal partial class FavoritesManager
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
                 lastException = ex;
+                expectedEnvironmentFailure = true;
                 attempt++;
 
                 // Only fall back to LocalAppData after in-place retries are exhausted so a
@@ -326,11 +363,15 @@ internal partial class FavoritesManager
             catch (Exception ex)
             {
                 lastException = ex;
+                expectedEnvironmentFailure = false;
                 break;
             }
         }
 
-        _logger?.Error(lastException, "Error saving favorites.dat");
+        if (expectedEnvironmentFailure)
+            _logger?.Information(lastException, "Could not save favorites.dat (expected environment condition)");
+        else
+            _logger?.Error(lastException, "Error saving favorites.dat");
     }
 
     private byte[] SerializeSnapshot(List<Favorite> sortedSnapshot)

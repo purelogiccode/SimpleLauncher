@@ -342,13 +342,13 @@ internal partial class RetroAchievementsWindow : Window
             // launcher instead of assuming Windows shell-execute.
             if (!await ExternalLinkHelper.TryOpenUrlAsync(url, GetTopLevel(this)))
             {
-                _logger.Error("Unable to open URL: invalid or unreachable URL");
+                _logger.Information("Unable to open URL: invalid or unreachable URL");
                 await _messageBox.ShowAsync(UserDialogRequest.Error("Unabletoopenthelink", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
             }
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, $"Error opening URL: {url}");
+            _logger.Information(ex, $"Error opening URL: {url}");
             await _messageBox.ShowAsync(UserDialogRequest.Error("Unabletoopenthelink", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
     }

@@ -1,4 +1,7 @@
+using System.Security.Cryptography;
 using Microsoft.Extensions.Configuration;
+using Moq;
+using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Services.SettingsManager;
 using SimpleLauncher.Core.Services.UnifiedSettings;
 
@@ -39,6 +42,72 @@ public sealed class SettingsManagerSaveFailureTests : IDisposable
             settings.ThumbnailSize = 300;
 
             await settings.SaveAsync(); // must complete without throwing
+        }
+        finally
+        {
+            UnifiedTestDatabase.ClearRedirect();
+        }
+    }
+
+    [Fact]
+    public async Task SaveAsync_WhenCredentialProtectionFails_AbortsWithoutOverwritingStoredSecret()
+    {
+        var settingsXmlPath = Path.Combine(_testDirectory, "settings.xml");
+        SettingsManagerService.SettingsFilePathOverride = settingsXmlPath;
+        File.WriteAllText(settingsXmlPath,
+            "<Settings><Application><RaApiKey>OLD-STORED-KEY</RaApiKey></Application></Settings>");
+
+        var logger = new Mock<ILogger>();
+        var protector = new Mock<ICredentialProtector>();
+        protector.Setup(p => p.Protect(It.IsAny<string>()))
+            .Throws(new CryptographicException("credential protection unavailable"));
+
+        try
+        {
+            using var settings = new SettingsManagerService(_configuration, logger.Object, protector.Object);
+            settings.RaApiKey = "NEW-PLAINTEXT-KEY";
+            settings.ThumbnailSize = 300;
+
+            await settings.SaveAsync();
+
+            var saved = await File.ReadAllTextAsync(settingsXmlPath);
+            Assert.Contains("<RaApiKey>OLD-STORED-KEY</RaApiKey>", saved, StringComparison.Ordinal);
+            Assert.DoesNotContain("NEW-PLAINTEXT-KEY", saved, StringComparison.Ordinal);
+            Assert.DoesNotContain("<ThumbnailSize>300</ThumbnailSize>", saved, StringComparison.Ordinal);
+            logger.Verify(l => l.Warning(It.IsAny<Exception>(), It.IsAny<string>()), Times.Once);
+            logger.Verify(l => l.Error(It.IsAny<Exception>(), It.IsAny<string>()), Times.Never);
+        }
+        finally
+        {
+            SettingsManagerService.SettingsFilePathOverride = null;
+        }
+    }
+
+    [Fact]
+    public async Task SaveAsync_DatabaseCredentialProtectionFails_LeavesExistingStoredCredentialUntouched()
+    {
+        var dbPath = Path.Combine(_testDirectory, "settings.dat");
+        UnifiedSettingsDatabase.DatabasePathOverride = dbPath;
+        UnifiedSettingsDatabase.EnsureCreated(dbPath);
+        UnifiedSettingsDatabase.SetAppSetting("RaApiKey", "OLD-STORED-KEY", dbPath);
+
+        var logger = new Mock<ILogger>();
+        var protector = new Mock<ICredentialProtector>();
+        protector.Setup(p => p.Protect(It.IsAny<string>()))
+            .Throws(new CryptographicException("credential protection unavailable"));
+
+        try
+        {
+            using var settings = new SettingsManagerService(_configuration, logger.Object, protector.Object,
+                useUnifiedDatabase: true);
+            settings.RaApiKey = "NEW-PLAINTEXT-KEY";
+            settings.ThumbnailSize = 300;
+
+            await settings.SaveAsync();
+
+            Assert.Equal("OLD-STORED-KEY", UnifiedSettingsDatabase.GetAppSetting("RaApiKey", dbPath));
+            logger.Verify(l => l.Warning(It.IsAny<Exception>(), It.IsAny<string>()), Times.Once);
+            logger.Verify(l => l.Error(It.IsAny<Exception>(), It.IsAny<string>()), Times.Never);
         }
         finally
         {

@@ -519,6 +519,31 @@ public class AvaloniaCheckForUpdatesServiceTests : IDisposable
         messageBox.Verify(m => m.ShowAsync(UserDialogRequest.Error("Anerroroccurredwhilecheckingforupdates", "Error", additionalMessageKeys: new[] { "Theerrorwasreportedtothedeveloper" })), Times.Once);
     }
 
+    [Fact]
+    public async Task ManualCheck_MalformedGitHubMetadata_IsLoggedAtInformationNotAsBug()
+    {
+        var httpClient = new HttpClient(new FakeMessageHandler(_ =>
+            Text("<html>captive portal / rate limit page</html>")));
+        var httpClientFactory = new Mock<IHttpClientFactory>();
+        httpClientFactory.Setup(f => f.CreateClient(It.IsAny<string>())).Returns(httpClient);
+        var messageBox = new Mock<IUserDialogService>();
+        var logger = new Mock<ILogger>();
+        var lifetime = new Mock<IApplicationLifetime>();
+        Directory.CreateDirectory(_updaterDir);
+
+        var service = new AvaloniaCheckForUpdatesService(httpClientFactory.Object, messageBox.Object,
+            logger.Object, lifetime.Object, _updaterDir, TestEnvironment.ConfigurationFromJson("{}"),
+            new Mock<IExternalLinkService>().Object);
+
+        await service.ManualCheckForUpdatesAsync(null);
+
+        logger.Verify(l => l.Error(It.IsAny<Exception>(), It.IsAny<string>()), Times.Never);
+        logger.Verify(l => l.Error(It.IsAny<string>()), Times.Never);
+        logger.Verify(l => l.Warning(It.IsAny<Exception>(), It.IsAny<string>()), Times.Never);
+        logger.Verify(l => l.Warning(It.IsAny<string>()), Times.Never);
+        logger.Verify(l => l.Information(It.IsAny<Exception>(), It.IsAny<string>()), Times.AtLeastOnce);
+    }
+
     private sealed class FakeMessageHandler : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, HttpResponseMessage> _responder;

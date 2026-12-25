@@ -60,7 +60,7 @@ internal partial class GitHubService
     ///     secondary-server fallback URL for the same asset (null when the fallback was already used).
     /// </returns>
     /// <exception cref="HttpRequestException">Thrown when both GitHub and fallback requests fail.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the release data is invalid or the asset is not found.</exception>
+    /// <exception cref="InvalidUpdateMetadataException">Thrown when the release data is invalid or the asset is not found.</exception>
     /// <exception cref="OperationCanceledException">Thrown when the operation is cancelled.</exception>
     public async Task<(string version, string assetUrl, string? fallbackAssetUrl)> GetLatestReleaseAssetUrlAsync(
         CancellationToken cancellationToken = default)
@@ -202,7 +202,7 @@ internal partial class GitHubService
     /// <param name="cancellationToken">Token to cancel the operation.</param>
     /// <returns>A tuple containing the normalized version string and the asset download URL.</returns>
     /// <exception cref="HttpRequestException">Thrown when the request fails.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the version file is invalid.</exception>
+    /// <exception cref="InvalidUpdateMetadataException">Thrown when the version file is invalid.</exception>
     /// <exception cref="OperationCanceledException">Thrown when the operation is cancelled.</exception>
     private async Task<(string version, string assetUrl, string? fallbackAssetUrl)> GetFallbackReleaseAsync(
         CancellationToken cancellationToken = default)
@@ -227,13 +227,13 @@ internal partial class GitHubService
             // Remove "release" prefix if present
             var rawVersionString = ExtractVersionFromTag(versionText);
             if (string.IsNullOrEmpty(rawVersionString))
-                throw new InvalidOperationException($"Invalid version format in version.txt: '{versionText}'");
+                throw new InvalidUpdateMetadataException($"Invalid version format in version.txt: '{versionText}'");
 
             // Validate that version has at least major.minor format
             var versionParts = rawVersionString.Split('.');
             if (versionParts.Length < 2)
             {
-                throw new InvalidOperationException(
+                throw new InvalidUpdateMetadataException(
                     $"Invalid version format: '{rawVersionString}'. Version must have at least major.minor components.");
             }
 
@@ -294,4 +294,30 @@ internal partial class GitHubService
 
     [GeneratedRegex(@"(\d+(\.\d+){1,3})", RegexOptions.None | RegexOptions.ExplicitCapture, 1000)]
     private static partial Regex VersionRegex();
+}
+
+/// <summary>
+///     The release metadata served by GitHub or the secondary server was missing, malformed, or
+///     described a version that could not be parsed. This is an expected external-service
+///     condition, not an application bug.
+/// </summary>
+internal sealed class InvalidUpdateMetadataException : Exception
+{
+    /// <summary>Initializes a new instance of the <see cref="InvalidUpdateMetadataException" /> class.</summary>
+    public InvalidUpdateMetadataException()
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="InvalidUpdateMetadataException" /> class.</summary>
+    /// <param name="message">The diagnostic message describing the invalid metadata.</param>
+    public InvalidUpdateMetadataException(string message) : base(message)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="InvalidUpdateMetadataException" /> class.</summary>
+    /// <param name="message">The diagnostic message describing the invalid metadata.</param>
+    /// <param name="innerException">The exception that caused the metadata failure.</param>
+    public InvalidUpdateMetadataException(string message, Exception innerException) : base(message, innerException)
+    {
+    }
 }

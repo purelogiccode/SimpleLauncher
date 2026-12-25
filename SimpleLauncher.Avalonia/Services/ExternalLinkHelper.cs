@@ -73,8 +73,8 @@ internal static class ExternalLinkHelper
         {
             try
             {
-                await launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(folderPath));
-                return true;
+                if (await launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(folderPath)))
+                    return true;
             }
             catch
             {

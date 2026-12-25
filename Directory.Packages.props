@@ -10,7 +10,7 @@
     <PackageVersion Include="Avalonia.Headless" Version="12.2.2" />
     <PackageVersion Include="Avalonia.Labs.Panels" Version="12.2.0" />
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.2" />
-    <PackageVersion Include="CHDSharp" Version="1.7.9" />
+    <PackageVersion Include="CHDSharp" Version="1.7.10" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="Hexa.NET.SDL2" Version="1.2.17" />
     <PackageVersion Include="InputSimulatorCore" Version="1.0.5" />

@@ -32,7 +32,7 @@ public class EmulatorErrorDialogCoordinatorTests
     }
 
     [Fact]
-    public async Task GeolithCompressedFilesWarning_LinkOpenFails_LogsErrorAndShowsFailureDialog()
+    public async Task GeolithCompressedFilesWarning_LinkOpenFails_LogsInformationAndShowsFailureDialog()
     {
         var dialogs = TestDependencies.MessageBox();
         dialogs.Setup(d => d.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(MessageBoxResult.Yes);
@@ -42,7 +42,8 @@ public class EmulatorErrorDialogCoordinatorTests
 
         await dialogs.Object.GeolithCompressedFilesWarningAsync(links.Object, logger.Object);
 
-        logger.Verify(l => l.Error(It.IsAny<string>()), Times.Once);
+        logger.Verify(l => l.Information("Could not open browser"), Times.Once);
+        logger.Verify(l => l.Error(It.IsAny<string>()), Times.Never);
         dialogs.Verify(d => d.ShowAsync(It.Is<UserDialogRequest>(r =>
             r.Title.Resolve(static key => key) == "Error" &&
             r.ResolveMessage(static key => key) ==

@@ -80,16 +80,25 @@ public class MountIsoFiles : IMountIsoFiles
 
         // Register cleanup before attempting the mount: Mount-DiskImage can succeed and
         // still leave us without a parsed drive letter (or time out/cancel mid-command),
-        // so the ISO must always be dismounted on every exit path.
+        // so the ISO must always be dismounted on every exit path that may have mounted it.
         resources.Add("mounted ISO", () =>
-            ReleaseMountedIsoAsync(resolvedIsoFilePath, mountState.MountPath, logErrors, messageBox));
+        {
+            if (!mountState.MountPossible)
+            {
+                _logger.Debug(
+                    $"[MountIsoFiles] Skipping ISO dismount cleanup: the mount command did not start for {resolvedIsoFilePath}.");
+                return ValueTask.CompletedTask;
+            }
+
+            return ReleaseMountedIsoAsync(resolvedIsoFilePath, mountState.MountPath, logErrors, messageBox);
+        });
 
         try
         {
             // 1. Mount ISO and get drive letter
             var mountedDriveLetter =
                 await ExecutePowerShellMountCommandAsync(resolvedIsoFilePath, logErrors, messageBox,
-                    cancellationToken);
+                    possible => mountState.MountPossible = possible, cancellationToken);
 
             if (string.IsNullOrEmpty(mountedDriveLetter))
             {
@@ -245,13 +254,27 @@ public class MountIsoFiles : IMountIsoFiles
     /// <param name="messageBox">The message box service for user notifications.</param>
     /// <param name="cancellationToken">Token to cancel the wait for the mount command.</param>
     /// <returns>The drive letter assigned to the mounted ISO, or null if mounting failed.</returns>
-    public async Task<string?> ExecutePowerShellMountCommandAsync(string isoPath, ILogger logErrors,
+    public Task<string?> ExecutePowerShellMountCommandAsync(string isoPath, ILogger logErrors,
         IUserDialogService messageBox, CancellationToken cancellationToken = default)
     {
+        return ExecutePowerShellMountCommandAsync(isoPath, logErrors, messageBox, null, cancellationToken);
+    }
+
+    /// <summary>
+    ///     Internal overload that reports whether the PowerShell mount command actually started
+    ///     and may have left a disk image mounted. A command rejected before it can run (for
+    ///     example a restricted execution policy or a failed process start) must not trigger a
+    ///     dismount command that could remove a pre-existing user mount.
+    /// </summary>
+    internal async Task<string?> ExecutePowerShellMountCommandAsync(string isoPath, ILogger logErrors,
+        IUserDialogService messageBox, Action<bool>? onMountPossible, CancellationToken cancellationToken = default)
+    {
         cancellationToken.ThrowIfCancellationRequested();
+        const string mountCompletedMarker = "SIMPLELAUNCHER_MOUNT_SUCCEEDED";
         var escapedIsoPath = isoPath.Replace("'", "''"); // Escape single quotes for PowerShell
         var command = $"$isoPath = '{escapedIsoPath}'; " +
                       "$diskImage = Mount-DiskImage -ImagePath $isoPath -PassThru -ErrorAction Stop; " +
+                      $"Write-Output '{mountCompletedMarker}'; " +
                       "$driveLetter = ($diskImage | Get-Volume | Where-Object { $_.DriveLetter -ne $null -and $_.DriveType -eq 'CD-ROM' } | Select-Object -First 1).DriveLetter; " +
                       "if (-not $driveLetter) { throw 'Failed to get drive letter for mounted ISO. Ensure the ISO is valid and contains a recognized file system.' } " +
                       "Write-Output $driveLetter";
@@ -284,45 +307,58 @@ public class MountIsoFiles : IMountIsoFiles
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30)); // 30-second timeout
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cts.Token, cancellationToken);
+        onMountPossible?.Invoke(false);
 
         try
         {
-            process.Start();
+            if (!process.Start())
+                throw new InvalidOperationException("Failed to start the PowerShell mount command.");
+            onMountPossible?.Invoke(true);
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
             await process.WaitForExitAsync(linkedCts.Token);
 
+            var rawOutput = outputBuilder.ToString().Trim();
+            var mountCompleted = rawOutput.Contains(mountCompletedMarker, StringComparison.Ordinal);
             var errors = errorBuilder.ToString().Trim();
             if (process.ExitCode != 0 || !string.IsNullOrEmpty(errors))
             {
                 // Check for execution policy restrictions
                 if (IsExecutionPolicyRestricted(errors))
                 {
+                    onMountPossible?.Invoke(false);
                     await messageBox.ShowAsync(UnableToMountIsoRequest);
 
                     return null;
                 }
 
+                if (!mountCompleted) onMountPossible?.Invoke(false);
+
                 // Notify developer
                 var errorMessage =
-                    $"PowerShell command to mount ISO failed. Exit Code: {process.ExitCode}.\nPath: {isoPath}\nErrors: {errors}\nOutput: {outputBuilder}";
+                    $"PowerShell command to mount ISO failed. Exit Code: {process.ExitCode}.\nPath: {isoPath}\nErrors: {errors}\nOutput: {rawOutput}";
                 _logger.Debug($"[MountIsoFiles] Error: {errorMessage}");
                 logErrors.Warning(errorMessage);
 
                 return null;
             }
 
-            var driveLetter = outputBuilder.ToString().Trim();
-            if (driveLetter.Length == 1 && char.IsLetter(driveLetter[0]))
+            // The marker is emitted only after Mount-DiskImage returned successfully; the
+            // final non-empty line is the drive letter. Ignore any preceding marker lines.
+            var driveLetter = rawOutput.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                .LastOrDefault()?.Trim() ?? "";
+            if (mountCompleted && driveLetter.Length == 1 && char.IsLetter(driveLetter[0]))
             {
                 _logger.Debug(
                     $"[MountIsoFiles] Successfully mounted ISO {isoPath} and retrieved drive letter: {driveLetter}");
                 return driveLetter.ToUpperInvariant();
             }
 
+            if (!mountCompleted) onMountPossible?.Invoke(false);
+
             // Notify developer
             var failureMessage =
-                $"Failed to parse drive letter from PowerShell output for ISO {isoPath}. Output: '{driveLetter}'\nErrors: {errors}";
+                $"Failed to parse drive letter from PowerShell output for ISO {isoPath}. Output: '{rawOutput}'\nErrors: {errors}";
             _logger.Debug($"[MountIsoFiles] Error: {failureMessage}");
             logErrors.Warning(failureMessage);
 
@@ -337,7 +373,11 @@ public class MountIsoFiles : IMountIsoFiles
         {
             // Check if the error output contains execution policy restrictions
             var errorOutput = errorBuilder.ToString().Trim();
-            if (IsExecutionPolicyRestricted(errorOutput)) await messageBox.ShowAsync(UnableToMountIsoRequest);
+            if (IsExecutionPolicyRestricted(errorOutput))
+            {
+                onMountPossible?.Invoke(false);
+                await messageBox.ShowAsync(UnableToMountIsoRequest);
+            }
 
             // Notify developer
             var timeoutMessage = $"PowerShell mount command timed out (30s) for ISO {isoPath}.";
@@ -362,7 +402,11 @@ public class MountIsoFiles : IMountIsoFiles
         catch (Exception ex)
         {
             // Check if the exception message indicates execution policy restrictions
-            if (IsExecutionPolicyRestricted(ex.Message)) await messageBox.ShowAsync(UnableToMountIsoRequest);
+            if (IsExecutionPolicyRestricted(ex.Message))
+            {
+                onMountPossible?.Invoke(false);
+                await messageBox.ShowAsync(UnableToMountIsoRequest);
+            }
 
             // Notify developer
             var errorMessage =
@@ -511,5 +555,6 @@ public class MountIsoFiles : IMountIsoFiles
     private sealed class IsoMountState
     {
         public string? MountPath { get; set; }
+        public bool MountPossible { get; set; }
     }
 }

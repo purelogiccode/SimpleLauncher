@@ -255,6 +255,7 @@ internal partial class EditSystemWindow
                 StatusTextBlock.Text = _localization.GetString("Savingsystem", "Saving system...");
 
                 await _writer.SaveSystemAsync(systemToSave, originalSystemNameToUse);
+                ConfigurationChanged = true;
                 _systemManager.InvalidateCache();
 
                 await LoadSystemsAsync();
@@ -302,9 +303,12 @@ internal partial class EditSystemWindow
 
                 _originalSystemName = systemNameText;
             }
-            catch (InvalidOperationException ex)
+            catch (Exception ex) when (ex is InvalidOperationException ||
+                                       _appDataStore.IsExpectedEnvironmentFailure(ex))
             {
-                await _messageBox.ShowAsync(UserDialogRequest.Error(UserDialogText.Localized("FailedToSaveSystem"), UserDialogText.Localized("Error"), additionalMessageParts: [UserDialogText.Localized("CheckFilePermissions"), UserDialogText.Concat(UserDialogText.Localized("ErrorDetails"), UserDialogText.Literal(" " + (ex.InnerException?.Message ?? "Unknown error")))]));
+                if (_appDataStore.IsExpectedEnvironmentFailure(ex))
+                    _logger.Information(ex, "Could not save system configuration (expected environment condition)");
+                await _messageBox.ShowAsync(UserDialogRequest.Error(UserDialogText.Localized("FailedToSaveSystem"), UserDialogText.Localized("Error"), additionalMessageParts: [UserDialogText.Localized("CheckFilePermissions"), UserDialogText.Concat(UserDialogText.Localized("ErrorDetails"), UserDialogText.Literal(" " + (ex.InnerException?.Message ?? ex.Message)))]));
             }
             catch (Exception ex)
             {

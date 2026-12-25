@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Reflection;
@@ -16,10 +15,6 @@ internal static class ApplicationStats
 
     private const string ApiKeyEncoded =
         "YUdwb04zbDFOblExTm5SNWNqVTBNRzg1ZFRnM05qYzJOelp5TlRZM05EVXpORFExTXpJek5USTJOR00zTldJMmREZG5aMmRvWjJjM05uUnlaalUyTkdVPQ==";
-
-    // HTTP 418 ("I'm a teapot"), returned by some hosting/WAF layers when a request is blocked.
-    // The value has no HttpStatusCode member.
-    private const HttpStatusCode BlockedByHosting = (HttpStatusCode)418;
 
     private static readonly string ApiKey = DecodeApiKey();
 
@@ -67,17 +62,10 @@ internal static class ApplicationStats
 
             if (!response.IsSuccessStatusCode)
             {
-                if (response.StatusCode is HttpStatusCode.TooManyRequests or BlockedByHosting)
-                {
-                    // Expected condition (rate limit or hosting/WAF block): not a bug, keep it
-                    // out of the bug report service.
-                    Log.Information("ApplicationStats API returned non-success status: {StatusCode}",
-                        response.StatusCode);
-                }
-                else
-                {
-                    Log.Warning("ApplicationStats API returned non-success status: {StatusCode}", response.StatusCode);
-                }
+                // Fire-and-forget telemetry: any non-success status (rate limit, hosting/WAF
+                // block, maintenance 5xx) is an expected external condition, not a bug.
+                Log.Information("ApplicationStats API returned non-success status: {StatusCode}",
+                    response.StatusCode);
             }
         }
         catch (OperationCanceledException)
@@ -87,11 +75,11 @@ internal static class ApplicationStats
         catch (Exception ex)
         {
             // DNS/connection failures are expected network conditions (offline, DNS down,
-            // TLS errors) — log at Information, not as a bug.
+            // TLS errors) - log at Information, not as a bug. Unexpected exceptions are errors.
             if (ex is HttpRequestException or SocketException)
                 Log.Information(ex, "ApplicationStats API call failed");
             else
-                Log.Warning(ex, "ApplicationStats API call failed");
+                Log.Error(ex, "ApplicationStats API call failed");
         }
     }
 }

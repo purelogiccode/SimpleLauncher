@@ -261,16 +261,23 @@ internal sealed class ZipExtractedArchiveLauncher
         emulatorProcess.StartInfo = psiEmulator;
 
         // Both pipes are redirected, so they must be drained: a full pipe would
-        // block the child and WaitForExitAsync would never complete.
+        // block the child and WaitForExitAsync would never complete. The event handlers
+        // run on thread-pool threads while the buffers are read after exit, so every
+        // access is serialized through outputLock (StringBuilder is not thread-safe).
+        var outputLock = new Lock();
         var outputBuilder = new StringBuilder();
         var errorBuilder = new StringBuilder();
         emulatorProcess.OutputDataReceived += (_, args) =>
         {
-            if (!string.IsNullOrEmpty(args.Data)) outputBuilder.AppendLine(args.Data);
+            if (!string.IsNullOrEmpty(args.Data))
+                lock (outputLock)
+                    outputBuilder.AppendLine(args.Data);
         };
         emulatorProcess.ErrorDataReceived += (_, args) =>
         {
-            if (!string.IsNullOrEmpty(args.Data)) errorBuilder.AppendLine(args.Data);
+            if (!string.IsNullOrEmpty(args.Data))
+                lock (outputLock)
+                    errorBuilder.AppendLine(args.Data);
         };
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -280,12 +287,37 @@ internal sealed class ZipExtractedArchiveLauncher
         gameLauncher?.ReportGameLaunchStarted();
         emulatorProcess.BeginOutputReadLine();
         emulatorProcess.BeginErrorReadLine();
-        await emulatorProcess.WaitForExitAsync();
-        _logger.Debug($"[MountZipFiles] ScummVM process has exited with code: {emulatorProcess.ExitCode}.");
-        if (outputBuilder.Length > 0 || errorBuilder.Length > 0)
+        try
         {
-            _logger.Debug(
-                $"[MountZipFiles] ScummVM output: {outputBuilder} {errorBuilder}");
+            await emulatorProcess.WaitForExitAsync(cancellationToken);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                if (!emulatorProcess.HasExited)
+                {
+                    emulatorProcess.Kill(true);
+                    emulatorProcess.WaitForExit(5000);
+                }
+            }
+            catch
+            {
+                // Best effort during shutdown/cancellation.
+            }
+
+            throw;
+        }
+
+        _logger.Debug($"[MountZipFiles] ScummVM process has exited with code: {emulatorProcess.ExitCode}.");
+        string? scummVmOutput = null;
+        lock (outputLock)
+        {
+            if (outputBuilder.Length > 0 || errorBuilder.Length > 0)
+                scummVmOutput = $"{outputBuilder} {errorBuilder}";
+        }
+
+        if (scummVmOutput is not null)
+            _logger.Debug($"[MountZipFiles] ScummVM output: {scummVmOutput}");
     }
 }

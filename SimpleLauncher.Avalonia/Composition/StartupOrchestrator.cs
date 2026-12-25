@@ -271,6 +271,10 @@ internal sealed class StartupOrchestrator
     /// </summary>
     private async Task RunStartupTasksAsync(AvaloniaApplicationLifecycleService lifecycle)
     {
+        var backgroundTasks = _services.GetRequiredService<BackgroundTaskTracker>();
+        var shutdownToken = backgroundTasks.ShutdownToken;
+        if (shutdownToken.IsCancellationRequested) return;
+
         try
         {
             // Migrate legacy play-history entries (filename → full path) before the
@@ -283,6 +287,8 @@ internal sealed class StartupOrchestrator
             _logger.Error(ex, "Failed to migrate play history on startup");
         }
 
+        if (shutdownToken.IsCancellationRequested) return;
+
         try
         {
             await lifecycle.RunStartupInitializationAsync();
@@ -292,9 +298,11 @@ internal sealed class StartupOrchestrator
             _logger.Error(ex, "Failed to run the startup initialization tasks");
         }
 
-        var backgroundTasks = _services.GetRequiredService<BackgroundTaskTracker>();
-        backgroundTasks.Run("Usage stats reporting", async _ =>
+        if (shutdownToken.IsCancellationRequested) return;
+
+        backgroundTasks.Run("Usage stats reporting", async token =>
         {
+            if (token.IsCancellationRequested) return;
             try
             {
                 await lifecycle.ReportUsageAsync();
@@ -306,8 +314,9 @@ internal sealed class StartupOrchestrator
         });
 
         // Call ApplicationStats API on startup (WPF parity)
-        backgroundTasks.Run("ApplicationStats startup call", async _ =>
+        backgroundTasks.Run("ApplicationStats startup call", async token =>
         {
+            if (token.IsCancellationRequested) return;
             try
             {
                 var configuration = _services.GetRequiredService<IConfiguration>();
@@ -321,6 +330,8 @@ internal sealed class StartupOrchestrator
             }
         });
 
+        if (shutdownToken.IsCancellationRequested) return;
+
         // Await on the UI thread (WPF parity): the check's continuations must stay on the
         // dispatcher, because when an update exists the service shows the confirmation
         // dialog, the update log window, and finally shuts the application down. Running
@@ -329,7 +340,11 @@ internal sealed class StartupOrchestrator
         // block startup.
         try
         {
-            await lifecycle.SilentCheckForUpdatesAsync();
+            await lifecycle.SilentCheckForUpdatesAsync(shutdownToken);
+        }
+        catch (OperationCanceledException) when (shutdownToken.IsCancellationRequested)
+        {
+            // Application shutdown canceled the UI-affine startup sequence.
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or TimeoutException)
         {

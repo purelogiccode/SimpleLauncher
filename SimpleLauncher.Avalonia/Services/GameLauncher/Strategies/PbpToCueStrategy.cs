@@ -67,7 +67,8 @@ internal class PbpToCueStrategy : ILaunchStrategy
         string? cuePath;
         try
         {
-            cuePath = await _discConverter.ConvertPbpToCueBinAsync(context.ResolvedFilePath);
+            cuePath = await _discConverter.ConvertPbpToCueBinAsync(context.ResolvedFilePath,
+                context.CancellationToken);
         }
         finally
         {

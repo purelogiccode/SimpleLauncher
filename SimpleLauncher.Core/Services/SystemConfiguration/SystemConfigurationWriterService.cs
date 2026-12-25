@@ -129,7 +129,6 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
                     }
                     catch (Exception ex)
                     {
-                        _logger?.Error(ex, "Error loading system.xml for saving");
                         throw new InvalidOperationException("Failed to load system configuration for saving.", ex);
                     }
 
@@ -172,9 +171,22 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
         }
         catch (Exception ex)
         {
-            _logger?.Error(ex, "Error saving system configuration");
+            if (_appDataStore.IsExpectedEnvironmentFailure(ex) || ContainsXmlException(ex))
+                _logger?.Information(ex, "Error saving system configuration (expected environment condition)");
+            else
+                _logger?.Error(ex, "Error saving system configuration");
             throw;
         }
+    }
+
+    private static bool ContainsXmlException(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is XmlException) return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -257,7 +269,7 @@ public class SystemConfigurationWriterService : ISystemConfigurationWriterServic
         }
         catch (Exception ex)
         {
-            if (_appDataStore.IsExpectedEnvironmentFailure(ex))
+            if (_appDataStore.IsExpectedEnvironmentFailure(ex) || ContainsXmlException(ex))
                 _logger?.Information(ex, $"Could not delete system '{systemName}'.");
             else
                 _logger?.Error(ex, $"Error deleting system '{systemName}'.");

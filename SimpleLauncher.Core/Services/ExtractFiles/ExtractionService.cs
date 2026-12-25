@@ -690,9 +690,10 @@ public class ExtractionService : IExtractionService
 
         if (string.IsNullOrEmpty(archivePath) || !File.Exists(archivePath))
         {
-            // Notify developer
+            // Expected user condition (missing/unsupported archive input): Information
+            // keeps it out of the bug-report service.
             const string contextMessage = "Archive path cannot be null, empty, or file not found.";
-            _logger.Warning(contextMessage);
+            _logger.Information(contextMessage);
 
             // Notify user
             await _messageBoxLibrary.ExtractionFailedAsync();
@@ -721,9 +722,9 @@ public class ExtractionService : IExtractionService
         {
             if (string.IsNullOrEmpty(_tempFolder))
             {
-                // Notify developer
+                // Expected environment condition (temp folder unavailable): Information.
                 const string contextMessage = "Temp folder resolution failed.";
-                _logger.Warning(contextMessage);
+                _logger.Information(contextMessage);
 
                 // Notify user
                 await _messageBoxLibrary.ExtractionFailedAsync();
@@ -1245,9 +1246,9 @@ public class ExtractionService : IExtractionService
         _logger.Debug($"[ValidateAndFindGameFileAsync] Validating extracted path: {tempExtractLocation}");
         if (string.IsNullOrEmpty(tempExtractLocation) || !Directory.Exists(tempExtractLocation))
         {
-            // Notify developer
+            // Expected user condition (missing/invalid extracted folder): Information.
             var contextMessage = $"Extracted path is invalid: {tempExtractLocation}";
-            _logger.Warning(contextMessage);
+            _logger.Information(contextMessage);
             _logger.Debug($"[ValidateAndFindGameFileAsync] Error: {contextMessage}");
 
             // Notify user
@@ -1339,7 +1340,9 @@ public class ExtractionService : IExtractionService
         // If still no file found after all attempts
         const string notFoundContext =
             "Could not find a file with any of the specified extensions (or any file at all) after extraction.";
-        _logger.Error(new FileNotFoundException(notFoundContext), notFoundContext);
+        // Expected user-input condition (archive has no launchable file): Information keeps
+        // it out of the bug-report service while still showing the dedicated guidance dialog.
+        _logger.Information(new FileNotFoundException(notFoundContext), notFoundContext);
         _logger.Debug($"[ValidateAndFindGameFileAsync] Error: {notFoundContext}");
 
         await _messageBoxLibrary.ShowAsync(UserDialogRequest.Error("Couldnotfindafilewiththeextensiondefined", "Error", additionalMessageKeys: ["Pleaseeditthissystemto"])); // This message is now more general.

@@ -122,29 +122,15 @@ internal partial class GlobalSearchSectionViewModel : ObservableObject
     {
         try
         {
-            // Capture the token source in a local: the field is replaced by the next
-            // search, and the finally block must inspect THIS search's source.
-            var cts = new CancellationTokenSource();
-            var previous = _cancellationTokenSource;
-            _cancellationTokenSource = cts;
-            try
-            {
-                await previous.CancelAsync();
-            }
-            catch (ObjectDisposedException)
-            {
-                // A concurrent cancel already disposed the previous source.
-            }
-
-            previous.Dispose();
-            var token = cts.Token;
-
             var searchTerm = SearchText;
             var parsedTerms = ParseSearchTerms(searchTerm);
             var hasMeaningfulKeywords = parsedTerms
                 .Any(static t => !t.Equals("and", StringComparison.OrdinalIgnoreCase) &&
                                  !t.Equals("or", StringComparison.OrdinalIgnoreCase));
 
+            // Validate before replacing/cancelling the active search: a blank/invalid query
+            // must not cancel a running search and leave IsLoading/spinner stuck (the old
+            // search's finally no longer owns the field, and the new source was never run).
             if (string.IsNullOrWhiteSpace(searchTerm))
             {
                 _mainViewModel.StatusText =
@@ -164,48 +150,68 @@ internal partial class GlobalSearchSectionViewModel : ObservableObject
                 ? SystemNames[SelectedSystemIndex]
                 : SystemNames.FirstOrDefault();
 
-            LaunchButtonEnabled = false;
-            IsLoading = true;
-            LoadingMessage = "Searching... Please wait.";
-            NoResultsVisible = false;
-            ResultsCountText = "";
-
+            // Capture the token source in a local: the field is replaced by the next
+            // search, and the finally block must inspect THIS search's source.
+            var cts = new CancellationTokenSource();
+            var previous = _cancellationTokenSource;
+            _cancellationTokenSource = cts;
             try
             {
-                var results = await PerformSearchAsync(
-                    searchTerm, selectedSystem,
-                    SearchFilename, SearchMameDescription, SearchFolderName, SearchRecursively, token);
-
-                if (results.Count > 0)
+                try
                 {
-                    SearchResults = new ObservableCollection<SearchResult>(results);
-                    NoResultsVisible = false;
-                    ResultsCountText = string.Format(CultureInfo.InvariantCulture,
-                        _localization.GetString("FoundResults", "Found {0} results"), results.Count);
+                    await previous.CancelAsync();
                 }
-                else
+                catch (ObjectDisposedException)
                 {
+                    // A concurrent cancel already disposed the previous source.
+                }
+
+                previous.Dispose();
+                var token = cts.Token;
+
+                LaunchButtonEnabled = false;
+                IsLoading = true;
+                LoadingMessage = "Searching... Please wait.";
+                NoResultsVisible = false;
+                ResultsCountText = "";
+
+                try
+                {
+                    var results = await PerformSearchAsync(
+                        searchTerm, selectedSystem,
+                        SearchFilename, SearchMameDescription, SearchFolderName, SearchRecursively, token);
+
+                    if (results.Count > 0)
+                    {
+                        SearchResults = new ObservableCollection<SearchResult>(results);
+                        NoResultsVisible = false;
+                        ResultsCountText = string.Format(CultureInfo.InvariantCulture,
+                            _localization.GetString("FoundResults", "Found {0} results"), results.Count);
+                    }
+                    else
+                    {
+                        SearchResults = [];
+                        SelectedResult = null;
+                        NoResultsVisible = true;
+                        ResultsCountText = "";
+                    }
+
+                    _logErrors.Information("Global search for '{SearchTerm}' returned {Count} result(s)", searchTerm,
+                        results.Count);
+                }
+                catch (OperationCanceledException)
+                {
+                    // Search was canceled - ignore
+                }
+                catch (Exception ex)
+                {
+                    _logErrors.Error(ex, "Error during the global search operation");
+                    await _messageBox.ShowAsync(UserDialogRequest.Error("Searcherror", "Error"));
                     SearchResults = [];
                     SelectedResult = null;
                     NoResultsVisible = true;
                     ResultsCountText = "";
                 }
-
-                _logErrors.Information("Global search for '{SearchTerm}' returned {Count} result(s)", searchTerm,
-                    results.Count);
-            }
-            catch (OperationCanceledException)
-            {
-                // Search was canceled — ignore
-            }
-            catch (Exception ex)
-            {
-                _logErrors.Error(ex, "Error during the global search operation");
-                await _messageBox.ShowAsync(UserDialogRequest.Error("Searcherror", "Error"));
-                SearchResults = [];
-                SelectedResult = null;
-                NoResultsVisible = true;
-                ResultsCountText = "";
             }
             finally
             {

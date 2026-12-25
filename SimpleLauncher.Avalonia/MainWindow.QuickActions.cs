@@ -48,9 +48,11 @@ internal partial class MainWindow
 
             _playSound.PlayNotificationSound();
 
-            // Reset the visible filter controls (the ViewModel resets its own state)
+            // Clear the visible search box/VM silently before any await: setting the text
+            // normally schedules the debounced search, which could complete during
+            // PickRandomGameAsync and supersede the random pick with a full-system reload.
+            ((IUiResetHost)this).SetSearchTextBoxText("");
             UpdateLetterBarSelection("");
-            SearchBox.Text = "";
 
             var randomGame = await _viewModel.PickRandomGameAsync();
             if (randomGame is null)

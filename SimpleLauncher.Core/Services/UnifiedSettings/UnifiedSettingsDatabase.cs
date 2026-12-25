@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Xml;
 using Microsoft.Data.Sqlite;
 using SimpleLauncher.Diagnostics;
 
@@ -145,14 +146,39 @@ internal static class UnifiedSettingsDatabase
 
         for (var current = exception; current is not null; current = current.InnerException)
         {
-            if (current is IOException or UnauthorizedAccessException or SqliteException
-                or NewerSchemaVersionException)
+            if (current is IOException or UnauthorizedAccessException or NewerSchemaVersionException or
+                XmlException)
             {
                 return true;
             }
+
+            if (current is SqliteException sqliteException && IsExpectedSqliteErrorCode(sqliteException.SqliteErrorCode))
+                return true;
         }
 
         return IsNativeLibraryUnavailable(exception);
+    }
+
+    /// <summary>
+    ///     SQLite error codes that represent an expected environment condition (locked, read-only,
+    ///     permission, I/O, corrupt/unreadable, full disk or not-a-database) rather than a bug in
+    ///     the application's SQL or schema (for example <c>SQLITE_CONSTRAINT</c> or
+    ///     <c>SQLITE_MISMATCH</c>).
+    /// </summary>
+    private static bool IsExpectedSqliteErrorCode(int errorCode)
+    {
+        // Extended result codes include the primary code in the low byte.
+        return (errorCode & 0xFF) is
+            3 or // SQLITE_PERM
+            5 or // SQLITE_BUSY
+            6 or // SQLITE_LOCKED
+            8 or // SQLITE_READONLY
+            10 or // SQLITE_IOERR
+            11 or // SQLITE_CORRUPT
+            13 or // SQLITE_FULL
+            14 or // SQLITE_CANTOPEN
+            23 or // SQLITE_AUTH
+            26; // SQLITE_NOTADB
     }
 
     /// <summary>

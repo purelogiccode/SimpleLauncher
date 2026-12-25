@@ -72,10 +72,12 @@ public partial class SettingsManagerService
         {
             // Security-relevant: the credential would previously be persisted in plain text
             // without any indication. Log at Warning (a genuine DPAPI/environment failure, not
-            // an expected user condition) and refuse to persist it unencrypted.
+            // an expected user condition) and abort the save instead of writing an empty value
+            // that would overwrite the previously stored credential.
             _logger.Warning(ex,
                 "Credential protection failed; the credential will not be persisted in plain text");
-            return string.Empty;
+            throw new CredentialProtectionException(
+                "Credential protection failed; the credential cannot be persisted safely.", ex);
         }
     }
 
@@ -142,15 +144,25 @@ public partial class SettingsManagerService
                     _logger.Information(ex,
                         "The unified settings database now uses a newer schema; leaving it untouched");
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (_appDataStore.IsExpectedEnvironmentFailure(ex))
                 {
-                    // A database that validated but failed to load is an environment failure
-                    // (or a race with another process). Preserve a copy and keep the file
-                    // untouched for this session instead of resetting defaults over it.
+                    // A database that validated but failed to load due to an environment
+                    // condition (or a race with another process). Preserve a copy and keep
+                    // the file untouched for this session instead of resetting defaults over it.
                     TryPreserveUnreadableSettingsFile(dbPath);
                     _databaseUnavailable = true;
                     _logger.Information(ex,
                         "Error loading settings from the unified database; keeping the database untouched");
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    // A valid database failed for an unexpected reason (programming defect):
+                    // surface it as an error while still protecting the user's file.
+                    TryPreserveUnreadableSettingsFile(dbPath);
+                    _databaseUnavailable = true;
+                    _logger.Error(ex,
+                        "Unexpected error loading settings from the unified database; keeping the database untouched");
                     return;
                 }
             }

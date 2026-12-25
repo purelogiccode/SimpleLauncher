@@ -63,14 +63,36 @@ internal static class FuseMountHelper
                 return (null, false);
             }
 
-            process.ErrorDataReceived += (_, e) =>
+            try
             {
-                if (e.Data != null) errorQueue.Enqueue(e.Data);
-            };
-            process.BeginErrorReadLine();
+                process.ErrorDataReceived += (_, e) =>
+                {
+                    if (e.Data != null) errorQueue.Enqueue(e.Data);
+                };
+                process.BeginErrorReadLine();
 
-            logErrors.Debug($"[FuseMountHelper] {toolDisplayName} process started (ID: {process.Id}).");
-            return (process, true);
+                logErrors.Debug($"[FuseMountHelper] {toolDisplayName} process started (ID: {process.Id}).");
+                return (process, true);
+            }
+            catch
+            {
+                // A failure after Start() must not leak a running FUSE tool process.
+                try
+                {
+                    if (!process.HasExited)
+                    {
+                        process.Kill(true);
+                        process.WaitForExit(5000);
+                    }
+                }
+                catch
+                {
+                    // Best effort cleanup while reporting the original startup failure.
+                }
+
+                process.Dispose();
+                throw;
+            }
         }
         catch (Exception ex)
         {

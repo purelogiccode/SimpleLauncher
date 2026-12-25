@@ -20,7 +20,7 @@ public class StatsApiReportingTests
     ///     A rate-limited stats call is an expected external condition, not an application defect.
     /// </summary>
     [Fact]
-    public async Task CallApiAsync_TooManyRequests_IsLoggedAtInformation_NotAsBug()
+    public async Task CoreStats_TooManyRequests_IsLoggedAtInformation_NotAsBug()
     {
         var sink = new CaptureSink();
         var logger = new LoggerConfiguration().WriteTo.Sink(sink).CreateLogger();
@@ -46,6 +46,22 @@ public class StatsApiReportingTests
         Assert.Contains(sink.Events, static e => e.Level == LogEventLevel.Information &&
                                                  e.RenderMessage().Contains(
                                                      "Stats API responded with an error",
+                                                     StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Stats_MissingConfiguration_IsLoggedAtInformation_NotAsBug()
+    {
+        var sink = new CaptureSink();
+        var logger = new LoggerConfiguration().WriteTo.Sink(sink).CreateLogger();
+        var httpClientFactory = new Mock<IHttpClientFactory>();
+        var configuration = new ConfigurationBuilder().Build();
+
+        _ = new Stats(httpClientFactory.Object, configuration, logger);
+
+        Assert.DoesNotContain(sink.Events, static e => e.Level >= LogEventLevel.Warning);
+        Assert.Contains(sink.Events, static e => e.Level == LogEventLevel.Information &&
+                                                 e.RenderMessage().Contains("Stats API Key missing",
                                                      StringComparison.Ordinal));
     }
 

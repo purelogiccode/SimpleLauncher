@@ -45,29 +45,47 @@ internal class ScanEpicGames : IGamePlatformScanner
             foreach (var manifest in manifests)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (string.IsNullOrEmpty(manifest.AppName) || !IsGameManifest(manifest)) continue;
-
-                var installLocation = manifest.InstallLocation;
-                if (string.IsNullOrWhiteSpace(installLocation) || !Directory.Exists(installLocation))
+                try
                 {
-                    // The manifest location can be stale after a manual move; the launcher
-                    // list usually keeps the correct one.
-                    if (installedApps.TryGetValue(manifest.AppName, out var installedApp))
-                        installLocation = installedApp.InstallLocation;
+                    if (string.IsNullOrEmpty(manifest.AppName) || !IsGameManifest(manifest)) continue;
+
+                    var installLocation = manifest.InstallLocation;
+                    if (string.IsNullOrWhiteSpace(installLocation) || !Directory.Exists(installLocation))
+                    {
+                        // The manifest location can be stale after a manual move; the launcher
+                        // list usually keeps the correct one.
+                        if (installedApps.TryGetValue(manifest.AppName, out var installedApp))
+                            installLocation = installedApp.InstallLocation;
+                    }
+
+                    if (string.IsNullOrWhiteSpace(installLocation) || !Directory.Exists(installLocation)) continue;
+                    if (!processedApps.Add(manifest.AppName)) continue;
+
+                    var displayName = string.IsNullOrWhiteSpace(manifest.DisplayName)
+                        ? Path.GetFileName(installLocation.TrimEnd(Path.DirectorySeparatorChar))
+                        : manifest.DisplayName;
+                    displayName = StoreGameName.RemoveTrademarks(displayName);
+                    if (string.IsNullOrEmpty(displayName) || ignoredGameNames.Contains(displayName)) continue;
+
+                    await CreateEpicShortcutAsync(gameScannerService, logErrors, displayName, manifest.AppName,
+                        installLocation, manifest.LaunchExecutable, manifest.CatalogNamespace, manifest.CatalogItemId,
+                        windowsRomsPath, windowsImagesPath, cancellationToken);
                 }
-
-                if (string.IsNullOrWhiteSpace(installLocation) || !Directory.Exists(installLocation)) continue;
-                if (!processedApps.Add(manifest.AppName)) continue;
-
-                var displayName = string.IsNullOrWhiteSpace(manifest.DisplayName)
-                    ? Path.GetFileName(installLocation.TrimEnd(Path.DirectorySeparatorChar))
-                    : manifest.DisplayName;
-                displayName = StoreGameName.RemoveTrademarks(displayName);
-                if (string.IsNullOrEmpty(displayName) || ignoredGameNames.Contains(displayName)) continue;
-
-                await CreateEpicShortcutAsync(gameScannerService, logErrors, displayName, manifest.AppName,
-                    installLocation, manifest.LaunchExecutable, manifest.CatalogNamespace, manifest.CatalogItemId,
-                    windowsRomsPath, windowsImagesPath, cancellationToken);
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // A locked destination shortcut/cover is an expected environment condition;
+                    // keep scanning the remaining games instead of aborting the storefront.
+                    logErrors.Information(ex, "Could not create Epic shortcut for manifest '{Manifest}'",
+                        manifest.AppName);
+                }
+                catch (Exception ex)
+                {
+                    logErrors.Error(ex, "Error processing Epic manifest '{Manifest}'", manifest.AppName);
+                }
             }
 
             // Fallback for launchers that have LauncherInstalled.dat but no manifests
@@ -78,23 +96,40 @@ internal class ScanEpicGames : IGamePlatformScanner
                 foreach (var app in installedApps.Values)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (string.IsNullOrEmpty(app.AppName) ||
-                        app.AppName.StartsWith("UE_", StringComparison.Ordinal) ||
-                        app.AppName.StartsWith("Falcon", StringComparison.Ordinal))
+                    try
                     {
-                        continue;
+                        if (string.IsNullOrEmpty(app.AppName) ||
+                            app.AppName.StartsWith("UE_", StringComparison.Ordinal) ||
+                            app.AppName.StartsWith("Falcon", StringComparison.Ordinal))
+                        {
+                            continue;
+                        }
+
+                        if (string.IsNullOrWhiteSpace(app.InstallLocation) || !Directory.Exists(app.InstallLocation))
+                            continue;
+
+                        var displayName =
+                            StoreGameName.RemoveTrademarks(Path.GetFileName(app.InstallLocation.TrimEnd(
+                                Path.DirectorySeparatorChar)));
+                        if (string.IsNullOrEmpty(displayName) || ignoredGameNames.Contains(displayName)) continue;
+
+                        await CreateEpicShortcutAsync(gameScannerService, logErrors, displayName, app.AppName,
+                            app.InstallLocation, null, null, null, windowsRomsPath, windowsImagesPath,
+                            cancellationToken);
                     }
-
-                    if (string.IsNullOrWhiteSpace(app.InstallLocation) || !Directory.Exists(app.InstallLocation))
-                        continue;
-
-                    var displayName =
-                        StoreGameName.RemoveTrademarks(Path.GetFileName(app.InstallLocation.TrimEnd(
-                            Path.DirectorySeparatorChar)));
-                    if (string.IsNullOrEmpty(displayName) || ignoredGameNames.Contains(displayName)) continue;
-
-                    await CreateEpicShortcutAsync(gameScannerService, logErrors, displayName, app.AppName,
-                        app.InstallLocation, null, null, null, windowsRomsPath, windowsImagesPath, cancellationToken);
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        logErrors.Information(ex,
+                            "Could not create Epic shortcut for launcher entry '{App}'", app.AppName);
+                    }
+                    catch (Exception ex)
+                    {
+                        logErrors.Error(ex, "Error processing Epic launcher entry '{App}'", app.AppName);
+                    }
                 }
             }
         }

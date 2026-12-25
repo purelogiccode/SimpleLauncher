@@ -50,12 +50,12 @@ public class Stats
             // Read ApiKey
             _apiKey = apiKeyProvider.GetApiKey();
 
-            if (string.IsNullOrEmpty(_apiKey)) // ApiKey is missing or empty, disable API and log error locally
+            if (string.IsNullOrEmpty(_apiKey)) // ApiKey is missing or empty, disable API and log locally
             {
                 _isApiEnabled = false;
 
-                // Notify developer
-                _logger.Error(new InvalidOperationException("API Key is missing or empty in the configuration file."),
+                // Expected configuration condition for self-builds/disabled telemetry: not a bug.
+                _logger.Information(new InvalidOperationException("API Key is missing or empty in the configuration file."),
                     "Stats API Key missing");
 
                 return;
@@ -68,8 +68,8 @@ public class Stats
             {
                 _isApiEnabled = false;
 
-                // Notify developer
-                _logger.Error(
+                // Expected configuration condition (stats disabled): not a bug.
+                _logger.Information(
                     new InvalidOperationException("Stats API URL is missing or empty in the configuration file."),
                     "Stats API URL missing");
 

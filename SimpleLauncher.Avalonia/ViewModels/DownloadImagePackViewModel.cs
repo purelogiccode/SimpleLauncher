@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,6 +7,7 @@ using SimpleLauncher.Core.Interfaces;
 using SimpleLauncher.Core.Models;
 using SimpleLauncher.Core.Services.DownloadService;
 using SimpleLauncher.Core.Services.EasyMode;
+using SimpleLauncher.Core.Services.PlatformServices;
 using SimpleLauncher.Core.Services.PlaySound;
 using PathHelper = SimpleLauncher.Core.Services.CheckPaths.PathHelper;
 using SimpleLauncher.Core.Services.Dialogs;
@@ -22,6 +22,7 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
     private readonly IDispatcherService _dispatcher;
     private readonly DownloadManager _downloadManager;
     private readonly EasyModeManager _easyModeManager;
+    private readonly IExternalLinkService _externalLinks;
     private readonly ILogger _logger;
     private readonly IUserDialogService _messageBox;
     private readonly PlaySoundEffects _playSoundEffects;
@@ -30,6 +31,8 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
     private volatile bool _disposed;
     private EasyModeManager? _manager;
     private int _operationInProgressFlag;
+    private long _activeOperationId;
+    private long _operationSequence;
 
     /// <summary>Initializes a new instance of the <see cref="DownloadImagePackViewModel" />.</summary>
     /// <param name="playSoundEffects">The sound effects service.</param>
@@ -51,6 +54,8 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
         _resourceProvider = resourceProvider;
         _scope = scopeFactory.CreateScope();
         _downloadManager = _scope.ServiceProvider.GetRequiredService<DownloadManager>();
+        _externalLinks = _scope.ServiceProvider.GetService<IExternalLinkService>() ??
+                         new SystemExternalLinkService();
         _downloadManager.DownloadProgressChanged += DownloadManager_ProgressChanged;
 
         ImagePacksToDisplay = [];
@@ -148,17 +153,24 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
         GC.SuppressFinalize(this);
     }
 
-    private bool TryStartOperation()
+    private bool TryStartOperation(out long operationId)
     {
+        operationId = 0;
         if (Interlocked.CompareExchange(ref _operationInProgressFlag, 1, 0) != 0)
             return false;
 
+        operationId = Interlocked.Increment(ref _operationSequence);
+        Interlocked.Exchange(ref _activeOperationId, operationId);
         IsOperationInProgress = true;
         return true;
     }
 
-    private void EndOperation()
+    private void EndOperation(long operationId)
     {
+        // A superseded/disposed task must not release the gate of a newer operation.
+        if (Interlocked.CompareExchange(ref _activeOperationId, 0, operationId) != operationId)
+            return;
+
         IsOperationInProgress = false;
         Interlocked.Exchange(ref _operationInProgressFlag, 0);
     }
@@ -268,17 +280,18 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
 
     private async Task ExecuteDownloadAsync(object? parameter)
     {
+        long operationId = 0;
         try
         {
             _playSoundEffects.PlayNotificationSound();
             if (_disposed) return;
-            if (!TryStartOperation()) return;
+            if (!TryStartOperation(out operationId)) return;
 
             try
             {
                 if (parameter is not ImagePackDownloadItem clickedItem)
                 {
-                    EndOperation();
+                    EndOperation(operationId);
                     return;
                 }
 
@@ -286,26 +299,26 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
 
                 try
                 {
-                    await HandleDownloadAndExtractComponentAsync(clickedItem);
+                    await HandleDownloadAndExtractComponentAsync(clickedItem, operationId);
                 }
                 catch (Exception ex)
                 {
                     if (_disposed)
                     {
-                        EndOperation();
+                        EndOperation(operationId);
                         return;
                     }
 
                     _logger.Error(ex, $"Error in DownloadImagePackButtonClickAsync for {clickedItem.DisplayName}.");
                     clickedItem.State = DownloadButtonState.Failed;
-                    EndOperation();
+                    EndOperation(operationId);
                 }
             }
             catch (Exception ex)
             {
                 if (!_disposed)
                 {
-                    EndOperation();
+                    EndOperation(operationId);
                     _logger.Error(ex, "Error in DownloadImagePackButtonClickAsync");
                 }
             }
@@ -313,18 +326,18 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
         catch (Exception ex)
         {
             _logger.Error(ex, "Critical error in DownloadImagePackButtonClickAsync");
-            EndOperation();
+            EndOperation(operationId);
         }
     }
 
-    private async Task HandleDownloadAndExtractComponentAsync(ImagePackDownloadItem item)
+    private async Task HandleDownloadAndExtractComponentAsync(ImagePackDownloadItem item, long operationId)
     {
         if (_disposed) return;
 
         var selectedSystem = GetSelectedSystem();
         if (selectedSystem == null)
         {
-            EndOperation();
+            EndOperation(operationId);
             item.State = DownloadButtonState.Failed;
             return;
         }
@@ -342,7 +355,7 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
             if (_disposed) return;
 
             StatusMessage = $"{errorNodownloadUrLfor} {componentName}";
-            EndOperation();
+            EndOperation(operationId);
             item.State = DownloadButtonState.Failed;
             return;
         }
@@ -355,9 +368,9 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
 
             StatusMessage = $"{errorInvalidDestinationPath} {componentName}";
 
-            _logger.Warning(
+            _logger.Information(
                 $"[HandleDownloadAndExtractComponentAsync] Invalid destination path for {componentName}: {easyModeExtractPath}");
-            EndOperation();
+            EndOperation(operationId);
             item.State = DownloadButtonState.Failed;
             return;
         }
@@ -420,7 +433,7 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
                 await _messageBox.ShowAsync(UserDialogRequest.Info("Downloadandextractioncompletedsuccessfully", "Info"));
 
                 IsStopEnabled = false;
-                EndOperation();
+                EndOperation(operationId);
                 item.State = DownloadButtonState.Downloaded;
             }
             else
@@ -439,7 +452,8 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
                     var errorFailedtoextract =
                         _resourceProvider.GetString("ErrorFailedtoextract", "Error: Failed to extract");
                     StatusMessage = $"{errorFailedtoextract} {componentName}.";
-                    await _messageBox.DownloadedFileExtractionFailedAsync(_downloadManager.TempFolder, _logger);
+                    await _messageBox.DownloadedFileExtractionFailedAsync(_externalLinks, _downloadManager.TempFolder,
+                        _logger);
                 }
                 else
                 {
@@ -451,7 +465,7 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
                     if (_disposed) return;
                 }
 
-                EndOperation();
+                EndOperation(operationId);
                 item.State = DownloadButtonState.Failed;
 
                 IsStopEnabled = false;
@@ -482,11 +496,12 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
             }
 
             if (_downloadManager.IsDownloadCompleted)
-                await _messageBox.DownloadedFileExtractionFailedAsync(_downloadManager.TempFolder, _logger);
+                await _messageBox.DownloadedFileExtractionFailedAsync(_externalLinks, _downloadManager.TempFolder,
+                    _logger);
             else
                 await _messageBox.ImagePackDownloadErrorAsync(selectedSystem, _logger);
 
-            EndOperation();
+            EndOperation(operationId);
 
             if (_disposed) return;
 
@@ -535,7 +550,8 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
             if (item.State == DownloadButtonState.Downloading) item.State = DownloadButtonState.Failed;
         }
 
-        EndOperation();
+        // Do not release the operation gate here: the running download task owns it and
+        // releases it once cancellation has actually stopped the download/extraction.
     }
 
     [RelayCommand]
@@ -545,11 +561,15 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
         {
             _playSoundEffects.PlayNotificationSound();
 
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            if (!await _externalLinks.TryOpenUrlAsync(url))
+            {
+                _logger.Information("Could not open the download link: {Url}", url);
+                await _messageBox.ShowAsync(UserDialogRequest.Error("SimpleLaunchercouldnotopenthedownloadlink", "Error"));
+            }
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "Error opening the download link");
+            _logger.Information(ex, "Error opening the download link");
 
             await _messageBox.ShowAsync(UserDialogRequest.Error("SimpleLaunchercouldnotopenthedownloadlink", "Error"));
         }
@@ -564,7 +584,10 @@ internal partial class DownloadImagePackViewModel : ObservableObject, IDisposabl
 
         _downloadManager?.CancelDownload();
 
-        EndOperation();
+        // Force-release whichever operation is active; a stale task finishing later cannot
+        // clear a newer operation because EndOperation is operation-id scoped.
+        var activeOperationId = Interlocked.Read(ref _activeOperationId);
+        if (activeOperationId != 0) EndOperation(activeOperationId);
 
         IsLoading = false;
 

@@ -136,16 +136,21 @@ internal class RetroAchievementsService
             using var response = await _httpClient.GetAsync(url, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                var error = await response.Content.ReadAsStringAsync(cancellationToken);
-                _logger.Warning(
-                    $"[RA Service] API_GetGameInfoAndUserProgress failed with status {response.StatusCode} for gameId {gameId}: {error}");
-
                 if (response.StatusCode == HttpStatusCode.Unauthorized)
                 {
+                    // Invalid user credentials: a user-facing error handled by the window,
+                    // never a bug report.
+                    _logger.Information(
+                        "[RA Service] API_GetGameInfoAndUserProgress returned Unauthorized for gameId {GameId}.",
+                        gameId);
                     throw new RaUnauthorizedException(
                         "RetroAchievements API returned Unauthorized. Check username and API key.");
                 }
 
+                var error = await response.Content.ReadAsStringAsync(cancellationToken);
+                _logger.Information(
+                    "[RA Service] API_GetGameInfoAndUserProgress returned {StatusCode} for gameId {GameId}; treating it as an expected external condition. Response: {Error}",
+                    response.StatusCode, gameId, error);
                 return (null, null);
             }
 

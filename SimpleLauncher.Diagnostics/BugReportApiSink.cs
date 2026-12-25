@@ -105,11 +105,18 @@ public class BugReportApiSink : ILogEventSink, IDisposable
     /// </summary>
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        Task? processTask;
+        lock (InitLock)
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
 
-        // Stop accepting new events and let the consumer drain what is already
-        // queued, then exit its read loop cleanly (CORE-14).
-        _channel.Writer.TryComplete();
+            // Stop accepting new events and let the consumer drain what is already
+            // queued, then exit its read loop cleanly (CORE-14). Taking InitLock here
+            // orders Dispose with Initialize so the consumer task and its token are never
+            // published after disposal disposes the cancellation source.
+            _channel.Writer.TryComplete();
+            processTask = _processTask;
+        }
 
         var consumerCompleted = true;
         try
@@ -118,7 +125,6 @@ public class BugReportApiSink : ILogEventSink, IDisposable
             // their own 30s timeout - so reports are not orphaned mid-upload.
             // The wait is bounded so shutdown can never hang forever.
             // (_processTask is null when Initialize was never called.)
-            var processTask = _processTask;
             if (processTask is not null && !processTask.Wait(TimeSpan.FromSeconds(35)))
             {
                 // Task.Wait(TimeSpan) returns false on timeout instead of throwing: cancel
@@ -177,16 +183,19 @@ public class BugReportApiSink : ILogEventSink, IDisposable
         {
             // A sink disposed before initialization must stay inert; starting the consumer on
             // a disposed CancellationTokenSource used to fault the background task.
-            if (Interlocked.CompareExchange(ref _disposed, 0, 0) != 0 || _options != null) return;
+            if (Volatile.Read(ref _disposed) != 0 || _options != null) return;
 
             _options = options;
+            // Capture the token while holding InitLock: Dispose takes the same lock, so it
+            // cannot dispose the source before the consumer task is published and started.
+            var cancellationToken = _cts.Token;
 
             // Run the consumer on the thread pool. Initialize is called from the UI thread
             // (App.OnStartup), and awaiting the channel there captures the UI synchronization
-            // context: Dispose — which blocks that same UI thread while waiting for the
-            // consumer — would then deadlock until the 35 s wait times out, keeping the
+            // context: Dispose - which blocks that same UI thread while waiting for the
+            // consumer - would then deadlock until the 35 s wait times out, keeping the
             // process alive with a closed main window and a clickable tray icon.
-            _processTask = Task.Run(() => ProcessQueueAsync(_cts.Token));
+            _processTask = Task.Run(() => ProcessQueueAsync(cancellationToken));
         }
     }
 

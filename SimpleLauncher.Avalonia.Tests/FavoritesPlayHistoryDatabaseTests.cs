@@ -1,3 +1,4 @@
+using Moq;
 using SimpleLauncher.Avalonia.Services.Favorites;
 using SimpleLauncher.Avalonia.Services.PlayHistory;
 using SimpleLauncher.Core.Models;
@@ -83,5 +84,45 @@ public class FavoritesPlayHistoryDatabaseTests : IDisposable
         var item = Assert.Single(stored);
         Assert.Equal(3, item.TimesPlayed);
         Assert.Equal(300, item.TotalPlayTime);
+    }
+
+    [Fact]
+    public async Task FavoritesManager_AfterUnreadableDatabaseLoad_DoesNotOverwriteDatabaseOnSave()
+    {
+        var store = new Mock<IAppDataStore>();
+        store.Setup(s => s.IsValidDatabase(It.IsAny<string?>())).Returns(true);
+        store.Setup(s => s.IsExpectedEnvironmentFailure(It.IsAny<Exception>())).Returns(true);
+        store.Setup(s => s.LoadFavorites(It.IsAny<string?>())).Throws(new IOException("database locked"));
+        var logger = TestDependencies.Logger();
+
+        var manager = FavoritesManager.LoadFavorites(logger.Object, store.Object);
+
+        Assert.Empty(manager.FavoriteList);
+        manager.FavoriteList.Add(new Favorite { FileName = "new.zip", SystemName = "NES" });
+        await manager.SaveFavoritesAsync();
+
+        store.Verify(s => s.SaveFavorites(It.IsAny<IReadOnlyList<FavoriteRecord>>(), It.IsAny<string?>()),
+            Times.Never);
+        store.Verify(s => s.TryPreserveUnreadableDatabase(logger.Object), Times.Once);
+        logger.Verify(l => l.Information(It.IsAny<Exception>(), It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task PlayHistoryManager_AfterUnexpectedDatabaseLoadFailure_LogsErrorAndDoesNotSave()
+    {
+        var store = new Mock<IAppDataStore>();
+        store.Setup(s => s.IsValidDatabase(It.IsAny<string?>())).Returns(true);
+        store.Setup(s => s.LoadPlayHistory(It.IsAny<string?>())).Throws(new InvalidOperationException("bug"));
+        var logger = TestDependencies.Logger();
+
+        var manager = PlayHistoryManager.LoadPlayHistory(logger.Object, store.Object);
+
+        Assert.Empty(manager.PlayHistoryList);
+        manager.PlayHistoryList.Add(new PlayHistoryItem { FileName = "new.iso", SystemName = "PS1" });
+        await manager.SavePlayHistoryAsync();
+
+        store.Verify(s => s.SavePlayHistory(It.IsAny<IReadOnlyList<PlayHistoryRecord>>(), It.IsAny<string?>()),
+            Times.Never);
+        logger.Verify(l => l.Error(It.IsAny<Exception>(), It.IsAny<string>()), Times.Once);
     }
 }

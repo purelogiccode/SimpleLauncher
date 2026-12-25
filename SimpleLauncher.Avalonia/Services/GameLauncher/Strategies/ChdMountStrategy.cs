@@ -219,8 +219,8 @@ internal class ChdMountStrategy : ILaunchStrategy
         try
         {
             convertedPath = needsIso
-                ? await _discConverter.ConvertChdToIsoAsync(context.ResolvedFilePath)
-                : await _discConverter.ConvertChdToCueBinAsync(context.ResolvedFilePath);
+                ? await _discConverter.ConvertChdToIsoAsync(context.ResolvedFilePath, context.CancellationToken)
+                : await _discConverter.ConvertChdToCueBinAsync(context.ResolvedFilePath, context.CancellationToken);
         }
         finally
         {

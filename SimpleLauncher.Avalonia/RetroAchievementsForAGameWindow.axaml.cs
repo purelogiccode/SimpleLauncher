@@ -208,7 +208,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
                 if (!double.TryParse(casualText, NumberStyles.Float, CultureInfo.InvariantCulture,
                         out casualCompletion))
                 {
-                    _logger.Warning(
+                    _logger.Information(
                         $"Failed to parse casual completion percentage: '{casualText}' (original: '{progress.UserCompletion}')");
                 }
             }
@@ -219,7 +219,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
                 if (!double.TryParse(hardcoreText, NumberStyles.Float, CultureInfo.InvariantCulture,
                         out hardcoreCompletion))
                 {
-                    _logger.Warning(
+                    _logger.Information(
                         $"Failed to parse hardcore completion percentage: '{hardcoreText}' (original: '{progress.UserCompletionHardcore}')");
                 }
             }
@@ -305,13 +305,13 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
             // launcher instead of assuming Windows shell-execute.
             if (!await ExternalLinkHelper.TryOpenUrlAsync(url, GetTopLevel(this)))
             {
-                _logger.Error("Unable to open URL: invalid or unreachable URL");
+                _logger.Information("Unable to open URL: invalid or unreachable URL");
                 await _messageBox.ShowAsync(UserDialogRequest.Error("Unabletoopenthelink", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
             }
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, $"Error opening URL: {url}");
+            _logger.Information(ex, $"Error opening URL: {url}");
             await _messageBox.ShowAsync(UserDialogRequest.Error("Unabletoopenthelink", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"]));
         }
     }
@@ -343,7 +343,7 @@ internal partial class RetroAchievementsForAGameWindow : Window, ILoadingState
             else
             {
                 // Log and potentially inform the user if the image source is not a valid URI
-                _logger.Warning("Clicked image has no valid URI source to display in viewer");
+                _logger.Information("Clicked image has no valid URI source to display in viewer");
                 await _messageBox.ShowAsync(UserDialogRequest.Error("Therewasanerror", "Error", additionalMessageKeys: ["Theerrorwasreportedtothedeveloper"])); // Generic error for the user
             }
         }

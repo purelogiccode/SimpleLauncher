@@ -35,17 +35,19 @@ public static class DownloadDialogCoordinator
     }
 
     /// <summary>
-    ///     Logs the extraction failure temp folder and shows the "downloaded file could not be
-    ///     extracted" prompt.
+    ///     Logs the failed image-pack download system and shows the extracted-file failure prompt,
+    ///     opening the temporary folder when the user agrees.
     /// </summary>
     /// <param name="dialogs">The dialog service used to display the message.</param>
+    /// <param name="externalLinks">The platform adapter used to open the temp folder.</param>
     /// <param name="tempFolderPath">The temporary folder containing the downloaded archive.</param>
     /// <param name="logger">Optional logger for the diagnostic debug entry.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
-    public static Task DownloadedFileExtractionFailedAsync(this IUserDialogService dialogs, string tempFolderPath,
-        ILogger? logger = null)
+    public static async Task DownloadedFileExtractionFailedAsync(this IUserDialogService dialogs,
+        IExternalLinkService externalLinks, string? tempFolderPath, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(dialogs);
+        ArgumentNullException.ThrowIfNull(externalLinks);
         logger?.Debug("Extraction failed. Temp folder: {TempFolderPath}", tempFolderPath);
 
         var request = UserDialogRequest.Compose(
@@ -54,7 +56,13 @@ public static class DownloadDialogCoordinator
                 UserDialogText.Localized("OpenTempFolderQuestion")
             ],
             UserDialogText.Localized("ExtractionFailedTitle"), MessageBoxButton.YesNo, MessageBoxImage.Question);
-        return dialogs.ShowAsync(request);
+        if (await dialogs.ShowDialogAsync(request) != MessageBoxResult.Yes ||
+            string.IsNullOrWhiteSpace(tempFolderPath)) return;
+
+        if (await externalLinks.TryOpenFolderAsync(tempFolderPath)) return;
+
+        await dialogs.ShowAsync(UserDialogRequest.Error(
+            "ErrorOpeningFolderMessage", "ErrorOpeningFolderTitle"));
     }
 
     /// <summary>
@@ -96,16 +104,19 @@ public static class DownloadDialogCoordinator
     }
 
     /// <summary>
-    ///     Logs the locked temp folder and shows the "download file is locked" prompt.
+    ///     Logs the locked temp folder and shows the "download file is locked" troubleshooting prompt,
+    ///     opening the temporary folder when the user agrees.
     /// </summary>
     /// <param name="dialogs">The dialog service used to display the message.</param>
+    /// <param name="externalLinks">The platform adapter used to open the temp folder.</param>
     /// <param name="tempFolderPath">The temporary folder containing the locked download.</param>
     /// <param name="logger">Optional logger for the diagnostic debug entry.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
-    public static Task DownloadFileLockedAsync(this IUserDialogService dialogs, string tempFolderPath,
-        ILogger? logger = null)
+    public static async Task DownloadFileLockedAsync(this IUserDialogService dialogs,
+        IExternalLinkService externalLinks, string? tempFolderPath, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(dialogs);
+        ArgumentNullException.ThrowIfNull(externalLinks);
         logger?.Debug("Download file is locked. Temp folder: {TempFolderPath}", tempFolderPath);
 
         var request = UserDialogRequest.Compose(
@@ -114,7 +125,13 @@ public static class DownloadDialogCoordinator
                 UserDialogText.Localized("OpenTempFolderQuestion")
             ],
             UserDialogText.Localized("DownloadFailedTitle"), MessageBoxButton.YesNo, MessageBoxImage.Question);
-        return dialogs.ShowAsync(request);
+        if (await dialogs.ShowDialogAsync(request) != MessageBoxResult.Yes ||
+            string.IsNullOrWhiteSpace(tempFolderPath)) return;
+
+        if (await externalLinks.TryOpenFolderAsync(tempFolderPath)) return;
+
+        await dialogs.ShowAsync(UserDialogRequest.Error(
+            "ErrorOpeningFolderMessage", "ErrorOpeningFolderTitle"));
     }
 
     /// <summary>

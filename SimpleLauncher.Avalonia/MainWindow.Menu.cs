@@ -252,8 +252,10 @@ internal partial class MainWindow
             await _settings.SaveAsync();
             UpdateGamesPerPageCheckMarks(page);
             _viewModel.ConfigurePagination(page);
+            // Re-slice the current view in place: ReloadGamesAsync would rescan every system,
+            // clear the selected system/search/favorites and jump back to All Games.
+            _viewModel.ReapplyPaginationAfterPageSizeChange();
             _logger.Information("Games per page changed to {GamesPerPage}", page);
-            await _viewModel.ReloadGamesAsync();
             _playSound.PlayNotificationSound();
             var preferenceSavedTemplate =
                 _localization.GetString("Preferencesavedgamesperpage", "Preference saved: {0} games per page.");

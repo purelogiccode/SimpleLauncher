@@ -39,7 +39,7 @@ public static class EmulatorErrorDialogCoordinator
 
         if (!await externalLinks.TryOpenUrlAsync(GeolithHelpUrl))
         {
-            logger?.Error("Could not open browser");
+            logger?.Information("Could not open browser");
             await dialogs.ShowAsync(UserDialogRequest.Compose(
                 UserDialogText.Concat(
                     UserDialogText.Localized("Couldnotopenbrowser"),
@@ -131,6 +131,6 @@ public static class EmulatorErrorDialogCoordinator
 
         var url = configuration.GetValue<string>("Urls:PleasureDomeWebsite") ?? PleasureDomeFallbackUrl;
         if (!await externalLinks.TryOpenUrlAsync(url))
-            logger?.Error("Could not open browser");
+            logger?.Information("Could not open browser");
     }
 }

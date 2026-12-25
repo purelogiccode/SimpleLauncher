@@ -497,8 +497,10 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
                 }
                 else
                 {
-                    logErrors.Warning(
-                        $"Game classification API failed with status {response.StatusCode}. Returning empty game list.");
+                    // Any non-success server response is an expected external-service
+                    // condition for this optional classification lookup, not an app bug.
+                    logErrors.Information(
+                        $"Game classification API returned status {response.StatusCode}. Returning empty game list.");
                 }
 
                 return [];
@@ -542,6 +544,12 @@ internal partial class ScanMicrosoftStoreGames : IGamePlatformScanner
         {
             _logger.Debug(
                 $"[ScanMicrosoftStoreGames] Game classification API network error: {ex.Message}. Returning empty game list.");
+            return [];
+        }
+        catch (JsonException ex)
+        {
+            // Malformed external API payload: expected external condition, not a bug.
+            logErrors.Information(ex, "Game classification API returned an invalid JSON response. Returning empty game list.");
             return [];
         }
         catch (Exception ex)

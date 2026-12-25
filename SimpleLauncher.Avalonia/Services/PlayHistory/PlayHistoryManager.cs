@@ -27,6 +27,7 @@ internal partial class PlayHistoryManager
     [IgnoreMember] private IAppDataStore _appDataStore = new UnifiedSettingsDatabaseStore();
     [IgnoreMember] private ILogger? _logger;
     [IgnoreMember] private TimeProvider _timeProvider = TimeProvider.System;
+    [IgnoreMember] private bool _databaseUnavailable;
 
     [Key(0)] public ObservableCollection<PlayHistoryItem> PlayHistoryList { get; set; } = [];
 
@@ -64,8 +65,10 @@ internal partial class PlayHistoryManager
             manager.PlayHistoryList.Count);
 
         // Migrate legacy non-ISO date/time strings so sorting and display stay correct
-        // (WPF PlayHistoryManager parity).
-        manager.MigrateOldDateFormats();
+        // (WPF PlayHistoryManager parity). Persist synchronously here instead of firing an
+        // unobserved SavePlayHistoryAsync that could race later edits and write stale data.
+        if (manager.MigrateOldDateFormats())
+            manager.SavePlayHistorySync();
 
         return manager;
     }
@@ -102,6 +105,7 @@ internal partial class PlayHistoryManager
         var store = appDataStore ?? new UnifiedSettingsDatabaseStore();
         var clock = timeProvider ?? TimeProvider.System;
         var databaseLoadFailed = false;
+        var databaseUnavailable = false;
 
         if (store.IsValidDatabase())
         {
@@ -109,14 +113,24 @@ internal partial class PlayHistoryManager
             {
                 return LoadFromDatabase(logErrors, store, clock);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (store.IsExpectedEnvironmentFailure(ex))
             {
                 // Expected environment condition (lock, I/O, corruption). Information level,
                 // preserve a copy, and do NOT seed defaults below: that save would DELETE the
                 // user's play history because the read (not the data) failed.
                 databaseLoadFailed = true;
+                databaseUnavailable = true;
                 logErrors?.Information(ex,
                     "Error loading play history from the unified database; keeping the database untouched");
+                store.TryPreserveUnreadableDatabase(logErrors);
+            }
+            catch (Exception ex)
+            {
+                // A bug while reading a valid database must surface and must not fall back to
+                // stale legacy files that could later overwrite the real database.
+                databaseLoadFailed = true;
+                databaseUnavailable = true;
+                logErrors?.Error(ex, "Unexpected error loading play history from the unified database");
                 store.TryPreserveUnreadableDatabase(logErrors);
             }
         }
@@ -150,13 +164,14 @@ internal partial class PlayHistoryManager
             }
         }
 
-        if (!File.Exists(FilePath))
+        if (databaseLoadFailed || !File.Exists(FilePath))
         {
             var defaultManager = new PlayHistoryManager
             {
                 _logger = logErrors,
                 _appDataStore = store,
-                _timeProvider = clock
+                _timeProvider = clock,
+                _databaseUnavailable = databaseUnavailable
             };
             // Never seed defaults over a database that exists but could not be read.
             if (!databaseLoadFailed)
@@ -192,9 +207,10 @@ internal partial class PlayHistoryManager
         {
             _logger = logErrors,
             _appDataStore = store,
-            _timeProvider = clock
+            _timeProvider = clock,
+            _databaseUnavailable = databaseUnavailable
         };
-        // Synchronous recovery save (same UI-thread deadlock protection as above) — skipped
+        // Synchronous recovery save (same UI-thread deadlock protection as above) - skipped
         // when the file exists but could not be read, so it is never overwritten with empty data.
         if (!databaseLoadFailed) newManager.SavePlayHistorySync();
         return newManager;
@@ -208,6 +224,12 @@ internal partial class PlayHistoryManager
     /// </summary>
     private void SavePlayHistorySync()
     {
+        if (_databaseUnavailable)
+        {
+            _logger?.Debug("Skipping play-history save: the unified database was unreadable at startup");
+            return;
+        }
+
         if (_appDataStore.DatabaseFileExists())
         {
             try
@@ -247,7 +269,7 @@ internal partial class PlayHistoryManager
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
-                _logger?.Warning(ex, "Error saving playhistory.dat (attempt {Attempt})", attempt + 1);
+                _logger?.Information(ex, "Could not save playhistory.dat (attempt {Attempt})", attempt + 1);
                 attempt++;
 
                 // Only fall back to LocalAppData after in-place retries are exhausted so a
@@ -309,6 +331,12 @@ internal partial class PlayHistoryManager
     /// </summary>
     public async Task SavePlayHistoryAsync()
     {
+        if (_databaseUnavailable)
+        {
+            _logger?.Debug("Skipping play-history save: the unified database was unreadable at startup");
+            return;
+        }
+
         if (_appDataStore.DatabaseFileExists())
         {
             try
@@ -348,7 +376,7 @@ internal partial class PlayHistoryManager
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
-                _logger?.Warning(ex, "Error saving playhistory.dat (attempt {Attempt})", attempt + 1);
+                _logger?.Information(ex, "Could not save playhistory.dat (attempt {Attempt})", attempt + 1);
                 attempt++;
 
                 // Only fall back to LocalAppData after in-place retries are exhausted so a
@@ -565,7 +593,7 @@ internal partial class PlayHistoryManager
     ///     WPF parity: old favorites/history files used the OS's short date/time format,
     ///     which made sorting and display inconsistent between regions.
     /// </summary>
-    private void MigrateOldDateFormats()
+    private bool MigrateOldDateFormats()
     {
         var needsSaving = false;
         foreach (var item in PlayHistoryList)
@@ -585,7 +613,7 @@ internal partial class PlayHistoryManager
             needsSaving = true;
         }
 
-        if (needsSaving) _ = SavePlayHistoryAsync();
+        return needsSaving;
     }
 
     private static bool IsIsoDateFormat(string? dateStr)
@@ -661,7 +689,7 @@ internal partial class PlayHistoryManager
             dateTime = _timeProvider.GetLocalNow().DateTime;
             newDateStr = dateTime.ToString(IsoDateFormat, CultureInfo.InvariantCulture);
             newTimeStr = dateTime.ToString(IsoTimeFormat, CultureInfo.InvariantCulture);
-            _logger?.Warning("Failed to parse date/time, using current time as fallback");
+            _logger?.Information("Failed to parse date/time, using current time as fallback");
             return true;
         }
         catch (Exception ex)

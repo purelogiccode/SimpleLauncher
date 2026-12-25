@@ -392,14 +392,27 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
 
         string mountPath;
         string selectedFile;
+        // A concrete MountIsoFiles reports whether the PowerShell mount command actually
+        // started; non-concrete test doubles keep the legacy behaviour of always attempting
+        // the cleanup callback once their mount call has been invoked.
+        var mountPossible = _mountIsoFiles is not MountIsoFiles;
 
         await using (var mountSession = new LaunchSession(_logger))
         {
             // Register cleanup before mounting: Mount-DiskImage may succeed while the helper
             // still fails to parse a drive letter (or times out/cancels), and that mount must
-            // still be dismounted when the session ends.
+            // still be dismounted when the session ends. A mount rejected before starting
+            // (restricted PowerShell policy/start failure) skips the dismount so a pre-existing
+            // user mount of the same ISO is never touched.
             mountSession.AddResource("mounted ISO", () =>
             {
+                if (!mountPossible)
+                {
+                    _logger.Debug(
+                        $"[DosBoxLaunchStrategy] Skipping ISO dismount: the mount command did not start for {context.ResolvedFilePath}");
+                    return ValueTask.CompletedTask;
+                }
+
                 _logger.Debug(
                     $"[DosBoxLaunchStrategy] Dismounting PowerShell ISO mount after scanning: {context.ResolvedFilePath}");
                 return new ValueTask(_mountIsoFiles.ExecutePowerShellDismountCommandAsync(
@@ -409,8 +422,10 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
             try
             {
                 // 1. Mount ISO via PowerShell to scan for executables
-                var driveLetter =
-                    await _mountIsoFiles.ExecutePowerShellMountCommandAsync(context.ResolvedFilePath, _logger,
+                var driveLetter = _mountIsoFiles is MountIsoFiles concreteMount
+                    ? await concreteMount.ExecutePowerShellMountCommandAsync(context.ResolvedFilePath, _logger,
+                        _messageBox, possible => mountPossible = possible, context.CancellationToken)
+                    : await _mountIsoFiles.ExecutePowerShellMountCommandAsync(context.ResolvedFilePath, _logger,
                         _messageBox, context.CancellationToken);
                 if (string.IsNullOrEmpty(driveLetter))
                 {
@@ -737,11 +752,11 @@ internal class DosBoxLaunchStrategy : ILaunchStrategy
             context.LoadingState?.SetLoadingState(true, "Converting CHD...");
             try
             {
-                convertedPath = await _discConverter.ConvertChdToCueBinAsync(chdPath);
+                convertedPath = await _discConverter.ConvertChdToCueBinAsync(chdPath, context.CancellationToken);
                 if (convertedPath == null)
                 {
                     // DVDs are not CD images; CHDSharp extracts them straight to an ISO.
-                    convertedPath = await _discConverter.ConvertChdToIsoAsync(chdPath);
+                    convertedPath = await _discConverter.ConvertChdToIsoAsync(chdPath, context.CancellationToken);
                     imageType = "iso";
                 }
             }

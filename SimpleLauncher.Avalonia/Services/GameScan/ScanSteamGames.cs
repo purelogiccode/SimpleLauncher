@@ -83,6 +83,14 @@ internal class ScanSteamGames : IGamePlatformScanner
                     var vdfData = _vdfParser.Parse(libraryFoldersVdf, logErrors);
                     libraryPaths.AddRange(GetSteamLibraryFolders(vdfData, steamPath));
                 }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+                {
+                    logErrors.Information(ex, "Could not read Steam libraryfolders.vdf");
+                }
                 catch (Exception ex)
                 {
                     logErrors.Error(ex, "Error parsing libraryfolders.vdf");
@@ -123,7 +131,18 @@ internal class ScanSteamGames : IGamePlatformScanner
             var modInstallPath = GetSteamRegistryValue("ModInstallPath");
             if (!string.IsNullOrEmpty(modInstallPath) && Directory.Exists(modInstallPath))
             {
-                foreach (var modDir in Directory.GetDirectories(modInstallPath))
+                string[] modDirectories;
+                try
+                {
+                    modDirectories = Directory.GetDirectories(modInstallPath);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+                {
+                    logErrors.Information(ex, "Could not enumerate Steam ModInstallPath '{Path}'", modInstallPath);
+                    modDirectories = [];
+                }
+
+                foreach (var modDir in modDirectories)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var modFolderName = new DirectoryInfo(modDir).Name;
@@ -171,6 +190,10 @@ internal class ScanSteamGames : IGamePlatformScanner
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            logErrors.Information(ex, "Steam scanning could not access a configured path");
         }
         catch (Exception ex)
         {
@@ -234,6 +257,10 @@ internal class ScanSteamGames : IGamePlatformScanner
             logErrors.Information(ex,
                 "Cannot create Steam shortcut: ROMs directory does not exist. Manifest: {ManifestFile}",
                 manifestFile);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logErrors.Information(ex, "Could not create Steam shortcut for manifest: {ManifestFile}", manifestFile);
         }
         catch (Exception ex)
         {
@@ -411,6 +438,10 @@ internal class ScanSteamGames : IGamePlatformScanner
             logErrors.Information(ex, "Cannot create Source Mod shortcut: ROMs directory does not exist. Mod: {ModDir}",
                 modDir);
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logErrors.Information(ex, "Could not create Source Mod shortcut: {ModDir}", modDir);
+        }
         catch (Exception ex)
         {
             logErrors.Error(ex, $"Error processing Source Mod in {modDir}");
@@ -505,6 +536,10 @@ internal class ScanSteamGames : IGamePlatformScanner
         {
             logErrors.Information(ex,
                 "Cannot create GoldSrc mod shortcut: ROMs directory does not exist. Mod: {ModDir}", modDir);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logErrors.Information(ex, "Could not create GoldSrc mod shortcut: {ModDir}", modDir);
         }
         catch (Exception ex)
         {

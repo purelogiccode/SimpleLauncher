@@ -1,5 +1,6 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
+using SimpleLauncher.Avalonia.Services.RetroAchievements;
 using SimpleLauncher.Core.Models;
 
 namespace SimpleLauncher.Avalonia.ViewModels;
@@ -19,6 +20,7 @@ internal partial class MainViewModel
         try
         {
             _logger.Debug("Filtering games with RetroAchievements");
+            ClearSearchTextSilently();
 
             // Prevent parallel hash calculations (they would spawn many CLI processes at once)
             if (_raHashScanner.IsScanning)
@@ -43,7 +45,9 @@ internal partial class MainViewModel
             // If no valid hash scan result exists yet (missing, produced by older hash
             // logic, or stale inputs), ask the user to scan the game path first.
             // Fingerprinting and JSON deserialization run on a worker thread to keep the
-            // UI responsive for large libraries.
+            // UI responsive for large libraries. The superseding operation token lets
+            // navigation cancel this work instead of leaving it competing with the new view.
+            using var checkOperation = _viewLoad.BeginSupersedingOperation();
             var scanTarget = new RaHashScanTarget
             {
                 SystemName = system.SystemName,
@@ -53,7 +57,20 @@ internal partial class MainViewModel
                 DisableRecursiveSearch = system.DisableRecursiveSearch,
                 GroupByFolder = system.GroupByFolder
             };
-            var isScanUpToDate = await Task.Run(() => _raHashScanner.IsScanUpToDateAsync(scanTarget));
+            bool isScanUpToDate;
+            try
+            {
+                isScanUpToDate = await Task.Run(
+                    () => _raHashScanner.IsScanUpToDateAsync(scanTarget, checkOperation.Token),
+                    checkOperation.Token);
+            }
+            catch (OperationCanceledException) when (checkOperation.Token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (!checkOperation.IsCurrent) return;
+
             if (!isScanUpToDate)
             {
                 if (!_raHashScanner.IsSystemScannable(system.SystemName))
@@ -64,6 +81,7 @@ internal partial class MainViewModel
                 }
 
                 var result = await _messageBox.ShowDialogAsync(UserDialogRequest.Question("WeNeedToScanYourGamePath", "RetroAchievements"));
+                if (!checkOperation.IsCurrent) return;
                 if (result != MessageBoxResult.Yes)
                 {
                     // User cancelled: do not filter the list of games
@@ -125,17 +143,26 @@ internal partial class MainViewModel
     private async Task ShowRetroAchievementsGamesAsync(List<SystemManagerConfig> systems,
         bool preservePagination = false)
     {
-        var generation = _viewLoad.StartSupersedingOperation();
+        using var operation = _viewLoad.BeginSupersedingOperation();
         // One system → use its per-system box-art ratio; several systems → the uniform
         // mixed-view ratio (matches the virtualizing panel's ItemSize).
         IsMixedView = systems.Count != 1 || string.IsNullOrEmpty(SelectedSystem);
         if (!preservePagination) ClearGameViewBeforeLoad();
-        var filterResult = await _raGameFilter.FilterGamesAsync(
-            systems, SelectedSystem, IsMixedView, _mameSortOrder);
+        RetroAchievementsFilterResult filterResult;
+        try
+        {
+            filterResult = await _raGameFilter.FilterGamesAsync(
+                systems, SelectedSystem, IsMixedView, _mameSortOrder, operation.Token);
+        }
+        catch (OperationCanceledException) when (operation.Token.IsCancellationRequested)
+        {
+            return;
+        }
+
         var matched = filterResult.Matched;
         var total = filterResult.Total;
 
-        if (!_viewLoad.IsCurrent(generation)) return; // superseded by a newer view load
+        if (!operation.IsCurrent) return; // superseded by a newer view load
 
         IsShowingFavorites = false;
         IsShowingRetroAchievements = true;

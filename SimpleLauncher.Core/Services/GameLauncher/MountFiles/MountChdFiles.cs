@@ -332,9 +332,9 @@ public class MountChdFiles : IMountChdFiles
         catch (Exception ex)
         {
             _logger.Debug($"[MountChdFiles] Exception during CHD mounting or launching: {ex}");
-            var exitCodeInfoInCatch = mountProcess is { HasExited: true }
-                ? $"Exit Code: {mountProcess.ExitCode}"
-                : "Process was still running or state unknown.";
+            var exitCodeInfoInCatch = GetProcessExitCodeOrNull(mountProcess) is { } catchExitCode
+                ? $"Exit Code: {catchExitCode}"
+                : "Process was still running or exit state unknown.";
             var contextMessage = $"Error during CHD mount/launch process for {resolvedChdFilePath}.\n" +
                                  $"Exception: {ex.Message}\n" +
                                  $"{exitCodeInfoInCatch}";
@@ -497,9 +497,9 @@ public class MountChdFiles : IMountChdFiles
         catch (Exception ex)
         {
             _logger.Debug($"[MountChdFiles] Exception during CHD mounting or launching: {ex}");
-            var exitCodeInfoInCatch = mountProcess is { HasExited: true }
-                ? $"Exit Code: {mountProcess.ExitCode}"
-                : "Process was still running or state unknown.";
+            var exitCodeInfoInCatch = GetProcessExitCodeOrNull(mountProcess) is { } catchExitCode
+                ? $"Exit Code: {catchExitCode}"
+                : "Process was still running or exit state unknown.";
             var contextMessage = $"Error during CHD mount/launch process for {resolvedChdFilePath}.\n" +
                                  $"Exception: {ex.Message}\n" +
                                  $"{exitCodeInfoInCatch}";
@@ -1180,6 +1180,25 @@ public class MountChdFiles : IMountChdFiles
     private static bool IsProcessExited(Process process)
     {
         return IsProcessExited(process, out _);
+    }
+
+    /// <summary>
+    ///     Returns the exit code when the process has already exited, or null when it is still
+    ///     running or has no associated process (for example after Start() itself failed).
+    ///     Process.HasExited throws InvalidOperationException in the latter case.
+    /// </summary>
+    private static int? GetProcessExitCodeOrNull(Process? process)
+    {
+        if (process is null) return null;
+
+        try
+        {
+            return process.HasExited ? process.ExitCode : null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     private static bool IsProcessExited(Process process, out int exitCode)

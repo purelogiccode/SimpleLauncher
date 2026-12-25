@@ -78,6 +78,12 @@ internal class ScanAmazonGames : IGamePlatformScanner
                 {
                     throw;
                 }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // A locked shortcut/cover write is an expected environment condition (and
+                    // must not abort the remaining Amazon Games entries).
+                    logErrors.Information(ex, "Could not create Amazon Games shortcut or cover");
+                }
                 catch (Exception ex)
                 {
                     logErrors.Error(ex, "Error processing an Amazon game entry");
@@ -88,9 +94,14 @@ internal class ScanAmazonGames : IGamePlatformScanner
         {
             throw;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException)
         {
             // Log but don't crash if SQLite is missing or DB is locked
+            _logger.Debug($"[ScanAmazonGames] Error scanning Amazon games: {ex.Message}");
+            logErrors.Information(ex, "Amazon Games database is currently unavailable or locked");
+        }
+        catch (Exception ex)
+        {
             _logger.Debug($"[ScanAmazonGames] Error scanning Amazon games: {ex.Message}");
             logErrors.Error(ex, "Error scanning Amazon games");
         }

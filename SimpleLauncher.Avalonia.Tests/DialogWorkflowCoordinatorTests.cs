@@ -121,30 +121,64 @@ public class DialogWorkflowCoordinatorTests
     public async Task DownloadedFileExtractionFailedAsync_ComposesExpectedQuestion()
     {
         var dialogs = TestDependencies.MessageBox();
+        var links = new Mock<IExternalLinkService>();
 
-        await dialogs.Object.DownloadedFileExtractionFailedAsync("temp-folder", TestDependencies.Logger().Object);
+        await dialogs.Object.DownloadedFileExtractionFailedAsync(links.Object, "temp-folder",
+            TestDependencies.Logger().Object);
 
-        dialogs.Verify(d => d.ShowAsync(It.Is<UserDialogRequest>(r =>
+        dialogs.Verify(d => d.ShowDialogAsync(It.Is<UserDialogRequest>(r =>
             r.Title.Resolve(static key => key) == "ExtractionFailedTitle" &&
             r.Buttons == MessageBoxButton.YesNo &&
             r.Image == MessageBoxImage.Question &&
             r.ResolveMessage(static key => key) ==
             "ExtractionFailedMessage\n\nOpenTempFolderQuestion")), Times.Once);
+        links.Verify(l => l.TryOpenFolderAsync(It.IsAny<string?>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DownloadedFileExtractionFailedAsync_Yes_OpensTempFolder()
+    {
+        var dialogs = TestDependencies.MessageBox();
+        dialogs.Setup(d => d.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(MessageBoxResult.Yes);
+        var links = new Mock<IExternalLinkService>();
+        links.Setup(l => l.TryOpenFolderAsync("temp-folder")).ReturnsAsync(true);
+
+        await dialogs.Object.DownloadedFileExtractionFailedAsync(links.Object, "temp-folder");
+
+        links.Verify(l => l.TryOpenFolderAsync("temp-folder"), Times.Once);
+        dialogs.Verify(d => d.ShowAsync(It.IsAny<UserDialogRequest>()), Times.Never);
     }
 
     [Fact]
     public async Task DownloadFileLockedAsync_ComposesExpectedQuestion()
     {
         var dialogs = TestDependencies.MessageBox();
+        var links = new Mock<IExternalLinkService>();
 
-        await dialogs.Object.DownloadFileLockedAsync("temp-folder", TestDependencies.Logger().Object);
+        await dialogs.Object.DownloadFileLockedAsync(links.Object, "temp-folder", TestDependencies.Logger().Object);
 
-        dialogs.Verify(d => d.ShowAsync(It.Is<UserDialogRequest>(r =>
+        dialogs.Verify(d => d.ShowDialogAsync(It.Is<UserDialogRequest>(r =>
             r.Title.Resolve(static key => key) == "DownloadFailedTitle" &&
             r.Buttons == MessageBoxButton.YesNo &&
             r.Image == MessageBoxImage.Question &&
             r.ResolveMessage(static key => key) ==
             "DownloadFileLockedMessage\n\nOpenTempFolderQuestion")), Times.Once);
+        links.Verify(l => l.TryOpenFolderAsync(It.IsAny<string?>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DownloadFileLockedAsync_YesOpenFails_ShowsFolderError()
+    {
+        var dialogs = TestDependencies.MessageBox();
+        dialogs.Setup(d => d.ShowDialogAsync(It.IsAny<UserDialogRequest>())).ReturnsAsync(MessageBoxResult.Yes);
+        var links = new Mock<IExternalLinkService>();
+        links.Setup(l => l.TryOpenFolderAsync("temp-folder")).ReturnsAsync(false);
+
+        await dialogs.Object.DownloadFileLockedAsync(links.Object, "temp-folder");
+
+        links.Verify(l => l.TryOpenFolderAsync("temp-folder"), Times.Once);
+        dialogs.Verify(d => d.ShowAsync(It.Is<UserDialogRequest>(r =>
+            r.Title.Resolve(static key => key) == "ErrorOpeningFolderTitle")), Times.Once);
     }
 
     [Fact]

@@ -661,6 +661,7 @@ internal class SystemManagerService
                     var retryDelayMs = 500;
                     Exception? lastException = null;
                     var attemptedFallback = false;
+                    var expectedEnvironmentFailure = false;
 
                     for (var attempt = 0; attempt < maxRetries; attempt++)
                     {
@@ -672,6 +673,7 @@ internal class SystemManagerService
                         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
                         {
                             lastException = ex;
+                            expectedEnvironmentFailure = true;
 
                             // WPF parity: in portable mode, when the final in-place attempt fails
                             // (read-only/blocked deployment), fall back to LocalAppData and retry.
@@ -687,7 +689,9 @@ internal class SystemManagerService
                                         systemXmlPath = fileLocation.FilePath;
                                         if (!string.Equals(systemXmlPath, oldSystemXmlPath, StringComparison.Ordinal))
                                         {
-                                            attempt--;
+                                            // The loop increments on continue: -1 restarts the full
+                                            // retry budget against the LocalAppData path.
+                                            attempt = -1;
                                             continue;
                                         }
                                     }
@@ -708,11 +712,15 @@ internal class SystemManagerService
                         catch (Exception ex)
                         {
                             lastException = ex;
+                            expectedEnvironmentFailure = false;
                             break;
                         }
                     }
 
-                    logErrors?.Error(lastException, "Error saving system.xml");
+                    if (expectedEnvironmentFailure)
+                        logErrors?.Information(lastException, "Could not save system.xml (expected environment condition)");
+                    else
+                        logErrors?.Error(lastException, "Error saving system.xml");
                     throw new InvalidOperationException("Failed to save system configuration.", lastException);
                 }
             });
@@ -721,7 +729,10 @@ internal class SystemManagerService
         }
         catch (Exception ex)
         {
-            logErrors?.Error(ex, "Error saving system configuration");
+            if (store.IsExpectedEnvironmentFailure(ex))
+                logErrors?.Information(ex, "Could not save system configuration (expected environment condition)");
+            else
+                logErrors?.Error(ex, "Error saving system configuration");
             return false;
         }
     }

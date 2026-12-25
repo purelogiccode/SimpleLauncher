@@ -171,7 +171,9 @@ internal sealed class EmulatorExitAnalyzer
                 combinedOutput.Contains("Permission denied", StringComparison.OrdinalIgnoreCase):
             {
                 _logger.Debug("RetroArch mkdir permission denied due to special characters in path");
-                _logger.Warning(
+                // Expected user-environment condition (path characters / permissions): keep
+                // it at Information so it never reaches the bug-report API.
+                _logger.Information(
                     "RetroArch special characters error.\n" +
                     "Exit code: {ExitCode}, Emulator: {EmulatorPath}, Parameters: {Arguments}\n" +
                     "Stdout: {Stdout}\nStderr: {Stderr}",

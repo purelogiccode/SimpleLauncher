@@ -14,6 +14,7 @@ internal partial class MainViewModel
         try
         {
             _logger.Debug("Navigating to system {System}", systemName);
+            ClearSearchTextSilently();
             SelectedSystem = systemName;
             IsMixedView = string.IsNullOrEmpty(systemName);
             IsShowingFavorites = false;
@@ -88,6 +89,7 @@ internal partial class MainViewModel
         try
         {
             _logger.Debug("Navigating to Favorites");
+            ClearSearchTextSilently();
             IsShowingFavorites = true;
             IsShowingRetroAchievements = false;
             _favoritesScopeIsSystem = false;
@@ -142,6 +144,7 @@ internal partial class MainViewModel
         try
         {
             _logger.Debug("Navigating to Favorites of the selected system");
+            ClearSearchTextSilently();
             IsShowingFavorites = true;
             IsShowingRetroAchievements = false;
             IsMixedView = string.IsNullOrEmpty(SelectedSystem);
@@ -194,6 +197,7 @@ internal partial class MainViewModel
         try
         {
             _logger.Debug("Navigating to Recently Played");
+            ClearSearchTextSilently();
             IsShowingFavorites = false;
             IsShowingRetroAchievements = false;
             IsMixedView = true;
@@ -233,6 +237,7 @@ internal partial class MainViewModel
         try
         {
             _logger.Debug("Navigating to Recently Added");
+            ClearSearchTextSilently();
             IsShowingFavorites = false;
             IsShowingRetroAchievements = false;
             IsMixedView = true;

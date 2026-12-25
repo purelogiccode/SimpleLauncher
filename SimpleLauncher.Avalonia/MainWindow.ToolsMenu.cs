@@ -569,11 +569,11 @@ internal partial class MainWindow
             // AV-15: config-controlled URL — validate the scheme and open via the
             // cross-platform launcher instead of assuming Windows shell-execute.
             if (!await ExternalLinkHelper.TryOpenUrlAsync(url, GetTopLevel(this)))
-                _logger.Error("Unable to open the donation link from the menu: invalid or unreachable URL");
+                _logger.Information("Unable to open the donation link from the menu: invalid or unreachable URL");
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "Unable to open the donation link from the menu");
+            _logger.Information(ex, "Unable to open the donation link from the menu");
         }
     }
 
@@ -592,11 +592,11 @@ internal partial class MainWindow
             // Linux); the helper falls back to shell-execute where appropriate.
             _logger.Debug("Opening the AppData folder: {Path}", appDataPath);
             if (!await ExternalLinkHelper.TryOpenFolderAsync(appDataPath, GetTopLevel(this)))
-                _logger.Error("Unable to open the AppData folder: {Path}", appDataPath);
+                _logger.Information("Unable to open the AppData folder: {Path}", appDataPath);
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "Error in the method OpenAppDataPath_Click");
+            _logger.Information(ex, "Error in the method OpenAppDataPath_Click");
         }
     }
 

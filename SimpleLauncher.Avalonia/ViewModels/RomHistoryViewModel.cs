@@ -81,8 +81,9 @@ internal partial class RomHistoryViewModel : ObservableObject
 
             if (!datExists && !xmlExists)
             {
+                // Expected user-environment condition (missing history file): not a bug.
                 const string contextMessage = "'history.dat' and 'history.xml' are both missing.";
-                _logger.Warning(contextMessage);
+                _logger.Information(contextMessage);
 
                 var nohistoryxmlfilefound2 = _resourceProvider.GetString("Nohistoryxmlfilefound2",
                     "No 'history.dat' or 'history.xml' file found in the application folder.");

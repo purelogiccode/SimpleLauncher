@@ -14,16 +14,19 @@ internal partial class AvaloniaCheckForUpdatesService
     /// <returns>A tuple with the latest version, release package URL, updater zip URL, and whether the fallback was used.</returns>
     private async
         Task<(string? latestVersion, string? releasePackageUrl, string? updaterZipAssetUrl, bool fromFallback)>
-        GetLatestReleaseInfoAsync()
+        GetLatestReleaseInfoAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         _httpClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "request");
 
         foreach (var repoOwner in RepoOwners)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
                 using var response =
-                    await _httpClient.GetAsync($"https://api.github.com/repos/{repoOwner}/{RepoName}/releases/latest");
+                    await _httpClient.GetAsync(
+                        $"https://api.github.com/repos/{repoOwner}/{RepoName}/releases/latest", cancellationToken);
                 if (!response.IsSuccessStatusCode)
                 {
                     _logger.Debug(
@@ -33,7 +36,7 @@ internal partial class AvaloniaCheckForUpdatesService
 
                 _logger.Debug("Check for Updates Success");
 
-                var content = await response.Content.ReadAsStringAsync();
+                var content = await response.Content.ReadAsStringAsync(cancellationToken);
                 var (latestVersion, releasePackageUrl, updaterZipAssetUrl) =
                     ParseVersionAndAssetUrlsFromResponse(content);
                 if (latestVersion is null)
@@ -45,6 +48,10 @@ internal partial class AvaloniaCheckForUpdatesService
 
                 return (latestVersion, releasePackageUrl, updaterZipAssetUrl, false);
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 _logger.Debug(
@@ -52,10 +59,13 @@ internal partial class AvaloniaCheckForUpdatesService
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         // Fallback: the secondary server hosts a version.txt file and the release packages.
         try
         {
-            using var versionResponse = await _httpClient.GetAsync(SecondaryServerBaseUrl + "version.txt");
+            using var versionResponse =
+                await _httpClient.GetAsync(SecondaryServerBaseUrl + "version.txt", cancellationToken);
             if (!versionResponse.IsSuccessStatusCode)
             {
                 _logger.Debug(
@@ -63,7 +73,7 @@ internal partial class AvaloniaCheckForUpdatesService
                 return (null, null, null, false);
             }
 
-            var versionText = (await versionResponse.Content.ReadAsStringAsync()).Trim();
+            var versionText = (await versionResponse.Content.ReadAsStringAsync(cancellationToken)).Trim();
             var versionMatch = VersionRegex().Match(versionText);
             if (!versionMatch.Success)
             {
@@ -83,6 +93,10 @@ internal partial class AvaloniaCheckForUpdatesService
             _logger.Information("GitHub API unavailable. Using the secondary server: version {LatestVersion}",
                 latestVersion);
             return (latestVersion, releasePackageUrl, updaterZipAssetUrl, true);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -147,8 +161,8 @@ internal partial class AvaloniaCheckForUpdatesService
 
             if (!root.TryGetProperty("tag_name", out var tagNameElement))
             {
-                _logger.Error(new KeyNotFoundException("'tag_name' not found in GitHub API response."),
-                    "GitHub API Response Error");
+                _logger.Information(new KeyNotFoundException("'tag_name' not found in GitHub API response."),
+                    "GitHub API response did not contain a release tag; trying the next source");
                 return (null, null, null);
             }
 
@@ -168,10 +182,10 @@ internal partial class AvaloniaCheckForUpdatesService
 
             if (extractedNormalizedVersion == null)
             {
-                _logger.Error(
+                _logger.Information(
                     new FormatException(
                         $"Could not extract or normalize a valid version from tag_name: '{versionTag}'."),
-                    "GitHub API Response Error");
+                    "GitHub API response had an invalid release tag; trying the next source");
                 return (null, null, null);
             }
 
@@ -231,16 +245,17 @@ internal partial class AvaloniaCheckForUpdatesService
                 return (extractedNormalizedVersion, foundReleasePackageUrl, foundUpdaterZipUrl);
             }
 
-            _logger.Error(new KeyNotFoundException("'assets' array not found or invalid in GitHub API response."),
-                "GitHub API Response Error");
+            _logger.Information(new KeyNotFoundException("'assets' array not found or invalid in GitHub API response."),
+                "GitHub API response did not contain a valid assets list; trying the next source");
         }
         catch (JsonException jsonEx)
         {
-            _logger.Error(jsonEx, "Failed to parse JSON response from GitHub API");
+            // A proxy/captive-portal/HTML payload is an expected external condition, not a bug.
+            _logger.Information(jsonEx, "GitHub API returned a non-JSON response; trying the next source");
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "Unexpected error in ParseVersionAndAssetUrlsFromResponse");
+            _logger.Information(ex, "Could not parse the GitHub API release response; trying the next source");
         }
 
         return (null, null, null);
