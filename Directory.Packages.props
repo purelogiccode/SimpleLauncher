@@ -18,7 +18,7 @@
     <PackageVersion Include="Markdown.Avalonia" Version="12.0.2" />
     <PackageVersion Include="MessagePack" Version="4.1.2" />
     <PackageVersion Include="MessagePack.Annotations" Version="4.1.2" />
-    <PackageVersion Include="Meziantou.Analyzer" Version="3.0.362" />
+    <PackageVersion Include="Meziantou.Analyzer" Version="3.0.365" />
     <PackageVersion Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.101" />
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="11.0.1" />
@@ -38,7 +38,7 @@
     <PackageVersion Include="NLayer" Version="3.1.1" />
     <PackageVersion Include="NLayer.NAudioSupport" Version="3.1.1" />
     <PackageVersion Include="PBPSharp" Version="1.1.10" />
-    <PackageVersion Include="Roslynator.Analyzers" Version="5.1.0" />
+    <PackageVersion Include="Roslynator.Analyzers" Version="5.1.1" />
     <PackageVersion Include="Serilog" Version="4.4.2" />
     <PackageVersion Include="Serilog.Sinks.Async" Version="2.2.0" />
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.2" />
